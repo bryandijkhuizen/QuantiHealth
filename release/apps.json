@@ -7,7 +7,7 @@
       "platform": "native-ios",
       "scheme": "QuantivitaNative",
       "tagPrefix": "quantivita-native-ios-v",
-      "currentVersion": "0.7.1",
+      "currentVersion": "0.7.2",
       "bundleIdentifier": "com.bryandijkh.quantivita",
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_quantivita_native.sh"

@@ -501,10 +501,11 @@ final class AppModel: ObservableObject {
         let syncedThroughKey = "weightHistorySyncedThrough.\(account.accountId)"
         let since = UserDefaults.standard.object(forKey: syncedThroughKey) as? Date ?? .distantPast
         let newWeightSamples = await health.weightHistory(since: since)
+        let completedEnergyDays = await health.completedDailyEnergy()
         do {
             try await api.ingest(
                 account: account, summary: summary, recovery: recovery, workouts: workouts,
-                weightHistory: newWeightSamples
+                weightHistory: newWeightSamples, completedEnergyDays: completedEnergyDays
             )
             let state = try await api.workoutMerges(account: account)
             guard generation == sessionGeneration else { return false }

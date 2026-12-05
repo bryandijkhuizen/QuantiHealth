@@ -148,7 +148,8 @@ final class APIClient {
 
     func ingest(
         account: QuantivitaAccount, summary: HealthSummary, recovery: RecoveryResult,
-        workouts: [Workout], weightHistory: [WeightSample] = []
+        workouts: [Workout], weightHistory: [WeightSample] = [],
+        completedEnergyDays: [[String: Any]] = []
     ) async throws {
         let date = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
         let daily: [String: Any] = [
@@ -176,7 +177,7 @@ final class APIClient {
             "bodyFatPercent": summary.bodyFatPercent,
         ]
         var payload: [String: Any] = [
-            "profile": profile, "daily": [daily] + weightDailyRows(weightHistory) + (summary.vo2MaxSamples ?? []).map {
+            "profile": profile, "daily": completedEnergyDays + [daily] + weightDailyRows(weightHistory) + (summary.vo2MaxSamples ?? []).map {
                 ["date": $0.time.formatted(.iso8601.year().month().day().dateSeparator(.dash)),
                  "vo2Max": $0.millilitersPerKilogramPerMinute,
                  "vo2MaxMeasuredAt": $0.time.ISO8601Format(), "vo2MaxSource": "healthkit"] as [String: Any]

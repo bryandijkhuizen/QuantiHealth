@@ -107,13 +107,24 @@ final class APIClient {
         ) as EmptyResponse
     }
 
-    func uploadToStrava(account: QuantivitaAccount, name: String, externalId: String, tcx: String) async throws -> String? {
-        let response: StravaUploadResponse = try await request(
+    func stravaQueue(account: QuantivitaAccount) async throws -> StravaQueueResponse {
+        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue", token: account.syncToken)
+    }
+
+    func stravaQueueItem(_ id: String, account: QuantivitaAccount) async throws -> StravaQueueItem {
+        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue/\(escaped(id))", token: account.syncToken)
+    }
+
+    func stravaWorkout(_ id: String, account: QuantivitaAccount) async throws -> Workout {
+        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue/\(escaped(id))/workout", token: account.syncToken)
+    }
+
+    func uploadToStrava(account: QuantivitaAccount, workout: Workout, tcx: String?) async throws -> StravaQueueItem {
+        try await request(
             path: "/api/users/\(escaped(account.accountId))/integrations/strava/upload",
             method: "POST", token: account.syncToken,
-            body: ["name": name, "externalId": externalId, "tcx": tcx]
+            body: ["workoutId": workout.id, "utcOffset": TimeZone.current.secondsFromGMT(for: workout.startTime), "tcx": tcx as Any? ?? NSNull()]
         )
-        return response.uploadId
     }
 
     func stravaUploadStatus(_ uploadId: String, account: QuantivitaAccount) async throws -> StravaUploadStatusResponse {
@@ -301,3 +312,33 @@ private struct StravaAuthorizeResponse: Codable { let url: String }
 private struct StravaUploadResponse: Codable { let uploadId: String? }
 struct StravaUploadStatusResponse: Codable { let state: String; let activityId: String?; let error: String? }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
+
+struct StravaQueueResponse: Decodable { let items: [StravaQueueItem] }
+struct StravaQueueItem: Decodable, Identifiable {
+    let id: String
+    let title: String
+    let startTime: String
+    var state: String
+    var error: String?
+    var activityId: String?
+    var startDate: Date? {
+        let formatter = ISO8601DateFormatter()
+        if let date = formatter.date(from: startTime) { return date }
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        return formatter.date(from: startTime)
+    }
+    var isPending: Bool { state != "ready" && state != "existing" }
+    var canUpload: Bool { state == "pending" || state == "failed" }
+    var canCheck: Bool { state == "processing" || state == "uncertain" }
+    var statusLabel: String {
+        switch state {
+        case "ready", "existing": return "On Strava"
+        case "uploading": return "Uploading…"
+        case "processing": return "Processing on Strava…"
+        case "failed": return "Upload failed"
+        case "uncertain": return "Checking acceptance required"
+        case "blocked": return "Needs review"
+        default: return "Ready to upload"
+        }
+    }
+}

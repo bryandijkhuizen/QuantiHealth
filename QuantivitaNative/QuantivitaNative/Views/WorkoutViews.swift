@@ -4,6 +4,7 @@ import SwiftUI
 
 struct WorkoutsView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var showingStravaQueue = false
 
     var body: some View {
         List {
@@ -48,11 +49,98 @@ struct WorkoutsView: View {
         .navigationTitle("Workout log")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                Button { showingStravaQueue = true } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.up.circle")
+                        if model.pendingStravaCount > 0 {
+                            Text(model.pendingStravaCount.formatted())
+                                .font(.caption.bold()).monospacedDigit()
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(.tint, in: Capsule()).foregroundStyle(.white)
+                        }
+                    }
+                }
+                .accessibilityLabel("Strava uploads, \(model.pendingStravaCount) pending")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 NavigationLink { MergeLabView() } label: { Label("Combine", systemImage: "square.stack.3d.up") }
             }
         }
         .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
+        .sheet(isPresented: $showingStravaQueue) { StravaUploadQueueView().environmentObject(model) }
+        .task {
+            await model.refreshStravaQueue()
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+                await model.checkProcessingStravaUploads()
+            }
+        }
         .refreshable { await model.refreshAll() }
+    }
+}
+
+private struct StravaUploadQueueView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !model.stravaConnected {
+                    Section {
+                        Text("Connect Strava to check existing activities and upload completed workouts.")
+                        Button("Connect Strava") { Task { await model.connectStrava() } }
+                    }
+                } else {
+                    Section {
+                        if model.isLoadingStravaQueue { ProgressView("Checking Strava…") }
+                        if let error = model.stravaQueueError {
+                            Text(error).font(.footnote).foregroundStyle(.secondary)
+                            Button("Retry check") { Task { await model.refreshStravaQueue() } }
+                        }
+                        Button {
+                            Task { await model.uploadStravaWorkouts(ids: model.stravaQueue.filter(\.canUpload).map(\.id)) }
+                        } label: {
+                            Label("Upload all", systemImage: "arrow.up.circle.fill")
+                        }
+                        .disabled(model.isUploadingStrava || model.isLoadingStravaQueue || !model.stravaQueue.contains(where: \.canUpload))
+                        if model.stravaQueue.isEmpty && !model.isLoadingStravaQueue && model.stravaQueueError == nil {
+                            Text("No pending workouts").foregroundStyle(.secondary)
+                        }
+                    } footer: {
+                        Text("Existing Strava activities stay unchanged. Exercise sets can only be included in new uploads.")
+                    }
+                    ForEach(model.stravaQueue) { item in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(item.title).font(.headline)
+                            if let date = item.startDate {
+                                Text(date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            HStack {
+                                if item.state == "uploading" || item.state == "processing" { ProgressView() }
+                                else if !item.isPending { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                                Text(item.statusLabel).font(.subheadline)
+                            }
+                            if let error = item.error { Text(error).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                            if item.canUpload || item.canCheck {
+                                Button(item.canCheck ? "Check status" : item.state == "failed" ? "Retry upload" : "Upload") {
+                                    Task { await model.uploadStravaWorkouts(ids: [item.id]) }
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(model.isUploadingStrava || model.isLoadingStravaQueue)
+                            }
+                        }.padding(.vertical, 4)
+                    }
+                }
+            }
+            .navigationTitle("Strava uploads")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .refreshable { await model.refreshStravaQueue() }
+            .task { await model.refreshStravaQueue() }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 

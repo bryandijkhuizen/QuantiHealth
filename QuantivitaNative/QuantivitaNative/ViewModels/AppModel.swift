@@ -19,6 +19,11 @@ final class AppModel: ObservableObject {
     @Published var isLoadingMoreWorkouts = false
     @Published var progressaConnected = false
     @Published var stravaConnected = false
+    @Published var stravaQueue: [StravaQueueItem] = []
+    @Published var stravaQueueError: String?
+    @Published var isLoadingStravaQueue = false
+    var pendingStravaCount: Int { stravaQueue.filter(\.isPending).count }
+
     @Published var isUploadingStrava = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
@@ -32,10 +37,21 @@ final class AppModel: ObservableObject {
     var indexAccountID: String? { account?.accountId }
     private var account: QuantivitaAccount?
     private var sessionGeneration = 0
+    private var stravaGeneration = 0
     private var loadedWorkoutDays = 30
 
     func bootstrap() async {
 #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingStravaQueue") {
+            stravaConnected = true
+            stravaQueue = [
+                StravaQueueItem(id: "pending", title: "Strength training", startTime: "2026-12-01T10:00:00Z", state: "pending"),
+                StravaQueueItem(id: "failed", title: "Morning run", startTime: "2026-12-02T10:00:00Z", state: "failed", error: "Strava rate limit reached. Try again later."),
+                StravaQueueItem(id: "ready", title: "Evening walk", startTime: "2026-12-03T10:00:00Z", state: "ready")
+            ]
+            stage = .dashboard
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("-uiTestingCycling") {
             let start = Date.now.addingTimeInterval(-7200)
             var first = Workout(id: "cycling-a", title: "Indoor Cycling · Part 1", startTime: start, durationMinutes: 20, energyKcal: 180, distanceMeters: 8000, typeCode: 3, sourceName: "Strava")
@@ -166,6 +182,10 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
         progressaConnected = false
         stravaConnected = false
+        stravaQueue = []
+        stravaQueueError = nil
+        isLoadingStravaQueue = false
+        isUploadingStrava = false
         healthConnectionLabel = "Not connected"
         isLoading = false
         isSyncingProgressa = false
@@ -338,72 +358,112 @@ final class AppModel: ObservableObject {
 
     func connectStrava() async {
         guard let account else { return }
+        stravaGeneration += 1
+        let generation = (sessionGeneration, stravaGeneration)
+        isUploadingStrava = false
+        isLoadingStravaQueue = false
+        stravaQueue = []
         do {
             let state = stravaAuth.newState()
             let url = try await api.stravaAuthorizeURL(account: account, state: state)
             let authorization = try await stravaAuth.authorize(url: url, state: state)
-            guard authorization.scopes.contains("activity:write") else {
-                throw StravaAuthError.denied("activity upload permission was not granted")
+            guard authorization.scopes.contains("activity:write"), authorization.scopes.contains("activity:read_all") else {
+                throw StravaAuthError.denied("permission to read all activities and upload was not granted")
             }
+            guard generation == (sessionGeneration, stravaGeneration) else { return }
             try await api.exchangeStravaCode(authorization.code, scopes: authorization.scopes, account: account)
             let status = try await api.stravaStatus(account: account)
+            guard generation == (sessionGeneration, stravaGeneration) else { return }
             stravaConnected = status.connected && status.canUpload
             message = "Strava connected."
+            await refreshStravaQueue()
         } catch { message = error.localizedDescription }
     }
 
     func disconnectStrava() async {
         guard let account else { return }
-        do { try await api.disconnectStrava(account: account); stravaConnected = false }
+        stravaGeneration += 1
+        isUploadingStrava = false
+        isLoadingStravaQueue = false
+        do { try await api.disconnectStrava(account: account); stravaConnected = false; stravaQueue = []; stravaQueueError = nil }
         catch { message = error.localizedDescription }
     }
 
-    func uploadMergedWorkoutToStrava(ids: Set<String>) async -> Bool {
-        guard let account else { return false }
-        let selected = workouts.filter { ids.contains($0.id) }
-        guard selected.count >= 2 else { return false }
-        if !stravaConnected { await connectStrava() }
-        guard stravaConnected else { return false }
-        guard !isUploadingStrava else { return false }
-        isUploadingStrava = true
-        defer { isUploadingStrava = false }
+    func refreshStravaQueue() async {
+        guard let account, stravaConnected, !isLoadingStravaQueue, !isUploadingStrava else { return }
+        let generation = (sessionGeneration, stravaGeneration)
+        isLoadingStravaQueue = true
+        defer { if generation == (sessionGeneration, stravaGeneration) { isLoadingStravaQueue = false } }
         do {
-            // Strava rejects activities that overlap an existing one. Source workouts may
-            // already be on Strava, so place the merged activity entirely AFTER the source
-            // window (span + random jitter) — guaranteeing no overlap and a unique start.
-            let rawStart = selected.map(\.startTime).min()!
-            let rawEnd = selected.map { $0.startTime.addingTimeInterval($0.effectiveDurationMinutes * 60) }.max() ?? rawStart
-            let uniqueOffset = rawEnd.timeIntervalSince(rawStart) + TimeInterval(Int.random(in: 60...300))
-            let routePoints = await mergedRoutePoints(ids: ids)
-            guard let tcx = StravaTCXBuilder.build(workouts: selected, uniqueStartOffset: uniqueOffset, route: routePoints) else {
-                message = "The selected workouts cannot be converted to a valid Strava file."
-                return false
-            }
-            let shiftedStart = rawStart.addingTimeInterval(uniqueOffset)
-            let uploadId = try await api.uploadToStrava(
-                account: account, name: "Quantivita merged workout",
-                externalId: "quantivita-\(Int(shiftedStart.timeIntervalSince1970)).tcx",
-                tcx: tcx
-            )
-            guard let uploadId else {
-                message = "Strava accepted the workout but returned no upload identifier."
-                return false
-            }
-            for _ in 0..<12 {
-                let status = try await api.stravaUploadStatus(uploadId, account: account)
-                if status.state == "ready" {
-                    message = "Merged workout uploaded to Strava."
-                    return true
+            let response = try await api.stravaQueue(account: account)
+            guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
+            stravaQueue = response.items
+            stravaQueueError = nil
+        } catch where !Self.isCancellation(error) {
+            guard generation == (sessionGeneration, stravaGeneration) else { return }
+            stravaQueueError = error.localizedDescription
+        } catch {}
+    }
+
+    func uploadStravaWorkouts(ids: [String]) async {
+        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return }
+        let generation = (sessionGeneration, stravaGeneration)
+        isUploadingStrava = true
+        defer { if generation == (sessionGeneration, stravaGeneration) { isUploadingStrava = false } }
+        for id in ids {
+            guard generation == (sessionGeneration, stravaGeneration), stravaConnected, !Task.isCancelled else { return }
+            guard let item = stravaQueue.first(where: { $0.id == id }), item.canUpload || item.canCheck else { continue }
+            do {
+                var result: StravaQueueItem
+                if item.canCheck {
+                    result = try await api.stravaQueueItem(id, account: account)
+                } else {
+                    updateStravaItem(id: id, state: "uploading", error: nil)
+                    // Read the canonical server workout so merges and Progressa links use the same source.
+                    let workout = try await api.stravaWorkout(id, account: account)
+                    let route = await stravaRoutePoints(for: [workout])
+                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected, !Task.isCancelled else { return }
+                    let tcx = StravaTCXBuilder.build(workouts: [workout], route: route)
+                    result = try await api.uploadToStrava(account: account, workout: workout, tcx: tcx)
                 }
-                if status.state == "failed" {
-                    message = Self.friendlyStravaError(status.error)
-                    return false
+                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
+                replaceStravaItem(result)
+                for _ in 0..<12 where result.state == "processing" {
+                    try await Task.sleep(nanoseconds: 2_000_000_000)
+                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
+                    result = try await api.stravaQueueItem(id, account: account)
+                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
+                    replaceStravaItem(result)
                 }
-                try await Task.sleep(nanoseconds: 2_000_000_000)
+            } catch {
+                guard generation == (sessionGeneration, stravaGeneration) else { return }
+                // Server reservations make retry safe even when the response was lost.
+                updateStravaItem(id: id, state: "failed", error: error.localizedDescription)
+                if Self.isCancellation(error) { return }
             }
-            message = "Strava is still processing the workout. It will appear after processing completes."
-            return true
-        } catch { message = error.localizedDescription; return false }
+        }
+    }
+
+    func checkProcessingStravaUploads() async {
+        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return }
+        let generation = (sessionGeneration, stravaGeneration)
+        for item in stravaQueue.filter({ $0.state == "processing" }) {
+            do {
+                let result = try await api.stravaQueueItem(item.id, account: account)
+                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
+                replaceStravaItem(result)
+            } catch { return } // Keep the accepted upload; a later check can resume it.
+        }
+    }
+
+    private func replaceStravaItem(_ item: StravaQueueItem) {
+        if let index = stravaQueue.firstIndex(where: { $0.id == item.id }) { stravaQueue[index] = item }
+    }
+
+    private func updateStravaItem(id: String, state: String, error: String?) {
+        guard let index = stravaQueue.firstIndex(where: { $0.id == id }) else { return }
+        stravaQueue[index].state = state
+        stravaQueue[index].error = error
     }
 
     func mergedRouteCoordinates(ids: Set<String>) async -> [CLLocationCoordinate2D] {
@@ -422,7 +482,11 @@ final class AppModel: ObservableObject {
 
     /// Combined GPS track with cumulative distance, for the Strava TCX upload.
     func mergedRoutePoints(ids: Set<String>) async -> [WorkoutRoutePoint] {
-        let locations = await health.routeLocations(for: workouts.filter { ids.contains($0.id) })
+        await stravaRoutePoints(for: workouts.filter { ids.contains($0.id) })
+    }
+
+    private func stravaRoutePoints(for selected: [Workout]) async -> [WorkoutRoutePoint] {
+        let locations = await health.routeLocations(for: selected)
         var points: [WorkoutRoutePoint] = []
         var cumulative = 0.0
         var previous: CLLocation?
@@ -512,6 +576,7 @@ final class AppModel: ObservableObject {
             if let latest = newWeightSamples.last?.date {
                 UserDefaults.standard.set(latest, forKey: syncedThroughKey)
             }
+            await refreshStravaQueue()
             return true
         } catch where !Self.isCancellation(error) {
             message = "Health data is saved locally; server sync is unavailable."

@@ -245,6 +245,59 @@ final class HealthKitService {
         }
     }
 
+    /// Backfill completed calendar days, rather than persisting a partial-day total forever.
+    /// Uses the same cumulative HealthKit statistics as the current-day dashboard.
+    func completedDailyEnergy(lookbackDays: Int = 30) async -> [[String: Any]] {
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: .now)
+        guard let start = calendar.date(byAdding: .day, value: -max(1, lookbackDays), to: todayStart) else {
+            return []
+        }
+        async let active = dailyEnergy(.activeEnergyBurned, start: start, end: todayStart)
+        async let basal = dailyEnergy(.basalEnergyBurned, start: start, end: todayStart)
+        let activeByDate = await active
+        let basalByDate = await basal
+        let dates = Set(activeByDate.keys).union(basalByDate.keys)
+        return dates.sorted().map { date in
+            var row: [String: Any] = ["date": date]
+            if let value = activeByDate[date] { row["activeEnergyKcal"] = value }
+            if let value = basalByDate[date] { row["basalEnergyKcal"] = value }
+            return row
+        }
+    }
+
+    private func dailyEnergy(
+        _ identifier: HKQuantityTypeIdentifier, start: Date, end: Date
+    ) async -> [String: Double] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [:] }
+        let calendar = Calendar.current
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return await withCheckedContinuation { continuation in
+            let query = HKStatisticsCollectionQuery(
+                quantityType: type,
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
+                options: .cumulativeSum,
+                anchorDate: end,
+                intervalComponents: DateComponents(day: 1)
+            )
+            query.initialResultsHandler = { _, collection, _ in
+                var rows: [String: Double] = [:]
+                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard statistics.startDate < end,
+                          let value = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()),
+                          value.isFinite, value > 0 else { return }
+                    rows[formatter.string(from: statistics.startDate)] = value
+                }
+                continuation.resume(returning: rows)
+            }
+            self.store.execute(query)
+        }
+    }
+
     private func cumulative(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date) async -> Double {
         guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return 0 }
         return await withCheckedContinuation { continuation in

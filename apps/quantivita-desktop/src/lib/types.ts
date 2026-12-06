@@ -58,6 +58,7 @@ export type DailyEntry = {
   readinessScore?: number | null
   steps?: number | null
   activeEnergyKcal?: number | null
+  basalEnergyKcal?: number | null
   bodyMassKg?: number | null
   respiratoryRate?: number | null
   oxygenSaturation?: number | null

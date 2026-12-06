@@ -6,7 +6,18 @@ import { LineChartCard } from '../components/widgets/LineChartCard'
 import { MetricWidget } from '../components/widgets/MetricWidget'
 import { UnavailableNote } from '../components/widgets/UnavailableNote'
 import { filterByDate } from '../lib/dateRange'
-import { rollingAverage, seriesStats, sortedDaily, sortedWorkouts, toSeries, useHealthData, workoutEnergyByDate } from '../lib/health'
+import {
+  cumulativeSeries,
+  energyBalanceKcal,
+  rollingAverage,
+  seriesStats,
+  sortedDaily,
+  sortedWorkouts,
+  toSeries,
+  totalEnergyExpenditureKcal,
+  useHealthData,
+  workoutEnergyByDate,
+} from '../lib/health'
 import type { DateRange } from '../lib/types'
 import styles from './Energy.module.css'
 
@@ -44,7 +55,21 @@ export function EnergyPage() {
   const dietaryEnergy = useMemo(() => toSeries(inRange, 'dietaryEnergyKcal'), [inRange])
   const dietaryStats = useMemo(() => seriesStats(dietaryEnergy), [dietaryEnergy])
 
+  const restingEnergy = useMemo(() => toSeries(inRange, 'basalEnergyKcal'), [inRange])
+  const restingStats = useMemo(() => seriesStats(restingEnergy), [restingEnergy])
+
+  const totalEnergy = useMemo(
+    () => inRange.map((day) => ({ date: day.date, value: totalEnergyExpenditureKcal(day) })),
+    [inRange],
+  )
+  const totalStats = useMemo(() => seriesStats(totalEnergy), [totalEnergy])
+
+  const energyBalance = useMemo(() => inRange.map((day) => ({ date: day.date, value: energyBalanceKcal(day) })), [inRange])
+  const cumulativeBalance = useMemo(() => cumulativeSeries(energyBalance), [energyBalance])
+
   const latestWorkoutEnergy = latest ? workoutEnergyByDay.get(latest.date) ?? null : null
+  const latestTotalEnergy = latest ? totalEnergyExpenditureKcal(latest) : null
+  const latestBalance = latest ? energyBalanceKcal(latest) : null
 
   if (error) {
     return (
@@ -89,8 +114,17 @@ export function EnergyPage() {
           domain="energy"
           accentVar="--qv-domain-energy"
           label="Resting energy"
-          value="—"
-          secondary="Not synced from Apple Health yet"
+          value={latest?.basalEnergyKcal != null ? Math.round(latest.basalEnergyKcal) : '—'}
+          unit={latest?.basalEnergyKcal != null ? 'kcal' : undefined}
+          secondary={restingStats.average != null ? `${Math.round(restingStats.average)} kcal avg · Apple's estimate, not a lab measurement` : undefined}
+        />
+        <MetricWidget
+          domain="energy"
+          accentVar="--qv-domain-energy"
+          label="Total energy expenditure"
+          value={latestTotalEnergy != null ? Math.round(latestTotalEnergy) : '—'}
+          unit={latestTotalEnergy != null ? 'kcal' : undefined}
+          secondary={totalStats.average != null ? `${Math.round(totalStats.average)} kcal avg in range` : 'Active + resting energy'}
         />
         <MetricWidget
           domain="energy"
@@ -99,6 +133,14 @@ export function EnergyPage() {
           value={latest?.dietaryEnergyKcal != null ? Math.round(latest.dietaryEnergyKcal) : '—'}
           unit={latest?.dietaryEnergyKcal != null ? 'kcal' : undefined}
           secondary={dietaryStats.average != null ? `${Math.round(dietaryStats.average)} kcal avg in range` : undefined}
+        />
+        <MetricWidget
+          domain="energy"
+          accentVar="--qv-domain-energy"
+          label="Energy balance"
+          value={latestBalance != null ? `${latestBalance > 0 ? '+' : ''}${Math.round(latestBalance)}` : '—'}
+          unit={latestBalance != null ? 'kcal' : undefined}
+          secondary="Dietary intake minus total expenditure"
         />
       </CardGrid>
 
@@ -112,6 +154,15 @@ export function EnergyPage() {
       />
 
       <LineChartCard
+        title="Active vs. resting energy"
+        subtitle="Resting energy is Apple Health's estimate of basal metabolism, not a measured value"
+        series={[
+          { label: 'Active energy', color: 'var(--qv-domain-energy)', points: activeEnergy },
+          { label: 'Resting energy', color: 'var(--qv-text-tertiary)', points: restingEnergy },
+        ]}
+      />
+
+      <LineChartCard
         title="Workout vs. non-workout active energy"
         subtitle="Both are components of active energy, which is shown above"
         series={[
@@ -121,21 +172,24 @@ export function EnergyPage() {
       />
 
       <LineChartCard
-        title="Dietary intake vs. active energy expenditure"
-        subtitle="Not a full energy balance — resting energy expenditure isn't synced, so total expenditure is understated"
+        title="Dietary intake vs. total energy expenditure"
+        subtitle="Total expenditure = active + resting energy"
         series={[
           { label: 'Dietary intake', color: 'var(--qv-domain-nutrition)', points: dietaryEnergy },
-          { label: 'Active energy', color: 'var(--qv-domain-energy)', points: activeEnergy },
+          { label: 'Total energy expenditure', color: 'var(--qv-domain-energy)', points: totalEnergy },
         ]}
       />
 
-      <UnavailableNote
-        items={[
-          'Resting (basal) energy expenditure — no basal energy field is synced from Apple Health yet',
-          'True total energy expenditure (active + resting) and energy balance, both of which depend on resting energy',
-          'Hourly energy expenditure (only daily totals are synced)',
+      <LineChartCard
+        title="Energy balance"
+        subtitle="Daily and cumulative — dietary intake minus total expenditure"
+        series={[
+          { label: 'Daily balance', color: 'var(--qv-domain-energy)', points: energyBalance },
+          { label: 'Cumulative balance', color: 'var(--qv-text-tertiary)', points: cumulativeBalance },
         ]}
       />
+
+      <UnavailableNote items={['Hourly energy expenditure (only daily totals are synced)']} />
     </AppLayout>
   )
 }

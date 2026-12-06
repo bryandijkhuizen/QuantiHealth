@@ -179,6 +179,33 @@ export function volumeByMuscleGroup(workout: Workout): Array<{ muscleGroup: stri
   return [...totals.entries()].map(([muscleGroup, volumeKg]) => ({ muscleGroup, volumeKg })).sort((a, b) => b.volumeKg - a.volumeKg)
 }
 
+// Section 9's Total Energy Expenditure = Active Energy + Resting Energy. Returns null
+// (rather than falling back to active-only) when either side is missing, so the UI
+// never silently understates the total.
+export function totalEnergyExpenditureKcal(day: DailyEntry): number | null {
+  if (day.activeEnergyKcal == null || day.basalEnergyKcal == null) return null
+  return day.activeEnergyKcal + day.basalEnergyKcal
+}
+
+// Section 9's Energy Balance = Dietary Energy Intake - Total Energy Expenditure.
+export function energyBalanceKcal(day: DailyEntry): number | null {
+  const total = totalEnergyExpenditureKcal(day)
+  if (total == null || day.dietaryEnergyKcal == null) return null
+  return day.dietaryEnergyKcal - total
+}
+
+/** Running sum of a trend's values, skipping (not zero-filling) days with no value. */
+export function cumulativeSeries(points: TrendPoint[]): TrendPoint[] {
+  let running = 0
+  let hasAny = false
+  return points.map((point) => {
+    if (point.value == null) return { date: point.date, value: hasAny ? running : null }
+    hasAny = true
+    running += point.value
+    return { date: point.date, value: running }
+  })
+}
+
 /** Sums each workout's energy onto its calendar date, for "workout vs. non-workout" energy splits. */
 export function workoutEnergyByDate(workouts: Workout[]): Map<string, number> {
   const totals = new Map<string, number>()

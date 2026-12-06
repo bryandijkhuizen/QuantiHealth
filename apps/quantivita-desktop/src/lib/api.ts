@@ -102,8 +102,8 @@ export async function getOverview(): Promise<OverviewResponse> {
     metrics: {
       activeEnergyKcal: latest?.activeEnergyKcal ?? null,
       restingHeartBpm: latest?.restingHeartBpm ?? null,
-      hrvMs: latest?.hrvMs ?? null,
-      steps: latest?.steps ?? null,
+      hrvMs: latest?.hrvMs != null ? Math.round(latest.hrvMs * 10) / 10 : null,
+      steps: latest?.steps != null ? Math.round(latest.steps) : null,
       sleepMinutes: latest?.sleepMinutes ?? null,
       bodyMassKg: health.profile?.bodyMassKg ?? null,
       recoveryScore: latest?.recoveryScore ?? null,

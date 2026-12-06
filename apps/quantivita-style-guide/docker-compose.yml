@@ -1,0 +1,10 @@
+services:
+  quantivita-style-guide:
+    build:
+      context: .
+    container_name: quantivita-style-guide
+    restart: unless-stopped
+    ports:
+      - "8089:80"
+
+# No volumes: the image is fully static (no data, no database, no auth).

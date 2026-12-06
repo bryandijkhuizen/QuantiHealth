@@ -8,6 +8,15 @@
       "versionFile": "services/quantivita-mcp/server/package.json",
       "testCommand": "npm test",
       "deployWorkflow": "deploy-quantivita-mcp.yml"
+    },
+    {
+      "id": "quantivita-style-guide",
+      "name": "Quantivita Style Guide",
+      "path": "apps/quantivita-style-guide",
+      "tagPrefix": "quantivita-style-guide-v",
+      "versionFile": "apps/quantivita-style-guide/package.json",
+      "testCommand": "npm run build",
+      "deployWorkflow": "deploy-quantivita-style-guide.yml"
     }
   ]
 }

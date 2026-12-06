@@ -4,6 +4,7 @@ services:
       context: .
     container_name: quantivita-style-guide
     restart: unless-stopped
+    network_mode: bridge
     ports:
       - "8089:80"
 

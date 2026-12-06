@@ -62,6 +62,8 @@ export type DailyEntry = {
   bodyMassKg?: number | null
   respiratoryRate?: number | null
   oxygenSaturation?: number | null
+  bodyTemperatureC?: number | null
+  wristTemperatureC?: number | null
   vo2Max?: number | null
   vo2max?: number | null
   vo2MaxMlKgMin?: number | null

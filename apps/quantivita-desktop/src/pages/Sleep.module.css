@@ -1,0 +1,12 @@
+.state {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--qv-text-secondary);
+  font-size: 14px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}

@@ -218,6 +218,17 @@ export function workoutEnergyByDate(workouts: Workout[]): Map<string, number> {
   return totals
 }
 
+/** Sums each workout's active duration onto its calendar date, as a simple training-load proxy. */
+export function trainingMinutesByDate(workouts: Workout[]): Map<string, number> {
+  const totals = new Map<string, number>()
+  for (const workout of workouts) {
+    const date = workoutDate(workout)
+    if (!date || !workout.durationMinutes) continue
+    totals.set(date, (totals.get(date) ?? 0) + workout.durationMinutes)
+  }
+  return totals
+}
+
 export type PeriodTrend = { label: string; direction: 'up' | 'down' | 'flat' }
 
 /** The "trend compared with the previous period" comparison from section 8's metric detail spec. */

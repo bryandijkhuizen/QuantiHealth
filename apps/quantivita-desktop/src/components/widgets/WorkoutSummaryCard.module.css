@@ -1,0 +1,37 @@
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--qv-text-secondary);
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.stats {
+  display: flex;
+  gap: 32px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.statLabel {
+  font-size: 12px;
+  color: var(--qv-text-tertiary);
+}
+
+.statValue {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.empty {
+  font-size: 13px;
+  color: var(--qv-text-tertiary);
+}

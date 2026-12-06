@@ -46,6 +46,7 @@ const oauthCodes = new Map();
 const MCP_HISTORY_DAYS = 365;
 const appleJwks = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
 const appleStates = new Set();
+const appleReturnTo = new Map();
 const observability = createObservability({
   app: 'quantivita',
   service: 'api',
@@ -99,11 +100,13 @@ app.get('/auth/apple/start', (request, response) => {
   appleStates.add(state);
   setTimeout(() => appleStates.delete(state), 10 * 60 * 1000).unref();
 
+  // Apple's callback is a cross-site POST, so SameSite=Lax cookies set here never come
+  // back with it (same reason qv_apple_state above is also checked against appleStates).
+  // Track return_to server-side, keyed by state, instead of relying on a cookie for it.
   const returnTo = safeWebReturnOrigin(request.query?.return_to);
   if (returnTo) {
-    response.cookie('qv_apple_return_to', returnTo, sessionCookieOptions(10 * 60 * 1000));
-  } else {
-    clearSessionCookie(response, 'qv_apple_return_to');
+    appleReturnTo.set(state, returnTo);
+    setTimeout(() => appleReturnTo.delete(state), 10 * 60 * 1000).unref();
   }
 
   const url = new URL('https://appleid.apple.com/auth/authorize');
@@ -141,8 +144,8 @@ app.post('/auth/apple/callback', async (request, response) => {
 
     clearSessionCookie(response, 'qv_apple_state');
     response.cookie('qv_session', signSession(accountId), sessionCookieOptions(30 * 24 * 60 * 60 * 1000));
-    const returnTo = safeWebReturnOrigin(request.cookies?.qv_apple_return_to);
-    clearSessionCookie(response, 'qv_apple_return_to');
+    const returnTo = appleReturnTo.get(state) || '';
+    appleReturnTo.delete(state);
     if (returnTo) {
       response.redirect(returnTo);
       return;

@@ -12,42 +12,45 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 TodayHeader(showSyncComplete: showSyncComplete)
-                if enabled.contains(.readiness) { Panel {
+                if enabled.contains(.readiness) { QHCard {
                     BodyBatteryHero(score: model.dailyScores.bodyBattery.score)
                 } }
-                if enabled.contains(.scores) { LazyVGrid(columns: metricColumns, spacing: 12) {
-                    MetricPanel(title: "Strain", value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), color: .orange)
-                    MetricPanel(title: "Recovery", value: "\(model.recovery.score)%", color: .green)
+                if enabled.contains(.scores) { QHStatGrid {
+                    QHMetricCard(domain: .workouts, icon: "gauge.with.dots.needle.67percent", label: "Strain", value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))))
+                    QHMetricCard(domain: .recovery, label: "Recovery", value: "\(model.recovery.score)", unit: "%")
                 } }
-                if enabled.contains(.metrics) { LazyVGrid(columns: metricColumns, spacing: 12) {
-                    MetricPanel(title: "Sleep", value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)% · \(minutes(model.summary.sleepMinutes))" : "No data", color: .indigo)
-                    MetricPanel(title: "HRV", value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs)) ms" : "No data", color: .green)
+                if enabled.contains(.metrics) { QHStatGrid {
+                    QHMetricCard(domain: .sleep, label: "Sleep", value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", unit: model.summary.hasSleepData ? "%" : nil, secondary: model.summary.hasSleepData ? minutes(model.summary.sleepMinutes) : nil)
+                    QHMetricCard(domain: .heart, icon: "waveform.path.ecg", label: "HRV", value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", unit: model.summary.hrvMs > 0 ? "ms" : nil)
                 } }
-                if enabled.contains(.nutrition) { Panel {
-                    Text("Nutrition & hydration").font(.headline)
-                    HStack {
-                        nutritionValue("Energy", value: model.summary.dietaryEnergyKcal, unit: "kcal")
-                        nutritionValue("Water", value: model.summary.dietaryWaterMl, unit: "ml")
+                if enabled.contains(.nutrition) { QHCard {
+                    VStack(alignment: .leading, spacing: QHSpacing.md) {
+                        QHSectionHeader(title: "Nutrition & hydration", systemImage: "drop.fill", domain: .nutrition)
+                        HStack {
+                            nutritionValue("Energy", value: model.summary.dietaryEnergyKcal, unit: "kcal")
+                            nutritionValue("Water", value: model.summary.dietaryWaterMl, unit: "ml")
+                        }
+                        Divider()
+                        HStack {
+                            nutritionValue("Carbs", value: model.summary.dietaryCarbohydratesG, unit: "g")
+                            nutritionValue("Protein", value: model.summary.dietaryProteinG, unit: "g")
+                            nutritionValue("Fat", value: model.summary.dietaryFatG, unit: "g")
+                        }
                     }
-                    Divider()
-                    HStack {
-                        nutritionValue("Carbs", value: model.summary.dietaryCarbohydratesG, unit: "g")
-                        nutritionValue("Protein", value: model.summary.dietaryProteinG, unit: "g")
-                        nutritionValue("Fat", value: model.summary.dietaryFatG, unit: "g")
-                    }
                 } }
-                if enabled.contains(.activity) { LazyVGrid(columns: metricColumns, spacing: 12) {
-                    MetricPanel(title: "Steps", value: model.summary.steps.formatted(.number.precision(.fractionLength(0))), color: .cyan)
-                    MetricPanel(title: "Active", value: "\(Int(model.summary.activeEnergyKcal)) kcal", color: .orange)
+                if enabled.contains(.activity) { QHStatGrid {
+                    QHMetricCard(domain: .activity, label: "Steps", value: model.summary.steps.formatted(.number.precision(.fractionLength(0))))
+                    QHMetricCard(domain: .energy, label: "Active", value: "\(Int(model.summary.activeEnergyKcal))", unit: "kcal")
                 } }
                 if enabled.contains(.workout), let latest = model.displayWorkouts.first {
                     NavigationLink(value: latest) {
-                        Panel {
-                            Text("Latest workout").font(.headline)
-                            Text(latest.title).font(.title3.bold())
-                            Text("\(Int(latest.effectiveDurationMinutes)) min · \(latest.energyAvailable == false ? "Energy unavailable" : "\(Int(latest.effectiveEnergyKcal)) kcal")")
-                                .foregroundStyle(.secondary)
-                        }
+                        QHWorkoutCard(
+                            title: latest.title,
+                            dateText: "Latest workout",
+                            metrics: [
+                                QHWorkoutMetric(label: "Duration", value: "\(Int(latest.effectiveDurationMinutes)) min"),
+                            ] + (latest.energyAvailable == false ? [] : [QHWorkoutMetric(label: "Energy", value: "\(Int(latest.effectiveEnergyKcal)) kcal")])
+                        )
                     }.buttonStyle(.plain)
                 }
             }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 18)
@@ -72,17 +75,18 @@ struct TodayView: View {
                 withAnimation(.easeOut(duration: 0.2)) { showSyncComplete = false }
             }
         }
-        .background(QuantivitaTheme.background.ignoresSafeArea())
+        .background(QHSurface.background.ignoresSafeArea())
     }
 
     private func nutritionValue(_ name: String, value: Double, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.caption).foregroundStyle(.secondary)
-            Text(value > 0 ? "\(Int(value)) \(unit)" : "No data").font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.75)
+            Text(value > 0 ? "\(Int(value)) \(unit)" : "No data")
+                .font(.qhValue(15))
+                .foregroundStyle(value > 0 ? QHDomain.nutrition.color : .secondary)
+                .lineLimit(1).minimumScaleFactor(0.75)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-
-    private var metricColumns: [GridItem] { [GridItem(.flexible(), spacing: 12), GridItem(.flexible())] }
 }
 
 private struct TodayHeader: View {
@@ -94,12 +98,11 @@ private struct TodayHeader: View {
                 Spacer()
                 if showSyncComplete {
                     Label("Sync Complete", systemImage: "checkmark.circle.fill")
-                        .font(.headline)
-                        .foregroundStyle(.green)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
-                        .background(.green.opacity(0.14), in: Capsule())
-                        .overlay { Capsule().stroke(.white.opacity(0.55)) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(QHDomain.activity.color)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(QHDomain.activity.color.opacity(0.12), in: Capsule())
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 Button {} label: { Image(systemName: "square.and.arrow.up") }
@@ -107,7 +110,7 @@ private struct TodayHeader: View {
                     .clipShape(Capsule())
             }
             Text("Today, \(Self.dateText)")
-                .font(.system(size: 39, weight: .black, design: .rounded))
+                .font(.system(size: 32, weight: .bold))
         }
     }
 
@@ -123,7 +126,7 @@ private struct BodyBatteryHero: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            ScoreDial(title: "Body Battery", value: score, color: .green)
+            ScoreDial(title: "Body Battery", value: score, color: QHDomain.recovery.color)
                 .frame(maxWidth: .infinity)
             Text("Body Battery")
                 .font(.title3.weight(.bold))
@@ -229,43 +232,25 @@ struct BiomarkersView: View {
     var body: some View {
         List {
             Section("Cardiovascular") {
-                BiomarkerRow(name: "Heart-rate variability", value: model.summary.hrvMs, unit: "ms")
-                BiomarkerRow(name: "Resting heart rate", value: model.summary.restingHeartBpm, unit: "bpm")
+                BiomarkerRow(name: "Heart-rate variability", value: model.summary.hrvMs, unit: "ms", domain: .heart)
+                BiomarkerRow(name: "Resting heart rate", value: model.summary.restingHeartBpm, unit: "bpm", domain: .heart)
             }
             Section("Respiratory") {
-                BiomarkerRow(name: "Respiratory rate", value: model.summary.respiratoryRate, unit: "br/min")
-                BiomarkerRow(name: "Oxygen saturation", value: model.summary.oxygenSaturation, unit: "%")
+                BiomarkerRow(name: "Respiratory rate", value: model.summary.respiratoryRate, unit: "br/min", domain: .heart)
+                BiomarkerRow(name: "Oxygen saturation", value: model.summary.oxygenSaturation, unit: "%", domain: .heart)
             }
             Section("Temperature") {
-                BiomarkerRow(name: "Body temperature", value: model.summary.bodyTemperatureC, unit: "°C")
-                BiomarkerRow(name: "Wrist temperature", value: model.summary.wristTemperatureC, unit: "°C")
+                BiomarkerRow(name: "Body temperature", value: model.summary.bodyTemperatureC, unit: "°C", domain: .body)
+                BiomarkerRow(name: "Wrist temperature", value: model.summary.wristTemperatureC, unit: "°C", domain: .body)
             }
             Section("Body") {
                 NavigationLink(destination: WeightHistoryView()) {
-                    BiomarkerRow(name: "Weight", value: model.summary.bodyMassKg, unit: "kg")
+                    BiomarkerRow(name: "Weight", value: model.summary.bodyMassKg, unit: "kg", domain: .body)
                 }
-                BiomarkerRow(name: "Height", value: model.summary.heightCm, unit: "cm")
-                BiomarkerRow(name: "Body fat", value: model.summary.bodyFatPercent, unit: "%")
+                BiomarkerRow(name: "Height", value: model.summary.heightCm, unit: "cm", domain: .body)
+                BiomarkerRow(name: "Body fat", value: model.summary.bodyFatPercent, unit: "%", domain: .body)
             }
         }.navigationTitle("Trends")
-    }
-}
-
-struct MetricPanel: View {
-    let title: String
-    let value: String
-    let color: Color
-    var body: some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 10) {
-                Circle()
-                    .fill(color.opacity(0.16))
-                    .frame(width: 42, height: 42)
-                    .overlay { Image(systemName: "waveform.path.ecg").foregroundStyle(color) }
-                Text(value).font(.title.bold()).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.65)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-        }.frame(minHeight: 92)
     }
 }
 
@@ -273,8 +258,15 @@ private struct BiomarkerRow: View {
     let name: String
     let value: Double
     let unit: String
+    let domain: QHDomain
     var body: some View {
-        HStack { Text(name); Spacer(); Text(value > 0 ? "\(value.formatted(.number.precision(.fractionLength(1)))) \(unit)" : "No data").foregroundStyle(.secondary) }
+        HStack {
+            Text(name)
+            Spacer()
+            Text(value > 0 ? "\(value.formatted(.number.precision(.fractionLength(1)))) \(unit)" : "No data")
+                .font(value > 0 ? .qhValue(16) : .body)
+                .foregroundStyle(value > 0 ? domain.color : .secondary)
+        }
     }
 }
 

@@ -21,6 +21,15 @@ export function getSession() {
   return getJson<SessionResponse>('/api/me/session')
 }
 
+export function getAuthConfig() {
+  return getJson<{ appleEnabled: boolean }>('/api/auth/config')
+}
+
+export function appleSignInUrl() {
+  const returnTo = encodeURIComponent(`${window.location.origin}/`)
+  return `/auth/apple/start?return_to=${returnTo}`
+}
+
 export function getOverview() {
   return getJson<OverviewResponse>('/api/me/overview')
 }

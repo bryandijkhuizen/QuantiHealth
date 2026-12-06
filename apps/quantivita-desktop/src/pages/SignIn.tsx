@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError, login } from '../lib/api'
+import { ApiError, appleSignInUrl, getAuthConfig, login } from '../lib/api'
 import styles from './SignIn.module.css'
 
 export function SignInPage() {
@@ -9,7 +9,14 @@ export function SignInPage() {
   const [syncToken, setSyncToken] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [appleEnabled, setAppleEnabled] = useState(false)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    getAuthConfig()
+      .then((config) => setAppleEnabled(config.appleEnabled))
+      .catch(() => setAppleEnabled(false))
+  }, [])
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -57,6 +64,14 @@ export function SignInPage() {
         <button className={styles.submit} type="submit" disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
+        {appleEnabled ? (
+          <>
+            <span className={styles.divider}>or</span>
+            <a className={styles.appleButton} href={appleSignInUrl()}>
+              Continue with Apple
+            </a>
+          </>
+        ) : null}
       </form>
     </div>
   )

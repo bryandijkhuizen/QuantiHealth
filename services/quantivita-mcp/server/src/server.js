@@ -28,6 +28,17 @@ const stravaClientId = process.env.STRAVA_CLIENT_ID || '';
 const stravaClientSecret = process.env.STRAVA_CLIENT_SECRET || '';
 const stravaRedirectUri = process.env.STRAVA_REDIRECT_URI || 'quantivita://quantivita.app/strava-auth';
 const stravaApiBaseUrl = process.env.STRAVA_API_BASE_URL || 'https://www.strava.com';
+// Scopes the session cookie beyond its default host-only (e.g. api.quantivita.bryandijkh.com)
+// so a login on one Quantivita subdomain is recognized on another, such as the web dashboard.
+// Unset by default: existing single-host deployments keep today's host-only cookie behavior.
+const sessionCookieDomain = process.env.QUANTIVITA_SESSION_COOKIE_DOMAIN || '';
+// Web origins the Apple sign-in flow is allowed to send the browser back to after login,
+// beyond the default same-host redirect. Comma-separated full origins, e.g.
+// "https://quantivita.bryandijkh.com". Prevents open-redirect via an arbitrary return_to.
+const webReturnOrigins = (process.env.QUANTIVITA_WEB_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 const mcpSessions = new Map();
 const mcpSdkTransports = new Map();
 const oauthClients = new Map();
@@ -77,7 +88,7 @@ app.get('/api/auth/config', (_request, response) => {
   response.json({ appleEnabled: Boolean(appleClientId) });
 });
 
-app.get('/auth/apple/start', (_request, response) => {
+app.get('/auth/apple/start', (request, response) => {
   if (!appleClientId) {
     response.redirect(`/login.html?error=${encodeURIComponent('Apple web login is not configured on the homeserver.')}`);
     return;
@@ -87,6 +98,13 @@ app.get('/auth/apple/start', (_request, response) => {
   response.cookie('qv_apple_state', state, sessionCookieOptions(10 * 60 * 1000));
   appleStates.add(state);
   setTimeout(() => appleStates.delete(state), 10 * 60 * 1000).unref();
+
+  const returnTo = safeWebReturnOrigin(request.query?.return_to);
+  if (returnTo) {
+    response.cookie('qv_apple_return_to', returnTo, sessionCookieOptions(10 * 60 * 1000));
+  } else {
+    clearSessionCookie(response, 'qv_apple_return_to');
+  }
 
   const url = new URL('https://appleid.apple.com/auth/authorize');
   url.searchParams.set('client_id', appleClientId);
@@ -121,10 +139,16 @@ app.post('/auth/apple/callback', async (request, response) => {
       return;
     }
 
-    response.clearCookie('qv_apple_state');
+    clearSessionCookie(response, 'qv_apple_state');
     response.cookie('qv_session', signSession(accountId), sessionCookieOptions(30 * 24 * 60 * 60 * 1000));
+    const returnTo = safeWebReturnOrigin(request.cookies?.qv_apple_return_to);
+    clearSessionCookie(response, 'qv_apple_return_to');
+    if (returnTo) {
+      response.redirect(returnTo);
+      return;
+    }
     const afterLogin = String(request.cookies?.qv_after_login || '');
-    response.clearCookie('qv_after_login');
+    clearSessionCookie(response, 'qv_after_login');
     response.redirect(safeAfterLoginPath(afterLogin) || '/');
   } catch (error) {
     response.redirect(`/?error=${encodeURIComponent(`Apple login failed: ${error.message}`)}`);
@@ -165,7 +189,7 @@ app.get('/api/me/export.csv', async (request, response) => {
 });
 
 app.post('/api/logout', (_request, response) => {
-  response.clearCookie('qv_session');
+  clearSessionCookie(response, 'qv_session');
   response.json({ ok: true });
 });
 
@@ -2653,7 +2677,27 @@ function sessionCookieOptions(maxAge) {
     sameSite: 'lax',
     secure: publicBaseUrl.startsWith('https://'),
     maxAge,
+    ...(sessionCookieDomain ? { domain: sessionCookieDomain } : {}),
   };
+}
+
+// clearCookie must be called with the same `domain` the cookie was set with, or the
+// browser treats it as a different cookie and leaves the real one in place.
+function clearSessionCookie(response, name) {
+  response.clearCookie(name, sessionCookieDomain ? { domain: sessionCookieDomain } : {});
+}
+
+// Validates an Apple sign-in return destination against an explicit allowlist of known
+// web frontends, returning just the origin (never an arbitrary path) to avoid open redirects.
+function safeWebReturnOrigin(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:') return '';
+    if (!webReturnOrigins.includes(url.origin)) return '';
+    return `${url.origin}/`;
+  } catch {
+    return '';
+  }
 }
 
 async function writeUserData(accountId, data) {

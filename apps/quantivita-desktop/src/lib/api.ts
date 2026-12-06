@@ -1,4 +1,4 @@
-import type { OverviewResponse, OverviewWorkout, SessionResponse, TrendPoint } from './types'
+import type { DailyEntry, HealthResponse, OverviewResponse, OverviewWorkout, SessionResponse, TrendPoint, Workout } from './types'
 
 class ApiError extends Error {
   status: number
@@ -30,46 +30,24 @@ export function appleSignInUrl() {
   return `/auth/apple/start?return_to=${returnTo}`
 }
 
-type RawDailyEntry = {
-  date: string
-  hrvMs?: number | null
-  sleepMinutes?: number | null
-  restingHeartBpm?: number | null
-  recoveryScore?: number | null
-  steps?: number | null
-  activeEnergyKcal?: number | null
-  vo2Max?: number | null
-}
-
-type RawWorkout = {
-  id: string
-  title: string
-  startTime: string | null
-  durationMinutes: number
-  energyKcal?: number | null
-  totalEnergyKcal?: number | null
-  distanceMeters?: number | null
-  averageHeartRate?: number | null
-}
-
-type RawHealthResponse = {
-  accountId: string
-  updatedAt: string | null
-  profile?: { bodyMassKg?: number | null }
-  daily?: RawDailyEntry[]
-  workouts?: RawWorkout[]
+// The homeserver only exposes the raw synced metrics (/api/me/health); there is no
+// backend aggregation endpoint. Every page (Overview included) derives its own view
+// from this one payload, client-side, the same way the homeserver's own bundled
+// dashboard (public/script.js) does.
+export function getHealth() {
+  return getJson<HealthResponse>('/api/me/health')
 }
 
 const TREND_DAYS = 30
 
-function toTrend(daily: RawDailyEntry[], key: keyof RawDailyEntry): TrendPoint[] {
+function toTrend(daily: DailyEntry[], key: keyof DailyEntry): TrendPoint[] {
   return daily.slice(-TREND_DAYS).map((day) => {
     const value = day[key]
     return { date: day.date, value: typeof value === 'number' ? value : null }
   })
 }
 
-function toOverviewWorkout(workout: RawWorkout | undefined): OverviewWorkout | null {
+function toOverviewWorkout(workout: Workout | undefined): OverviewWorkout | null {
   if (!workout) return null
   const distanceKm = workout.distanceMeters != null ? workout.distanceMeters / 1000 : null
   const paceMinPerKm = distanceKm && distanceKm > 0 ? workout.durationMinutes / distanceKm : null
@@ -85,11 +63,9 @@ function toOverviewWorkout(workout: RawWorkout | undefined): OverviewWorkout | n
   }
 }
 
-// The homeserver only exposes the raw synced metrics (/api/me/health); there is no
-// backend aggregation endpoint. Build the dashboard's OverviewResponse shape here,
-// the same way the homeserver's own bundled dashboard (public/script.js) does client-side.
+// Builds the Overview page's dashboard shape from the shared /api/me/health payload.
 export async function getOverview(): Promise<OverviewResponse> {
-  const health = await getJson<RawHealthResponse>('/api/me/health')
+  const health = await getHealth()
   const daily = health.daily ?? []
   // workouts are returned newest-first.
   const latestWorkout = (health.workouts ?? [])[0]

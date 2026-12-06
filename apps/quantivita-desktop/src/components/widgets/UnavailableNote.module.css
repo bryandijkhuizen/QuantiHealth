@@ -1,0 +1,25 @@
+.note {
+  background: var(--qv-surface);
+  border: 1px dashed var(--qv-border);
+  border-radius: var(--qv-radius-lg);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qv-text-secondary);
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--qv-text-tertiary);
+}

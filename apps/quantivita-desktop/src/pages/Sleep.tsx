@@ -73,14 +73,14 @@ export function SleepPage() {
           domain="sleep"
           accentVar="--qv-domain-sleep"
           label="Sleep score"
-          value={latest?.sleepScore ?? '—'}
+          value={latest?.sleepScore != null ? Math.round(latest.sleepScore) : '—'}
           unit={latest?.sleepScore != null ? '/ 100' : undefined}
         />
         <MetricWidget
           domain="sleep"
           accentVar="--qv-domain-sleep"
           label="Resting heart rate"
-          value={latest?.restingHeartBpm ?? '—'}
+          value={latest?.restingHeartBpm != null ? Math.round(latest.restingHeartBpm) : '—'}
           unit={latest?.restingHeartBpm != null ? 'bpm' : undefined}
           secondary="Day's resting reading, not isolated to sleep"
         />
@@ -88,7 +88,7 @@ export function SleepPage() {
           domain="sleep"
           accentVar="--qv-domain-sleep"
           label="Heart rate variability"
-          value={latest?.hrvMs ?? '—'}
+          value={latest?.hrvMs != null ? Math.round(latest.hrvMs * 10) / 10 : '—'}
           unit={latest?.hrvMs != null ? 'ms' : undefined}
           secondary="Day's latest reading, not isolated to sleep"
         />

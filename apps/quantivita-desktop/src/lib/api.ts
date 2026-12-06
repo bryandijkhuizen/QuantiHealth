@@ -77,13 +77,13 @@ export async function getOverview(): Promise<OverviewResponse> {
     date: latest?.date ?? null,
     metrics: {
       activeEnergyKcal: latest?.activeEnergyKcal ?? null,
-      restingHeartBpm: latest?.restingHeartBpm ?? null,
+      restingHeartBpm: latest?.restingHeartBpm != null ? Math.round(latest.restingHeartBpm) : null,
       hrvMs: latest?.hrvMs != null ? Math.round(latest.hrvMs * 10) / 10 : null,
       steps: latest?.steps != null ? Math.round(latest.steps) : null,
       sleepMinutes: latest?.sleepMinutes ?? null,
-      bodyMassKg: health.profile?.bodyMassKg ?? null,
-      recoveryScore: latest?.recoveryScore ?? null,
-      vo2Max: latest?.vo2Max ?? null,
+      bodyMassKg: health.profile?.bodyMassKg != null ? Math.round(health.profile.bodyMassKg * 10) / 10 : null,
+      recoveryScore: latest?.recoveryScore != null ? Math.round(latest.recoveryScore) : null,
+      vo2Max: latest?.vo2Max != null ? Math.round(latest.vo2Max * 10) / 10 : null,
     },
     trends: {
       restingHeartBpm: toTrend(daily, 'restingHeartBpm'),

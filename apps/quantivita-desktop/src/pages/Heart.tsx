@@ -54,6 +54,10 @@ export function HeartPage() {
     () => inRange.map((day) => ({ date: day.date, value: vo2MaxOf(day) })),
     [inRange],
   )
+  const latestVo2Max = useMemo(() => {
+    const value = vo2MaxOf(latest)
+    return value != null ? Math.round(value * 10) / 10 : null
+  }, [latest])
 
   const workoutHeartRates = workoutsInRange.map((workout) => workout.averageHeartRate).filter((value): value is number => value != null && value > 0)
   const workoutAverageHeartRate = workoutHeartRates.length
@@ -87,7 +91,7 @@ export function HeartPage() {
           domain="heart"
           accentVar="--qv-domain-heart"
           label="Resting heart rate"
-          value={latest?.restingHeartBpm ?? '—'}
+          value={latest?.restingHeartBpm != null ? Math.round(latest.restingHeartBpm) : '—'}
           unit="bpm"
           trend={restingTrend}
           sparklineValues={restingSeries.slice(-14).map((point) => point.value)}
@@ -96,7 +100,7 @@ export function HeartPage() {
           domain="heart"
           accentVar="--qv-domain-heart"
           label="Heart rate variability"
-          value={latest?.hrvMs ?? '—'}
+          value={latest?.hrvMs != null ? Math.round(latest.hrvMs * 10) / 10 : '—'}
           unit="ms"
           sparklineValues={hrvSeries.slice(-14).map((point) => point.value)}
         />
@@ -104,7 +108,7 @@ export function HeartPage() {
           domain="heart"
           accentVar="--qv-domain-heart"
           label="Max heart rate"
-          value={latest?.maxHeartBpm ?? '—'}
+          value={latest?.maxHeartBpm != null ? Math.round(latest.maxHeartBpm) : '—'}
           unit={latest?.maxHeartBpm != null ? 'bpm' : undefined}
           secondary={latest?.maxHeartBpm == null ? 'Not synced for this day' : 'Highest reading of the day'}
         />
@@ -112,9 +116,9 @@ export function HeartPage() {
           domain="heart"
           accentVar="--qv-domain-heart"
           label="Cardio fitness"
-          value={vo2MaxOf(latest) ?? '—'}
-          unit={vo2MaxOf(latest) != null ? 'ml/kg/min' : undefined}
-          secondary={vo2MaxOf(latest) == null ? 'No VO2max field synced yet' : 'VO₂max'}
+          value={latestVo2Max ?? '—'}
+          unit={latestVo2Max != null ? 'ml/kg/min' : undefined}
+          secondary={latestVo2Max == null ? 'No VO2max field synced yet' : 'VO₂max'}
         />
         <MetricWidget
           domain="heart"

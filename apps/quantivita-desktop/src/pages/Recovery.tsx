@@ -96,7 +96,7 @@ export function RecoveryPage() {
           domain="recovery"
           accentVar="--qv-domain-recovery"
           label="Recovery score"
-          value={latest?.recoveryScore ?? '—'}
+          value={latest?.recoveryScore != null ? Math.round(latest.recoveryScore) : '—'}
           unit={latest?.recoveryScore != null ? '/ 100' : undefined}
           trend={recoveryTrend}
           sparklineValues={recoverySeries.slice(-14).map((point) => point.value)}
@@ -112,14 +112,14 @@ export function RecoveryPage() {
           domain="recovery"
           accentVar="--qv-domain-recovery"
           label="Heart rate variability"
-          value={latest?.hrvMs ?? '—'}
+          value={latest?.hrvMs != null ? Math.round(latest.hrvMs * 10) / 10 : '—'}
           unit={latest?.hrvMs != null ? 'ms' : undefined}
         />
         <MetricWidget
           domain="recovery"
           accentVar="--qv-domain-recovery"
           label="Resting heart rate"
-          value={latest?.restingHeartBpm ?? '—'}
+          value={latest?.restingHeartBpm != null ? Math.round(latest.restingHeartBpm) : '—'}
           unit={latest?.restingHeartBpm != null ? 'bpm' : undefined}
         />
         <MetricWidget

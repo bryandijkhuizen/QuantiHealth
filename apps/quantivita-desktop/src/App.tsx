@@ -3,8 +3,10 @@ import { ActivityPage } from './pages/Activity'
 import { EnergyPage } from './pages/Energy'
 import { HeartPage } from './pages/Heart'
 import { OverviewPage } from './pages/Overview'
+import { RecoveryPage } from './pages/Recovery'
 import { SignInPage } from './pages/SignIn'
 import { SettingsPage } from './pages/Settings'
+import { SleepPage } from './pages/Sleep'
 import { StubPage } from './pages/StubPage'
 import { WorkoutDetailPage } from './pages/WorkoutDetail'
 import { WorkoutsPage } from './pages/Workouts'
@@ -19,8 +21,8 @@ function App() {
       <Route path="/workouts/:id" element={<WorkoutDetailPage />} />
       <Route path="/heart" element={<HeartPage />} />
       <Route path="/energy" element={<EnergyPage />} />
-      <Route path="/sleep" element={<StubPage domain="sleep" title="Sleep" accentVar="--qv-domain-sleep" />} />
-      <Route path="/recovery" element={<StubPage domain="recovery" title="Recovery" accentVar="--qv-domain-recovery" />} />
+      <Route path="/sleep" element={<SleepPage />} />
+      <Route path="/recovery" element={<RecoveryPage />} />
       <Route path="/body" element={<StubPage domain="body" title="Body" accentVar="--qv-domain-body" />} />
       <Route path="/nutrition" element={<StubPage domain="nutrition" title="Nutrition" accentVar="--qv-domain-nutrition" />} />
       <Route path="/data-explorer" element={<StubPage domain="data-explorer" title="Data Explorer" accentVar={null} />} />

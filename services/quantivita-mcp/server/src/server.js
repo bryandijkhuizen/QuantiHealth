@@ -1,4 +1,5 @@
 import express from 'express';
+import { registerStravaSync } from './strava-sync.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
@@ -219,6 +220,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await writeAccounts(accounts);
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
+  await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   response.status(204).end();
 });
 
@@ -424,7 +426,7 @@ app.get('/api/users/:accountId/integrations/strava', async (request, response) =
   const scopes = normalizeStravaScopes(strava.scopes);
   try {
     const tokenValid = Boolean(await validStravaAccessToken(request.params.accountId));
-    const canUpload = tokenValid && scopes.includes('activity:write');
+    const canUpload = tokenValid && scopes.includes('activity:write') && scopes.includes('activity:read_all');
     response.json({ connected: tokenValid, canUpload, needsReauthorization: tokenValid && !canUpload, scopes });
   } catch {
     response.json({ connected: false, canUpload: false, needsReauthorization: true, scopes });
@@ -446,7 +448,7 @@ app.get('/api/users/:accountId/integrations/strava/authorize-url', (request, res
   url.searchParams.set('redirect_uri', stravaRedirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('approval_prompt', 'force');
-  url.searchParams.set('scope', 'read,activity:write');
+  url.searchParams.set('scope', 'read,activity:read_all,activity:write');
   url.searchParams.set('state', state);
   response.json({ url: url.toString() });
 });
@@ -518,59 +520,8 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
   response.json({ ok: true, remotelyRevoked });
 });
 
-app.post('/api/users/:accountId/integrations/strava/upload', async (request, response) => {
-  try {
-    const accounts = await readAccounts();
-    const key = safeAccountId(request.params.accountId);
-    if (!normalizeStravaScopes(accounts[key]?.strava?.scopes).includes('activity:write')) {
-      response.status(403).json({ error: 'Reconnect Strava and grant activity upload permission' });
-      return;
-    }
-    const accessToken = await validStravaAccessToken(request.params.accountId);
-    if (!accessToken) {
-      response.status(409).json({ error: 'Connect Strava before uploading' });
-      return;
-    }
-    const tcx = String(request.body?.tcx || '');
-    if (!tcx || tcx.length > 2_000_000) {
-      response.status(400).json({ error: 'A valid TCX payload is required' });
-      return;
-    }
-    const form = new FormData();
-    form.set('name', String(request.body?.name || 'Quantivita merged workout'));
-    form.set('description', 'Merged workout uploaded by Quantivita.');
-    form.set('data_type', 'tcx');
-    form.set('external_id', String(request.body?.externalId || `quantivita-${Date.now()}.tcx`));
-    form.set('file', new Blob([tcx], { type: 'application/vnd.garmin.tcx+xml' }), 'quantivita-merged.tcx');
-    const remote = await fetchWithTimeout(new URL('/api/v3/uploads', stravaApiBaseUrl), {
-      method: 'POST', headers: { authorization: `Bearer ${accessToken}` }, body: form,
-    });
-    const body = await remote.json().catch(() => ({}));
-    if (!remote.ok || body.error) {
-      response.status(remote.status || 502).json({ error: body.message || 'Strava upload failed' });
-      return;
-    }
-    const uploadId = body.id == null ? null : String(body.id);
-    if (uploadId) {
-      const accounts = await readAccounts();
-      const key = safeAccountId(request.params.accountId);
-      const strava = accounts[key]?.strava;
-      if (strava) {
-        accounts[key].strava = {
-          ...strava,
-          uploads: {
-            ...(strava.uploads || {}),
-            [uploadId]: { createdAt: new Date().toISOString() },
-          },
-        };
-        await writeAccounts(accounts);
-      }
-    }
-    response.status(202).json({ ok: true, uploadId });
-  } catch (error) {
-    response.status(502).json({ error: `Strava upload failed: ${error.message}` });
-  }
-});
+registerStravaSync(app, { dataDir, safeAccountId, readAccounts, readUserData, validStravaAccessToken,
+  fetchWithTimeout, stravaApiBaseUrl, withMergeLock });
 
 app.get('/api/users/:accountId/integrations/strava/uploads/:uploadId', async (request, response) => {
   try {

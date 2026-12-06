@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { completedWorkout, exerciseType, strengthJSON } from '../src/strava-sync.js';
+
+const workout = {
+  id:'health-1', source:'healthkit', startTime:'2026-01-01T12:00:00Z',
+  durationMinutes:20, elapsedDurationMinutes:30, energyKcal:120, totalEnergyKcal:150,
+  progressaDetails:{exercises:[{name:'Bench Press',sets:[
+    {reps:10,weightKg:25,totalWeightKg:30,baseWeightKg:10,addedWeightKg:20},
+    {reps:8,weightKg:20,baseWeightKg:10}, {reps:8,weightKg:20,baseWeightKg:10},
+  ]}]},
+  heartRateSamples:[{time:'2026-01-01T12:01:00Z',bpm:120},{time:'2026-01-01T11:59:00Z',bpm:70},
+    {time:'2026-01-01T12:00:00Z',bpm:90},{time:'2026-01-01T12:31:00Z',bpm:80}],
+};
+test('strength JSON combines measured timing, energy, heart rate and all Progressa sets', () => {
+  const json = strengthJSON(workout,3600);
+  assert.equal(json.elapsed_time,1800);
+  assert.equal(json.active_time,1200);
+  assert.equal(json.total_calories,150);
+  assert.equal(json.start_time,'2026-01-01T12:00:00.000Z');
+  assert.equal(json.utc_offset,3600);
+  assert.deepEqual(json.sets.map(s => s.weight),[30,20,20]);
+  assert.deepEqual(json.sets.map(s => s.repetitions),[10,8,8]);
+  assert.ok(json.sets.every(s => s.exercise_type === 'BENCH_PRESS_GENERIC' && !s.start_time));
+  assert.deepEqual(json.streams,{time:[0,60],heartrate:[90,120]});
+});
+test('unsupported names and malformed sets fail visibly instead of silently losing exercises', () => {
+  assert.equal(exerciseType('Machine Leg Press'),'MACHINE_LEG_PRESS');
+  assert.equal(exerciseType('My custom movement'),null);
+  assert.throws(() => strengthJSON({...workout,progressaDetails:{exercises:[{name:'My custom movement',sets:[{reps:2}]}]}},0),/no exercise mapping/);
+  assert.throws(() => strengthJSON({...workout,progressaDetails:{exercises:[]}},0),/No recorded/);
+  assert.throws(() => strengthJSON(workout,undefined),/UTC offset/);
+});
+test('only completed workouts qualify; explicit elapsed end wins over active duration', () => {
+  assert.equal(completedWorkout(workout),true);
+  assert.equal(completedWorkout({...workout,source:'progressa'}),false);
+  assert.equal(completedWorkout({...workout,isInProgress:true}),false);
+  assert.equal(completedWorkout({...workout,workoutEndTime:'2099-01-01T12:30:00Z'}),false);
+  assert.equal(completedWorkout({...workout,startTime:'invalid'}),false);
+  assert.equal(strengthJSON({...workout,workoutEndTime:'2026-01-01T12:40:00Z'},0).elapsed_time,2400);
+});
+test('missing metrics stay absent, including unknown weight', () => {
+  const json = strengthJSON({...workout,heartRateSamples:[],totalEnergyKcal:0,energyKcal:0,
+    progressaDetails:{exercises:[{name:'Push Up',sets:[{reps:10}]}]}},0);
+  assert.equal(json.streams,undefined);
+  assert.equal(json.total_calories,undefined);
+  assert.equal(json.sets[0].weight,undefined);
+});

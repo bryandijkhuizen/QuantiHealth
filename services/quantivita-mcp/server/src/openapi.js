@@ -140,7 +140,16 @@ export function openapiDocument(baseUrl) {
         post: { ...operation('Exchange a Strava authorization code', { parameters: [accountParameter], requestBody: { type: 'object', additionalProperties: true } }), tags: ['Strava'] },
       },
       '/api/users/{accountId}/integrations/strava/upload': {
-        post: { ...operation('Upload a TCX workout to Strava', { parameters: [accountParameter], requestBody: { type: 'object', additionalProperties: true } }), tags: ['Strava', 'Workouts'] },
+        post: { ...operation('Idempotently upload a completed canonical workout (Progressa JSON sets or TCX); never replace an existing activity', { parameters: [accountParameter], requestBody: { type: 'object', required: ['workoutId'], properties: { workoutId: {type:'string'}, utcOffset: {type:'integer',description:'Local UTC offset in seconds at workout start; required for strength JSON'}, tcx: {type:'string',description:'Original-timeline TCX for non-strength workouts'} } } }), tags: ['Strava', 'Workouts'] },
+      },
+      '/api/users/{accountId}/integrations/strava/queue': {
+        get: { ...operation('List completed workouts and persistent Strava upload states; requires activity:read_all and activity:write', {parameters:[accountParameter]}), tags:['Strava','Workouts'] },
+      },
+      '/api/users/{accountId}/integrations/strava/queue/{workoutId}': {
+        get: { ...operation('Resume checking a Strava upload without sending it again', {parameters:[accountParameter,{name:'workoutId',in:'path',required:true,schema:{type:'string'}}]}), tags:['Strava','Workouts'] },
+      },
+      '/api/users/{accountId}/integrations/strava/queue/{workoutId}/workout': {
+        get: { ...operation('Read the canonical workout to prepare an upload file', {parameters:[accountParameter,{name:'workoutId',in:'path',required:true,schema:{type:'string'}}]}), tags:['Strava','Workouts'] },
       },
       '/api/users/{accountId}/integrations/strava/uploads/{uploadId}': {
         get: {

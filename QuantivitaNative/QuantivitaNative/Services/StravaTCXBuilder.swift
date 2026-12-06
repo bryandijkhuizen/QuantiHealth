@@ -12,17 +12,15 @@ struct WorkoutRoutePoint: Equatable {
 enum StravaTCXBuilder {
     private static let maxTrackpoints = 2_500
 
-    /// Builds a TCX for the merged workout. `uniqueStartOffset` shifts the whole timeline
-    /// forward so Strava never rejects the upload as a duplicate of one of its source
-    /// activities. `route` carries the combined GPS track so Strava can draw a map.
-    static func build(workouts: [Workout], uniqueStartOffset: TimeInterval = 0, route: [WorkoutRoutePoint] = []) -> String? {
-        guard workouts.count >= 2,
+    /// Retains the recorded timeline; Strava's duplicate checks must never be bypassed.
+    static func build(workouts: [Workout], route: [WorkoutRoutePoint] = []) -> String? {
+        guard !workouts.isEmpty,
               let rawStart = workouts.map(\.startTime).min() else { return nil }
-        let rawEnd = workouts.map { $0.startTime.addingTimeInterval($0.effectiveDurationMinutes * 60) }.max() ?? rawStart
+        let rawEnd = workouts.map { $0.startTime.addingTimeInterval(($0.elapsedDurationMinutes ?? $0.durationMinutes) * 60) }.max() ?? rawStart
         guard rawEnd > rawStart else { return nil }
-        let start = rawStart.addingTimeInterval(uniqueStartOffset)
-        let end = rawEnd.addingTimeInterval(uniqueStartOffset)
-        let energy = Int(workouts.reduce(0) { $0 + $1.effectiveEnergyKcal }.rounded())
+        let start = rawStart
+        let end = rawEnd
+        let energy = Int(workouts.reduce(0) { $0 + $1.energyKcal }.rounded())
         let distance = max(0, workouts.reduce(0) { $0 + $1.distanceMeters })
         let averageHeartRate = Int(WorkoutFidelity.weightedAverageHeartRate(for: workouts).rounded())
         let maxHeartRate = Int(workouts.map(\.maxHeartRate).max()?.rounded() ?? 0)
@@ -35,7 +33,7 @@ enum StravaTCXBuilder {
         let averageXML = averageHeartRate > 0 ? "<AverageHeartRateBpm><Value>\(averageHeartRate)</Value></AverageHeartRateBpm>" : ""
         let maximumXML = maxHeartRate > 0 ? "<MaximumHeartRateBpm><Value>\(maxHeartRate)</Value></MaximumHeartRateBpm>" : ""
         let track = trackXML(
-            route: route, offset: uniqueStartOffset, formatter: formatter,
+            route: route, formatter: formatter,
             startText: startText, endText: endText, totalDistance: distance
         )
         return """
@@ -51,7 +49,7 @@ enum StravaTCXBuilder {
     }
 
     private static func trackXML(
-        route: [WorkoutRoutePoint], offset: TimeInterval, formatter: ISO8601DateFormatter,
+        route: [WorkoutRoutePoint], formatter: ISO8601DateFormatter,
         startText: String, endText: String, totalDistance: Double
     ) -> String {
         let points = downsample(route)
@@ -61,7 +59,7 @@ enum StravaTCXBuilder {
                 + "<Trackpoint><Time>\(endText)</Time><DistanceMeters>\(totalDistance)</DistanceMeters></Trackpoint>"
         }
         return points.map { point in
-            let time = formatter.string(from: point.time.addingTimeInterval(offset))
+            let time = formatter.string(from: point.time)
             let latitude = String(format: "%.7f", point.latitude)
             let longitude = String(format: "%.7f", point.longitude)
             let altitude = point.altitudeMeters.map { "<AltitudeMeters>\(String(format: "%.1f", $0))</AltitudeMeters>" } ?? ""

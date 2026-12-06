@@ -448,7 +448,9 @@ final class HealthKitService {
                 result[index].avgCadenceRpm = workout.statistics(for: cadence)?.averageQuantity()?.doubleValue(for: rpm)
                 result[index].maxCadenceRpm = workout.statistics(for: cadence)?.maximumQuantity()?.doubleValue(for: rpm)
             }
-            if workout.workoutActivityType == .running || workout.workoutActivityType == .cycling {
+            // Strength JSON uploads need measured heart-rate samples and the actual end,
+            // just like the existing running/cycling telemetry export.
+            if [1, 3, 5, 6, 18].contains(workout.workoutActivityType.quantivitaCode) {
                 var telemetry = await trainingTelemetry(for: workout)
                 telemetry.kilometerSplits = Self.routeSplits(route, events: workout.workoutEvents ?? [])
                 if !telemetry.kilometerSplits.isEmpty { telemetry.splitMethod = "gps-distance-active-time" }

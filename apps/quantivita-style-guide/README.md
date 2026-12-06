@@ -40,9 +40,11 @@ and, on the home server's self-hosted runner, runs
 - No database, no auth, no environment variables: it's a fully static
   bundle, so there's nothing to configure.
 - Health check: `GET /healthz`.
-- Point your reverse proxy / host entry at `127.0.0.1:8089` for whatever
-  hostname you choose (e.g. `design.quantivita.<your-domain>`); this repo
-  doesn't assume or configure one.
+- Hostname: `design.quantivita.bryandijkh.com`. Like
+  `api.quantivita.bryandijkh.com`, the reverse-proxy/DNS entry for this
+  lives on the home server itself, outside this repo — point it at
+  `127.0.0.1:8089`. Not publicly linked anywhere; keep it unlisted/internal
+  unless you want it public.
 
 ### Manual deploy / redeploy
 

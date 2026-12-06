@@ -75,35 +75,43 @@ struct WeightHistoryView: View {
     var body: some View {
         List {
             Section {
-                Picker("Range", selection: $range) {
-                    ForEach(Range.allCases) { option in Text(option.rawValue).tag(option) }
-                }
-                .pickerStyle(.segmented)
-                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                QHPeriodSelector(selection: $range)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
 
                 if filteredSamples.isEmpty {
-                    Text("No weight data for this period.")
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 24)
+                    QHEmptyState(systemImage: "scalemass", title: "No weight data", message: "No weight data for this period.")
+                        .listRowInsets(EdgeInsets())
                 } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(filteredSamples.last?.kg ?? 0, format: .number.precision(.fractionLength(1))) kg")
-                            .font(.title.bold())
-                        if let change {
-                            Text("\(change >= 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(1)))) kg since \(rangeStartLabel)")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                    QHChartContainer(title: "Weight", domain: .body) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text(filteredSamples.last?.kg ?? 0, format: .number.precision(.fractionLength(1)))
+                                    .font(.qhValue(28))
+                                Text("kg").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                            }
+                            if let change {
+                                Text("\(change >= 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(1)))) kg since \(rangeStartLabel)")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
                         }
+                        Chart(chartPoints) { point in
+                            LineMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(QHDomain.body.color)
+                            AreaMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
+                                .interpolationMethod(.catmullRom)
+                                .foregroundStyle(QHDomain.body.color.opacity(0.08))
+                            PointMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
+                                .symbolSize(28)
+                                .foregroundStyle(QHDomain.body.color)
+                        }
+                        .chartYScale(domain: yAxisDomain)
+                        .chartXAxis { AxisMarks(preset: .aligned) }
+                        .chartYAxis { AxisMarks(preset: .aligned) }
+                        .frame(height: 200)
                     }
-                    Chart(chartPoints) { point in
-                        LineMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
-                            .interpolationMethod(.catmullRom)
-                        PointMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
-                            .symbolSize(32)
-                    }
-                    .chartYScale(domain: yAxisDomain)
-                    .frame(height: 220)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
                 }
             }
 
@@ -114,7 +122,8 @@ struct WeightHistoryView: View {
                             Text(sample.date.formatted(date: .abbreviated, time: .shortened))
                             Spacer()
                             Text("\(sample.kg.formatted(.number.precision(.fractionLength(1)))) kg")
-                                .foregroundStyle(.secondary)
+                                .font(.qhValue(15))
+                                .foregroundStyle(QHDomain.body.color)
                         }
                     }
                 }

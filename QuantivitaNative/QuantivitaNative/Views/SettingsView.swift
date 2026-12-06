@@ -24,7 +24,7 @@ struct SettingsView: View {
                             Button { accentColor = accent.id } label: {
                                 VStack(spacing: 6) {
                                     ZStack {
-                                        Circle().fill(accent.color.gradient).frame(width: 42, height: 42)
+                                        Circle().fill(accent.color).frame(width: 36, height: 36)
                                         if accentColor == accent.id { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) }
                                     }
                                     Text(accent.name).font(.caption2.weight(.medium)).foregroundStyle(.primary)
@@ -39,15 +39,15 @@ struct SettingsView: View {
                     .disabled(model.isLoading)
                 Text("Allow cycling power and cadence to include measurements from connected sensors.").font(.footnote).foregroundStyle(.secondary)
                 HStack {
-                    Label("Apple Health", systemImage: "heart.fill")
+                    connectionLabel("Apple Health", symbol: "heart.fill", domain: .heart)
                     Spacer()
                     Text(model.healthConnectionLabel)
-                        .foregroundStyle(model.healthConnectionLabel == "Data available" ? .green : .secondary)
+                        .foregroundStyle(model.healthConnectionLabel == "Data available" ? QHDomain.activity.color : .secondary)
                 }
                 HStack {
-                    Label("Progressa", systemImage: "dumbbell.fill")
+                    connectionLabel("Progressa", symbol: "dumbbell.fill", domain: .workouts)
                     Spacer()
-                    Text(model.progressaConnected ? "Connected" : "Not connected").foregroundStyle(model.progressaConnected ? .green : .secondary)
+                    Text(model.progressaConnected ? "Connected" : "Not connected").foregroundStyle(model.progressaConnected ? QHDomain.activity.color : .secondary)
                 }
                 if model.progressaConnected {
                     Button("Disconnect Progressa", role: .destructive) { Task { await model.disconnectProgressa() } }
@@ -55,9 +55,9 @@ struct SettingsView: View {
                     Button("Connect Progressa") { Task { await model.connectProgressa() } }
                 }
                 HStack {
-                    Label("Strava", systemImage: "figure.run.circle.fill")
+                    connectionLabel("Strava", symbol: "figure.run.circle.fill", domain: .workouts)
                     Spacer()
-                    Text(model.stravaConnected ? "Connected" : "Not connected").foregroundStyle(model.stravaConnected ? .green : .secondary)
+                    Text(model.stravaConnected ? "Connected" : "Not connected").foregroundStyle(model.stravaConnected ? QHDomain.activity.color : .secondary)
                 }
                 if model.stravaConnected {
                     Button("Disconnect Strava", role: .destructive) { Task { await model.disconnectStrava() } }
@@ -130,6 +130,14 @@ struct SettingsView: View {
 
     private func measurement(_ value: Double, unit: String) -> String {
         value > 0 ? "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" : "No data"
+    }
+
+    private func connectionLabel(_ title: String, symbol: String, domain: QHDomain) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(domain.color)
+        }
     }
 }
 

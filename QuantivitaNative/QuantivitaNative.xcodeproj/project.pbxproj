@@ -21,6 +21,8 @@
 		5D233D2459CECBE67A2AEDA1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		5DE99E1D2D4EAD16395E1D11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 17FFCDF56905A594D53D01FB /* Assets.xcassets */; };
 		64A184829D70008F1715E462 /* DashboardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8459556EA9A10C2A9C9BA35 /* DashboardViews.swift */; };
+		F10920B26A344080B43AD247 /* QHTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10AF3BCB0A94E04940E0F57 /* QHTheme.swift */; };
+		CFF55A08C2FD40768D577DCF /* QHComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE7C8905237B46ED90556360 /* QHComponents.swift */; };
 		1A2B3C4D5E6F7089A1B2C3D4 /* WeightHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F8E7D6C5B4A3921F0E1D2C3 /* WeightHistoryView.swift */; };
 		65DA66D21B96402624FAE75C /* QuantivitaNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */; };
 		6CF953A35A55FDDAAA3C667D /* AppearanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */; };
@@ -95,6 +97,8 @@
 		B29878363AE5FA57EB112582 /* HealthModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthModels.swift; path = Models/HealthModels.swift; sourceTree = "<group>"; };
 		B31A65F8D92E4CA0A7F11302 /* WeightHistoryViewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeightHistoryViewTests.swift; sourceTree = "<group>"; };
 		B8459556EA9A10C2A9C9BA35 /* DashboardViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DashboardViews.swift; path = Views/DashboardViews.swift; sourceTree = "<group>"; };
+		D10AF3BCB0A94E04940E0F57 /* QHTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QHTheme.swift; path = DesignSystem/QHTheme.swift; sourceTree = "<group>"; };
+		EE7C8905237B46ED90556360 /* QHComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QHComponents.swift; path = DesignSystem/QHComponents.swift; sourceTree = "<group>"; };
 		9F8E7D6C5B4A3921F0E1D2C3 /* WeightHistoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeightHistoryView.swift; path = Views/WeightHistoryView.swift; sourceTree = "<group>"; };
 		B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkoutFidelity.swift; path = Services/WorkoutFidelity.swift; sourceTree = "<group>"; };
 		BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressaAuthTests.swift; sourceTree = "<group>"; };
@@ -144,6 +148,8 @@
 				B29878363AE5FA57EB112582 /* HealthModels.swift */,
 				521D6E97198D579137E47AE4 /* RecoveryScorer.swift */,
 				5789BF46119A96DC2988CBD4 /* ScoringDomain.swift */,
+				D10AF3BCB0A94E04940E0F57 /* QHTheme.swift */,
+				EE7C8905237B46ED90556360 /* QHComponents.swift */,
 				3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */,
 				091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */,
 				C0FCF3C386E488A82C232D76 /* HealthKitService.swift */,
@@ -385,6 +391,8 @@
 				AE09EFE694F4CC3C4B49B963 /* HealthModels.swift in Sources */,
 				8D456E1A59FE381022266D0B /* RecoveryScorer.swift in Sources */,
 				E052E7EC3FC27F8A98D808AF /* ScoringDomain.swift in Sources */,
+				F10920B26A344080B43AD247 /* QHTheme.swift in Sources */,
+				CFF55A08C2FD40768D577DCF /* QHComponents.swift in Sources */,
 				FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */,
 				42427DFDA0660315A4D1C2F3 /* DashboardCache.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,

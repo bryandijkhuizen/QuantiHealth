@@ -27,12 +27,14 @@ Use target-specific tags:
 - Quantivita iOS: `quantivita-native-ios-v<version>`
 - Progressa iOS: `progressa-native-ios-v<version>`
 - Quantivita MCP / homeserver: `quantivita-mcp-v<version>`
+- Quantivita Style Guide: `quantivita-style-guide-v<version>`
 
 Example:
 
 ```bash
 git tag quantivita-native-ios-v0.1.0
 git tag quantivita-mcp-v0.2.0
+git tag quantivita-style-guide-v0.1.0
 ```
 
 ## Release Targets
@@ -137,6 +139,29 @@ git push origin main --tags
 ```
 
 The `quantivita-mcp-v*.*.*` tag triggers `.github/workflows/deploy-quantivita-mcp.yml`.
+
+## Style Guide Release Flow
+
+The style guide follows the same pattern as the MCP server, independently
+versioned from `apps/quantivita-style-guide/package.json`:
+
+```bash
+git checkout develop && git pull origin develop
+git checkout -b release/quantivita-style-guide-0.1.0
+cd apps/quantivita-style-guide
+npm version 0.1.0 --no-git-tag-version
+npm run build
+cd ../..
+git add apps/quantivita-style-guide/package.json apps/quantivita-style-guide/package-lock.json
+git commit -m "Prepare Quantivita Style Guide 0.1.0"
+git push origin release/quantivita-style-guide-0.1.0
+```
+
+After merge into `main`, tag it — `git tag quantivita-style-guide-v0.1.0 && git
+push origin main --tags` — which triggers
+`.github/workflows/deploy-quantivita-style-guide.yml`. See
+[`apps/quantivita-style-guide/README.md`](../apps/quantivita-style-guide/README.md)
+for details.
 
 ## Hotfix Flow
 

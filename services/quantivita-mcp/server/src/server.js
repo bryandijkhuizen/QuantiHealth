@@ -164,6 +164,15 @@ app.get('/api/me/export.csv', async (request, response) => {
   response.type('text/csv').send(csvFor(data));
 });
 
+app.get('/api/me/overview', async (request, response) => {
+  const accountId = accountIdFromSession(request);
+  if (!accountId) {
+    response.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  response.json(overviewFor(withCalibratedStrain(await readUserData(accountId))));
+});
+
 app.post('/api/logout', (_request, response) => {
   response.clearCookie('qv_session');
   response.json({ ok: true });
@@ -2979,6 +2988,54 @@ function summaryFor(data) {
       respiratoryRate: latest.respiratoryRate || 0,
       oxygenSaturation: latest.oxygenSaturation || 0,
     },
+  };
+}
+
+const OVERVIEW_TREND_DAYS = 30;
+
+function overviewFor(data) {
+  const daily = [...(data.daily || [])].filter((day) => day?.date).sort((a, b) => a.date.localeCompare(b.date));
+  const latest = daily.at(-1) || null;
+  const latestWorkout = workoutsInRange(data.workouts || [], { all: 'true' })[0] || null;
+  const coverage = quantivitaCoverageFor(data, latest);
+  const trend = daily.slice(-OVERVIEW_TREND_DAYS);
+  const series = (key) => trend.map((day) => ({ date: day.date, value: numericOrNull(day[key]) }));
+
+  return {
+    accountId: data.accountId,
+    updatedAt: data.updatedAt,
+    date: latest?.date || null,
+    metrics: {
+      activeEnergyKcal: numericOrNull(latest?.activeEnergyKcal),
+      restingHeartBpm: numericOrNull(latest?.restingHeartBpm),
+      hrvMs: numericOrNull(latest?.hrvMs),
+      steps: numericOrNull(latest?.steps),
+      sleepMinutes: numericOrNull(latest?.sleepMinutes),
+      bodyMassKg: numericOrNull(latest?.bodyMassKg),
+      recoveryScore: numericOrNull(latest?.recoveryScore),
+      vo2Max: coverage.vo2Max?.value ?? null,
+    },
+    trends: {
+      restingHeartBpm: series('restingHeartBpm'),
+      sleepMinutes: series('sleepMinutes'),
+      steps: series('steps'),
+      activeEnergyKcal: series('activeEnergyKcal'),
+    },
+    latestWorkout: latestWorkout ? overviewWorkoutFor(latestWorkout) : null,
+  };
+}
+
+function overviewWorkoutFor(workout) {
+  const compact = compactWorkout(workout);
+  return {
+    id: workout.id,
+    title: workoutDisplayTitle(workout),
+    startTime: workout.startTime || workout.date || null,
+    durationMinutes: compact.effectiveDurationMinutes,
+    energyKcal: compact.effectiveEnergyKcal,
+    distanceKm: compact.distanceMeters != null ? roundToOneDecimal(compact.distanceMeters / 1000) : null,
+    paceMinPerKm: paceMinPerKm(workout),
+    averageHeartRate: compact.averageHeartRate,
   };
 }
 

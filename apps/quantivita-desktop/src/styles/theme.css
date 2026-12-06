@@ -1,0 +1,99 @@
+/*
+ * Quantivita Desktop design tokens.
+ * See docs/quantivita-desktop-vision.md section 4 ("Design system") for the
+ * source spec: neutral light/dark theme, muted domain accent colors, restrained
+ * use of color, generous whitespace, rounded cards, minimal shadows.
+ */
+
+:root {
+  --qv-bg: #f7f7f8;
+  --qv-surface: #ffffff;
+  --qv-surface-raised: #ffffff;
+  --qv-border: #e4e4e7;
+  --qv-text: #18181b;
+  --qv-text-secondary: #6b7280;
+  --qv-text-tertiary: #9ca3af;
+  --qv-accent: #3b82f6;
+  --qv-sidebar-bg: #fbfbfc;
+  --qv-sidebar-active-bg: #eef0f3;
+  --qv-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --qv-radius-md: 12px;
+  --qv-radius-lg: 16px;
+
+  /* Domain accent colors (docs/quantivita-desktop-vision.md section 4) */
+  --qv-domain-activity: #70ad8b;
+  --qv-domain-workouts: #608dbb;
+  --qv-domain-heart: #e36c7a;
+  --qv-domain-energy: #e29a4e;
+  --qv-domain-sleep: #9893d5;
+  --qv-domain-recovery: #52aaa5;
+  --qv-domain-body: #8192a6;
+  --qv-domain-nutrition: #b3a16b;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --qv-bg: #0e0e10;
+  --qv-surface: #18181b;
+  --qv-surface-raised: #1c1c1f;
+  --qv-border: #2b2b2f;
+  --qv-text: #f4f4f5;
+  --qv-text-secondary: #a1a1aa;
+  --qv-text-tertiary: #71717a;
+  --qv-accent: #60a5fa;
+  --qv-sidebar-bg: #121214;
+  --qv-sidebar-active-bg: #232326;
+  --qv-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --qv-bg: #0e0e10;
+    --qv-surface: #18181b;
+    --qv-surface-raised: #1c1c1f;
+    --qv-border: #2b2b2f;
+    --qv-text: #f4f4f5;
+    --qv-text-secondary: #a1a1aa;
+    --qv-text-tertiary: #71717a;
+    --qv-accent: #60a5fa;
+    --qv-sidebar-bg: #121214;
+    --qv-sidebar-active-bg: #232326;
+    --qv-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--qv-bg);
+  color: var(--qv-text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.qv-numeral {
+  font-variant-numeric: tabular-nums;
+}

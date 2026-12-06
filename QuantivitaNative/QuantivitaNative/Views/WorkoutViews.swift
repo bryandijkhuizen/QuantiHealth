@@ -24,26 +24,34 @@ struct WorkoutsView: View {
             .disabled(model.isLoading)
             ForEach(model.displayWorkouts) { workout in
                 NavigationLink(value: workout) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack { Text(workout.title).font(.headline); if workout.progressaDetails != nil { Text("PROGRESSA LINKED").font(.caption2.bold()).foregroundStyle(.purple) } }
-                        Text(workout.startTime.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
-                        Text(workout.energyAvailable == false ? "\(Int(workout.effectiveDurationMinutes)) min" : "\(Int(workout.effectiveDurationMinutes)) min · \(Int(workout.effectiveEnergyKcal)) kcal").font(.subheadline)
-                    }.padding(.vertical, 4)
+                    QHWorkoutCard(
+                        title: workout.title,
+                        dateText: workout.startTime.formatted(date: .abbreviated, time: .shortened),
+                        deviceText: workout.sourceName,
+                        metrics: workoutRowMetrics(workout),
+                        badge: workout.progressaDetails != nil ? "PROGRESSA LINKED" : nil,
+                        badgeColor: .purple
+                    )
                 }
+                .buttonStyle(.plain)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 .task {
                     if workout.id == model.displayWorkouts.last?.id { await model.loadMoreWorkouts() }
                 }
             }
-            if model.isLoadingMoreWorkouts { ProgressView("Loading older workouts…") }
+            if model.isLoadingMoreWorkouts { QHLoadingState(label: "Loading older workouts…") }
         }
+        .scrollContentBackground(.hidden)
+        .background(QHSurface.background)
         .overlay {
             if model.displayWorkouts.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "figure.run").font(.largeTitle)
-                    Text("No workouts").font(.headline)
-                    Text("Connect Apple Health or Progressa to load workout history.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }.padding()
+                QHEmptyState(
+                    systemImage: "figure.run",
+                    title: "No workouts",
+                    message: "Connect Apple Health or Progressa to load workout history."
+                )
             }
         }
         .navigationTitle("Workout log")
@@ -76,6 +84,25 @@ struct WorkoutsView: View {
             }
         }
         .refreshable { await model.refreshAll() }
+    }
+
+    private func workoutRowMetrics(_ workout: Workout) -> [QHWorkoutMetric] {
+        let hasDistance = workout.distanceAvailable != false && workout.distanceMeters > 0
+        var items: [QHWorkoutMetric] = []
+        if hasDistance {
+            let km = workout.distanceMeters / 1000
+            items.append(QHWorkoutMetric(label: "Distance", value: "\(km.formatted(.number.precision(.fractionLength(1)))) km"))
+        }
+        items.append(QHWorkoutMetric(label: "Time", value: "\(Int(workout.effectiveDurationMinutes)) min"))
+        if hasDistance, workout.effectiveDurationMinutes > 0 {
+            let paceMinPerKm = workout.effectiveDurationMinutes / (workout.distanceMeters / 1000)
+            let mins = Int(paceMinPerKm)
+            let secs = Int((paceMinPerKm - Double(mins)) * 60)
+            items.append(QHWorkoutMetric(label: "Pace", value: String(format: "%d:%02d /km", mins, secs)))
+        } else if workout.energyAvailable != false {
+            items.append(QHWorkoutMetric(label: "Energy", value: "\(Int(workout.effectiveEnergyKcal)) kcal"))
+        }
+        return items
     }
 }
 
@@ -253,9 +280,13 @@ struct WorkoutDetailView: View {
             VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label(workout.progressaDetails != nil ? "Strength training" : workout.typeCode == 3 ? "Cycling" : "Workout",
-                              systemImage: workout.progressaDetails != nil ? "dumbbell.fill" : workout.typeCode == 3 ? "figure.indoor.cycle" : "figure.run")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        Label {
+                            Text(workout.progressaDetails != nil ? "Strength training" : workout.typeCode == 3 ? "Cycling" : "Workout")
+                        } icon: {
+                            Image(systemName: workout.progressaDetails != nil ? "dumbbell.fill" : workout.typeCode == 3 ? "figure.indoor.cycle" : "figure.run")
+                                .foregroundStyle(QHDomain.workouts.color)
+                        }
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         Text(workout.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                         Text(workout.startTime.formatted(date: .abbreviated, time: .shortened))
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -264,7 +295,7 @@ struct WorkoutDetailView: View {
                     Text(workout.distanceAvailable != false && workout.distanceMeters > 0
                          ? "\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(2)))) km"
                          : "\(Int(workout.effectiveDurationMinutes)) min")
-                        .font(.system(size: headlineSize, weight: .bold, design: .rounded)).monospacedDigit()
+                        .font(.qhValue(headlineSize, weight: .bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if routeCoordinates.count >= 2 {
                         RouteMapView(coordinates: routeCoordinates)
@@ -275,35 +306,38 @@ struct WorkoutDetailView: View {
                     }
                     Divider()
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: metricWidth), alignment: .leading)], spacing: 12) {
-                        metric("Duration", value: workout.effectiveDurationMinutes, unit: "min", symbol: "clock")
+                        metric("Duration", value: workout.effectiveDurationMinutes, unit: "min", symbol: "clock", domain: .workouts)
                         if workout.energyAvailable != false {
-                            metric("Energy", value: workout.effectiveEnergyKcal, unit: "kcal", symbol: "flame")
+                            metric("Energy", value: workout.effectiveEnergyKcal, unit: "kcal", symbol: "flame", domain: .energy)
                         }
                         if workout.elevationGainMeters > 0 {
-                            metric("Elevation gain", value: workout.elevationGainMeters, unit: "m", symbol: "mountain.2")
+                            metric("Elevation gain", value: workout.elevationGainMeters, unit: "m", symbol: "mountain.2", domain: .workouts)
                         }
                         if workout.averageHeartRate > 0 {
-                            metric("Average heart rate", value: workout.averageHeartRate, unit: "bpm", symbol: "heart")
+                            metric("Average heart rate", value: workout.averageHeartRate, unit: "bpm", symbol: "heart", domain: .heart)
                         }
                         if workout.maxHeartRate > 0 {
-                            metric("Maximum heart rate", value: workout.maxHeartRate, unit: "bpm", symbol: "heart.fill")
+                            metric("Maximum heart rate", value: workout.maxHeartRate, unit: "bpm", symbol: "heart.fill", domain: .heart)
                         }
-                        if let value = workout.avgPowerWatts { metric("Average power", value: value, unit: "W", symbol: "bolt") }
-                        if let value = workout.maxPowerWatts { metric("Maximum power", value: value, unit: "W", symbol: "bolt.fill") }
-                        if let value = workout.normalizedPowerWatts { metric("Normalized power", value: value, unit: "W", symbol: "waveform.path") }
-                        if let value = workout.avgCadenceRpm { metric("Average cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath") }
-                        if let value = workout.maxCadenceRpm { metric("Maximum cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath") }
+                        if let value = workout.avgPowerWatts { metric("Average power", value: value, unit: "W", symbol: "bolt", domain: .workouts) }
+                        if let value = workout.maxPowerWatts { metric("Maximum power", value: value, unit: "W", symbol: "bolt.fill", domain: .workouts) }
+                        if let value = workout.normalizedPowerWatts { metric("Normalized power", value: value, unit: "W", symbol: "waveform.path", domain: .workouts) }
+                        if let value = workout.avgCadenceRpm { metric("Average cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath", domain: .workouts) }
+                        if let value = workout.maxCadenceRpm { metric("Maximum cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath", domain: .workouts) }
                         if let elapsed = workout.elapsedDurationMinutes, elapsed > workout.effectiveDurationMinutes + 1 {
-                            metric("Elapsed duration", value: elapsed, unit: "min", symbol: "stopwatch")
+                            metric("Elapsed duration", value: elapsed, unit: "min", symbol: "stopwatch", domain: .workouts)
                         }
                     }
                 }
                 .padding(20)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 28))
+                .background(QHSurface.card, in: RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous).strokeBorder(QHSurface.border, lineWidth: 1)
+                }
                 if let note = workout.metricsNote, !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Panel {
+                QHCard {
                     VStack(alignment: .leading, spacing: 10) {
                         DisclosureGroup("Sources") {
                             if let sources = workout.merge?.sources ?? workout.duplicateSources {
@@ -325,37 +359,39 @@ struct WorkoutDetailView: View {
                     }
                 }
                 if let details = workout.progressaDetails {
-                    Panel {
-                        Text(workout.progressaWorkoutTitle ?? "Progressa workout").font(.title2.bold())
-                        Text("Linked Progressa details").font(.caption).foregroundStyle(.purple)
-                        Text("Exercises").font(.title2.bold())
-                        Text("\(details.exerciseCount) exercises · \(details.totalSets) sets")
-                            .foregroundStyle(.secondary)
-                        if details.exercises.isEmpty {
-                            Text("This cached workout has no exercise details yet. Sync Progressa again.").padding(.top, 8)
-                        }
-                        ForEach(details.exercises) { exercise in
-                            Divider().padding(.vertical, 6)
-                            Text(exercise.name).font(.headline)
-                            if let group = exercise.muscleGroup, !group.isEmpty { Text(group).font(.caption).foregroundStyle(.secondary) }
-                            ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
-                                HStack {
-                                    Text("Set \(index + 1)")
-                                    if set.isWarmup == true { Text("WARM-UP").font(.caption2.bold()).foregroundStyle(.orange) }
-                                    Spacer()
-                                    Text(setLabel(set)).monospacedDigit()
-                                }.font(.subheadline).padding(.top, 3)
+                    QHCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(workout.progressaWorkoutTitle ?? "Progressa workout").font(.title2.bold())
+                            Text("Linked Progressa details").font(.caption).foregroundStyle(.purple)
+                            Text("Exercises").font(.title2.bold())
+                            Text("\(details.exerciseCount) exercises · \(details.totalSets) sets")
+                                .foregroundStyle(.secondary)
+                            if details.exercises.isEmpty {
+                                Text("This cached workout has no exercise details yet. Sync Progressa again.").padding(.top, 8)
                             }
-                        }
-                        if let id = workout.externalWorkoutId,
-                           let url = URL(string: "progressa:///workout/\(id)") {
-                            Link("Open full workout in Progressa", destination: url)
-                                .buttonStyle(.bordered).padding(.top, 10)
+                            ForEach(details.exercises) { exercise in
+                                Divider().padding(.vertical, 6)
+                                Text(exercise.name).font(.headline)
+                                if let group = exercise.muscleGroup, !group.isEmpty { Text(group).font(.caption).foregroundStyle(.secondary) }
+                                ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
+                                    HStack {
+                                        Text("Set \(index + 1)")
+                                        if set.isWarmup == true { Text("WARM-UP").font(.caption2.bold()).foregroundStyle(.orange) }
+                                        Spacer()
+                                        Text(setLabel(set)).monospacedDigit()
+                                    }.font(.subheadline).padding(.top, 3)
+                                }
+                            }
+                            if let id = workout.externalWorkoutId,
+                               let url = URL(string: "progressa:///workout/\(id)") {
+                                Link("Open full workout in Progressa", destination: url)
+                                    .buttonStyle(.bordered).padding(.top, 10)
+                            }
                         }
                     }
                 }
             }.padding()
-        }.background(QuantivitaTheme.background).navigationBarTitleDisplayMode(.inline)
+        }.background(QHSurface.background).navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Undo this combination?", isPresented: $undoConfirmation, titleVisibility: .visible) {
             Button("Undo combination") {
                 guard let merge = workout.merge else { return }
@@ -384,13 +420,17 @@ struct WorkoutDetailView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 44
     @ScaledMetric(relativeTo: .body) private var metricWidth: CGFloat = 130
 
-    private func metric(_ title: String, value: Double, unit: String, symbol: String, decimals: Int = 0) -> some View {
+    private func metric(_ title: String, value: Double, unit: String, symbol: String, domain: QHDomain, decimals: Int = 0) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Label {
+                Text(title).foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(domain.color)
+            }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
             Text("\(value.formatted(.number.precision(.fractionLength(decimals)))) \(unit)")
-                .font(.title2.weight(.semibold)).monospacedDigit()
+                .font(.qhValue(20))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

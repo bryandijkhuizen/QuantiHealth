@@ -26,17 +26,15 @@ private struct AuthView: View {
 
     var body: some View {
         ZStack {
-            QuantivitaTheme.background.ignoresSafeArea()
+            QHSurface.background.ignoresSafeArea()
             VStack(spacing: 24) {
                 Spacer()
                 VStack(spacing: 18) {
                     Image(systemName: "waveform.path.ecg.rectangle.fill")
-                        .font(.system(size: 68))
-                        .foregroundStyle(QuantivitaTheme.accent)
-                        .padding(22)
-                        .background(.regularMaterial, in: Circle())
+                        .font(.system(size: 60))
+                        .foregroundStyle(.tint)
                     Text("Quantivita")
-                        .font(.system(size: 42, weight: .black, design: .rounded))
+                        .font(.system(size: 36, weight: .bold))
                     Text("Recovery, sleep and training in one private health companion.")
                         .font(.headline)
                         .multilineTextAlignment(.center)
@@ -58,9 +56,8 @@ private struct AuthView: View {
                         }
                     }
                     .signInWithAppleButtonStyle(.black)
-                    .frame(height: 58)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+                    .frame(height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: QHRadius.control, style: .continuous))
                     .disabled(model.isLoading)
 
                     Button { Task { await model.continueOffline() } } label: {
@@ -69,24 +66,13 @@ private struct AuthView: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 54)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.bordered)
                     .foregroundStyle(.primary)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(.white.opacity(0.45), lineWidth: 1)
-                    }
+                    .clipShape(RoundedRectangle(cornerRadius: QHRadius.control, style: .continuous))
                     .disabled(model.isLoading)
                     .opacity(model.isLoading ? 0.55 : 1)
                 }
-                .padding(8)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .stroke(.white.opacity(0.35), lineWidth: 1)
-                }
-                .shadow(color: .black.opacity(0.08), radius: 24, y: 14)
-                    .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity)
 
                 if model.isLoading {
                     ProgressView()
@@ -103,7 +89,7 @@ private struct HealthPermissionView: View {
     var body: some View {
         VStack(spacing: 22) {
             Spacer()
-            Image(systemName: "heart.text.square.fill").font(.system(size: 64)).foregroundStyle(.red)
+            Image(systemName: "heart.text.square.fill").font(.system(size: 60)).foregroundStyle(QHDomain.heart.color)
             Text("Connect Apple Health").font(.largeTitle.bold())
             Text("Quantivita reads only the health categories needed for recovery, sleep and workout insights. You control every permission in Apple Health.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -114,7 +100,7 @@ private struct HealthPermissionView: View {
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
         }
-        .padding(28).background(QuantivitaTheme.background.ignoresSafeArea())
+        .padding(28).background(QHSurface.background.ignoresSafeArea())
     }
 }
 
@@ -128,36 +114,6 @@ private struct MainTabView: View {
             NavigationStack { if let id = model.indexAccountID { StrengthIndexView(accountID: id).id(id) } }.tabItem { Label("Progress Index", systemImage: "chart.line.uptrend.xyaxis") }
             NavigationStack { SettingsView() }.tabItem { Label("You", systemImage: "person.crop.circle") }
         }
-    }
-}
-
-enum QuantivitaTheme {
-    static let accent = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.70, green: 0.95, blue: 0.40, alpha: 1)
-            : UIColor(red: 0.32, green: 0.78, blue: 0.36, alpha: 1)
-    })
-    static let background = LinearGradient(
-        colors: [
-            Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.03, green: 0.07, blue: 0.10, alpha: 1) : UIColor(red: 0.92, green: 0.97, blue: 0.98, alpha: 1) }),
-            Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.06, green: 0.09, blue: 0.13, alpha: 1) : UIColor(red: 0.98, green: 0.99, blue: 1.00, alpha: 1) }),
-            Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.03, green: 0.04, blue: 0.06, alpha: 1) : UIColor(red: 1.00, green: 0.95, blue: 0.94, alpha: 1) }),
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-    )
-}
-
-struct Panel<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        content.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(.white.opacity(0.45), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.08), radius: 18, y: 12)
     }
 }
 

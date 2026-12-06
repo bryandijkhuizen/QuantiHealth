@@ -1,0 +1,22 @@
+.card {
+  background: var(--qv-surface);
+  border: 1px solid var(--qv-border);
+  border-radius: var(--qv-radius-lg);
+  box-shadow: var(--qv-shadow);
+  padding: 40px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.icon {
+  color: var(--qv-accent-color, var(--qv-text-tertiary));
+}
+
+.text {
+  font-size: 13.5px;
+  color: var(--qv-text-secondary);
+  max-width: 360px;
+}

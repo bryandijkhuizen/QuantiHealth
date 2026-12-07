@@ -1,6 +1,9 @@
 import express from 'express';
 import { registerStravaSync } from './strava-sync.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
+import { normalizeProgressaWorkouts } from './progressa-normalize.js';
+import { backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens } from './shared-db.js';
+import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -480,19 +483,32 @@ app.post('/api/users/:accountId/integrations/strava/exchange', async (request, r
   }
   const accounts = await readAccounts();
   const key = safeAccountId(request.params.accountId);
-  accounts[key] = {
-    ...accounts[key],
-    strava: {
-      accessToken: encryptSecret(body.access_token),
-      refreshToken: encryptSecret(body.refresh_token || ''),
-      expiresAt: Number(body.expires_at || 0),
-      athleteId: body.athlete?.id || null,
-      scopes,
-      connectedAt: new Date().toISOString(),
-    },
-    updatedAt: new Date().toISOString(),
+  const strava = {
+    accessToken: encryptSecret(body.access_token),
+    refreshToken: encryptSecret(body.refresh_token || ''),
+    expiresAt: Number(body.expires_at || 0),
+    athleteId: body.athlete?.id || null,
+    scopes,
+    connectedAt: new Date().toISOString(),
   };
+  accounts[key] = { ...accounts[key], strava, updatedAt: new Date().toISOString() };
   await writeAccounts(accounts);
+
+  // Best-effort shared-DB mirror (Phase 9, §2.7/§5) — never blocks or fails the exchange
+  // itself. A no-op today, same as Phase 5's backfillOnLink: isSharedDbConfigured() is
+  // false until SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are configured for this service.
+  const progressaUserId = accounts[key]?.progressa?.userId;
+  if (isSharedDbConfigured() && isProgressaLinked(progressaUserId)) {
+    try {
+      await writeIntegrationTokens(request.params.accountId, progressaUserId, 'strava', strava);
+    } catch (error) {
+      observability.log('warn', 'shared_db_integration_write_failed', 'Shared-DB Strava token mirror failed', {
+        error_code: 'PROG-INTEGRATION-001',
+        user_id_hash: userHash(request.params.accountId),
+        metadata: { cause: error.message },
+      });
+    }
+  }
   response.status(202).json({ connected: true });
 });
 
@@ -513,9 +529,22 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
   }
   const accounts = await readAccounts();
   if (accounts[key]) {
+    const progressaUserId = accounts[key]?.progressa?.userId;
     const { strava: _strava, ...account } = accounts[key];
     accounts[key] = { ...account, updatedAt: new Date().toISOString() };
     await writeAccounts(accounts);
+
+    if (isSharedDbConfigured() && isProgressaLinked(progressaUserId)) {
+      try {
+        await deleteIntegrationTokens(request.params.accountId, progressaUserId, 'strava');
+      } catch (error) {
+        observability.log('warn', 'shared_db_integration_delete_failed', 'Shared-DB Strava token mirror delete failed', {
+          error_code: 'PROG-INTEGRATION-002',
+          user_id_hash: userHash(request.params.accountId),
+          metadata: { cause: error.message },
+        });
+      }
+    }
   }
   response.json({ ok: true, remotelyRevoked });
 });
@@ -2507,6 +2536,23 @@ async function saveProgressaConnection(accountId, { progressaUserId, accessToken
     },
   };
   await writeUserData(accountId, next);
+
+  // Best-effort shared-DB backfill (Phase 5, §2.8/§2.3) — never blocks or fails the link
+  // itself. A no-op today: isSharedDbConfigured() is false until SUPABASE_URL /
+  // SUPABASE_SERVICE_ROLE_KEY are deliberately configured for this service, which hasn't
+  // happened yet (see docs/progressa-integration.md §2.8's flagged operational question).
+  if (isSharedDbConfigured()) {
+    try {
+      await backfillOnLink(accountId, progressa.userId, data.workouts || []);
+    } catch (error) {
+      observability.log('warn', 'shared_db_backfill_failed', 'Shared-DB backfill on Progressa link failed', {
+        error_code: 'PROG-BACKFILL-001',
+        user_id_hash: userHash(accountId),
+        metadata: { cause: error.message },
+      });
+    }
+  }
+
   return { ok: true, progressa: next.integrations.progressa };
 }
 
@@ -2694,248 +2740,6 @@ function mergeById(current = [], incoming = []) {
     rows.set(id, normalizeWorkoutLog({ ...rows.get(id), ...row, id }));
   }
   return [...rows.values()].sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
-}
-
-function normalizeProgressaWorkouts(payload) {
-  const rows = Array.isArray(payload)
-    ? payload
-    : Array.isArray(payload?.workouts)
-      ? payload.workouts
-      : Array.isArray(payload?.data)
-        ? payload.data
-        : [];
-
-  if (rows.some((row) => row?.workout_id || row?.exercise_id || row?.workouts)) {
-    return normalizeProgressaSetRows(rows);
-  }
-
-  return rows.map(normalizeProgressaWorkout).filter(Boolean);
-}
-
-function normalizeProgressaWorkout(row) {
-  if (!row || typeof row !== 'object') return null;
-  const id = String(row.id || row.workoutId || row.workout_id || '');
-  if (!id) return null;
-  const start = row.created_at || row.createdAt || row.startTime || row.start_time || '';
-  const details = row.details || {};
-  const exercises = Array.isArray(row.exercises) ? row.exercises.map(e => ({ ...e, sets: (e.sets || []).map(set => ({...set, ...setLoad(set)})) })) : Array.isArray(row.sets) ? groupSets(row.sets) : [];
-  const hasVolumeData = exercisesHaveVolumeData(exercises);
-  const totalVolumeKg = hasVolumeData ? totalVolumeForExercises(exercises) : 0;
-  return {
-    id: `progressa:${id}`,
-    source: 'progressa',
-    externalWorkoutId: id,
-    title: progressaWorkoutTitle(row.title, exercises, start),
-    startTime: start,
-    durationMinutes: Number(row.durationMinutes || row.duration_minutes || details.durationMinutes || 0),
-    energyKcal: Number(row.energyKcal || row.energy_kcal || 0),
-    distanceMeters: Number(row.distanceMeters || row.distance_meters || 0),
-    averageHeartRate: Number(row.averageHeartRate || row.average_heart_rate || 0),
-    maxHeartRate: Number(row.maxHeartRate || row.max_heart_rate || 0),
-    typeCode: Number(row.typeCode || row.type_code || 5),
-    healthActivityLink: normalizeHealthActivityLink(row.healthActivity || row.health_activity || row.healthMetadata),
-    progressaDetails: {
-      exerciseCount: exercises.length,
-      totalSets: exercises.reduce((sum, exercise) => sum + Number(exercise.sets?.length || 0), 0),
-      totalVolumeKg,
-      hasVolumeData,
-      exercises,
-    },
-  };
-}
-
-function normalizeProgressaSetRows(rows) {
-  const workouts = new Map();
-  for (const row of rows) {
-    const workout = objectValue(row.workouts) || objectValue(row['workouts:workout_id']) || {};
-    const workoutId = String(row.workout_id || workout.id || '');
-    if (!workoutId) continue;
-    const current = workouts.get(workoutId) || {
-      id: `progressa:${workoutId}`,
-      source: 'progressa',
-      externalWorkoutId: workoutId,
-      rawTitle: String(workout.title || ''),
-      title: String(workout.title || 'Progressa workout'),
-      startTime: workout.created_at || row.created_at || '',
-      durationMinutes: 0,
-      energyKcal: 0,
-      distanceMeters: 0,
-      averageHeartRate: 0,
-      maxHeartRate: 0,
-      typeCode: 5,
-      healthActivityLink: normalizeHealthActivityLink(row.health_activity || row.healthActivity),
-      progressaDetails: {
-        exerciseCount: 0,
-        totalSets: 0,
-        totalVolumeKg: 0,
-        exercises: [],
-      },
-    };
-    const exercise = objectValue(row.exercises) || objectValue(row['exercises:exercise_id']) || {};
-    const exerciseId = String(row.exercise_id || exercise.id || 'unknown');
-    let target = current.progressaDetails.exercises.find((item) => item.id === exerciseId);
-    if (!target) {
-      target = {
-        id: exerciseId,
-        name: String(exercise.name || 'Exercise'),
-        muscleGroup: String(exercise.default_muscles || exercise.muscleGroup || ''),
-        sets: [],
-      };
-      current.progressaDetails.exercises.push(target);
-    }
-    target.sets.push({
-      ...setLoad(row),
-      reps: numericOrNull(row.reps),
-      rir: numericOrNull(row.rir),
-      side: row.side || null,
-      isWarmup: row.is_warmup === true,
-      createdAt: row.created_at || null,
-    });
-    workouts.set(workoutId, current);
-  }
-
-  return [...workouts.values()].map((workout) => {
-    workout.progressaDetails.exerciseCount = workout.progressaDetails.exercises.length;
-    workout.progressaDetails.totalSets = workout.progressaDetails.exercises.reduce(
-      (sum, exercise) => sum + exercise.sets.length,
-      0,
-    );
-    workout.progressaDetails.hasVolumeData = exercisesHaveVolumeData(workout.progressaDetails.exercises);
-    workout.progressaDetails.totalVolumeKg = workout.progressaDetails.hasVolumeData
-      ? totalVolumeForExercises(workout.progressaDetails.exercises)
-      : 0;
-    workout.title = progressaWorkoutTitle(
-      workout.rawTitle,
-      workout.progressaDetails.exercises,
-      workout.startTime,
-    );
-    delete workout.rawTitle;
-    return workout;
-  });
-}
-
-function normalizeHealthActivityLink(value) {
-  const row = objectValue(value) || {};
-  const healthStart = String(row.health_start || row.healthStart || '');
-  const healthEnd = String(row.health_end || row.healthEnd || '');
-  if (!healthStart || !healthEnd) return null;
-  return {
-    healthStart,
-    healthEnd,
-    activityType: String(row.activity_type || row.activityType || ''),
-    durationSeconds: numericOrNull(row.duration_secs ?? row.durationSeconds),
-  };
-}
-
-function attachProgressaToHealthWorkouts(current = [], linkedProgressa = []) {
-  const healthWorkouts = current
-    .filter((workout) => workout?.source !== 'progressa')
-    .map((workout) => ({ ...workout }));
-  for (const progressaWorkout of linkedProgressa) {
-    const link = progressaWorkout?.healthActivityLink;
-    if (!link?.healthStart) continue;
-    const linkStart = Date.parse(link.healthStart);
-    const linkEnd = Date.parse(link.healthEnd);
-    if (!Number.isFinite(linkStart)) continue;
-    const candidates = healthWorkouts
-      .map((workout, index) => {
-        const start = Date.parse(workout.startTime || workout.date || '');
-        const durationMs = Number(workout.durationMinutes || 0) * 60_000;
-        const end = start + durationMs;
-        const startDelta = Math.abs(start - linkStart);
-        const endDelta = Number.isFinite(linkEnd) ? Math.abs(end - linkEnd) : 0;
-        return { workout, index, startDelta, endDelta };
-      })
-      .filter((candidate) => Number.isFinite(candidate.startDelta) && candidate.startDelta <= 5_000)
-      .sort((a, b) => (a.startDelta + a.endDelta) - (b.startDelta + b.endDelta));
-    const match = candidates[0];
-    if (!match) continue;
-    healthWorkouts[match.index] = {
-      ...match.workout,
-      externalWorkoutId: progressaWorkout.externalWorkoutId,
-      progressaWorkoutTitle: progressaWorkout.title,
-      progressaDetails: progressaWorkout.progressaDetails,
-      progressaLink: link,
-    };
-  }
-  return healthWorkouts.sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
-}
-
-function setLoad(set) {
-  const total = numericOrNull(set.totalWeightKg ?? set.total_weight_kg ?? set.weightKg ?? set.weight_kg);
-  const base = numericOrNull(set.baseWeightKg ?? set.base_weight_kg) ?? 0;
-  return { weightKg: total, totalWeightKg: total, baseWeightKg: base, addedWeightKg: total == null ? null : total - base };
-}
-
-function groupSets(sets) {
-  const exercises = new Map();
-  for (const set of sets) {
-    const exerciseId = String(set.exerciseId || set.exercise_id || set.exercise?.id || 'unknown');
-    const exercise = exercises.get(exerciseId) || {
-      id: exerciseId,
-      name: String(set.exerciseName || set.exercise?.name || 'Exercise'),
-      muscleGroup: String(set.muscleGroup || set.exercise?.default_muscles || ''),
-      sets: [],
-    };
-    exercise.sets.push({
-      ...setLoad(set),
-      reps: numericOrNull(set.reps),
-      rir: numericOrNull(set.rir),
-      side: set.side || null,
-      isWarmup: set.isWarmup === true || set.is_warmup === true,
-      createdAt: set.createdAt || set.created_at || null,
-    });
-    exercises.set(exerciseId, exercise);
-  }
-  return [...exercises.values()];
-}
-
-function totalVolumeForExercises(exercises) {
-  return exercises.reduce(
-    (sum, exercise) =>
-      sum +
-      (exercise.sets || []).reduce((setSum, set) => {
-        const weight = Number(set.weightKg || 0);
-        const reps = Number(set.reps || 0);
-        return setSum + weight * reps;
-      }, 0),
-    0,
-  );
-}
-
-function exercisesHaveVolumeData(exercises) {
-  return exercises.some((exercise) =>
-    (exercise.sets || []).some((set) => {
-      const weight = Number(set.weightKg);
-      const reps = Number(set.reps);
-      return Number.isFinite(weight) && weight > 0 && Number.isFinite(reps) && reps > 0;
-    }),
-  );
-}
-
-function progressaWorkoutTitle(rawTitle, exercises, startTime) {
-  const title = String(rawTitle || '').trim();
-  if (title && !/^(workout|progressa workout|strength)$/i.test(title)) {
-    return title;
-  }
-
-  const namedExercises = exercises
-    .map((exercise) => String(exercise.name || '').trim())
-    .filter((name) => name && !/^exercise$/i.test(name));
-  if (namedExercises.length > 0) {
-    const suffix = namedExercises.length > 1 ? ` + ${namedExercises.length - 1} exercises` : '';
-    return `${namedExercises[0]}${suffix}`;
-  }
-
-  const date = new Date(startTime);
-  if (!Number.isNaN(date.getTime())) {
-    return `Strength workout at ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  }
-  return 'Strength workout';
-}
-
-function objectValue(value) {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
 
 function parseJsonObject(value) {

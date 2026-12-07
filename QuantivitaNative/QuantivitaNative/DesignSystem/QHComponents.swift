@@ -282,3 +282,39 @@ struct QHLoadingState: View {
         .padding(QHSpacing.lg)
     }
 }
+
+/// Persistent Health/Training switcher (see docs/progressa-integration.md §2.4). A small,
+/// always-visible pill rather than a buried Settings toggle, so switching feels like
+/// switching worlds rather than changing a preference.
+struct QHEnvironmentSwitcher: View {
+    @Binding var environment: AppEnvironment
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(.health, label: "Health", domain: .heart)
+            segment(.training, label: "Training", domain: .training)
+        }
+        .padding(3)
+        .background(QHSurface.card, in: Capsule())
+        .overlay { Capsule().strokeBorder(QHSurface.border, lineWidth: 1) }
+    }
+
+    private func segment(_ value: AppEnvironment, label: String, domain: QHDomain) -> some View {
+        let isSelected = environment == value
+        return Button {
+            withAnimation(QHAnimation.standard) { environment = value }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: domain.icon)
+                Text(label)
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(isSelected ? Color.white : .secondary)
+            .padding(.horizontal, QHSpacing.md)
+            .padding(.vertical, QHSpacing.xs)
+            .background(isSelected ? domain.color : Color.clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

@@ -1,5 +1,14 @@
 import SwiftUI
 
+/// Health mode's push destinations, routed with `NavigationLink(value:)` everywhere.
+/// `.navigationDestination(for:)` must be attached *inside* the NavigationStack's content
+/// (wrapping its root, not chained onto the NavigationStack from outside) — attached outside,
+/// SwiftUI logs "misplaced... It will be ignored" and every push silently no-ops.
+enum RDHealthRoute: Hashable {
+    case workoutDetail(Workout)
+    case syncCenter
+}
+
 /// The from-scratch app shell, behind the useRedesignUI flag (Settings > Developer).
 /// Pinned Health/Training toggle above a floating tab bar per mode, matching Main.dc.html
 /// and TrainingToday.dc.html. Independent of RootView's old DashboardContainer/AppEnvironment.
@@ -7,26 +16,23 @@ struct RDAppShell: View {
     @State private var mode: RDMode = .health
 
     var body: some View {
-        Group {
-            switch mode {
-            case .health: RDHealthTabs()
-            case .training: RDTrainingTabs()
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            RDModeToggle(mode: $mode)
-                .padding(.top, RDSpacing.xs)
-                .padding(.bottom, 2)
-                .frame(maxWidth: .infinity)
-                .background(RDColor.background)
+        switch mode {
+        case .health: RDHealthTabs(mode: $mode)
+        case .training: RDTrainingTabs(mode: $mode)
         }
     }
 }
 
 /// Health mode's 5 tabs, matching Main.dc.html's nav. Only "Log" is in scope for this
 /// redesign (Fase 3); the rest are placeholders until/unless the user asks for them too.
+///
+/// One NavigationStack per mode, with the mode toggle and tab bar shown only while its path
+/// is empty — pushed screens like Detail/Upload/SyncCenter get their own full-screen chrome
+/// instead, matching the mockups (which never show the toggle or tab bar there).
 private struct RDHealthTabs: View {
+    @Binding var mode: RDMode
     @State private var selection = 2
+    @State private var path = NavigationPath()
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "sun.max.fill"),
@@ -37,21 +43,49 @@ private struct RDHealthTabs: View {
     ]
 
     var body: some View {
-        RDTabShell(items: items, selection: $selection) {
-            switch selection {
-            case 0: RDPlaceholderScreen(title: "Today")
-            case 1: RDPlaceholderScreen(title: "Trends")
-            case 2: NavigationStack { RDPlaceholderScreen(title: "Workout log", message: "Built in Fase 3.") }
-            case 3: RDPlaceholderScreen(title: "Progress Index")
-            default: RDYouPlaceholder()
+        NavigationStack(path: $path) {
+            Group {
+                switch selection {
+                case 0: RDPlaceholderScreen(title: "Today")
+                case 1: RDPlaceholderScreen(title: "Trends")
+                case 2: RDWorkoutLogScreen()
+                case 3: RDPlaceholderScreen(title: "Progress Index")
+                default: RDYouPlaceholder()
+                }
+            }
+            .navigationDestination(for: RDHealthRoute.self) { route in
+                switch route {
+                case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
+                case .syncCenter: RDSyncCenterScreen()
+                }
             }
         }
+        .safeAreaInset(edge: .top) {
+            if path.isEmpty {
+                RDModeToggle(mode: $mode)
+                    .padding(.top, RDSpacing.xs)
+                    .padding(.bottom, 2)
+                    .frame(maxWidth: .infinity)
+                    .background(RDColor.background)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if path.isEmpty {
+                RDTabBar(items: items, selection: $selection)
+                    .padding(.horizontal, RDSpacing.lg)
+                    .padding(.bottom, RDSpacing.sm)
+            }
+        }
+        .background(RDColor.background)
+        .onChange(of: selection) { _ in path = NavigationPath() }
     }
 }
 
 /// Training mode's 4 tabs, matching TrainingToday.dc.html's nav (no Trends).
 private struct RDTrainingTabs: View {
+    @Binding var mode: RDMode
     @State private var selection = 0
+    @State private var path = NavigationPath()
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
@@ -61,33 +95,32 @@ private struct RDTrainingTabs: View {
     ]
 
     var body: some View {
-        RDTabShell(items: items, selection: $selection) {
+        NavigationStack(path: $path) {
             switch selection {
-            case 0: NavigationStack { RDPlaceholderScreen(title: "Training today", message: "Built in Fase 5.") }
+            case 0: RDPlaceholderScreen(title: "Training today", message: "Built in Fase 5.")
             case 1: RDPlaceholderScreen(title: "Training log", message: "Built in Fase 5.")
             case 2: RDPlaceholderScreen(title: "Progress Index")
             default: RDYouPlaceholder()
             }
         }
-    }
-}
-
-/// Floating-pill tab bar (RDTabBar) as a real navigation control, reserved via
-/// safeAreaInset so content scrolls clear of it — not a stock TabView, per the mockups.
-private struct RDTabShell<Content: View>: View {
-    let items: [RDTabItem]
-    @Binding var selection: Int
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
+        .safeAreaInset(edge: .top) {
+            if path.isEmpty {
+                RDModeToggle(mode: $mode)
+                    .padding(.top, RDSpacing.xs)
+                    .padding(.bottom, 2)
+                    .frame(maxWidth: .infinity)
+                    .background(RDColor.background)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
                     .padding(.horizontal, RDSpacing.lg)
                     .padding(.bottom, RDSpacing.sm)
             }
-            .background(RDColor.background)
+        }
+        .background(RDColor.background)
+        .onChange(of: selection) { _ in path = NavigationPath() }
     }
 }
 

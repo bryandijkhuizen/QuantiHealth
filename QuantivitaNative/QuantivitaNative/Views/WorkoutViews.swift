@@ -2,39 +2,6 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
-/// Two consecutive, unmerged recordings of the same activity type with a short gap between
-/// them — the "your run was split in two" case from the redesign handoff (watch died,
-/// accidental stop). Detected from real timestamps, not a stored flag.
-struct SplitRunCandidate: Identifiable, Hashable {
-    let first: Workout
-    let second: Workout
-    var id: String { first.id }
-
-    /// Gap between the end of `first` and the start of `second`.
-    var gapMinutes: Int {
-        let end = first.startTime.addingTimeInterval((first.elapsedDurationMinutes ?? first.durationMinutes) * 60)
-        return max(0, Int(second.startTime.timeIntervalSince(end) / 60))
-    }
-
-    static func == (lhs: SplitRunCandidate, rhs: SplitRunCandidate) -> Bool { lhs.id == rhs.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
-
-    /// Scans time-sorted workouts for adjacent, same-type, unmerged pairs within a short gap.
-    static func detect(in workouts: [Workout]) -> [SplitRunCandidate] {
-        let sorted = workouts.sorted { $0.startTime < $1.startTime }
-        var result: [SplitRunCandidate] = []
-        for index in 0..<max(0, sorted.count - 1) {
-            let a = sorted[index], b = sorted[index + 1]
-            guard a.merge == nil, b.merge == nil, a.progressaDetails == nil, b.progressaDetails == nil,
-                  a.typeCode == b.typeCode else { continue }
-            let end = a.startTime.addingTimeInterval((a.elapsedDurationMinutes ?? a.durationMinutes) * 60)
-            let gap = b.startTime.timeIntervalSince(end)
-            if gap > 0, gap <= 15 * 60 { result.append(SplitRunCandidate(first: a, second: b)) }
-        }
-        return result
-    }
-}
-
 /// One row in the log: either an ordinary workout card, or a connected split-run block
 /// replacing the two workout cards it covers.
 private enum LogItem: Identifiable {

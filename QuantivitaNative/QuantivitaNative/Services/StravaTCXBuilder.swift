@@ -13,17 +13,17 @@ enum StravaTCXBuilder {
     private static let maxTrackpoints = 2_500
 
     /// Retains the recorded timeline; Strava's duplicate checks must never be bypassed.
-    static func build(workouts: [Workout], route: [WorkoutRoutePoint] = []) -> String? {
+    static func build(workouts: [Workout], route: [WorkoutRoutePoint] = [], includeHeartRateAndCalories: Bool = true) -> String? {
         guard !workouts.isEmpty,
               let rawStart = workouts.map(\.startTime).min() else { return nil }
         let rawEnd = workouts.map { $0.startTime.addingTimeInterval(($0.elapsedDurationMinutes ?? $0.durationMinutes) * 60) }.max() ?? rawStart
         guard rawEnd > rawStart else { return nil }
         let start = rawStart
         let end = rawEnd
-        let energy = Int(workouts.reduce(0) { $0 + $1.energyKcal }.rounded())
+        let energy = includeHeartRateAndCalories ? Int(workouts.reduce(0) { $0 + $1.energyKcal }.rounded()) : 0
         let distance = max(0, workouts.reduce(0) { $0 + $1.distanceMeters })
-        let averageHeartRate = Int(WorkoutFidelity.weightedAverageHeartRate(for: workouts).rounded())
-        let maxHeartRate = Int(workouts.map(\.maxHeartRate).max()?.rounded() ?? 0)
+        let averageHeartRate = includeHeartRateAndCalories ? Int(WorkoutFidelity.weightedAverageHeartRate(for: workouts).rounded()) : 0
+        let maxHeartRate = includeHeartRateAndCalories ? Int(workouts.map(\.maxHeartRate).max()?.rounded() ?? 0) : 0
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         let startText = formatter.string(from: start)

@@ -66,6 +66,11 @@
 		16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */; };
 		1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */; };
 		FF73FF7B3B36546A9EDC0546 /* RDYouPlaceholder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */; };
+		590084502EC810AF82D01D92 /* SplitRunCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */; };
+		6B846BC81D324E5447A27DB4 /* RDWorkoutLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */; };
+		EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */; };
+		B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */; };
+		A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +151,11 @@
 		98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlaceholderScreen.swift; path = UI/Shell/RDPlaceholderScreen.swift; sourceTree = "<group>"; };
 		7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAppShell.swift; path = UI/Shell/RDAppShell.swift; sourceTree = "<group>"; };
 		0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDYouPlaceholder.swift; path = UI/Shell/RDYouPlaceholder.swift; sourceTree = "<group>"; };
+		F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SplitRunCandidate.swift; path = Services/SplitRunCandidate.swift; sourceTree = "<group>"; };
+		C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutLogScreen.swift; path = UI/Health/RDWorkoutLogScreen.swift; sourceTree = "<group>"; };
+		0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutDetailScreen.swift; path = UI/Health/RDWorkoutDetailScreen.swift; sourceTree = "<group>"; };
+		7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUploadScreen.swift; path = UI/Health/RDUploadScreen.swift; sourceTree = "<group>"; };
+		15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSyncCenterScreen.swift; path = UI/Health/RDSyncCenterScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -219,6 +229,11 @@
 				98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */,
 				7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */,
 				0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */,
+				F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */,
+				C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */,
+				0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */,
+				7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */,
+				15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */,
 				4012498A578ADC4E760F5511 /* Resources */,
 			);
 			name = QuantivitaNative;
@@ -463,6 +478,11 @@
 				16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */,
 				1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */,
 				FF73FF7B3B36546A9EDC0546 /* RDYouPlaceholder.swift in Sources */,
+				590084502EC810AF82D01D92 /* SplitRunCandidate.swift in Sources */,
+				6B846BC81D324E5447A27DB4 /* RDWorkoutLogScreen.swift in Sources */,
+				EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */,
+				B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */,
+				A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,

@@ -283,6 +283,98 @@ struct QHLoadingState: View {
     }
 }
 
+/// A full-width primary action button at the redesign's standard size (52pt tall, 14pt
+/// radius). Color carries meaning here — see QHAccent: orange is always Strava upload,
+/// indigo is always Merge/primary.
+struct QHBigButton: View {
+    let title: String
+    var systemImage: String? = nil
+    var background: Color = QHAccent.primary
+    var foreground: Color = .white
+    var isLoading: Bool = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if isLoading {
+                    ProgressView().tint(foreground)
+                } else {
+                    if let systemImage { Image(systemName: systemImage).font(.system(size: 17, weight: .semibold)) }
+                    Text(title).font(.system(size: 17, weight: .bold))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
+        }
+        .foregroundStyle(foreground)
+        .background(background, in: RoundedRectangle(cornerRadius: QHRadius.control, style: .continuous))
+        .disabled(isLoading)
+    }
+}
+
+/// Pins its content to the bottom in the redesign's sticky-bar chrome: translucent white,
+/// a hairline on top, safe-area padding below.
+struct QHStickyBar<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(spacing: QHSpacing.sm) { content }
+            .padding(.horizontal, QHSpacing.lg)
+            .padding(.top, QHSpacing.md)
+            .padding(.bottom, QHSpacing.sm)
+            .background(alignment: .top) {
+                VStack(spacing: 0) {
+                    Rectangle().fill(QHSurface.border).frame(height: 1)
+                    Color(uiColor: .systemBackground).opacity(0.97)
+                }
+            }
+            .background(.bar)
+    }
+}
+
+/// One line in a workout card's status row: a colored dot/check and a label, e.g.
+/// "Not on Strava" (orange) or "On Strava" (success green). Matches the redesign's
+/// fixed color rule — pass `.strava`/`.success`/`.progressa`/`.health` via `color`.
+struct QHStatusLabel: View {
+    enum Style { case dot, check }
+    let text: String
+    var color: Color = .secondary
+    var style: Style = .dot
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch style {
+            case .dot:
+                Circle().fill(color).frame(width: 8, height: 8)
+            case .check:
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+            }
+            Text(text)
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(color)
+    }
+}
+
+/// A small action button used inline in a status row, e.g. "Upload" or "Merge".
+struct QHInlineActionButton: View {
+    let title: String
+    var background: Color
+    var foreground: Color
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+        }
+        .foregroundStyle(foreground)
+        .background(background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
 /// Persistent Health/Training switcher (see docs/progressa-integration.md §2.4). A small,
 /// always-visible pill rather than a buried Settings toggle, so switching feels like
 /// switching worlds rather than changing a preference.

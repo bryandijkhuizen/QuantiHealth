@@ -2,46 +2,114 @@ import CoreLocation
 import MapKit
 import SwiftUI
 
+/// Two consecutive, unmerged recordings of the same activity type with a short gap between
+/// them — the "your run was split in two" case from the redesign handoff (watch died,
+/// accidental stop). Detected from real timestamps, not a stored flag.
+struct SplitRunCandidate: Identifiable, Hashable {
+    let first: Workout
+    let second: Workout
+    var id: String { first.id }
+
+    /// Gap between the end of `first` and the start of `second`.
+    var gapMinutes: Int {
+        let end = first.startTime.addingTimeInterval((first.elapsedDurationMinutes ?? first.durationMinutes) * 60)
+        return max(0, Int(second.startTime.timeIntervalSince(end) / 60))
+    }
+
+    static func == (lhs: SplitRunCandidate, rhs: SplitRunCandidate) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+
+    /// Scans time-sorted workouts for adjacent, same-type, unmerged pairs within a short gap.
+    static func detect(in workouts: [Workout]) -> [SplitRunCandidate] {
+        let sorted = workouts.sorted { $0.startTime < $1.startTime }
+        var result: [SplitRunCandidate] = []
+        for index in 0..<max(0, sorted.count - 1) {
+            let a = sorted[index], b = sorted[index + 1]
+            guard a.merge == nil, b.merge == nil, a.progressaDetails == nil, b.progressaDetails == nil,
+                  a.typeCode == b.typeCode else { continue }
+            let end = a.startTime.addingTimeInterval((a.elapsedDurationMinutes ?? a.durationMinutes) * 60)
+            let gap = b.startTime.timeIntervalSince(end)
+            if gap > 0, gap <= 15 * 60 { result.append(SplitRunCandidate(first: a, second: b)) }
+        }
+        return result
+    }
+}
+
+/// One row in the log: either an ordinary workout card, or a connected split-run block
+/// replacing the two workout cards it covers.
+private enum LogItem: Identifiable {
+    case workout(Workout)
+    case splitRun(SplitRunCandidate)
+
+    var id: String {
+        switch self {
+        case .workout(let workout): return workout.id
+        case .splitRun(let candidate): return "split-\(candidate.id)"
+        }
+    }
+
+    var sortDate: Date {
+        switch self {
+        case .workout(let workout): return workout.startTime
+        case .splitRun(let candidate): return candidate.first.startTime
+        }
+    }
+}
+
 struct WorkoutsView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var showingStravaQueue = false
+    @State private var uploadTarget: Workout?
+    @State private var mergeCandidate: SplitRunCandidate?
+
+    private var splitRunCandidates: [SplitRunCandidate] { SplitRunCandidate.detect(in: model.displayWorkouts) }
+    private var hiddenWorkoutIds: Set<String> { Set(splitRunCandidates.flatMap { [$0.first.id, $0.second.id] }) }
+    private var firstReadyUpload: Workout? {
+        guard let item = model.stravaQueue.first(where: \.canUpload) else { return nil }
+        return model.displayWorkouts.first { $0.id == item.id }
+    }
+    private var logItems: [LogItem] {
+        let items: [LogItem] = model.displayWorkouts.filter { !hiddenWorkoutIds.contains($0.id) }.map { .workout($0) }
+            + splitRunCandidates.map { .splitRun($0) }
+        return items.sorted { $0.sortDate > $1.sortDate }
+    }
 
     var body: some View {
         List {
-            if model.progressaConnected {
-                Button { Task { await model.syncProgressa() } } label: {
-                    if model.isSyncingProgressa {
-                        HStack { ProgressView(); Text("Syncing Progressa…") }
-                    } else {
-                        Label("Sync Progressa", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                }
-                .disabled(model.isSyncingProgressa)
+            Section {
+                StravaSummaryCard(
+                    pendingCount: model.pendingStravaCount,
+                    mergeCount: splitRunCandidates.count,
+                    connected: model.stravaConnected,
+                    isConnecting: model.isLoading,
+                    onConnect: { Task { await model.connectStrava() } },
+                    onUpload: { uploadTarget = firstReadyUpload },
+                    canUpload: firstReadyUpload != nil
+                )
             }
-            Button { Task { await model.forceSyncAllWorkouts() } } label: {
-                Label("Force sync all workouts", systemImage: "arrow.triangle.2.circlepath.circle")
-            }
-            .disabled(model.isLoading)
-            ForEach(model.displayWorkouts) { workout in
-                NavigationLink(value: workout) {
-                    QHWorkoutCard(
-                        title: workout.title,
-                        dateText: workout.startTime.formatted(date: .abbreviated, time: .shortened),
-                        deviceText: workout.sourceName,
-                        metrics: workoutRowMetrics(workout),
-                        badge: workout.progressaDetails != nil ? "PROGRESSA LINKED" : nil,
-                        badgeColor: .purple
-                    )
+            .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+
+            if let candidate = splitRunCandidates.first {
+                Section {
+                    SplitRunBanner(candidate: candidate) { mergeCandidate = candidate }
                 }
-                .buttonStyle(.plain)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-                .task {
-                    if workout.id == model.displayWorkouts.last?.id { await model.loadMoreWorkouts() }
-                }
             }
-            if model.isLoadingMoreWorkouts { QHLoadingState(label: "Loading older workouts…") }
+
+            Section {
+                ForEach(logItems) { item in
+                    logRow(for: item)
+                        .listRowBackground(Color.clear).listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                }
+                if model.isLoadingMoreWorkouts { QHLoadingState(label: "Loading older workouts…") }
+            } header: {
+                Text("This week")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(QHSurface.background)
@@ -57,25 +125,17 @@ struct WorkoutsView: View {
         .navigationTitle("Workout log")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { showingStravaQueue = true } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.up.circle")
-                        if model.pendingStravaCount > 0 {
-                            Text(model.pendingStravaCount.formatted())
-                                .font(.caption.bold()).monospacedDigit()
-                                .padding(.horizontal, 6).padding(.vertical, 2)
-                                .background(.tint, in: Capsule()).foregroundStyle(.white)
-                        }
-                    }
+                NavigationLink { StravaSyncCenterView() } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
                 }
-                .accessibilityLabel("Strava uploads, \(model.pendingStravaCount) pending")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                NavigationLink { MergeLabView() } label: { Label("Combine", systemImage: "square.stack.3d.up") }
+                .accessibilityLabel("Sync options")
             }
         }
         .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
-        .sheet(isPresented: $showingStravaQueue) { StravaUploadQueueView().environmentObject(model) }
+        .sheet(item: $uploadTarget) { UploadToStravaView(workout: $0).environmentObject(model) }
+        .sheet(item: $mergeCandidate) { candidate in
+            MergeActivitiesView(first: candidate.first, second: candidate.second).environmentObject(model)
+        }
         .task {
             await model.refreshStravaQueue()
             while !Task.isCancelled {
@@ -86,7 +146,229 @@ struct WorkoutsView: View {
         .refreshable { await model.refreshAll() }
     }
 
-    private func workoutRowMetrics(_ workout: Workout) -> [QHWorkoutMetric] {
+    @ViewBuilder
+    private func logRow(for item: LogItem) -> some View {
+        switch item {
+        case .workout(let workout):
+            let card = WorkoutLogCard(
+                workout: workout,
+                stravaItem: model.stravaQueue.first { $0.id == workout.id },
+                stravaConnected: model.stravaConnected,
+                onUpload: { uploadTarget = workout }
+            )
+            card.task {
+                if workout.id == model.displayWorkouts.last?.id { await model.loadMoreWorkouts() }
+            }
+        case .splitRun(let candidate):
+            SplitRunRow(candidate: candidate) { mergeCandidate = candidate }
+        }
+    }
+}
+
+/// The handoff's "Strava" card at the top of the log: upload shortcut + sync center entry,
+/// or a connect prompt when Strava isn't linked yet.
+private struct StravaSummaryCard: View {
+    let pendingCount: Int
+    let mergeCount: Int
+    let connected: Bool
+    let isConnecting: Bool
+    var onConnect: () -> Void
+    var onUpload: () -> Void
+    var canUpload: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: QHSpacing.md) {
+            HStack(spacing: QHSpacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(QHAccent.stravaTint)
+                    Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(QHAccent.strava)
+                }
+                .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Strava").font(.system(size: 16, weight: .bold))
+                    Text(subtitle).font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            if connected {
+                HStack(spacing: QHSpacing.sm) {
+                    QHBigButton(title: "Upload to Strava", systemImage: "arrow.up", background: QHAccent.strava) { onUpload() }
+                        .frame(height: 44)
+                        .disabled(!canUpload)
+                        .opacity(canUpload ? 1 : 0.5)
+                    NavigationLink { StravaSyncCenterView() } label: {
+                        Text("Sync center")
+                            .font(.system(size: 15, weight: .semibold))
+                            .padding(.horizontal, 16)
+                            .frame(height: 44)
+                            .background(QHSurface.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundStyle(.primary)
+                    }
+                }
+            } else {
+                QHBigButton(title: "Connect Strava", systemImage: "link", background: QHAccent.strava, isLoading: isConnecting, action: onConnect)
+                    .frame(height: 44)
+            }
+        }
+        .qhCard()
+    }
+
+    private var subtitle: String {
+        guard connected else { return "Not connected" }
+        var parts: [String] = []
+        if pendingCount > 0 { parts.append("\(pendingCount) ready to upload") }
+        if mergeCount > 0 { parts.append("\(mergeCount) split run\(mergeCount == 1 ? "" : "s") to merge") }
+        return parts.isEmpty ? "Everything is up to date" : parts.joined(separator: " · ")
+    }
+}
+
+/// "Your run was split in two" prompt above the log, matching Main.dc.html.
+private struct SplitRunBanner: View {
+    let candidate: SplitRunCandidate
+    var onMerge: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: QHSpacing.md) {
+            HStack(alignment: .top, spacing: QHSpacing.md) {
+                Image(systemName: "link").font(.system(size: 18, weight: .semibold)).foregroundStyle(QHAccent.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your run was split in two").font(.system(size: 15, weight: .bold))
+                    Text("Two runs on \(candidate.first.startTime.formatted(.dateTime.day().month(.abbreviated))), only \(candidate.gapMinutes) min apart. Stick them together into one activity.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+            }
+            QHBigButton(title: "Merge activities", background: QHAccent.primary) { onMerge() }
+                .frame(height: 44)
+        }
+        .padding(QHSpacing.lg)
+        .background(QHAccent.primaryTint, in: RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous))
+    }
+}
+
+/// The connected part 1 / gap / part 2 block replacing two ordinary cards for a detected
+/// split run, matching Main.dc.html's timeline block.
+private struct SplitRunRow: View {
+    let candidate: SplitRunCandidate
+    var onMerge: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            partRow(candidate.first, label: "part 1")
+            HStack(spacing: QHSpacing.sm) {
+                Rectangle().fill(QHAccent.primary).frame(width: 2, height: 24)
+                    .padding(.leading, 12)
+                Text("\(candidate.gapMinutes) min gap · watch stopped")
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(QHAccent.primaryTextOnTint)
+                Spacer(minLength: 0)
+                QHInlineActionButton(title: "Merge", background: QHAccent.primary, foreground: .white, action: onMerge)
+            }
+            .padding(.vertical, QHSpacing.sm).padding(.horizontal, QHSpacing.lg)
+            .background(Color(uiColor: .systemBackground))
+            partRow(candidate.second, label: "part 2")
+        }
+        .clipShape(RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous))
+    }
+
+    private func partRow(_ workout: Workout, label: String) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(workout.startTime.formatted(date: .omitted, time: .shortened)) · \(workout.sourceName ?? workout.source)")
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("Running · \(label)").font(.system(size: 18, weight: .bold))
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                if workout.distanceAvailable != false, workout.distanceMeters > 0 {
+                    Text("\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1)))) km")
+                        .font(.system(size: 18, weight: .bold))
+                }
+                Text("\(Int(workout.effectiveDurationMinutes)) min").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(QHSpacing.lg)
+        .background(Color(uiColor: .systemBackground))
+    }
+}
+
+/// One workout card: tappable top content (date/title/metrics) plus a non-tappable Strava
+/// status row with its own action, matching the redesign's fixed card structure.
+private struct WorkoutLogCard: View {
+    let workout: Workout
+    let stravaItem: StravaQueueItem?
+    let stravaConnected: Bool
+    var onUpload: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: QHSpacing.md) {
+            NavigationLink(value: workout) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text([workout.startTime.formatted(date: .abbreviated, time: .shortened), workout.sourceName].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        if workout.progressaDetails != nil {
+                            Text("PROGRESSA")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(QHAccent.progressa)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(QHAccent.progressaTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                    }
+                    Text(workout.title).font(.system(size: 20, weight: .bold)).lineLimit(2)
+                    HStack(alignment: .firstTextBaseline, spacing: QHSpacing.xl) {
+                        ForEach(Self.metrics(for: workout)) { metric in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(metric.value).font(.qhValue(20))
+                                Text(metric.label).font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+
+            if stravaConnected {
+                Divider()
+                HStack {
+                    statusLabel
+                    Spacer(minLength: 8)
+                    actionButton
+                }
+            }
+        }
+        .qhCard()
+    }
+
+    @ViewBuilder private var statusLabel: some View {
+        switch stravaItem?.state {
+        case "ready", "existing":
+            QHStatusLabel(text: "On Strava", color: QHAccent.success, style: .check)
+        case "failed":
+            QHStatusLabel(text: "Upload failed", color: QHAccent.strava)
+        case "processing", "uncertain":
+            QHStatusLabel(text: "Checking Strava…", color: .secondary)
+        case "blocked":
+            QHStatusLabel(text: stravaItem?.error ?? "Needs review", color: .secondary)
+        default:
+            QHStatusLabel(text: "Not on Strava", color: QHAccent.strava)
+        }
+    }
+
+    @ViewBuilder private var actionButton: some View {
+        if let stravaItem, stravaItem.canUpload || stravaItem.canCheck {
+            QHInlineActionButton(
+                title: stravaItem.canCheck ? "Check status" : (stravaItem.state == "failed" ? "Retry" : "Upload"),
+                background: QHAccent.stravaTint, foreground: QHAccent.stravaTextOnTint,
+                action: onUpload
+            )
+        } else if stravaItem == nil {
+            QHInlineActionButton(title: "Upload", background: QHAccent.stravaTint, foreground: QHAccent.stravaTextOnTint, action: onUpload)
+        }
+    }
+
+    static func metrics(for workout: Workout) -> [QHWorkoutMetric] {
         let hasDistance = workout.distanceAvailable != false && workout.distanceMeters > 0
         var items: [QHWorkoutMetric] = []
         if hasDistance {
@@ -99,274 +381,13 @@ struct WorkoutsView: View {
             let mins = Int(paceMinPerKm)
             let secs = Int((paceMinPerKm - Double(mins)) * 60)
             items.append(QHWorkoutMetric(label: "Pace", value: String(format: "%d:%02d /km", mins, secs)))
+        } else if let details = workout.progressaDetails {
+            items.append(QHWorkoutMetric(label: "Exercises · sets", value: "\(details.exerciseCount) · \(details.totalSets)"))
+            items.append(QHWorkoutMetric(label: "kcal", value: "\(Int(workout.effectiveEnergyKcal))"))
         } else if workout.energyAvailable != false {
             items.append(QHWorkoutMetric(label: "Energy", value: "\(Int(workout.effectiveEnergyKcal)) kcal"))
         }
         return items
-    }
-}
-
-private struct StravaUploadQueueView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var mappingItem: StravaQueueItem?
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if !model.stravaConnected {
-                    Section {
-                        Text("Connect Strava to check existing activities and upload completed workouts.")
-                        Button("Connect Strava") { Task { await model.connectStrava() } }
-                    }
-                } else {
-                    Section {
-                        if model.isLoadingStravaQueue { ProgressView("Checking Strava…") }
-                        if let error = model.stravaQueueError {
-                            Text(error).font(.footnote).foregroundStyle(.secondary)
-                            Button("Retry check") { Task { await model.refreshStravaQueue() } }
-                        }
-                        Button {
-                            Task { await model.uploadStravaWorkouts(ids: model.stravaQueue.filter(\.canUpload).map(\.id)) }
-                        } label: {
-                            Label("Upload all", systemImage: "arrow.up.circle.fill")
-                        }
-                        .disabled(model.isUploadingStrava || model.isLoadingStravaQueue || !model.stravaQueue.contains(where: \.canUpload))
-                        if model.stravaQueue.isEmpty && !model.isLoadingStravaQueue && model.stravaQueueError == nil {
-                            Text("No pending workouts").foregroundStyle(.secondary)
-                        }
-                    } footer: {
-                        Text("Existing Strava activities stay unchanged. Exercise sets can only be included in new uploads.")
-                    }
-                    ForEach(model.stravaQueue) { item in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(item.title).font(.headline)
-                            if let date = item.startDate {
-                                Text(date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            HStack {
-                                if item.state == "uploading" || item.state == "processing" { ProgressView() }
-                                else if !item.isPending { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                                Text(item.statusLabel).font(.subheadline)
-                            }
-                            if let error = item.error { Text(error).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                            if !(item.unmappedExercises ?? []).isEmpty {
-                                Button("Map exercises") { mappingItem = item }
-                                    .buttonStyle(.bordered)
-                                    .disabled(model.isUploadingStrava || model.isLoadingStravaQueue)
-                            } else if item.canUpload || item.canCheck {
-                                Button(item.canCheck ? "Check status" : item.state == "failed" ? "Retry upload" : "Upload") {
-                                    Task { await model.uploadStravaWorkouts(ids: [item.id]) }
-                                }
-                                .buttonStyle(.bordered)
-                                .disabled(model.isUploadingStrava || model.isLoadingStravaQueue)
-                            }
-                        }.padding(.vertical, 4)
-                    }
-                }
-            }
-            .navigationTitle("Strava uploads")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .refreshable { await model.refreshStravaQueue() }
-            .task { await model.refreshStravaQueue() }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .sheet(item: $mappingItem) { item in
-            StravaExerciseMappingView(workoutId: item.id, names: item.unmappedExercises ?? [])
-                .environmentObject(model)
-        }
-    }
-}
-
-/// Lets the user resolve a Strava upload that failed because it logged an exercise Strava's
-/// fixed strength vocabulary doesn't recognize (see strava-sync.js's exerciseType/aliases).
-/// The chosen mapping is saved per-account, so it covers every future workout with that name.
-private struct StravaExerciseMappingView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    let workoutId: String
-    let names: [String]
-
-    @State private var choices: [String: String] = [:]
-    @State private var saving = false
-    @State private var error: String?
-
-    private var allChosen: Bool { names.allSatisfy { choices[$0] != nil } }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("Strava only accepts exercises from its own fixed list. Pick the closest match for each name below; Quantivita will remember it for next time.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                ForEach(names, id: \.self) { name in
-                    NavigationLink {
-                        StravaExerciseTypePicker(selected: choices[name]) { choices[name] = $0 }
-                    } label: {
-                        HStack {
-                            Text(name)
-                            Spacer()
-                            Text(choices[name]?.replacingOccurrences(of: "_", with: " ").capitalized ?? "Choose…")
-                                .foregroundStyle(choices[name] == nil ? .secondary : .primary)
-                        }
-                    }
-                }
-                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-            }
-            .navigationTitle("Map exercises")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        Task { await saveAndRetry() }
-                    } label: {
-                        if saving { ProgressView() } else { Text("Save & retry") }
-                    }
-                    .disabled(!allChosen || saving)
-                }
-            }
-            .task { await model.loadStravaExerciseTypesIfNeeded() }
-        }
-    }
-
-    private func saveAndRetry() async {
-        saving = true
-        defer { saving = false }
-        do {
-            for (name, stravaType) in choices { try await model.mapStravaExercise(name: name, to: stravaType) }
-            dismiss()
-            await model.uploadStravaWorkouts(ids: [workoutId])
-        } catch { self.error = error.localizedDescription }
-    }
-}
-
-private struct StravaExerciseTypePicker: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    let selected: String?
-    var onPick: (String) -> Void
-
-    @State private var query = ""
-    private var results: [String] {
-        guard !query.isEmpty else { return model.stravaExerciseTypes }
-        return model.stravaExerciseTypes.filter { $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: " ", with: "_")) }
-    }
-
-    var body: some View {
-        List(results, id: \.self) { type in
-            Button {
-                onPick(type)
-                dismiss()
-            } label: {
-                HStack {
-                    Text(type.replacingOccurrences(of: "_", with: " ").capitalized)
-                    Spacer()
-                    if type == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                }
-            }
-        }
-        .searchable(text: $query)
-        .navigationTitle("Choose exercise")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct MergeLabView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var selected: [String] = []
-    @State private var preview: WorkoutMergePreview?
-    @State private var strategy = "concatenate"
-    @State private var busy = false
-    @State private var error: String?
-    @State private var confirming = false
-
-    private var workouts: [Workout] { model.displayWorkouts.filter { $0.merge == nil && $0.progressaDetails == nil } }
-    var body: some View {
-        List {
-            Section {
-                Text("Combine parts of one training inside Quantivita. Original activities stay unchanged in Apple Health and Strava.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Select activities") {
-                if preview != nil {
-                    Button("Change selection") { preview = nil; strategy = "concatenate" }
-                }
-                ForEach(preview == nil ? workouts : workouts.filter { selected.contains($0.id) }) { workout in
-                    Button {
-                        if selected.contains(workout.id) { selected.removeAll { $0 == workout.id } }
-                        else { selected.append(workout.id) }
-                        preview = nil; strategy = "concatenate"
-                    } label: {
-                        HStack(alignment: .top) {
-                            Image(systemName: selected.contains(workout.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(.tint)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(workout.title).foregroundStyle(.primary)
-                                Text(workout.startTime.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
-                                Text("\(Int(workout.durationMinutes)) min · \(workout.sourceName ?? workout.source)")
-                                Text("Ends \((workout.startTime.addingTimeInterval((workout.elapsedDurationMinutes ?? workout.durationMinutes) * 60)).formatted(date: .abbreviated, time: .shortened))")
-                                if selected.first == workout.id { Text("First selected source").foregroundStyle(.tint) }
-                            }.font(.subheadline)
-                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected.contains(workout.id) ? .isSelected : [])
-                }
-            }.disabled(busy)
-            if let preview {
-                Section("Preview") {
-                    LabeledContent("Activities", value: "\(preview.sources.count)")
-                    LabeledContent("Active duration", value: "\(Int(preview.workout.durationMinutes)) min")
-                    if let elapsed = preview.workout.elapsedDurationMinutes { LabeledContent("Elapsed duration", value: "\(Int(elapsed)) min") }
-                    if preview.workout.distanceAvailable != false, preview.workout.distanceMeters > 0 {
-                        LabeledContent("Distance", value: "\((preview.workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1)))) km")
-                    }
-                    if preview.workout.energyAvailable != false { LabeledContent("Energy", value: "\(Int(preview.workout.energyKcal)) kcal") }
-                    if preview.overlapSeconds > 1 { LabeledContent("Overlap", value: "\(Int(preview.overlapSeconds / 60)) min") }
-                    ForEach(preview.warnings, id: \.self) { Text($0).foregroundStyle(.orange) }
-                    if let note = preview.workout.metricsNote { Text(note).font(.footnote).foregroundStyle(.secondary) }
-                }
-                if preview.overlapSeconds > 1 {
-                    Section("Handle overlap") {
-                        Button("Keep measurements from first selected source") { strategy = "duplicate"; Task { await loadPreview() } }
-                        Button("Combine time; leave distance and energy unknown") { strategy = "time_only"; Task { await loadPreview() } }
-                    }.disabled(busy)
-                }
-            }
-            if let error { Section { Text(error).foregroundStyle(.red) } }
-        }
-        .navigationTitle("Combine activities")
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                if preview?.canMerge == true { confirming = true }
-                else { Task { await loadPreview() } }
-            } label: {
-                HStack { if busy { ProgressView() }; Text(preview?.canMerge == true ? "Confirm combination" : "Preview combination") }
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent).controlSize(.large)
-            .disabled(selected.count < 2 || busy || (preview != nil && preview?.canMerge == false))
-            .padding().background(.bar)
-        }
-        .confirmationDialog("Combine these activities?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Combine in Quantivita") {
-                Task {
-                    busy = true; defer { busy = false }
-                    do { try await model.confirmWorkoutMerge(ids: selected, strategy: strategy); dismiss() }
-                    catch { self.error = error.localizedDescription }
-                }
-            }
-        } message: { Text("You can undo this from the combined activity. Source activities remain unchanged.") }
-    }
-    private func loadPreview() async {
-        busy = true; error = nil; preview = nil
-        defer { busy = false }
-        do { preview = try await model.previewWorkoutMerge(ids: selected, strategy: strategy) }
-        catch { self.error = error.localizedDescription }
     }
 }
 
@@ -377,125 +398,50 @@ struct WorkoutDetailView: View {
     @State private var undoing = false
     @State private var undoConfirmation = false
     @State private var mergeError: String?
+    @State private var uploading = false
+    @State private var merging = false
     let workout: Workout
+
+    private var stravaItem: StravaQueueItem? { model.stravaQueue.first { $0.id == workout.id } }
+    private var unmappedExercises: [String] { stravaItem?.unmappedExercises ?? [] }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label {
-                            Text(workout.progressaDetails != nil ? "Strength training" : workout.typeCode == 3 ? "Cycling" : "Workout")
-                        } icon: {
-                            Image(systemName: workout.progressaDetails != nil ? "dumbbell.fill" : workout.typeCode == 3 ? "figure.indoor.cycle" : "figure.run")
-                                .foregroundStyle(QHDomain.workouts.color)
-                        }
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        Text(workout.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                        Text(workout.startTime.formatted(date: .abbreviated, time: .shortened))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-
-                    Text(workout.distanceAvailable != false && workout.distanceMeters > 0
-                         ? "\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(2)))) km"
-                         : "\(Int(workout.effectiveDurationMinutes)) min")
-                        .font(.qhValue(headlineSize, weight: .bold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if routeCoordinates.count >= 2 {
-                        RouteMapView(coordinates: routeCoordinates)
-                            .frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 16))
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Recorded workout route")
-                            .accessibilityIdentifier("workoutRoute")
-                    }
-                    Divider()
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: metricWidth), alignment: .leading)], spacing: 12) {
-                        metric("Duration", value: workout.effectiveDurationMinutes, unit: "min", symbol: "clock", domain: .workouts)
-                        if workout.energyAvailable != false {
-                            metric("Energy", value: workout.effectiveEnergyKcal, unit: "kcal", symbol: "flame", domain: .energy)
-                        }
-                        if workout.elevationGainMeters > 0 {
-                            metric("Elevation gain", value: workout.elevationGainMeters, unit: "m", symbol: "mountain.2", domain: .workouts)
-                        }
-                        if workout.averageHeartRate > 0 {
-                            metric("Average heart rate", value: workout.averageHeartRate, unit: "bpm", symbol: "heart", domain: .heart)
-                        }
-                        if workout.maxHeartRate > 0 {
-                            metric("Maximum heart rate", value: workout.maxHeartRate, unit: "bpm", symbol: "heart.fill", domain: .heart)
-                        }
-                        if let value = workout.avgPowerWatts { metric("Average power", value: value, unit: "W", symbol: "bolt", domain: .workouts) }
-                        if let value = workout.maxPowerWatts { metric("Maximum power", value: value, unit: "W", symbol: "bolt.fill", domain: .workouts) }
-                        if let value = workout.normalizedPowerWatts { metric("Normalized power", value: value, unit: "W", symbol: "waveform.path", domain: .workouts) }
-                        if let value = workout.avgCadenceRpm { metric("Average cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath", domain: .workouts) }
-                        if let value = workout.maxCadenceRpm { metric("Maximum cadence", value: value, unit: "rpm", symbol: "arrow.triangle.2.circlepath", domain: .workouts) }
-                        if let elapsed = workout.elapsedDurationMinutes, elapsed > workout.effectiveDurationMinutes + 1 {
-                            metric("Elapsed duration", value: elapsed, unit: "min", symbol: "stopwatch", domain: .workouts)
-                        }
-                    }
+                header
+                statsGrid
+                if routeCoordinates.count >= 2 {
+                    RouteMapView(coordinates: routeCoordinates)
+                        .frame(height: 200).clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Recorded workout route")
+                        .accessibilityIdentifier("workoutRoute")
                 }
-                .padding(20)
-                .background(QHSurface.card, in: RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: QHRadius.card, style: .continuous).strokeBorder(QHSurface.border, lineWidth: 1)
-                }
+                whereThisWorkoutLives
                 if let note = workout.metricsNote, !note.isEmpty {
                     Text(note).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                QHCard {
-                    VStack(alignment: .leading, spacing: 10) {
-                        DisclosureGroup("Sources") {
-                            if let sources = workout.merge?.sources ?? workout.duplicateSources {
-                                ForEach(sources) { source in
-                                    VStack(alignment: .leading) {
-                                        Text(source.title ?? "Workout").font(.subheadline.bold())
-                                        Text([source.sourceName ?? source.provider, source.importedVia].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
-                                        if let start = source.startTime { Text(start).font(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
-                            } else { Text("\(workout.sourceName ?? workout.source) · \(workout.importedVia ?? workout.source)") }
-                        }
-                        if let merge = workout.merge {
-                            Text("Combined \(merge.createdAt)").font(.caption).foregroundStyle(.secondary)
-                            ForEach(merge.warnings, id: \.self) { Text($0).font(.footnote).foregroundStyle(.orange) }
-                            Button(undoing ? "Undoing…" : "Undo combination") { undoConfirmation = true }.disabled(undoing)
-                        }
-                        if let mergeError { Text(mergeError).foregroundStyle(.red) }
+                sourcesCard
+                if let details = workout.progressaDetails { exercisesCard(details) }
+            }
+            .padding()
+            .padding(.bottom, 120)
+        }
+        .background(QHSurface.background).navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            QHStickyBar {
+                QHBigButton(title: "Upload to Strava", systemImage: "arrow.up", background: QHAccent.strava, isLoading: uploading) {
+                    Task {
+                        uploading = true; defer { uploading = false }
+                        await model.uploadStravaWorkouts(ids: [workout.id])
                     }
                 }
-                if let details = workout.progressaDetails {
-                    QHCard {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(workout.progressaWorkoutTitle ?? "Progressa workout").font(.title2.bold())
-                            Text("Linked Progressa details").font(.caption).foregroundStyle(.purple)
-                            Text("Exercises").font(.title2.bold())
-                            Text("\(details.exerciseCount) exercises · \(details.totalSets) sets")
-                                .foregroundStyle(.secondary)
-                            if details.exercises.isEmpty {
-                                Text("This cached workout has no exercise details yet. Sync Progressa again.").padding(.top, 8)
-                            }
-                            ForEach(details.exercises) { exercise in
-                                Divider().padding(.vertical, 6)
-                                Text(exercise.name).font(.headline)
-                                if let group = exercise.muscleGroup, !group.isEmpty { Text(group).font(.caption).foregroundStyle(.secondary) }
-                                ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
-                                    HStack {
-                                        Text("Set \(index + 1)")
-                                        if set.isWarmup == true { Text("WARM-UP").font(.caption2.bold()).foregroundStyle(.orange) }
-                                        Spacer()
-                                        Text(setLabel(set)).monospacedDigit()
-                                    }.font(.subheadline).padding(.top, 3)
-                                }
-                            }
-                            if let id = workout.externalWorkoutId,
-                               let url = URL(string: "progressa:///workout/\(id)") {
-                                Link("Open full workout in Progressa", destination: url)
-                                    .buttonStyle(.bordered).padding(.top, 10)
-                            }
-                        }
-                    }
+                QHBigButton(title: "Merge with previous or next activity", systemImage: "link", background: QHAccent.primaryTint, foreground: QHAccent.primaryTextOnTint) {
+                    merging = true
                 }
-            }.padding()
-        }.background(QHSurface.background).navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .sheet(isPresented: $merging) { MergeActivitiesView(first: workout, second: nil).environmentObject(model) }
         .confirmationDialog("Undo this combination?", isPresented: $undoConfirmation, titleVisibility: .visible) {
             Button("Undo combination") {
                 guard let merge = workout.merge else { return }
@@ -512,6 +458,154 @@ struct WorkoutDetailView: View {
         }
     }
 
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(workout.startTime.formatted(date: .complete, time: .shortened)) · \(workout.sourceName ?? workout.source)")
+                .font(.system(size: 13)).foregroundStyle(.secondary)
+            Text(workout.progressaDetails != nil ? "Strength training" : workout.typeCode == 3 ? "Cycling" : workout.title)
+                .font(.system(size: 30, weight: .heavy))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var statsGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: QHSpacing.lg) {
+            statItem("Duration", "\(Int(workout.effectiveDurationMinutes)) min")
+            if workout.energyAvailable != false { statItem("Energy", "\(Int(workout.effectiveEnergyKcal)) kcal") }
+            if workout.averageHeartRate > 0 { statItem("Avg heart rate", "\(Int(workout.averageHeartRate)) bpm") }
+            if workout.maxHeartRate > 0 { statItem("Max heart rate", "\(Int(workout.maxHeartRate)) bpm") }
+            if workout.distanceAvailable != false, workout.distanceMeters > 0 {
+                statItem("Distance", "\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(2)))) km")
+            }
+            if workout.elevationGainMeters > 0 { statItem("Elevation gain", "\(Int(workout.elevationGainMeters)) m") }
+        }
+        .padding(18)
+        .qhCard()
+    }
+
+    private func statItem(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 13)).foregroundStyle(.secondary)
+            Text(value).font(.qhValue(24, weight: .bold))
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var whereThisWorkoutLives: some View {
+        VStack(alignment: .leading, spacing: QHSpacing.md) {
+            Text("Where this workout lives")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            livesRow(icon: "heart.fill", iconColor: QHDomain.heart.color, iconTint: QHDomain.heart.color.opacity(0.14), title: "Apple Health",
+                     status: workout.source == "healthkit" ? "Source" : (workout.healthActivityLink != nil ? "Linked" : "Not linked"),
+                     statusColor: workout.source == "healthkit" || workout.healthActivityLink != nil ? QHAccent.success : .secondary)
+            if let details = workout.progressaDetails {
+                livesRow(icon: "figure.strengthtraining.traditional", iconColor: QHAccent.progressa, iconTint: QHAccent.progressaTint, title: "Progressa",
+                         status: "Linked · \(details.exerciseCount) exercises", statusColor: QHAccent.success)
+            }
+            livesRow(icon: "arrow.up", iconColor: QHAccent.strava, iconTint: QHAccent.stravaTint, title: "Strava",
+                     status: stravaStatusText, statusColor: stravaItem?.state == "ready" || stravaItem?.state == "existing" ? QHAccent.success : QHAccent.stravaTextOnTint)
+            if !unmappedExercises.isEmpty {
+                Text("\(unmappedExercises.count) exercise\(unmappedExercises.count == 1 ? "" : "s") need\(unmappedExercises.count == 1 ? "s" : "") a Strava name before sets can be included. You can fix it in the upload screen.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color(uiColor: .systemOrange))
+                    .padding(10)
+                    .background(QHAccent.stravaTint.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+        }
+        .qhCard()
+    }
+
+    private var stravaStatusText: String {
+        switch stravaItem?.state {
+        case "ready", "existing": return "On Strava"
+        case "processing", "uncertain": return "Checking…"
+        case "failed": return "Upload failed"
+        case "blocked": return "Needs review"
+        default: return "Not uploaded"
+        }
+    }
+
+    private func livesRow(icon: String, iconColor: Color, iconTint: Color, title: String, status: String, statusColor: Color) -> some View {
+        HStack(spacing: QHSpacing.md) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(iconTint)
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold)).foregroundStyle(iconColor)
+            }.frame(width: 36, height: 36)
+            Text(title).font(.system(size: 15, weight: .semibold))
+            Spacer(minLength: 8)
+            Text(status).font(.system(size: 13, weight: .semibold)).foregroundStyle(statusColor)
+        }
+    }
+
+    private var sourcesCard: some View {
+        QHCard {
+            VStack(alignment: .leading, spacing: 10) {
+                DisclosureGroup("Sources") {
+                    if let sources = workout.merge?.sources ?? workout.duplicateSources {
+                        ForEach(sources) { source in
+                            VStack(alignment: .leading) {
+                                Text(source.title ?? "Workout").font(.subheadline.bold())
+                                Text([source.sourceName ?? source.provider, source.importedVia].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
+                                if let start = source.startTime { Text(start).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        }
+                    } else { Text("\(workout.sourceName ?? workout.source) · \(workout.importedVia ?? workout.source)") }
+                }
+                if let merge = workout.merge {
+                    Text("Combined \(merge.createdAt)").font(.caption).foregroundStyle(.secondary)
+                    ForEach(merge.warnings, id: \.self) { Text($0).font(.footnote).foregroundStyle(.orange) }
+                    Button(undoing ? "Undoing…" : "Undo combination") { undoConfirmation = true }.disabled(undoing)
+                }
+                if let mergeError { Text(mergeError).foregroundStyle(.red) }
+            }
+        }
+    }
+
+    private func exercisesCard(_ details: ProgressaDetails) -> some View {
+        QHCard {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Exercises").font(.system(size: 17, weight: .bold))
+                    Spacer()
+                    Text("\(details.exerciseCount) exercises · \(details.totalSets) sets").font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+                if details.exercises.isEmpty {
+                    Text("This cached workout has no exercise details yet. Sync Progressa again.")
+                } else {
+                    ForEach(details.exercises.prefix(3)) { exercise in
+                        HStack {
+                            Text(exercise.name).font(.system(size: 15))
+                            Spacer()
+                            Text("\(exercise.sets.count) sets").foregroundStyle(.secondary)
+                        }
+                    }
+                    if details.exercises.count > 3 {
+                        DisclosureGroup("Show all \(details.exercises.count)") {
+                            ForEach(details.exercises.dropFirst(3)) { exercise in
+                                Divider().padding(.vertical, 6)
+                                Text(exercise.name).font(.headline)
+                                if let group = exercise.muscleGroup, !group.isEmpty { Text(group).font(.caption).foregroundStyle(.secondary) }
+                                ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
+                                    HStack {
+                                        Text("Set \(index + 1)")
+                                        if set.isWarmup == true { Text("WARM-UP").font(.caption2.bold()).foregroundStyle(.orange) }
+                                        Spacer()
+                                        Text(setLabel(set)).monospacedDigit()
+                                    }.font(.subheadline).padding(.top, 3)
+                                }
+                            }
+                        }
+                    }
+                }
+                if let id = workout.externalWorkoutId,
+                   let url = URL(string: "progressa:///workout/\(id)") {
+                    Link("Open full workout in Progressa", destination: url)
+                        .buttonStyle(.bordered).padding(.top, 10)
+                }
+            }
+        }
+    }
+
     private func setLabel(_ set: ProgressaSet) -> String {
         var parts: [String] = []
         if let base = set.baseWeightKg, base > 0, let added = set.addedWeightKg { parts.append("Base \(base.formatted()) + added \(added.formatted()) kg") }
@@ -521,29 +615,6 @@ struct WorkoutDetailView: View {
         if let side = set.side, !side.isEmpty { parts.append(side.capitalized) }
         return parts.isEmpty ? "Recorded" : parts.joined(separator: " · ")
     }
-    @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 44
-    @ScaledMetric(relativeTo: .body) private var metricWidth: CGFloat = 130
-
-    private func metric(_ title: String, value: Double, unit: String, symbol: String, domain: QHDomain, decimals: Int = 0) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label {
-                Text(title).foregroundStyle(.secondary)
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(domain.color)
-            }
-            .font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
-            Text("\(value.formatted(.number.precision(.fractionLength(decimals)))) \(unit)")
-                .font(.qhValue(20))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel("\(title), \(value.formatted(.number.precision(.fractionLength(decimals)))) \(unit)")
-    }
-
 }
 
 /// Non-interactive map that draws the combined GPS route as a polyline.

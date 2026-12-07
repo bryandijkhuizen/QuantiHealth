@@ -2,7 +2,11 @@ import express from 'express';
 import { registerStravaSync } from './strava-sync.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
-import { backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens } from './shared-db.js';
+import {
+  backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
+  readSharedWorkouts, createProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
+  createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
+} from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
@@ -417,6 +421,117 @@ app.get('/api/users/:accountId/integrations/progressa/progress-index', async (re
 
 app.get('/api/users/:accountId/integrations/progressa/workouts', async (request, response) => {
   await sendProgressaWorkouts(request.params.accountId, request, response);
+});
+
+// --- Training tab write parity (§2.10) ---
+// Unlike the /integrations/progressa/* routes above (which proxy to Progressa's own HTTP
+// API), every route below reads and writes Progressa's shared Postgres tables DIRECTLY via
+// shared-db.js, so the Training tab in QuantivitaNative gets real parity with
+// ProgressaNative on the same rows, not a synced/mirrored copy. Requires both: the shared
+// database configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY set for this service) and
+// the account linked to Progressa; otherwise every route below returns 503 so the client can
+// show a clear "not available yet" state instead of silently failing.
+async function requireLinkedProgressaUserId(accountId, response) {
+  const accounts = await readAccounts();
+  const progressaUserId = accounts[safeAccountId(accountId)]?.progressa?.userId;
+  if (!isSharedDbConfigured()) {
+    response.status(503).json({ error: 'Training write features require the shared database to be configured for this service' });
+    return null;
+  }
+  if (!isProgressaLinked(progressaUserId)) {
+    response.status(409).json({ error: 'Progressa is not connected for this Quantivita account' });
+    return null;
+  }
+  return progressaUserId;
+}
+
+function handleTrainingError(error, response) {
+  response.status(error.status || 502).json({ error: safeTrainingErrorMessage(error) });
+}
+
+function safeTrainingErrorMessage(error) {
+  return error?.message || 'Training request failed';
+}
+
+app.get('/api/users/:accountId/training/workouts', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workouts = await readSharedWorkouts(progressaUserId, { ...request.query, linkedOnly: false });
+    response.json({ workouts });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/workouts', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await createProgressaWorkout(progressaUserId, request.body || {});
+    response.status(201).json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.delete('/api/users/:accountId/training/workouts/:workoutId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    await deleteProgressaWorkout(progressaUserId, request.params.workoutId);
+    response.json({ ok: true });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.get('/api/users/:accountId/training/exercises', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const exercises = await searchProgressaExercises(progressaUserId, String(request.query.q || ''));
+    response.json({ exercises });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/exercises', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const exercise = await createProgressaCustomExercise(progressaUserId, request.body || {});
+    response.status(201).json({ exercise });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/workouts/:workoutId/exercises', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const result = await addProgressaExercise(progressaUserId, { ...request.body, workoutId: request.params.workoutId });
+    response.status(201).json(result);
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/sets', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const set = await addProgressaSet(progressaUserId, request.body || {});
+    response.status(201).json({ set });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.patch('/api/users/:accountId/training/sets/:setId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const set = await updateProgressaSet(progressaUserId, request.params.setId, request.body?.set || request.body || {});
+    response.json({ set });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.delete('/api/users/:accountId/training/sets/:setId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    await deleteProgressaSet(progressaUserId, request.params.setId);
+    response.json({ ok: true });
+  } catch (error) { handleTrainingError(error, response); }
 });
 
 app.get('/api/users/:accountId/integrations/strava', async (request, response) => {

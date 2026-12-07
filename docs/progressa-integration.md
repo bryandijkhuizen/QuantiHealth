@@ -432,6 +432,75 @@ Same "additive, inert until wired" posture as the rest of this integration:
 which hasn't happened. `test/shared-db.test.js` gained 3 cases for the new functions; full
 suite 47/47.
 
+### 2.10 Training tab write parity — done (Phase 9b)
+
+User feedback after testing the Phase 6/7 switcher in TestFlight: the Training tab only
+showed read-only workout *history*, and asked for real parity — logging workouts and
+creating exercises from Quantivita, writing to the **same** Progressa database Progressa
+itself uses, not a synced/mirrored copy. This phase adds that write path, on top of §2.8's
+read path, through the identical shared-DB connection (never a Quantivita→Progressa HTTP
+proxy).
+
+**`shared-db.js`** gained a set of functions that write directly to Progressa's
+pre-existing, live `workouts`/`workout_exercise_blocks`/`workout_exercise_block_order`/
+`sets`/`exercises` tables, scoped by `user_id = progressaUserId` — unlike every earlier
+phase, these rows ARE Progressa's own data, not a Quantivita-originated mirror, so there is
+no `quantivita_account_id`/`quantivita_workout_id` lookup step. Column-for-column parity
+with `ProgressaNative/Services/ProgressaClient.swift`'s own Supabase REST calls
+(`createWorkout`, `fetchExercises`, `createCustomExercise`, `addExercise`, `addSet`,
+`updateSet`, `deleteSet`, `deleteWorkout`): `createProgressaWorkout`,
+`deleteProgressaWorkout`, `searchProgressaExercises`, `createProgressaCustomExercise`,
+`addProgressaExercise` (inserts `workout_exercise_blocks` + `workout_exercise_block_order`,
+then loops sets, rolling the block back if any set write fails — mirrors
+`ProgressaClient.addExercise` exactly), `addProgressaSet`, `updateProgressaSet`,
+`deleteProgressaSet`. Service-role key bypasses RLS here as everywhere else in this file, so
+`workout_exercise_blocks`/`sets` writes explicitly verify the parent workout's
+`user_id = progressaUserId` first (`assertProgressaWorkoutOwnership`) — what Postgres RLS
+would otherwise enforce for a native Progressa client. `test/shared-db.test.js` gained 13
+cases (ownership rejection, block-insert-then-sets-in-order, and the rollback-on-set-failure
+path); full suite 60/60 (counted per-file; `npm test` aggregate differs, 0 failures either
+way).
+
+**`server.js`** exposes these under a new `/api/users/:accountId/training/*` route group —
+deliberately separate from `/integrations/progressa/*` (which proxies to Progressa's own
+HTTP API) so it's visible in the routing table itself that these routes are a direct DB
+connection. Every route 503s with a clear message if `isSharedDbConfigured()` is false, or
+409s if the account isn't linked to Progressa, before touching `shared-db.js`. `GET
+.../training/workouts` also switches the *read* side for this tab from the
+`fetchProgressaWorkouts` HTTP-proxy path to `readSharedWorkouts` (wired here for the first
+time — it existed since Phase 5 but nothing called it over HTTP yet), for the same reason:
+a genuine DB read, not a proxied one.
+
+**QuantivitaNative** gained `TrainingWorkoutEditor` (`Views/TrainingViews.swift`) — "Log
+workout" button on both Training screens → title → `createTrainingWorkout` → add exercises
+via a search-first `TrainingExercisePicker` (built-in exercises plus the user's own custom
+ones, with "Create ‹name›" when nothing matches, same as Progressa's own picker) → inline
+per-set rows (`TrainingSetRow`: weight/reps/RIR fields, a warmup toggle, a commit button)
+that call `addTrainingSet`/`updateTrainingSet`/`deleteTrainingSet` directly, without
+resyncing the whole workout list on every keystroke — the editor holds its own optimistic
+set list while open and calls `syncProgressa()` once when it closes, so the main list and
+`WorkoutDetailView` pick up the finished workout through the existing read path. New models
+(`TrainingWorkout`, `TrainingExerciseOption`, `TrainingExerciseBlock`, `TrainingSetRecord`,
+`TrainingSetInput` — the last mirrors `ProgressaSetInput.isValidForEntry`'s validation rule
+exactly) live in `Models/HealthModels.swift`; new `APIClient` methods and `AppModel`
+wrappers follow the existing `connectProgressa`/`loadProgressa` pattern. This is new
+SwiftUI built on the QH design system, not a reuse of `ProgressaNative`'s own views — the
+two apps are separate Xcode targets. `xcodebuild build` succeeds;
+`QuantivitaNativeTests/WorkoutDecodingTests` gained 4 cases decoding the new response
+shapes and validating `TrainingSetInput.isValidForEntry`; 17/17 pass.
+
+**Deliberately out of scope for this phase** (see §6):
+- Routine/template creation or use from Quantivita (`RoutineModels.swift`/
+  `RoutineService.swift` on the Progressa side) — reading/logging workouts and exercises
+  only.
+- Editing a workout's title/time, reordering or deleting an exercise block once added, and
+  the debounce-autosave-with-manual-confirm UX `InlineSetRow` uses in `ProgressaNative` —
+  `TrainingSetRow` uses an explicit commit button instead.
+- Still unresolved, same as §2.8/§2.9: `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are not
+  configured for `services/quantivita-mcp/server` in production, so every function in this
+  section is inert there today — **provisioning those is a deliberate operational decision
+  for the user to make, not something implemented here.**
+
 ## 3. Data mapping (Training domain only — food/social/supplements/premium stay Progressa-only, untouched)
 
 | Quantivita JSON workout field (today) | Shared-DB target |
@@ -580,6 +649,14 @@ matching, don't replace it."
   **Not yet applied to the live Progressa Supabase project** — that is Phase 13's
   production-migration step, gated on the dry-run script (Phase 4, not yet written) and
   explicit user approval, per §4.
+- Training tab write parity (§2.10) deliberately excludes routines/templates, editing an
+  already-added exercise block's title/time/order, and deleting an exercise block once
+  added — logging new workouts/exercises/sets and creating custom exercises only.
+- `/api/users/:accountId/training/*` (§2.10) and §2.8's shared-DB read/write path remain
+  **inert in production** until `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are deliberately
+  configured for `services/quantivita-mcp/server` and Phase 3's migration is applied to the
+  live Progressa database — see Phase 5/10's checklist notes. That provisioning decision has
+  not been made yet and is the user's to make.
 
 ## 7. Implementation checklist
 
@@ -602,6 +679,9 @@ Phased per `qh-architecture` (no phase N+1 before phase N is reviewed):
 - [x] Phase 7 — Health/Training environment switcher. Implemented, see §2.4.
 - [x] Phase 8 — workout reconciliation extension (identifier-first, per §5). Done, see §5.
 - [x] Phase 9 — Strava integration extension for the unified model. Done, see §2.9.
+- [x] Phase 9b — Training tab write parity: logging workouts, adding exercises/sets and
+      creating custom exercises from Quantivita, writing directly to Progressa's shared
+      tables. Done, see §2.10. **Inert in production**, same gating as Phase 5/9.
 - [ ] Phase 10 — testing (migration + rollback, idempotency, referential integrity,
       reconciliation, regression).
 - [ ] Phase 11 — migration validation report generation.

@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     var pendingStravaCount: Int { stravaQueue.filter(\.isPending).count }
 
     @Published var isUploadingStrava = false
+    @Published var stravaExerciseTypes: [String] = []
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
@@ -544,6 +545,16 @@ final class AppModel: ObservableObject {
                 replaceStravaItem(result)
             } catch { return } // Keep the accepted upload; a later check can resume it.
         }
+    }
+
+    func loadStravaExerciseTypesIfNeeded() async {
+        guard let account, stravaExerciseTypes.isEmpty else { return }
+        stravaExerciseTypes = (try? await api.stravaExerciseTypes(account: account)) ?? []
+    }
+
+    func mapStravaExercise(name: String, to stravaType: String) async throws {
+        guard let account else { return }
+        try await api.saveStravaExerciseMapping(name: name, stravaType: stravaType, account: account)
     }
 
     private func replaceStravaItem(_ item: StravaQueueItem) {

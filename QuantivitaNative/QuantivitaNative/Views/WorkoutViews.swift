@@ -109,6 +109,7 @@ struct WorkoutsView: View {
 private struct StravaUploadQueueView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var mappingItem: StravaQueueItem?
 
     var body: some View {
         NavigationStack {
@@ -149,7 +150,11 @@ private struct StravaUploadQueueView: View {
                                 Text(item.statusLabel).font(.subheadline)
                             }
                             if let error = item.error { Text(error).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                            if item.canUpload || item.canCheck {
+                            if !(item.unmappedExercises ?? []).isEmpty {
+                                Button("Map exercises") { mappingItem = item }
+                                    .buttonStyle(.bordered)
+                                    .disabled(model.isUploadingStrava || model.isLoadingStravaQueue)
+                            } else if item.canUpload || item.canCheck {
                                 Button(item.canCheck ? "Check status" : item.state == "failed" ? "Retry upload" : "Upload") {
                                     Task { await model.uploadStravaWorkouts(ids: [item.id]) }
                                 }
@@ -168,6 +173,105 @@ private struct StravaUploadQueueView: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .sheet(item: $mappingItem) { item in
+            StravaExerciseMappingView(workoutId: item.id, names: item.unmappedExercises ?? [])
+                .environmentObject(model)
+        }
+    }
+}
+
+/// Lets the user resolve a Strava upload that failed because it logged an exercise Strava's
+/// fixed strength vocabulary doesn't recognize (see strava-sync.js's exerciseType/aliases).
+/// The chosen mapping is saved per-account, so it covers every future workout with that name.
+private struct StravaExerciseMappingView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let workoutId: String
+    let names: [String]
+
+    @State private var choices: [String: String] = [:]
+    @State private var saving = false
+    @State private var error: String?
+
+    private var allChosen: Bool { names.allSatisfy { choices[$0] != nil } }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("Strava only accepts exercises from its own fixed list. Pick the closest match for each name below; Quantivita will remember it for next time.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                ForEach(names, id: \.self) { name in
+                    NavigationLink {
+                        StravaExerciseTypePicker(selected: choices[name]) { choices[name] = $0 }
+                    } label: {
+                        HStack {
+                            Text(name)
+                            Spacer()
+                            Text(choices[name]?.replacingOccurrences(of: "_", with: " ").capitalized ?? "Choose…")
+                                .foregroundStyle(choices[name] == nil ? .secondary : .primary)
+                        }
+                    }
+                }
+                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+            }
+            .navigationTitle("Map exercises")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button {
+                        Task { await saveAndRetry() }
+                    } label: {
+                        if saving { ProgressView() } else { Text("Save & retry") }
+                    }
+                    .disabled(!allChosen || saving)
+                }
+            }
+            .task { await model.loadStravaExerciseTypesIfNeeded() }
+        }
+    }
+
+    private func saveAndRetry() async {
+        saving = true
+        defer { saving = false }
+        do {
+            for (name, stravaType) in choices { try await model.mapStravaExercise(name: name, to: stravaType) }
+            dismiss()
+            await model.uploadStravaWorkouts(ids: [workoutId])
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct StravaExerciseTypePicker: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let selected: String?
+    var onPick: (String) -> Void
+
+    @State private var query = ""
+    private var results: [String] {
+        guard !query.isEmpty else { return model.stravaExerciseTypes }
+        return model.stravaExerciseTypes.filter { $0.localizedCaseInsensitiveContains(query.replacingOccurrences(of: " ", with: "_")) }
+    }
+
+    var body: some View {
+        List(results, id: \.self) { type in
+            Button {
+                onPick(type)
+                dismiss()
+            } label: {
+                HStack {
+                    Text(type.replacingOccurrences(of: "_", with: " ").capitalized)
+                    Spacer()
+                    if type == selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                }
+            }
+        }
+        .searchable(text: $query)
+        .navigationTitle("Choose exercise")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

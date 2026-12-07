@@ -15,6 +15,17 @@ import {
   buildIntegrationUpsertRow,
   writeIntegrationTokensWithClient,
   deleteIntegrationTokensWithClient,
+  buildProgressaWorkoutRow,
+  createProgressaWorkoutWithClient,
+  deleteProgressaWorkoutWithClient,
+  searchProgressaExercisesWithClient,
+  buildProgressaCustomExerciseRow,
+  createProgressaCustomExerciseWithClient,
+  buildProgressaSetRow,
+  addProgressaExerciseWithClient,
+  addProgressaSetWithClient,
+  updateProgressaSetWithClient,
+  deleteProgressaSetWithClient,
 } from '../src/shared-db.js';
 
 // A minimal fake Supabase-js query builder: records every chained call and resolves
@@ -30,6 +41,8 @@ function createFakeClient(responder) {
       in(col, vals) { state.ops.push(['in', col, vals]); return builder; },
       gte(col, val) { state.ops.push(['gte', col, val]); return builder; },
       lte(col, val) { state.ops.push(['lte', col, val]); return builder; },
+      ilike(col, val) { state.ops.push(['ilike', col, val]); return builder; },
+      or(expr) { state.ops.push(['or', expr]); return builder; },
       order(col, opt) { state.ops.push(['order', col, opt]); return builder; },
       limit(n) { state.ops.push(['limit', n]); return builder; },
       insert(row) { state.ops.push(['insert', row]); return builder; },
@@ -333,4 +346,171 @@ test('deleteIntegrationTokensWithClient scopes the delete to account + provider'
   const call = client.calls.find((c) => c.table === 'quantivita_integrations');
   assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'quantivita_account_id' && op[2] === 'qv_acct1'));
   assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'provider' && op[2] === 'strava'));
+});
+
+// --- Training-tab write parity (§2.10): direct writes to Progressa's live tables ---
+
+test('buildProgressaWorkoutRow trims the title and defaults it, and defaults start/created time', () => {
+  const row = buildProgressaWorkoutRow('prog-user', { title: '  Leg day  ', startTime: '2026-01-01T00:00:00.000Z' });
+  assert.equal(row.user_id, 'prog-user');
+  assert.equal(row.title, 'Leg day');
+  assert.equal(row.start_time, '2026-01-01T00:00:00.000Z');
+  assert.equal(row.created_at, '2026-01-01T00:00:00.000Z');
+
+  const bare = buildProgressaWorkoutRow('prog-user', {});
+  assert.equal(bare.title, 'Workout');
+  assert.ok(bare.start_time);
+});
+
+test('createProgressaWorkoutWithClient inserts into workouts scoped to the Progressa user', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') {
+      const row = state.ops.find((op) => op[0] === 'insert')[1];
+      return { data: { id: 'w1', ...row }, error: null };
+    }
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const workout = await createProgressaWorkoutWithClient(client, 'prog-user', { title: 'Push day' });
+  assert.equal(workout.id, 'w1');
+  assert.equal(workout.user_id, 'prog-user');
+  assert.equal(workout.title, 'Push day');
+});
+
+test('deleteProgressaWorkoutWithClient scopes the delete to id + user_id', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: null, error: null };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  await deleteProgressaWorkoutWithClient(client, 'prog-user', 'w1');
+  const call = client.calls.find((c) => c.table === 'workouts');
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'id' && op[2] === 'w1'));
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+});
+
+test('searchProgressaExercisesWithClient mirrors ProgressaClient.fetchExercises\'s filters', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'exercises_visible_for_me') return { data: [{ id: 'e1', name: 'Bench Press' }], error: null };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const results = await searchProgressaExercisesWithClient(client, 'prog-user', 'bench');
+  assert.deepEqual(results, [{ id: 'e1', name: 'Bench Press' }]);
+  const call = client.calls.find((c) => c.table === 'exercises_visible_for_me');
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'is_active' && op[2] === true));
+  assert.ok(call.ops.some((op) => op[0] === 'or' && op[1].includes('prog-user')));
+  assert.ok(call.ops.some((op) => op[0] === 'ilike' && op[1] === 'name' && op[2] === '%bench%'));
+
+  const unfiltered = createFakeClient(() => ({ data: [], error: null }));
+  await searchProgressaExercisesWithClient(unfiltered, 'prog-user', '  ');
+  assert.ok(!unfiltered.calls[0].ops.some((op) => op[0] === 'ilike'));
+});
+
+test('buildProgressaCustomExerciseRow trims the name and defaults weight type', () => {
+  const row = buildProgressaCustomExerciseRow('prog-user', { name: '  Cable Fly  ' });
+  assert.equal(row.name, 'Cable Fly');
+  assert.equal(row.user_id, 'prog-user');
+  assert.equal(row.is_builtin, false);
+  assert.equal(row.weight_type, 'standard');
+});
+
+test('createProgressaCustomExerciseWithClient rejects a blank name without touching the client', async () => {
+  const client = createFakeClient(() => { throw new Error('should not be called'); });
+  await assert.rejects(() => createProgressaCustomExerciseWithClient(client, 'prog-user', { name: '   ' }), /name is required/);
+});
+
+test('createProgressaCustomExerciseWithClient inserts a non-builtin exercise for this user', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'exercises') return { data: { id: 'ex1', name: 'Cable Fly', is_builtin: false, weight_type: 'standard' }, error: null };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const exercise = await createProgressaCustomExerciseWithClient(client, 'prog-user', { name: 'Cable Fly' });
+  assert.equal(exercise.id, 'ex1');
+});
+
+test('buildProgressaSetRow carries the set input through with base_weight_kg left null', () => {
+  const row = buildProgressaSetRow('prog-user', {
+    workoutId: 'w1', exerciseId: 'e1', exerciseBlockId: 'b1',
+    set: { weightKg: 60, reps: 8, rir: 2, side: null, isWarmup: false },
+  });
+  assert.equal(row.user_id, 'prog-user');
+  assert.equal(row.workout_id, 'w1');
+  assert.equal(row.exercise_block_id, 'b1');
+  assert.equal(row.base_weight_kg, null);
+  assert.equal(row.weight_kg, 60);
+  assert.equal(row.is_warmup, false);
+});
+
+test('addProgressaExerciseWithClient refuses to add to a workout owned by another account', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: null, error: null };
+    throw new Error('should not reach another table once ownership fails');
+  });
+  await assert.rejects(
+    () => addProgressaExerciseWithClient(client, 'prog-user', { workoutId: 'not-mine', exerciseId: 'e1', sets: [] }),
+    /not found/,
+  );
+});
+
+test('addProgressaExerciseWithClient adds the block then each set, in order', async () => {
+  const inserts = [];
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: { id: 'w1' }, error: null };
+    if (state.table === 'workout_exercise_blocks' && state.ops.some((op) => op[0] === 'insert')) {
+      return { data: { id: 'b1', workout_id: 'w1', exercise_id: 'e1', sort_order: 0 }, error: null };
+    }
+    if (state.table === 'workout_exercise_block_order') return { data: null, error: null };
+    if (state.table === 'sets') {
+      const row = state.ops.find((op) => op[0] === 'insert')[1];
+      inserts.push(row);
+      return { data: { id: `set${inserts.length}`, ...row }, error: null };
+    }
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const result = await addProgressaExerciseWithClient(client, 'prog-user', {
+    workoutId: 'w1', exerciseId: 'e1', sortOrder: 0,
+    sets: [{ weightKg: 40, reps: 10 }, { weightKg: 40, reps: 8 }],
+  });
+  assert.equal(result.block.id, 'b1');
+  assert.equal(result.sets.length, 2);
+  assert.equal(inserts.length, 2);
+  assert.ok(inserts.every((row) => row.exercise_block_id === 'b1' && row.workout_id === 'w1'));
+});
+
+test('addProgressaExerciseWithClient rolls the exercise block back if a set insert fails', async () => {
+  let blockDeleted = false;
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: { id: 'w1' }, error: null };
+    if (state.table === 'workout_exercise_blocks') {
+      if (state.ops.some((op) => op[0] === 'insert')) return { data: { id: 'b1', workout_id: 'w1', exercise_id: 'e1' }, error: null };
+      if (state.ops.some((op) => op[0] === 'delete')) { blockDeleted = true; return { data: null, error: null }; }
+    }
+    if (state.table === 'workout_exercise_block_order') return { data: null, error: null };
+    if (state.table === 'sets') return { data: null, error: { message: 'insert failed' } };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  await assert.rejects(
+    () => addProgressaExerciseWithClient(client, 'prog-user', { workoutId: 'w1', exerciseId: 'e1', sets: [{ reps: 5 }] }),
+    /insert failed/,
+  );
+  assert.equal(blockDeleted, true);
+});
+
+test('updateProgressaSetWithClient scopes the update to id + user_id', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'sets') return { data: { id: 'set1', weight_kg: 50, reps: 8 }, error: null };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const set = await updateProgressaSetWithClient(client, 'prog-user', 'set1', { weightKg: 50, reps: 8 });
+  assert.equal(set.id, 'set1');
+  const call = client.calls.find((c) => c.table === 'sets');
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'id' && op[2] === 'set1'));
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+});
+
+test('deleteProgressaSetWithClient scopes the delete to id + user_id', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'sets') return { data: null, error: null };
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const result = await deleteProgressaSetWithClient(client, 'prog-user', 'set1');
+  assert.deepEqual(result, { setId: 'set1' });
 });

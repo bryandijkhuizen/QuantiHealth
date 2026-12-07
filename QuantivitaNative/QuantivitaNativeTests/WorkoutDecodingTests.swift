@@ -188,4 +188,43 @@ final class WorkoutDecodingTests: XCTestCase {
         let workout = try JSONDecoder().decode(Workout.self, from: cached)
         XCTAssertEqual(workout.startTime.timeIntervalSince1970, start.timeIntervalSince1970, accuracy: 0.1)
     }
+
+    // --- Training tab write parity (§2.10): decode the shared-db.js /training/* response shapes exactly ---
+
+    func testTrainingWorkoutDecodesSnakeCaseFields() throws {
+        let json = #"{"id":"w1","user_id":"prog-user","title":"Push day","start_time":"2026-01-01T10:00:00.000Z","created_at":"2026-01-01T10:00:00.000Z"}"#.data(using: .utf8)!
+        let workout = try JSONDecoder().decode(TrainingWorkout.self, from: json)
+        XCTAssertEqual(workout.id, "w1")
+        XCTAssertEqual(workout.title, "Push day")
+        XCTAssertEqual(workout.startTime, "2026-01-01T10:00:00.000Z")
+    }
+
+    func testTrainingExerciseOptionDecodesSearchAndCreateShapes() throws {
+        let search = #"{"id":"e1","name":"Bench Press","is_builtin":true,"primary_muscle_name":"Chest","weight_type":"standard"}"#.data(using: .utf8)!
+        let option = try JSONDecoder().decode(TrainingExerciseOption.self, from: search)
+        XCTAssertEqual(option.isBuiltin, true)
+        XCTAssertEqual(option.primaryMuscleName, "Chest")
+
+        let created = #"{"id":"e2","name":"Cable Fly","is_builtin":false,"weight_type":"standard"}"#.data(using: .utf8)!
+        let custom = try JSONDecoder().decode(TrainingExerciseOption.self, from: created)
+        XCTAssertNil(custom.primaryMuscleName)
+        XCTAssertEqual(custom.isBuiltin, false)
+    }
+
+    func testTrainingExerciseResultDecodesBlockAndSets() throws {
+        let json = #"{"block":{"id":"b1","workout_id":"w1","exercise_id":"e1","sort_order":0},"sets":[{"id":"s1","base_weight_kg":null,"weight_kg":60,"reps":8,"rir":2,"side":null,"is_warmup":false,"created_at":"2026-01-01T10:00:00.000Z"}]}"#.data(using: .utf8)!
+        let result = try JSONDecoder().decode(TrainingExerciseResult.self, from: json)
+        XCTAssertEqual(result.block.id, "b1")
+        XCTAssertEqual(result.sets.first?.weightKg, 60)
+        XCTAssertEqual(result.sets.first?.reps, 8)
+        XCTAssertEqual(result.sets.first?.isWarmup, false)
+    }
+
+    func testTrainingSetInputValidForEntryMatchesProgressaNativeRule() {
+        XCTAssertTrue(TrainingSetInput(weightKg: 60, reps: 8, rir: 2).isValidForEntry)
+        XCTAssertTrue(TrainingSetInput(weightKg: 0, reps: 1, rir: nil).isValidForEntry)
+        XCTAssertFalse(TrainingSetInput(weightKg: 60, reps: 0, rir: nil).isValidForEntry)
+        XCTAssertFalse(TrainingSetInput(weightKg: nil, reps: 8, rir: nil).isValidForEntry)
+        XCTAssertFalse(TrainingSetInput(weightKg: 60, reps: 8, rir: 11).isValidForEntry)
+    }
 }

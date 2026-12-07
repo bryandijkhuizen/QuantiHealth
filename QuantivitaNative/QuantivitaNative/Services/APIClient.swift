@@ -157,6 +157,95 @@ final class APIClient {
         return try decoder.decode(WorkoutResponse.self, from: data).workouts
     }
 
+    // MARK: - Training tab write parity (§2.10)
+    // Unlike fetchProgressaWorkouts above (a proxy to Progressa's own HTTP API), every
+    // method below reads/writes Progressa's shared Postgres tables directly via the
+    // homeserver's /training/* routes (services/quantivita-mcp/server/src/shared-db.js),
+    // so a workout logged here is genuine Progressa data, not a synced copy.
+
+    func fetchTrainingWorkouts(account: QuantivitaAccount) async throws -> [Workout] {
+        try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
+    }
+
+    func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
+        let response: TrainingWorkoutResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts", method: "POST", token: account.syncToken,
+            body: ["title": title, "startTime": startTime.ISO8601Format()]
+        )
+        return response.workout
+    }
+
+    func deleteTrainingWorkout(_ workoutId: String, account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
+            method: "DELETE", token: account.syncToken
+        ) as EmptyResponse
+    }
+
+    func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("api/users/\(account.accountId)/training/exercises"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        return try decoder.decode(TrainingExercisesResponse.self, from: await data(for: request)).exercises
+    }
+
+    func createTrainingCustomExercise(name: String, weightType: String, account: QuantivitaAccount) async throws -> TrainingExerciseOption {
+        let response: TrainingCustomExerciseResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/exercises", method: "POST", token: account.syncToken,
+            body: ["name": name, "weightType": weightType]
+        )
+        return response.exercise
+    }
+
+    func addTrainingExercise(
+        workoutId: String, exerciseId: String, sortOrder: Int, sets: [TrainingSetInput], account: QuantivitaAccount
+    ) async throws -> TrainingExerciseResult {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises",
+            method: "POST", token: account.syncToken,
+            body: ["exerciseId": exerciseId, "sortOrder": sortOrder, "sets": sets.map(trainingSetPayload)]
+        )
+    }
+
+    func addTrainingSet(
+        workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput, account: QuantivitaAccount
+    ) async throws -> TrainingSetRecord {
+        let response: TrainingSetResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/sets", method: "POST", token: account.syncToken,
+            body: [
+                "workoutId": workoutId, "exerciseId": exerciseId, "exerciseBlockId": exerciseBlockId,
+                "set": trainingSetPayload(set),
+            ]
+        )
+        return response.set
+    }
+
+    func updateTrainingSet(_ setId: String, set: TrainingSetInput, account: QuantivitaAccount) async throws -> TrainingSetRecord {
+        let response: TrainingSetResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/sets/\(escaped(setId))",
+            method: "PATCH", token: account.syncToken, body: trainingSetPayload(set)
+        )
+        return response.set
+    }
+
+    func deleteTrainingSet(_ setId: String, account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/sets/\(escaped(setId))",
+            method: "DELETE", token: account.syncToken
+        ) as EmptyResponse
+    }
+
+    private func trainingSetPayload(_ set: TrainingSetInput) -> [String: Any] {
+        [
+            "weightKg": set.weightKg as Any? ?? NSNull(), "reps": set.reps as Any? ?? NSNull(),
+            "rir": set.rir as Any? ?? NSNull(), "side": set.side as Any? ?? NSNull(), "isWarmup": set.isWarmup,
+        ]
+    }
+
     func ingest(
         account: QuantivitaAccount, summary: HealthSummary, recovery: RecoveryResult,
         workouts: [Workout], weightHistory: [WeightSample] = [],
@@ -313,6 +402,10 @@ private struct StravaAuthorizeResponse: Codable { let url: String }
 private struct StravaUploadResponse: Codable { let uploadId: String? }
 struct StravaUploadStatusResponse: Codable { let state: String; let activityId: String?; let error: String? }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
+private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
+private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
+private struct TrainingCustomExerciseResponse: Codable { let exercise: TrainingExerciseOption }
+private struct TrainingSetResponse: Codable { let set: TrainingSetRecord }
 
 struct StravaQueueResponse: Decodable { let items: [StravaQueueItem] }
 struct StravaQueueItem: Decodable, Identifiable {

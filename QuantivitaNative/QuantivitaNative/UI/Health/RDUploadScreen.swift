@@ -80,7 +80,6 @@ struct RDUploadScreen: View {
                         RDRowDivider()
                         toggleRow(title: "Summary in description", subtitle: "Volume, top sets", isOn: $includeSummary)
                     }
-                    .padding(.horizontal, RDSpacing.lg)
 
                     if !unmappedExerciseNames.isEmpty {
                         unmappedCard
@@ -97,7 +96,8 @@ struct RDUploadScreen: View {
                         Text(errorMessage).font(RDFont.caption()).foregroundStyle(RDColor.destructive)
                     }
                 }
-                .padding(RDSpacing.md)
+                .padding(.horizontal, RDSpacing.lg)
+                .padding(.vertical, RDSpacing.md)
                 .padding(.bottom, 120)
             }
             .background(RDColor.background)
@@ -193,6 +193,7 @@ struct RDUploadScreen: View {
             }
         }
         .tint(RDColor.strava)
+        .padding(.horizontal, RDSpacing.lg)
         .frame(minHeight: 52)
     }
 

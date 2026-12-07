@@ -71,6 +71,7 @@
 		EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */; };
 		B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */; };
 		A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */; };
+		03320F5D40224F919FC9A1F5 /* RDMergeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E572BC75F8B24735883138AA /* RDMergeScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -156,6 +157,7 @@
 		0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutDetailScreen.swift; path = UI/Health/RDWorkoutDetailScreen.swift; sourceTree = "<group>"; };
 		7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUploadScreen.swift; path = UI/Health/RDUploadScreen.swift; sourceTree = "<group>"; };
 		15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSyncCenterScreen.swift; path = UI/Health/RDSyncCenterScreen.swift; sourceTree = "<group>"; };
+		E572BC75F8B24735883138AA /* RDMergeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMergeScreen.swift; path = UI/Health/RDMergeScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -234,6 +236,7 @@
 				0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */,
 				7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */,
 				15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */,
+				E572BC75F8B24735883138AA /* RDMergeScreen.swift */,
 				4012498A578ADC4E760F5511 /* Resources */,
 			);
 			name = QuantivitaNative;
@@ -483,6 +486,7 @@
 				EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */,
 				B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */,
 				A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */,
+				03320F5D40224F919FC9A1F5 /* RDMergeScreen.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,

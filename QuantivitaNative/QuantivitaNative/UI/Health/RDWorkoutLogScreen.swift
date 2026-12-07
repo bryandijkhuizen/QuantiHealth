@@ -24,7 +24,7 @@ struct RDWorkoutLogScreen: View {
                 RDSectionHeader(title: "This week").padding(.top, RDSpacing.xs)
                 ForEach(rows) { row in rowView(row) }
             }
-            .padding(.horizontal, RDSpacing.md)
+            .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
         }
         .background(RDColor.background)
@@ -38,7 +38,7 @@ struct RDWorkoutLogScreen: View {
             }
         }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(item: $mergeCandidate) { _ in RDPlaceholderScreen(title: "Merge activities", message: "Built in Fase 4.") }
+        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
         .task { await model.refreshStravaQueue() }
     }
 

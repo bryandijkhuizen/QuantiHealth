@@ -40,7 +40,6 @@ struct RDSyncCenterScreen: View {
                             ) { mergeCandidate = candidate }
                         }
                     }
-                    .padding(.horizontal, RDSpacing.xs)
                 }
 
                 if !uploadedWorkouts.isEmpty {
@@ -57,11 +56,11 @@ struct RDSyncCenterScreen: View {
                                     }
                                     Spacer()
                                 }
+                                .padding(.horizontal, RDSpacing.lg)
                                 .padding(.vertical, RDSpacing.xs)
                             }
                         }
                     }
-                    .padding(.horizontal, RDSpacing.xs)
                 }
 
                 RDListCard {
@@ -71,8 +70,8 @@ struct RDSyncCenterScreen: View {
                     RDRowDivider()
                     settingsRow(title: "Auto-upload new workouts", trailing: "Off ›")
                 }
-                .padding(.horizontal, RDSpacing.xs)
             }
+            .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
         }
         .background(RDColor.background)
@@ -91,7 +90,7 @@ struct RDSyncCenterScreen: View {
             }
         }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(item: $mergeCandidate) { _ in RDPlaceholderScreen(title: "Merge activities", message: "Built in Fase 4.") }
+        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
         .sheet(isPresented: $showExerciseMatches) { RDPlaceholderScreen(title: "Exercise name matches", message: "Saved Strava matches, built alongside Fase 5's exercise editor.") }
         .task { await model.refreshStravaQueue() }
     }
@@ -121,6 +120,7 @@ struct RDSyncCenterScreen: View {
             Spacer()
             RDButton(title: actionTitle, style: actionStyle, size: .small, fillWidth: false, action: action)
         }
+        .padding(.horizontal, RDSpacing.lg)
         .padding(.vertical, RDSpacing.xs)
     }
 
@@ -130,6 +130,7 @@ struct RDSyncCenterScreen: View {
             Spacer()
             Text(trailing).font(RDFont.body()).foregroundStyle(RDColor.muted)
         }
+        .padding(.horizontal, RDSpacing.lg)
         .frame(minHeight: 52)
     }
 

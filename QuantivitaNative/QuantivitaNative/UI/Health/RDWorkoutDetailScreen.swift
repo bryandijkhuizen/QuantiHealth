@@ -8,8 +8,15 @@ struct RDWorkoutDetailScreen: View {
 
     @State private var showAllExercises = false
     @State private var uploadTarget: Workout?
-    @State private var showMergePlaceholder = false
+    @State private var showMerge = false
     @State private var unmappedExerciseNames: [String] = []
+
+    /// This workout's split-run partner, if the log's gap heuristic found one — so the
+    /// generic "Merge with previous or next" button starts pre-filled instead of empty.
+    private var splitRunPartner: Workout? {
+        let candidate = SplitRunCandidate.detect(in: model.displayWorkouts).first { $0.first.id == workout.id || $0.second.id == workout.id }
+        return candidate.map { $0.first.id == workout.id ? $0.second : $0.first }
+    }
 
     private var queueItem: StravaQueueItem? { model.stravaQueue.first { $0.id == workout.id } }
 
@@ -26,7 +33,8 @@ struct RDWorkoutDetailScreen: View {
                 whereThisLivesCard
                 exercisesCard
             }
-            .padding(RDSpacing.md)
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 140)
         }
         .background(RDColor.background)
@@ -45,12 +53,12 @@ struct RDWorkoutDetailScreen: View {
                     uploadTarget = workout
                 }
                 RDButton(title: "Merge with previous or next activity", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {
-                    showMergePlaceholder = true
+                    showMerge = true
                 }
             }
         }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(isPresented: $showMergePlaceholder) { RDPlaceholderScreen(title: "Merge activities", message: "Built in Fase 4.") }
+        .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
         .task {
             await model.refreshStravaQueue()
             let names = workout.progressaDetails?.exercises.map(\.name) ?? []

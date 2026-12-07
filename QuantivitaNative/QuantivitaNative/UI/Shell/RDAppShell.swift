@@ -9,6 +9,15 @@ enum RDHealthRoute: Hashable {
     case syncCenter
 }
 
+/// Training mode's push destinations, same `.navigationDestination` placement rule as
+/// RDHealthRoute. `.active`/`.finish` keep the shared ActiveWorkoutSession, not a Workout
+/// value, as the source of truth while a workout is in progress.
+enum RDTrainingRoute: Hashable {
+    case active
+    case finish
+    case workoutDetail(Workout)
+}
+
 /// The from-scratch app shell, behind the useRedesignUI flag (Settings > Developer).
 /// Pinned Health/Training toggle above a floating tab bar per mode, matching Main.dc.html
 /// and TrainingToday.dc.html. Independent of RootView's old DashboardContainer/AppEnvironment.
@@ -81,9 +90,13 @@ private struct RDHealthTabs: View {
     }
 }
 
-/// Training mode's 4 tabs, matching TrainingToday.dc.html's nav (no Trends).
+/// Training mode's 4 tabs, matching TrainingToday.dc.html's nav (no Trends). Owns the
+/// single ActiveWorkoutSession shared across Today → ActiveWorkout → AddExercise →
+/// SetEntry → FinishWorkout (reused from the existing UI — it's session/service state,
+/// not a View, so it isn't subject to the "never reuse old UI Views" rule).
 private struct RDTrainingTabs: View {
     @Binding var mode: RDMode
+    @StateObject private var session = ActiveWorkoutSession()
     @State private var selection = 0
     @State private var path = NavigationPath()
 
@@ -96,11 +109,20 @@ private struct RDTrainingTabs: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            switch selection {
-            case 0: RDPlaceholderScreen(title: "Training today", message: "Built in Fase 5.")
-            case 1: RDPlaceholderScreen(title: "Training log", message: "Built in Fase 5.")
-            case 2: RDPlaceholderScreen(title: "Progress Index")
-            default: RDYouPlaceholder()
+            Group {
+                switch selection {
+                case 0: RDTrainingTodayScreen(session: session, path: $path, selection: $selection)
+                case 1: RDTrainingLogScreen(session: session, path: $path)
+                case 2: RDPlaceholderScreen(title: "Progress Index")
+                default: RDYouPlaceholder()
+                }
+            }
+            .navigationDestination(for: RDTrainingRoute.self) { route in
+                switch route {
+                case .active: RDActiveWorkoutScreen(session: session, path: $path)
+                case .finish: RDFinishWorkoutScreen(session: session, path: $path)
+                case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
+                }
             }
         }
         .safeAreaInset(edge: .top) {

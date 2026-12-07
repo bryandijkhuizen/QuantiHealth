@@ -151,6 +151,12 @@ export function openapiDocument(baseUrl) {
       '/api/users/{accountId}/integrations/strava/queue/{workoutId}/workout': {
         get: { ...operation('Read the canonical workout to prepare an upload file', {parameters:[accountParameter,{name:'workoutId',in:'path',required:true,schema:{type:'string'}}]}), tags:['Strava','Workouts'] },
       },
+      '/api/users/{accountId}/integrations/strava/exercise-types': {
+        get: { ...operation('List Strava\'s fixed strength exercise vocabulary, for a mapping picker', { parameters: [accountParameter] }), tags: ['Strava'] },
+      },
+      '/api/users/{accountId}/integrations/strava/exercise-mapping': {
+        post: { ...operation('Map a Progressa exercise name to a Strava exercise type for this account', { parameters: [accountParameter], requestBody: { type: 'object', required: ['name', 'stravaType'], properties: { name: {type:'string'}, stravaType: {type:'string'} } } }), tags: ['Strava'] },
+      },
       '/api/users/{accountId}/integrations/strava/uploads/{uploadId}': {
         get: {
           ...operation('Get Strava upload status', {

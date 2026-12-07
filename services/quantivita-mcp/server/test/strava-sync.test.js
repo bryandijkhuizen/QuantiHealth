@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { completedWorkout, exerciseType, strengthJSON } from '../src/strava-sync.js';
+import { completedWorkout, exerciseType, strengthJSON, stravaExerciseTypes, UnmappedExerciseError } from '../src/strava-sync.js';
 
 const workout = {
   id:'health-1', source:'healthkit', startTime:'2026-01-01T12:00:00Z',
@@ -30,6 +30,29 @@ test('unsupported names and malformed sets fail visibly instead of silently losi
   assert.throws(() => strengthJSON({...workout,progressaDetails:{exercises:[{name:'My custom movement',sets:[{reps:2}]}]}},0),/no exercise mapping/);
   assert.throws(() => strengthJSON({...workout,progressaDetails:{exercises:[]}},0),/No recorded/);
   assert.throws(() => strengthJSON(workout,undefined),/UTC offset/);
+});
+test('an unmapped exercise reports every unrecognized name at once, for a mapping prompt', () => {
+  const twoUnknown = {...workout,progressaDetails:{exercises:[
+    {name:'CINDY',sets:[{reps:2}]}, {name:'Bench Press',sets:[{reps:5}]}, {name:'dummble curl',sets:[{reps:8}]},
+  ]}};
+  try {
+    strengthJSON(twoUnknown, 0);
+    assert.fail('expected strengthJSON to throw');
+  } catch (error) {
+    assert.ok(error instanceof UnmappedExerciseError);
+    assert.deepEqual(error.unmapped,['CINDY','dummble curl']);
+  }
+});
+test('a per-account exercise override lets a previously-unmapped name resolve and upload', () => {
+  const overrides = {DUMMBLE_CURL:'CURL_GENERIC'};
+  assert.equal(exerciseType('dummble curl', overrides),'CURL_GENERIC');
+  const json = strengthJSON({...workout,progressaDetails:{exercises:[{name:'dummble curl',sets:[{reps:8}]}]}},0,overrides);
+  assert.deepEqual(json.sets,[{exercise_type:'CURL_GENERIC',repetitions:8}]);
+});
+test('the published Strava exercise list is sorted and non-empty, for a client-side picker', () => {
+  const types = stravaExerciseTypes();
+  assert.ok(types.length > 100);
+  assert.deepEqual(types, [...types].sort());
 });
 test('only completed workouts qualify; explicit elapsed end wins over active duration', () => {
   assert.equal(completedWorkout(workout),true);

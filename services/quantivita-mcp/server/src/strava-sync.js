@@ -15,9 +15,20 @@ const aliases = {
   TRICEP_PUSHDOWN: 'TRICEPS_PRESSDOWN', TRICEPS_PUSHDOWN: 'TRICEPS_PRESSDOWN',
   LAT_PULL_DOWN: 'LAT_PULLDOWN', ROMANIAN_DEADLIFT: 'ROMANIAN_DEADLIFTS',
 };
-export function exerciseType(name) {
-  const key = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+export function normalizeExerciseKey(name) {
+  return String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+export function exerciseType(name, overrides = {}) {
+  const key = normalizeExerciseKey(name);
+  if (overrides[key]) return overrides[key];
   return exercises.has(key) ? key : aliases[key] || null;
+}
+export function stravaExerciseTypes() { return [...exercises].sort(); }
+export class UnmappedExerciseError extends Error {
+  constructor(names) {
+    super(`Strava has no exercise mapping for ${names.map(n => `\u201c${n}\u201d`).join(', ')}. Choose a matching Strava exercise for each, then retry; no sets were uploaded.`);
+    this.unmapped = names;
+  }
 }
 const finite = value => value != null && Number.isFinite(Number(value)) ? Number(value) : null;
 export function workoutBounds(w) {
@@ -31,15 +42,16 @@ export function completedWorkout(w, now = Date.now()) {
   return Boolean(w.id) && Number.isFinite(start) && end > start && end <= now &&
     w.isInProgress !== true && (w.source !== 'progressa' || Boolean(w.endTime));
 }
-export function strengthJSON(w, utcOffset) {
+export function strengthJSON(w, utcOffset, overrides = {}) {
   if (!Number.isInteger(utcOffset) || Math.abs(utcOffset) > 50400) throw new Error('A valid local UTC offset is required.');
   const {start, end} = workoutBounds(w);
   if (!completedWorkout(w)) throw new Error('Only completed workouts can be uploaded.');
   const sets = [];
+  const unmapped = [];
   for (const exercise of w.progressaDetails?.exercises || []) {
     if (!exercise.sets?.length) continue;
-    const type = exerciseType(exercise.name);
-    if (!type) throw new Error(`Strava has no exercise mapping for “${exercise.name}”. Rename it to a supported exercise before retrying; no sets were uploaded.`);
+    const type = exerciseType(exercise.name, overrides);
+    if (!type) { if (!unmapped.includes(exercise.name)) unmapped.push(exercise.name); continue; }
     for (const set of exercise.sets) {
       const reps = finite(set.reps);
       const weight = finite(set.totalWeightKg ?? set.weightKg ?? set.total_weight_kg ?? set.weight_kg);
@@ -50,6 +62,7 @@ export function strengthJSON(w, utcOffset) {
       sets.push({exercise_type: type, ...(reps != null ? {repetitions: reps} : {}), ...(weight != null ? {weight} : {})});
     }
   }
+  if (unmapped.length) throw new UnmappedExerciseError(unmapped);
   if (!sets.length) throw new Error('No recorded exercise sets are available.');
   const result = {version: '1.0', start_time: new Date(start).toISOString(), utc_offset: utcOffset,
     elapsed_time: Math.round((end - start) / 1000), creator: {name: 'Quantivita'}, sets};
@@ -211,7 +224,7 @@ export function registerStravaSync(app, deps) {
         const type = strength ? 'json' : 'tcx';
         let payload;
         try {
-          payload = strength ? JSON.stringify(strengthJSON(w, req.body.utcOffset)) : req.body.tcx;
+          payload = strength ? JSON.stringify(strengthJSON(w, req.body.utcOffset, ctx.ledger.exerciseOverrides || {})) : req.body.tcx;
           if (typeof payload !== 'string' || !payload.length || payload.length > 2_000_000) throw new Error('Open this workout on the device to prepare its activity file.');
           if (!strength) {
             // Reject old clients that shifted the timeline to bypass Strava duplicate detection.
@@ -219,7 +232,7 @@ export function registerStravaSync(app, deps) {
             if (Math.abs(Date.parse(first) - workoutBounds(w).start) > 1000 || !Number.isFinite(Date.parse(first))) throw new Error('The activity file must retain the original start time.');
           }
         } catch (error) {
-          ctx.records[id] = {state:'failed', error:plainError(error.message), sourceIds:identities(w)};
+          ctx.records[id] = {state:'failed', error:plainError(error.message), sourceIds:identities(w), ...(error.unmapped ? {unmappedExercises: error.unmapped} : {})};
           await saveLedger(key, ctx.ledger);
           return row(w, ctx.records[id]);
         }
@@ -247,6 +260,24 @@ export function registerStravaSync(app, deps) {
         return row(w, ctx.records[id]);
       });
       res.status(202).json(result);
+    } catch (error) { res.status(error.status || 502).json({error:plainError(error.message)}); }
+  });
+  app.get(`${base}/exercise-types`, (req, res) => { res.json({types: stravaExerciseTypes()}); });
+  app.post(`${base}/exercise-mapping`, async (req, res) => {
+    try {
+      const key = safeAccountId(req.params.accountId);
+      const name = String(req.body?.name || '').trim();
+      const stravaType = String(req.body?.stravaType || '').trim().toUpperCase();
+      if (!name) throw Object.assign(new Error('An exercise name is required.'), {status:400});
+      if (!exercises.has(stravaType)) throw Object.assign(new Error('Choose a valid Strava exercise.'), {status:400});
+      const result = await lock(key, async () => {
+        const ledger = await readLedger(key);
+        ledger.exerciseOverrides ||= {};
+        ledger.exerciseOverrides[normalizeExerciseKey(name)] = stravaType;
+        await saveLedger(key, ledger);
+        return {name, stravaType};
+      });
+      res.json(result);
     } catch (error) { res.status(error.status || 502).json({error:plainError(error.message)}); }
   });
 }

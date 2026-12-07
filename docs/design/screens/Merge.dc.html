@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Merge activities</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3F4FD1;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 8px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Main.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">Merge activities</div>
+    <div style="width: 52px"></div>
+  </div>
+
+  <div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="padding: 0 4px; font-size: 15px; color: #42465C; line-height: 1.45">Stick consecutive recordings together, for example when your watch died or you stopped by accident.</div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6068; font-weight: 600"><span>10:57</span><span>11:42 · 11:46</span><span>12:14</span></div>
+      <div style="display: flex; height: 14px; gap: 3px; align-items: stretch">
+        <div style="flex: 45; border-radius: 7px 3px 3px 7px; background: #3F4FD1"></div>
+        <div style="flex: 4; min-width: 14px; border-radius: 3px; background: repeating-linear-gradient(45deg, #C7CBEA 0 3px, #FFFFFF 3px 6px); border: 1px dashed #8A92D6"></div>
+        <div style="flex: 28; border-radius: 3px 7px 7px 3px; background: #7B87E8"></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div style="width: 28px; height: 28px; border-radius: 8px; background: #3F4FD1; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</div>
+          <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Running</div><div style="font-size: 13px; color: #5F6068">10:57 – 11:42 · Apple Watch</div></div>
+          <div style="text-align: right"><div style="font-size: 15px; font-weight: 700">6,2 km</div><div style="font-size: 12px; color: #5F6068">45 min</div></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; padding-left: 40px; font-size: 13px; color: #5F6068"><span style="flex: 1">Gap</span><span style="font-weight: 600; color: #2F3BA8">4 min · 0,0 km</span></div>
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div style="width: 28px; height: 28px; border-radius: 8px; background: #7B87E8; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</div>
+          <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Running</div><div style="font-size: 13px; color: #5F6068">11:46 – 12:14 · Apple Watch</div></div>
+          <div style="text-align: right"><div style="font-size: 15px; font-weight: 700">3,9 km</div><div style="font-size: 12px; color: #5F6068">28 min</div></div>
+        </div>
+      </div>
+      <a href="#" style="font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; min-height: 32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add another activity</a>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 15px; font-weight: 700">What to do with the gap</div>
+      <div style="display: flex; background: #F2F2F7; border-radius: 12px; padding: 4px; gap: 4px">
+        <sc-for list="{{ gapOptions }}" as="o" hint-placeholder-count="2">
+          <button onClick="{{ o.pick }}" style="{{ o.style }}">{{ o.label }}</button>
+        </sc-for>
+      </div>
+      <div style="font-size: 13px; color: #5F6068; line-height: 1.4">{{ gapHint }}</div>
+    </div>
+
+    <div style="background: #EEF0FF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 13px; font-weight: 600; color: #2F3BA8; text-transform: uppercase; letter-spacing: 0.04em">Merged result</div>
+      <div style="font-size: 20px; font-weight: 700">Running</div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <div><div style="font-size: 20px; font-weight: 700">10,1 km</div><div style="font-size: 12px; color: #42465C">Distance</div></div>
+        <div><div style="font-size: 20px; font-weight: 700">{{ totalTime }}</div><div style="font-size: 12px; color: #42465C">{{ timeLabel }}</div></div>
+        <div><div style="font-size: 20px; font-weight: 700">7:14</div><div style="font-size: 12px; color: #42465C">Avg /km</div></div>
+      </div>
+      <div style="font-size: 13px; color: #42465C">Heart rate, route and splits are joined in order.</div>
+    </div>
+
+    <label style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Upload merged run to Strava</span><span style="font-size: 13px; color: #5F6068">The two parts were never uploaded</span></span>
+      <input type="checkbox" checked>
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 10px">
+    <button style="height: 52px; border: 0; border-radius: 14px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Merge 2 activities</button>
+    <div style="font-size: 12px; color: #5F6068; text-align: center; line-height: 1.4">The original recordings stay in Apple Health. You can split them again later.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { gap: 'pause' }; }
+  renderVals() {
+    const gap = this.state.gap;
+    const base = 'flex: 1; height: 40px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; ';
+    const opts = [
+      { id: 'pause', label: 'Count as pause' },
+      { id: 'remove', label: 'Remove gap' }
+    ].map((o) => ({
+      ...o,
+      pick: () => this.setState({ gap: o.id }),
+      style: base + (o.id === gap ? 'background: #FFFFFF; color: #15161A; box-shadow: 0 1px 3px rgba(0,0,0,0.12)' : 'background: transparent; color: #5F6068')
+    }));
+    return {
+      gapOptions: opts,
+      gapHint: gap === 'pause' ? 'Elapsed time 77 min, moving time 73 min. Strava shows it as one run with a pause.' : 'The second part starts right where the first ended. Total time 73 min.',
+      totalTime: gap === 'pause' ? '73 min' : '73 min',
+      timeLabel: gap === 'pause' ? 'Moving · 77 elapsed' : 'Total time'
+    };
+  }
+}
+</script>
+</body>
+</html>

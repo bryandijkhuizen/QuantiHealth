@@ -1,3 +1,16 @@
+# Quantivita/Progressa shared database (merge, phase 3)
+
+Apply `migrations/20261207_quantivita_shared_db.sql` to the **Progressa** Supabase project
+as part of the Quantivita/Progressa merge (see `docs/progressa-integration.md` in the
+monorepo root). Additive only: four new nullable columns on `workouts`
+(`apple_health_workout_id`, `strava_activity_id`, `quantivita_account_id`, `notes`) plus
+three new tables (`quantivita_accounts`, `health_daily_entries`, `quantivita_integrations`).
+Nothing existing is altered or dropped. Test with `tests/quantivita_shared_db.sql` against
+a disposable cluster (needs `create table if not exists auth.users(id uuid primary key);`
+first if not using a full local Supabase stack). **Do not apply this to the live project
+without a passing dry run and explicit user approval**, per the migration's governing
+document.
+
 # Workout sessions and sequences
 
 Apply `migrations/20261102_workout_sessions.sql` to the **Progressa** Supabase project before installing this feature build. It uses the existing nullable `start_time`/`end_time` columns and adds sequence metadata. Historical workouts keep both times unknown, so they do not become active. New manual workouts start immediately; Health imports store their recorded start and end. The unique partial index permits one active workout per account. Existing table RLS remains in force; the sequence RPC is security-invoker and checks ownership explicitly.

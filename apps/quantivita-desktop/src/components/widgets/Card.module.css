@@ -1,0 +1,30 @@
+.card {
+  background: var(--qv-surface);
+  border: 1px solid var(--qv-border);
+  border-radius: var(--qv-radius-lg);
+  box-shadow: var(--qv-shadow);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clickable {
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.clickable:hover {
+  border-color: var(--qv-text-tertiary);
+}
+
+.clickable:active {
+  transform: scale(0.997);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}

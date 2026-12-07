@@ -4,13 +4,14 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("accentColor") private var accentColor = "violet"
+    @AppStorage("appEnvironment") private var appEnvironment: AppEnvironment = .health
 
     var body: some View {
         Group {
             switch model.stage {
             case .authentication: AuthView()
             case .permissions: HealthPermissionView()
-            case .dashboard: MainTabView()
+            case .dashboard: DashboardContainer(appEnvironment: $appEnvironment)
             }
         }
         .tint(QuantivitaAppearance.color(accentColor))
@@ -18,6 +19,28 @@ struct RootView: View {
             get: { model.message != nil },
             set: { if !$0 { model.message = nil } }
         )) { Button("OK") { model.message = nil } } message: { Text(model.message ?? "") }
+    }
+}
+
+/// Branches between the Health and Training tab sets, with a persistent switcher pinned
+/// above both (see docs/progressa-integration.md §2.4).
+private struct DashboardContainer: View {
+    @Binding var appEnvironment: AppEnvironment
+
+    var body: some View {
+        Group {
+            switch appEnvironment {
+            case .health: MainTabView()
+            case .training: TrainingTabView()
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            QHEnvironmentSwitcher(environment: $appEnvironment)
+                .padding(.top, QHSpacing.xs)
+                .padding(.bottom, 2)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+        }
     }
 }
 
@@ -117,7 +140,7 @@ private struct MainTabView: View {
     }
 }
 
-private struct StrengthIndexView: View {
+struct StrengthIndexView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage private var chosen: Data
     @State private var choosing = false

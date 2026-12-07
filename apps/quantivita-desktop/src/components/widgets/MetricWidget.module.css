@@ -1,0 +1,66 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--qv-text-secondary);
+}
+
+.icon {
+  color: var(--qv-accent-color, var(--qv-text-tertiary));
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.valueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.value {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.unit {
+  font-size: 14px;
+  color: var(--qv-text-secondary);
+  font-weight: 500;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/*
+ * Direction is shown with a plain arrow + the raw delta, not red/green:
+ * whether "up" is good depends on the metric (e.g. lower resting heart rate
+ * is usually the welcome direction), which this generic widget doesn't know.
+ */
+.trendUp,
+.trendDown,
+.trendFlat {
+  color: var(--qv-text-secondary);
+}
+
+.secondary {
+  font-size: 12.5px;
+  color: var(--qv-text-tertiary);
+}

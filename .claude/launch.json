@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "quantivita-desktop",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/quantivita-desktop", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

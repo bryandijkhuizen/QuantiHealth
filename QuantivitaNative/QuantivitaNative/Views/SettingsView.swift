@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("accentColor") private var accentColor = "violet"
+    @AppStorage("useRedesignUI") private var useRedesignUI = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
 
@@ -97,8 +98,13 @@ struct SettingsView: View {
             } footer: {
                 Text("Sign out keeps your cached data on this device. Delete account removes your data from Quantivita servers and this device permanently.")
             }
-            Section("Developer") {
+            Section {
+                Toggle("Use redesigned UI", isOn: $useRedesignUI)
                 NavigationLink("Redesign component preview") { RDComponentPreviewView() }
+            } header: {
+                Text("Developer")
+            } footer: {
+                Text("Switches to the from-scratch redesign (work in progress). Turn off to go back to this screen.")
             }
             Section("About") { LabeledContent("Version", value: "0.1 native preview") }
         }

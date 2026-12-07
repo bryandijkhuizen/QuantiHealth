@@ -5,13 +5,22 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("accentColor") private var accentColor = "violet"
     @AppStorage("appEnvironment") private var appEnvironment: AppEnvironment = .health
+    // Fase 2 switch: lets a TestFlight build toggle the from-scratch redesign (Settings >
+    // Developer) without a separate build, per the redesign's own rule. The old dashboard
+    // below is untouched either way.
+    @AppStorage("useRedesignUI") private var useRedesignUI = false
 
     var body: some View {
         Group {
             switch model.stage {
             case .authentication: AuthView()
             case .permissions: HealthPermissionView()
-            case .dashboard: DashboardContainer(appEnvironment: $appEnvironment)
+            case .dashboard:
+                if useRedesignUI {
+                    RDAppShell()
+                } else {
+                    DashboardContainer(appEnvironment: $appEnvironment)
+                }
             }
         }
         .tint(QuantivitaAppearance.color(accentColor))

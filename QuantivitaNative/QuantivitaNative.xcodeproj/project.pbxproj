@@ -63,6 +63,9 @@
 		2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */; };
 		CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */; };
 		68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */; };
+		16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */; };
+		1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */; };
+		FF73FF7B3B36546A9EDC0546 /* RDYouPlaceholder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -140,6 +143,9 @@
 		0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetRow.swift; path = UI/Components/RDSetRow.swift; sourceTree = "<group>"; };
 		9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExercisePicker.swift; path = UI/Components/StravaExercisePicker.swift; sourceTree = "<group>"; };
 		2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDComponentPreviewView.swift; path = UI/Preview/RDComponentPreviewView.swift; sourceTree = "<group>"; };
+		98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlaceholderScreen.swift; path = UI/Shell/RDPlaceholderScreen.swift; sourceTree = "<group>"; };
+		7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAppShell.swift; path = UI/Shell/RDAppShell.swift; sourceTree = "<group>"; };
+		0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDYouPlaceholder.swift; path = UI/Shell/RDYouPlaceholder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -210,6 +216,9 @@
 				0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */,
 				9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */,
 				2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */,
+				98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */,
+				7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */,
+				0B990FD3F377B963609FE98F /* RDYouPlaceholder.swift */,
 				4012498A578ADC4E760F5511 /* Resources */,
 			);
 			name = QuantivitaNative;
@@ -451,6 +460,9 @@
 				2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */,
 				CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */,
 				68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */,
+				16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */,
+				1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */,
+				FF73FF7B3B36546A9EDC0546 /* RDYouPlaceholder.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,

@@ -376,3 +376,265 @@ export async function deleteIntegrationTokensWithClient(client, accountId, provi
   if (error) throw wrapError(error);
   return { accountId, provider };
 }
+
+// --- Training-tab write parity (§2.10) ---
+// Unlike everything above, these write directly to Progressa's PRE-EXISTING, live
+// workouts/exercises/sets tables as genuine Progressa data (user_id = progressaUserId) —
+// not a Quantivita-originated mirror. They replicate ProgressaNative's own Supabase REST
+// calls in ProgressaNative/Services/ProgressaClient.swift column-for-column (createWorkout,
+// fetchExercises, createCustomExercise, addExercise, addSet, updateSet, deleteSet,
+// deleteWorkout around lines 266-480) so a workout logged from Quantivita's Training tab is
+// indistinguishable from one logged natively in Progressa, on the same rows.
+//
+// These tables predate Phase 5 and have no quantivita_account_id/quantivita_workout_id
+// columns, so there is no "linked row" to look up first — every write is scoped directly by
+// user_id = progressaUserId. workout_exercise_blocks and sets carry no RLS here (service-role
+// key bypasses it per this file's header comment), so ownership of the parent workout is
+// checked explicitly before any block/set write, mirroring what Postgres RLS would enforce
+// for a native Progressa client.
+
+async function assertProgressaWorkoutOwnership(client, workoutId, progressaUserId) {
+  const { data, error } = await withTimeout(
+    client.from('workouts').select('id').eq('id', workoutId).eq('user_id', progressaUserId).maybeSingle(),
+    queryTimeoutMs,
+    'Supabase workout ownership check timed out',
+  );
+  if (error) throw wrapError(error);
+  if (!data) {
+    const notFound = new Error('Workout not found for this Progressa account');
+    notFound.status = 404;
+    throw notFound;
+  }
+}
+
+export function buildProgressaWorkoutRow(progressaUserId, { title, startTime } = {}) {
+  const createdAt = startTime || new Date().toISOString();
+  return {
+    user_id: progressaUserId,
+    start_time: createdAt,
+    created_at: createdAt,
+    title: (title || '').trim() || 'Workout',
+  };
+}
+
+export async function createProgressaWorkout(progressaUserId, input) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return createProgressaWorkoutWithClient(requireClient(), progressaUserId, input);
+}
+
+export async function createProgressaWorkoutWithClient(client, progressaUserId, input) {
+  const row = buildProgressaWorkoutRow(progressaUserId, input);
+  const { data, error } = await withTimeout(
+    client.from('workouts').insert(row).select('id, user_id, title, start_time, created_at').single(),
+    queryTimeoutMs,
+    'Supabase workout insert timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
+}
+
+export async function deleteProgressaWorkout(progressaUserId, workoutId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return deleteProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId);
+}
+
+export async function deleteProgressaWorkoutWithClient(client, progressaUserId, workoutId) {
+  const { error } = await withTimeout(
+    client.from('workouts').delete().eq('id', workoutId).eq('user_id', progressaUserId),
+    queryTimeoutMs,
+    'Supabase workout delete timed out',
+  );
+  if (error) throw wrapError(error);
+  return { workoutId };
+}
+
+// Mirrors ProgressaClient.fetchExercises's filters exactly (built-in exercises plus this
+// user's own custom ones, via the exercises_visible_for_me view).
+export async function searchProgressaExercises(progressaUserId, query) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return searchProgressaExercisesWithClient(requireClient(), progressaUserId, query);
+}
+
+export async function searchProgressaExercisesWithClient(client, progressaUserId, query) {
+  let builder = client
+    .from('exercises_visible_for_me')
+    .select('id,name,is_builtin,primary_muscle_name,weight_type')
+    .eq('is_active', true)
+    .or(`user_id.is.null,user_id.eq.${progressaUserId}`)
+    .order('is_builtin', { ascending: false })
+    .order('name', { ascending: true })
+    .limit(240);
+  const trimmed = (query || '').trim();
+  if (trimmed) builder = builder.ilike('name', `%${trimmed}%`);
+  const { data, error } = await withTimeout(builder, queryTimeoutMs, 'Supabase exercise search timed out');
+  if (error) throw wrapError(error);
+  return data || [];
+}
+
+export function buildProgressaCustomExerciseRow(progressaUserId, { name, weightType }) {
+  return {
+    name: (name || '').trim(),
+    user_id: progressaUserId,
+    is_builtin: false,
+    is_active: true,
+    weight_type: weightType || 'standard',
+  };
+}
+
+export async function createProgressaCustomExercise(progressaUserId, input) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return createProgressaCustomExerciseWithClient(requireClient(), progressaUserId, input);
+}
+
+export async function createProgressaCustomExerciseWithClient(client, progressaUserId, input) {
+  const row = buildProgressaCustomExerciseRow(progressaUserId, input);
+  if (!row.name) {
+    const invalid = new Error('Exercise name is required');
+    invalid.status = 400;
+    throw invalid;
+  }
+  const { data, error } = await withTimeout(
+    client.from('exercises').insert(row).select('id,name,is_builtin,weight_type').single(),
+    queryTimeoutMs,
+    'Supabase custom exercise insert timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
+}
+
+export function buildProgressaSetRow(progressaUserId, { workoutId, exerciseId, exerciseBlockId, set }) {
+  return {
+    user_id: progressaUserId,
+    workout_id: workoutId,
+    exercise_id: exerciseId,
+    exercise_block_id: exerciseBlockId,
+    base_weight_kg: null,
+    weight_kg: set?.weightKg ?? null,
+    reps: set?.reps ?? null,
+    rir: set?.rir ?? null,
+    side: set?.side || null,
+    is_warmup: Boolean(set?.isWarmup),
+  };
+}
+
+// Adds one exercise (a new workout_exercise_blocks row) to an existing workout, then its
+// initial sets — mirrors ProgressaClient.addExercise's block-then-sets sequence, including
+// rolling the block back if any set write fails partway through.
+export async function addProgressaExercise(progressaUserId, input) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return addProgressaExerciseWithClient(requireClient(), progressaUserId, input);
+}
+
+export async function addProgressaExerciseWithClient(client, progressaUserId, { workoutId, exerciseId, sortOrder, sets }) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { data: block, error: blockError } = await withTimeout(
+    client
+      .from('workout_exercise_blocks')
+      .insert({ workout_id: workoutId, exercise_id: exerciseId, sort_order: sortOrder ?? 0 })
+      .select('id, workout_id, exercise_id, sort_order')
+      .single(),
+    queryTimeoutMs,
+    'Supabase exercise block insert timed out',
+  );
+  if (blockError) throw wrapError(blockError);
+
+  try {
+    const { error: orderError } = await withTimeout(
+      client
+        .from('workout_exercise_block_order')
+        .upsert(
+          { workout_id: workoutId, exercise_block_id: block.id, sort_order: sortOrder ?? 0 },
+          { onConflict: 'workout_id,exercise_block_id' },
+        ),
+      queryTimeoutMs,
+      'Supabase exercise block order upsert timed out',
+    );
+    if (orderError) throw wrapError(orderError);
+
+    const savedSets = [];
+    for (const set of sets || []) {
+      savedSets.push(
+        await addProgressaSetWithClient(client, progressaUserId, {
+          workoutId,
+          exerciseId,
+          exerciseBlockId: block.id,
+          set,
+        }),
+      );
+    }
+    return { block, sets: savedSets };
+  } catch (error) {
+    await client.from('workout_exercise_blocks').delete().eq('id', block.id);
+    throw error;
+  }
+}
+
+export async function addProgressaSet(progressaUserId, input) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return addProgressaSetWithClient(requireClient(), progressaUserId, input);
+}
+
+export async function addProgressaSetWithClient(client, progressaUserId, input) {
+  const row = buildProgressaSetRow(progressaUserId, input);
+  const { data, error } = await withTimeout(
+    client
+      .from('sets')
+      .insert(row)
+      .select('id,base_weight_kg,weight_kg,reps,rir,side,is_warmup,created_at')
+      .single(),
+    queryTimeoutMs,
+    'Supabase set insert timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
+}
+
+export async function updateProgressaSet(progressaUserId, setId, set) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return updateProgressaSetWithClient(requireClient(), progressaUserId, setId, set);
+}
+
+export async function updateProgressaSetWithClient(client, progressaUserId, setId, set) {
+  const { data, error } = await withTimeout(
+    client
+      .from('sets')
+      .update({
+        weight_kg: set?.weightKg ?? null,
+        reps: set?.reps ?? null,
+        rir: set?.rir ?? null,
+        side: set?.side || null,
+        is_warmup: Boolean(set?.isWarmup),
+      })
+      .eq('id', setId)
+      .eq('user_id', progressaUserId)
+      .select('id,base_weight_kg,weight_kg,reps,rir,side,is_warmup,created_at')
+      .single(),
+    queryTimeoutMs,
+    'Supabase set update timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
+}
+
+export async function deleteProgressaSet(progressaUserId, setId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return deleteProgressaSetWithClient(requireClient(), progressaUserId, setId);
+}
+
+export async function deleteProgressaSetWithClient(client, progressaUserId, setId) {
+  const { error } = await withTimeout(
+    client.from('sets').delete().eq('id', setId).eq('user_id', progressaUserId),
+    queryTimeoutMs,
+    'Supabase set delete timed out',
+  );
+  if (error) throw wrapError(error);
+  return { setId };
+}
+
+function requireClient() {
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return client;
+}

@@ -25,6 +25,7 @@ final class AppModel: ObservableObject {
     var pendingStravaCount: Int { stravaQueue.filter(\.isPending).count }
 
     @Published var isUploadingStrava = false
+    @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
 
@@ -349,6 +350,95 @@ final class AppModel: ObservableObject {
         if !isLoading {
             await syncHomeserver()
         }
+    }
+
+    // MARK: - Training tab write parity (§2.10)
+    // Writes go straight to Progressa's shared Postgres tables (APIClient's /training/*
+    // methods — a genuine DB connection, not a sync/proxy), so a workout logged here is the
+    // same row ProgressaNative would see. createTrainingWorkout/deleteTrainingWorkout and
+    // addTrainingExercise resync the canonical workout list afterward since they change
+    // which workouts/exercises exist; per-set edits don't, so TrainingWorkoutEditor can hold
+    // its own optimistic set list while open without a refetch on every keystroke — it calls
+    // syncProgressa() itself once when the editor closes.
+
+    func createTrainingWorkout(title: String) async -> TrainingWorkout? {
+        guard let account else { return nil }
+        isLoggingTrainingWorkout = true
+        defer { isLoggingTrainingWorkout = false }
+        do {
+            let workout = try await api.createTrainingWorkout(title: title, account: account)
+            await syncProgressa()
+            return workout
+        } catch {
+            message = "Could not start the workout. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func deleteTrainingWorkout(_ workoutId: String) async {
+        guard let account else { return }
+        do {
+            try await api.deleteTrainingWorkout(workoutId, account: account)
+            await syncProgressa()
+        } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
+    }
+
+    func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
+        guard let account else { return [] }
+        do { return try await api.searchTrainingExercises(query: query, account: account) }
+        catch {
+            message = "Could not search exercises. \(error.localizedDescription)"
+            return []
+        }
+    }
+
+    func createTrainingCustomExercise(name: String, weightType: String) async -> TrainingExerciseOption? {
+        guard let account else { return nil }
+        do { return try await api.createTrainingCustomExercise(name: name, weightType: weightType, account: account) }
+        catch {
+            message = "Could not create the exercise. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func addTrainingExercise(
+        workoutId: String, exerciseId: String, sortOrder: Int, sets: [TrainingSetInput]
+    ) async -> TrainingExerciseResult? {
+        guard let account else { return nil }
+        do {
+            let result = try await api.addTrainingExercise(
+                workoutId: workoutId, exerciseId: exerciseId, sortOrder: sortOrder, sets: sets, account: account
+            )
+            await syncProgressa()
+            return result
+        } catch {
+            message = "Could not add the exercise. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func addTrainingSet(workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput) async -> TrainingSetRecord? {
+        guard let account else { return nil }
+        do { return try await api.addTrainingSet(workoutId: workoutId, exerciseId: exerciseId, exerciseBlockId: exerciseBlockId, set: set, account: account) }
+        catch {
+            message = "Could not save the set. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func updateTrainingSet(_ setId: String, set: TrainingSetInput) async -> TrainingSetRecord? {
+        guard let account else { return nil }
+        do { return try await api.updateTrainingSet(setId, set: set, account: account) }
+        catch {
+            message = "Could not save the set. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func deleteTrainingSet(_ setId: String) async {
+        guard let account else { return }
+        do { try await api.deleteTrainingSet(setId, account: account) }
+        catch { message = "Could not delete the set. \(error.localizedDescription)" }
     }
 
     func handle(url: URL) {

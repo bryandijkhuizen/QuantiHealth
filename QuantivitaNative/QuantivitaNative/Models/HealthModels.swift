@@ -265,6 +265,94 @@ struct ProgressaSet: Codable, Hashable, Identifiable {
     var createdAt: String?
 }
 
+// MARK: - Training tab write parity (§2.10)
+// Distinct from ProgressaDetails/ProgressaExercise/ProgressaSet above (which decode the
+// read-only workout-history shape from /integrations/progressa/workouts): these model the
+// /training/* write endpoints' request/response shapes exactly, one-to-one with the Progressa
+// Postgres rows they create (services/quantivita-mcp/server/src/shared-db.js's
+// createProgressaWorkout/addProgressaExercise/addProgressaSet/updateProgressaSet).
+
+struct TrainingWorkout: Codable, Identifiable, Hashable {
+    var id: String
+    var title: String
+    var startTime: String
+    var createdAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, title
+        case startTime = "start_time"
+        case createdAt = "created_at"
+    }
+}
+
+struct TrainingExerciseOption: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var isBuiltin: Bool
+    var primaryMuscleName: String?
+    var weightType: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case isBuiltin = "is_builtin"
+        case primaryMuscleName = "primary_muscle_name"
+        case weightType = "weight_type"
+    }
+}
+
+struct TrainingExerciseBlock: Codable, Hashable {
+    var id: String
+    var workoutId: String
+    var exerciseId: String
+    var sortOrder: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case workoutId = "workout_id"
+        case exerciseId = "exercise_id"
+        case sortOrder = "sort_order"
+    }
+}
+
+struct TrainingSetRecord: Codable, Identifiable, Hashable {
+    var id: String
+    var baseWeightKg: Double?
+    var weightKg: Double?
+    var reps: Int?
+    var rir: Double?
+    var side: String?
+    var isWarmup: Bool
+    var createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case baseWeightKg = "base_weight_kg"
+        case weightKg = "weight_kg"
+        case reps, rir, side
+        case isWarmup = "is_warmup"
+        case createdAt = "created_at"
+    }
+}
+
+struct TrainingExerciseResult: Codable { var block: TrainingExerciseBlock; var sets: [TrainingSetRecord] }
+
+/// What the user types for one set in the new-workout editor, before it has a server id.
+/// Mirrors ProgressaNative's ProgressaSetInput.isValidForEntry rule exactly, so Quantivita
+/// rejects the same inputs Progressa would.
+struct TrainingSetInput: Hashable {
+    var weightKg: Double?
+    var reps: Int?
+    var rir: Double?
+    var side: String?
+    var isWarmup: Bool = false
+
+    var isValidForEntry: Bool {
+        guard let reps, reps > 0, let weightKg, weightKg >= 0 else { return false }
+        if let rir, !(0...10).contains(rir) { return false }
+        return true
+    }
+}
+
 struct RecoveryResult: Equatable {
     let score: Int
     let confidence: Double

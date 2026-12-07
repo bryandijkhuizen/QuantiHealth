@@ -61,6 +61,22 @@ enum QHPalette {
     }
 }
 
+/// Semantic action/status colors from the Strava-upload & training-logging redesign
+/// handoff — distinct from QHDomain (which colors measured health *categories*): these
+/// mark what an action *does*, so the mapping is fixed. Orange is always "Strava
+/// upload"; indigo is always "Merge" or another primary action. Never swap them.
+enum QHAccent {
+    static let primary = QHPalette.domain("#3F4FD1")
+    static let primaryTint = QHPalette.domain("#EEF0FF")
+    static let primaryTextOnTint = QHPalette.domain("#2F3BA8")
+    static let strava = QHPalette.domain("#C73B00")
+    static let stravaTint = QHPalette.domain("#FFF1EA")
+    static let stravaTextOnTint = QHPalette.domain("#9A3412")
+    static let success = QHPalette.domain("#1F7A3D")
+    static let progressa = QHPalette.domain("#8A2BB0")
+    static let progressaTint = QHPalette.domain("#F6ECFA")
+}
+
 enum QHSpacing {
     static let xs: CGFloat = 4
     static let sm: CGFloat = 8

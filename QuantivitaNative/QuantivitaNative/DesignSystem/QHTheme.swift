@@ -8,6 +8,10 @@ import SwiftUI
 /// and are brightened for contrast against dark surfaces.
 enum QHDomain: CaseIterable {
     case activity, workouts, heart, energy, sleep, recovery, body, nutrition
+    /// Not a Health sub-domain like the others — the Training side of the app (see
+    /// docs/progressa-integration.md §2.4/§2.8). Added as a QHDomain case rather than a
+    /// parallel type so QHMetricCard/QHSectionHeader/etc. work for Training screens as-is.
+    case training
 
     var color: Color {
         switch self {
@@ -19,6 +23,7 @@ enum QHDomain: CaseIterable {
         case .recovery: QHPalette.domain("#52AAA5")
         case .body: QHPalette.domain("#8192A6")
         case .nutrition: QHPalette.domain("#B3A16B")
+        case .training: QHPalette.domain("#B9542E")
         }
     }
 
@@ -33,8 +38,17 @@ enum QHDomain: CaseIterable {
         case .recovery: "battery.75percent"
         case .body: "figure.arms.open"
         case .nutrition: "fork.knife"
+        case .training: "dumbbell.fill"
         }
     }
+}
+
+/// Which side of the app is showing: Health (the original Quantivita domains above) or
+/// Training (Progressa's workouts/routines, unified via the shared database — see
+/// docs/progressa-integration.md §0/§2.4). Persisted via @AppStorage on RootView, mirroring
+/// the existing accentColor pattern, so the choice survives relaunch.
+enum AppEnvironment: String {
+    case health, training
 }
 
 enum QHPalette {

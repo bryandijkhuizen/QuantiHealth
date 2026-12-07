@@ -1,0 +1,633 @@
+# Progressa ↔ Quantivita integration
+
+Status: **analysis + target architecture drafted, no code/schema changes made yet.**
+This document is the single source of truth for this effort per `AGENTS.md`; update it
+as implementation proceeds instead of re-explaining decisions in chat.
+
+## 0. Scope (as decided by the user, 2026-12-06)
+
+Original brief asked for a full merge that ends with retiring the standalone Progressa
+app. After repository analysis surfaced a conflict with that premise (see §1), the user's
+decision was:
+
+> "Volledige merge maar nog wel naast elkaar laten bestaan (dus ook zelfde DB)" —
+> full merge, but keep both apps existing side by side, sharing the same database.
+
+Concretely:
+- **In scope**: unify the Training (Progressa) and Health (Quantivita) data model onto one
+  shared database/backend; migrate Quantivita's existing workout history into it; workout
+  reconciliation; Strava integration on the unified model; Health/Training switcher;
+  desktop/web exposure of Training data. Non-destructive only; dry run + explicit approval
+  gate before any production migration.
+- **Out of scope** (dropped from the original brief): retiring `ProgressaNative`. It keeps
+  shipping as its own app. Its social feed, nutrition/supplements diary, StoreKit
+  premium/ads, and push notifications stay inside Progressa — nothing here rebuilds them in
+  Quantivita, and nothing here removes them from Progressa.
+
+## 1. Current architecture
+
+### Quantivita (`QuantivitaNative` + `services/quantivita-mcp/server`)
+
+- Backend: Express app (`services/quantivita-mcp/server/src/server.js`), also an MCP
+  server. **No database** — per-account state is a flat JSON file,
+  `${QUANTIVITA_DATA_DIR}/<accountId>.json`, read/written wholesale via `readUserData()` /
+  `writeUserData()`. Shape: `{ profile, daily[], workouts[], integrations }`.
+- Auth: Sign in with Apple, ID token verified against Apple's JWKS (`jose`), own
+  `accountId`, signed `qv_session` cookie. Entirely independent of Supabase.
+- Workout model (JSON, per account): `{ id, source, externalWorkoutId, title, startTime,
+  durationMinutes, energyKcal, distanceMeters, averageHeartRate, maxHeartRate, typeCode,
+  progressaDetails?, healthActivityLink? }`. `source` is `'progressa' | 'healthkit' |
+  'manual' | ...`; `progressaDetails` carries `{ exerciseCount, totalSets, totalVolumeKg,
+  exercises[] }` when a workout came from Progressa.
+- **Existing Progressa integration** (already built and deployed, not a stub):
+  - `GET /api/users/:accountId/integrations/progressa` / `POST .../connect` /
+    `POST .../exchange` / `DELETE ...` — link/unlink a Progressa (Supabase) identity to a
+    Quantivita account. Tokens are stored in the account's own JSON
+    (`accounts[accountId].progressa`).
+  - `GET /api/me/progressa/workouts`, `GET /api/users/:accountId/integrations/progressa/workouts`
+    — pulls workouts from the Progressa bridge API and normalizes them
+    (`normalizeProgressaWorkout` / `normalizeProgressaSetRows` in `server.js`) into the
+    Quantivita workout shape above, then merges them into the account's JSON via
+    `mergeById`.
+  - `GET /api/users/:accountId/integrations/progressa/progress-index` — proxies Progressa's
+    `progress_index` Postgres RPC.
+  - `services/quantivita-mcp/server/src/strava-sync.js` already special-cases
+    `progressaDetails.exercises` to build a strength-activity description/TCX for Strava and
+    dedups uploads via a `progressa:<externalWorkoutId>` tag.
+  - `services/quantivita-mcp/server/src/workout-merges.js` — manual "Merge Lab" to combine
+    same-sport activities (explicitly refuses to merge Progressa strength workouts: "Strength
+    workouts cannot be combined here").
+  - Tests: `test/progressa-flow.test.js`, `test/strava-flow.test.js`,
+    `test/workout-merges*.test.js`.
+
+### Progressa (`ProgressaNative` + `Progressa/progressa-quantivita-api`)
+
+- `ProgressaNative` is a **Flutter → native iOS migration in progress**
+  (`ProgressaNative/MIGRATION_PLAN.md`, `FEATURE_PARITY_CHECKLIST.md`), much broader than a
+  strength-training app: workouts/routines/exercises/sets, HealthKit import/link, a social
+  feed (posts/comments/likes/follows/profiles), food diary + supplements, measurements,
+  StoreKit premium + ads, push notifications. Flutter remains the release fallback until
+  parity is reached.
+- Backend: **Supabase** (Postgres + Auth + RLS). The native app talks to Supabase directly
+  (REST/RPC via the Supabase client, service-invoker RPCs) for its own features — RLS is the
+  authorization boundary, not a Quantivita-style server-mediated API.
+- `Progressa/progressa-quantivita-api` is a **small separate Node/Express service** that
+  exists *only* to bridge Progressa → Quantivita: `progressa://quantivita-connect` deep
+  link, one-time AES-GCM-encrypted link codes (5 min TTL, single use), `/api/quantivita/
+  exchange-code`, `/api/quantivita/refresh-token`, and `GET /api/users/:userId/workouts`
+  (joins `workouts` + `sets` + `exercises` + `workout_health_metadata`, using the Supabase
+  **service role** key — not RLS — after verifying the caller's bearer token against
+  Supabase Auth).
+- Known Postgres schema (Training-relevant; **not a full dump** — see §6 limitations):
+  - `workouts(id, user_id, title, created_at, source, location, start_time, end_time, ...)`
+    — `start_time`/`end_time` nullable, added by `20261102_workout_sessions.sql` for live
+    sequence tracking; a partial unique index enforces one active workout per account.
+  - `exercises(id, user_id, is_active, name, weight_type, default_muscles, ...)` — built-in
+    (`user_id is null`) and custom (owned) exercises.
+  - `workout_exercise_blocks(id, workout_id, exercise_id, sort_order)` +
+    `workout_exercise_block_order(workout_id, exercise_block_id, sort_order)` — a workout can
+    repeat the same exercise as separate ordered blocks.
+  - `sets(id, user_id, workout_id, exercise_id, weight_kg, base_weight_kg, added_weight_kg
+    [generated], reps, rir, side, is_warmup, created_at)` — `base_weight_kg` /
+    `added_weight_kg` (added machine/assistance load) added by `20261113_exercise_load.sql`,
+    with a trigger (`snapshot_exercise_load`) that snapshots the user's current
+    `exercise_load_preferences` on insert.
+  - `exercise_load_preferences(user_id, exercise_id, base_weight_kg)` — per-user default
+    added load per exercise (e.g. lat-pulldown bar weight).
+  - `workout_health_metadata(workout_id, activity_type, health_start, health_end,
+    duration_secs, calories, distance_m, avg_heart_rate, max_heart_rate)` — Progressa's own
+    HealthKit-link feature (link/unlink an existing workout to Health data inside
+    Progressa). **This is not the same thing as Quantivita's Health domain** — it's
+    Progressa capturing a snapshot of HealthKit metrics for a workout it owns, independent of
+    whether that account has ever connected to Quantivita.
+  - `progress_index(p_user_id, p_from, p_to)` — a `security invoker`, `service_role`-only
+    Postgres function computing an estimated-1RM progression index per exercise; granted to
+    `service_role` only (called by the Node bridge, not directly by clients).
+  - `workouts.source` already has at least two values in the wild: `'manual'` (default on
+    `ProgressaWorkout`) and `'health_import'` (`HealthMetadataService.swift` — a HealthKit
+    workout imported *inside* Progressa, title set to the HealthKit activity name). Reuse
+    this column/taxonomy for Quantivita-originated rows too (e.g. add `'quantivita_manual'`,
+    `'strava'`) rather than introducing a second source field.
+  - `workout_health_metadata.activity_type` is **free text** (`health.activityType`, the
+    HealthKit activity's display name, e.g. "Running" — not Quantivita's numeric `typeCode`).
+    Resolves the open question from the first draft of this document: map Quantivita's
+    `typeCode` (`activityTitleForCode()` in `services/quantivita-mcp/server/src/server.js`,
+    e.g. `5 = "Strength Training"`) to/from this column **by name**, not by code — store the
+    title string in `activity_type` for new rows, and derive `typeCode` by reversing
+    `activityTitleForCode()` when reading. No schema change needed beyond what §2.2 already
+    adds.
+  - Personal records are **not a stored table** — `ProgressaStatsSummary.calculate()`
+    (`ProgressaNative/ProgressaNative/Models/ProgressaModels.swift`) derives them client-side
+    from `sets` rows. Keep this pattern; don't introduce a redundant PR table.
+  - Routines/templates: `ProgressaRoutine` / `ProgressaRoutineExercise` /
+    `ProgressaRoutineSet` (`RoutineModels.swift`) map to the live `routines`,
+    `routine_exercise_entries`, `routine_set_entries` tables (confirmed against the schema
+    dump — see §2.6).
+  - Measurements: `ProgressaMeasurement` (`measurements` table, inferred) — out of scope
+    (Training/Health only), left untouched in the shared DB.
+
+### Identity today
+
+Two independent identity systems, bridged per-account by the existing connect flow:
+- Quantivita: `accountId` (its own), Apple-ID-verified.
+- Progressa: Supabase Auth `user_id` (uuid), email/password or Sign in with Apple.
+- A Quantivita account that has connected Progressa stores Progressa's
+  `accessToken`/`refreshToken`/`userId` in its own JSON (`accounts[accountId].progressa`).
+  An unconnected Quantivita account has **no corresponding Supabase `auth.users` row at
+  all**.
+
+## 2. Target architecture
+
+### 2.1 Shared database: extend Progressa's existing Supabase/Postgres project
+
+**Decision, flagged rather than assumed — recommended default, not yet executed:**
+reuse Progressa's existing Supabase/Postgres project as the one shared database, instead of
+provisioning a new database and migrating Progressa onto it.
+
+Rationale: Progressa already has a mature, RLS-secured, migration-tracked relational
+schema for exactly the Training domain (`workouts`, `exercises`, `sets`, blocks,
+`workout_health_metadata`); Quantivita today has no real database at all (flat JSON files).
+Standardizing on the schema that already exists and is actively migrated (`Database/
+migrations/`) is the additive, lowest-risk choice, and matches `qh-architecture`'s
+"prefer additive changes over refactors." The alternative (new DB, migrate both apps onto
+it) would mean re-deriving Progressa's RLS policies and triggers from scratch for no
+functional gain.
+
+Consequence: `services/quantivita-mcp/server` gains a Postgres/Supabase data-access layer
+(reusing `@supabase/supabase-js`, already a dependency of
+`Progressa/progressa-quantivita-api`, so no new dependency family) alongside its current
+JSON-file layer, and the Health domain (daily entries, biomarkers, Strava tokens, Quantivita
+account/integration state) moves into new tables in that same Postgres project. Progressa's
+own app and its existing Postgres schema are otherwise untouched — it keeps reading/writing
+`workouts`/`exercises`/`sets` exactly as today.
+
+### 2.2 Unify on `workouts` + `workout_health_metadata` as the cross-domain tables
+
+`workouts` becomes the single canonical table for **both** domains:
+- Training-originated rows (today's Progressa workouts): unchanged — `user_id`, `title`,
+  `created_at`, `source`, `location`, `start_time`, `end_time`, with `exercises`/`sets` as
+  today.
+- Health-originated rows (Apple Health imports, manual Quantivita entries, Strava-only
+  activities): new rows in the same table, with no `workout_exercise_blocks`/`sets` rows (a
+  cardio/Health workout has no sets, same as Progressa's own cardio sessions already have
+  none).
+
+`workout_health_metadata` is extended (additive columns, nothing removed) to become the
+single place external identifiers and Health metrics live for a workout, matching the
+brief's unified-data-model request:
+- Add `apple_health_workout_id text`, `strava_activity_id text`, `quantivita_account_id
+  text`, `notes text`.
+- Keep existing `activity_type, health_start, health_end, duration_secs, calories,
+  distance_m, avg_heart_rate, max_heart_rate`.
+- A workout with **no** `workout_health_metadata` row is Training-only (pure Progressa
+  strength session with no Health linkage) or Health-only is impossible under this model
+  (every Health-originated row gets a `workout_health_metadata` row by construction).
+
+This reuses an existing table rather than inventing a parallel one, per "reuse existing
+implementations wherever possible."
+
+### 2.3 Identity: keep two identity systems, formalize the existing link
+
+**Decided by the user (2026-12-06): option (a).** No shadow Supabase `auth.users` rows are
+provisioned for Quantivita accounts. Linking Progressa is a prerequisite for the unified,
+shared-DB workout experience:
+- A Quantivita account that has linked Progressa already has a Progressa Supabase
+  `user_id` (today's connect flow) — for that account, Quantivita's Health-originated
+  workout rows are written with `workouts.user_id` = that Progressa `user_id`, so they live
+  under the same RLS-owned row as the user's Progressa data, and Progressa's own app would
+  (if it chose to) see them too.
+- A Quantivita account that has **not** linked Progressa has no Supabase identity and gets
+  **no** rows in the shared `workouts`/`workout_health_metadata` tables. Its workouts
+  (Apple Health imports, manual entries, Strava-only activities) keep living in the existing
+  per-account JSON file exactly as today — nothing breaks, it just doesn't get the unified
+  model until the account links Progressa.
+- Consequences to carry into later phases:
+  - The production migration (Phase 13) only migrates Health-originated workouts for
+    accounts that are *already* linked at migration time. Accounts that link later get
+    their historical Health workouts migrated at link time (the connect flow's existing
+    `POST .../integrations/progressa/connect` / `.../exchange` handlers are the natural
+    place to trigger this backfill — reuse them rather than adding a separate migration
+    trigger).
+  - QuantivitaNative's UI (Phase 6/7) needs to handle "Training data isn't unified yet"
+    for an unlinked account gracefully — e.g. the Health/Training switcher's Training side
+    can prompt linking rather than assuming every account already has it. Concrete UX is
+    deferred to Phase 7; flagging the requirement here so it isn't missed.
+  - No account-creation-time behavior changes; `quantivita_accounts` (§2.7) still gets a row
+    for every account regardless of link state, with `progressa_user_id` nullable as already
+    drafted.
+
+### 2.4 Health/Training switcher — done (Phases 6/7)
+
+Implemented as a single pass, since Phase 6 (design-system alignment for the new Training
+screens) has nothing to act on until Phase 7 creates those screens — the original checklist
+listed them in the other order, but they were necessarily done together.
+
+What shipped, in `QuantivitaNative/QuantivitaNative/`:
+- `DesignSystem/QHTheme.swift`: added `case training` to `QHDomain` (color `#B9542E`, icon
+  `dumbbell.fill`) — a sibling case rather than a parallel type, so `QHMetricCard`,
+  `QHWorkoutCard`, `QHSectionHeader`, etc. work for Training screens unchanged. Also added
+  `enum AppEnvironment: String { case health, training }`.
+- `DesignSystem/QHComponents.swift`: added `QHEnvironmentSwitcher`, a persistent pill
+  control (`Binding<AppEnvironment>`-driven, using `QHDomain.heart`/`QHDomain.training`
+  colors/icons) rather than a buried Settings toggle.
+- `Views/RootView.swift`: `RootView` now holds `@AppStorage("appEnvironment")
+  private var appEnvironment: AppEnvironment = .health` (mirrors the existing `accentColor`
+  pattern, so it survives relaunch) and renders a new private `DashboardContainer` for the
+  `.dashboard` stage, which switches between `MainTabView()` and `TrainingTabView()` and
+  pins `QHEnvironmentSwitcher` above both via `.safeAreaInset(edge: .top)`.
+  `StrengthIndexView` lost its `private` so `TrainingTabView` can reuse it as-is.
+- `Views/TrainingViews.swift` (new): `TrainingTabView` (Today, Log, Progress Index
+  [reuses `StrengthIndexView`], You [reuses `SettingsView`]), `TrainingTodayView` (weekly
+  workout count + latest-workout volume via `QHStatGrid`/`QHMetricCard`, latest workout via
+  `QHWorkoutCard`), `TrainingLogView` (same list/card pattern as `WorkoutsView`, filtered to
+  `workout.progressaDetails != nil || workout.isProgressa`), and a private
+  `ProgressaLinkPrompt` (reuses `model.connectProgressa()`) shown in both screens whenever
+  `model.progressaConnected` is false — per the identity decision (§0/§2.3, option (a)), the
+  unified Training experience requires linking first, so there is no shadow data to show
+  before that.
+
+Verified with `xcodebuild -scheme QuantivitaNative -destination 'generic/platform=iOS
+Simulator' build` (BUILD SUCCEEDED); not run in the simulator UI.
+
+### 2.5 Desktop/web exposure
+
+The Quantivita Desktop frontend (`apps/quantivita-desktop`, phases 1-3 already shipped by
+sibling sessions — see `docs/quantivita-desktop-vision.md`) already follows a
+"backend-aggregates, frontend-derives" pattern against `services/quantivita-mcp/server`.
+Once Training data lives in the shared Postgres and is exposed through that same server
+(new endpoints alongside the existing `/api/me/*` ones, not a separate backend — satisfying
+item 8 of the brief), the desktop app consumes it the same way it consumes Health data
+today. No new frontend architecture needed.
+
+### 2.6 Routines/templates schema (resolved — no longer an open item)
+
+From `ProgressaNative/ProgressaNative/Models/RoutineModels.swift`, confirmed against the live
+schema dump (see §6):
+- `routines(id, user_id, name, created_at)`.
+- `routine_exercise_entries(id, routine_id, exercise_id, sort_order, user_id)` — one row per
+  exercise slot in a routine. (Live table name; the Swift-model-inferred guess
+  `routine_exercises` in an earlier draft of this doc was wrong — corrected now that the
+  dump is available.)
+- `routine_set_entries(id, routine_exercise_entry_id, routine_id, exercise_id, reps,
+  weight_kg, rir, side, sort_order, user_id)` — set *templates* (planned reps/weight/RIR/
+  side), not completed sets; mirrors the `workout_exercise_blocks`/`sets` shape so "start
+  workout from routine" (`ProgressaRoutineDetail.workoutExercises(copyWeights:)`) is a
+  straight copy into a new workout's blocks/sets. (Live name; corrected from the earlier
+  guess `routine_sets`.) No change needed for the merge — this stays exactly as-is in the
+  shared DB; it's Training-only data Quantivita doesn't touch.
+
+### 2.7 New tables (Phase 3 — written and locally tested, see §6)
+
+Confirmed against the live schema dump: none of the names below collide with an existing
+Progressa table. Implemented in
+`ProgressaNative/Database/migrations/20261207_quantivita_shared_db.sql`, applied and
+exercised against a disposable local Postgres 16 cluster with
+`ProgressaNative/Database/tests/quantivita_shared_db.sql` — **not yet applied to the live
+Progressa Supabase project**, per the approval gate in §4.
+
+- `health_daily_entries(quantivita_account_id text references quantivita_accounts(id),
+  date, steps, active_energy_kcal, basal_energy_kcal, dietary_energy_kcal,
+  resting_heart_bpm, max_heart_bpm, hrv_ms, respiratory_rate, oxygen_saturation, vo2_max,
+  body_mass_kg, sleep_minutes, wrist_temperature_c, body_temperature_c, created_at,
+  updated_at, primary key (quantivita_account_id, date))` — one row per account per day,
+  replacing the `daily[]` array in today's JSON file. Field names taken directly from the
+  existing `server.js` daily-entry fields. RLS enabled, no `authenticated`/`anon` policy
+  granted — this table is written only by the Quantivita backend's service-role key.
+- `quantivita_accounts(id text primary key, progressa_user_id uuid references
+  auth.users(id) on delete set null, created_at)` — replaces today's `accounts[accountId]`
+  JSON entry. `id` is the account id already in use (`qv_<sha256 of the Apple subject,
+  truncated>`, from `accountIdForAppleSubject()` in `server.js`) — not a new identifier, and
+  there's no separate `apple_user_id` column: the raw Apple subject is one-way-hashed into
+  `id` and isn't stored anywhere today, so adding it back would be a new capability, not a
+  mirror of the existing system. `progressa_user_id` stays nullable per §2.3's decision
+  (option (a)) — Training/shared-DB features check this column and fall back to the legacy
+  JSON path when it's null.
+- `quantivita_integrations(quantivita_account_id text references quantivita_accounts(id),
+  provider, access_token_encrypted, refresh_token_encrypted, expires_at, metadata jsonb,
+  created_at, updated_at, primary key (quantivita_account_id, provider))` — replaces today's
+  per-account `strava`/`progressa` JSON blocks (both already store tokens via app-level
+  `encryptSecret()`/AES-GCM today; **keep encrypting at the application layer when moving
+  to Postgres** — don't rely on `pgcrypto` alone or store tokens in plaintext columns, to
+  preserve the current security posture). One row per `(account, provider)` pair instead of
+  a fixed `strava`/`progressa` key per account, so adding a future provider doesn't need a
+  schema change.
+- `workouts` gets five new nullable columns: `apple_health_workout_id uuid` (unique
+  partial index), `strava_activity_id text` (unique partial index — stored as text, matching
+  `String(activity_id)` already used in `strava-sync.js`, not `bigint`), `quantivita_account_id
+  text` (indexed), `quantivita_workout_id text` (unique partial index on
+  `(quantivita_account_id, quantivita_workout_id)` — added once Phase 4 needed a migration
+  idempotency key that actually exists in today's JSON; see §4 item 3), `notes text`. No
+  existing column or constraint on `workouts` changes; `source` already has no `CHECK`
+  constraint restricting its values, so new Health/Strava-originated values need no migration.
+
+### 2.8 Quantivita-side Postgres data-access-layer — done (Phase 5)
+
+Implemented as `services/quantivita-mcp/server/src/shared-db.js`, sitting *alongside* the
+existing `readUserData`/`writeUserData` JSON-file functions, not replacing them (that
+replacement is a later, separately-approved cleanup, per §4 item 6's rollback philosophy).
+Uses `@supabase/supabase-js` (added as a direct dependency of this package — already used
+the same way by `Progressa/progressa-quantivita-api`, so not a new dependency *family*) and
+the same **service-role** client pattern established there, rather than a second,
+RLS-based authorization model.
+
+Two refinements made while implementing the sketch, both because the interface as drafted
+didn't quite fit what's actually in the codebase:
+
+- **`isProgressaLinked` takes `progressaUserId`, not `accountId`.** The sketch said it
+  "reads `quantivita_accounts.progressa_user_id`," but that Postgres table has zero rows
+  today — it's only populated by `backfillOnLink`, which only runs once an account links.
+  The actual source of truth for "is this account linked" is still the existing JSON
+  `accounts.json` registry (`accounts[accountId]?.progressa?.userId`), which server.js
+  already has in hand at every call site. So `isProgressaLinked`/`readSharedWorkouts`/
+  `writeHealthOriginatedWorkout` take the already-resolved `progressaUserId` (or `null`)
+  as a parameter instead of re-deriving it from `accountId` — simpler, more testable, no
+  behavior difference for callers.
+- **`normalizeProgressaWorkout`/`normalizeProgressaSetRows` were extracted, not just
+  imported.** They were private, unexported functions inside `server.js`; importing them
+  into `shared-db.js` as-is while `server.js` also imports from `shared-db.js` (for
+  `backfillOnLink`) would create a circular import. Moved them, and their small
+  dependencies (`setLoad`, `groupSets`, `normalizeHealthActivityLink`,
+  `totalVolumeForExercises`, `exercisesHaveVolumeData`, `progressaWorkoutTitle`,
+  `objectValue`), to a new `services/quantivita-mcp/server/src/progressa-normalize.js`
+  that both files import from. Pure extraction, no behavior change — the full test suite
+  (unaffected tests included) was re-run after the move to confirm.
+
+What's implemented, matching the sketch otherwise:
+
+- `readSharedWorkouts(progressaUserId, { from, to, limit, workoutId, linkedOnly })` → `null`
+  if not linked. Otherwise queries `workouts`, `workout_health_metadata` and `sets`
+  (joined with `exercises`/`workouts`) with the **exact same `.select()` column lists** as
+  `Progressa/progressa-quantivita-api/src/server.js`'s `/api/users/:userId/workouts` route,
+  assembles the same `rows` + `workoutsWithoutSets` shape that route builds, and feeds it
+  through `normalizeProgressaWorkouts` — so this direct-Postgres path produces byte-
+  identical output to the existing HTTP-bridge path for the same data. Defaults
+  `linkedOnly` to `true`, matching how `server.js`'s existing `sendProgressaWorkouts` calls
+  the bridge today.
+- `writeHealthOriginatedWorkout(accountId, progressaUserId, workout)` → `null` if not
+  linked. Otherwise upserts into `workouts` (`source: 'quantivita'`) +
+  `workout_health_metadata` (skipped if the workout has no `startTime`, since that table's
+  columns are `NOT NULL`), idempotent on `(quantivita_account_id, quantivita_workout_id)` —
+  looked up explicitly (select, then insert-or-update) rather than via
+  `upsert(onConflict: ...)`, because that pair is backed by a **partial** unique index (see
+  §2.7); a plain `ON CONFLICT` target needs a non-partial index unless the conflict clause
+  repeats the partial predicate, which `supabase-js`'s `upsert()` builder doesn't expose.
+- `backfillOnLink(accountId, progressaUserId, jsonWorkouts)` → wired into
+  `saveProgressaConnection` in `server.js` (the function both the `connect` and `exchange`
+  routes call into), run **best-effort** right after the existing JSON-side link write:
+  wrapped in try/catch, logged on failure, **never blocks or fails the link itself**. Skips
+  the same workouts the Phase 4 dry-run script skips (`shouldSkipWorkout`: already-native
+  Progressa rows, merge-flagged/duplicate-sourced rows) and never deletes anything from the
+  JSON file.
+- `isSharedDbConfigured()` gates everything: `false` until `SUPABASE_URL` /
+  `SUPABASE_SERVICE_ROLE_KEY` are deliberately set for this service (they are not today —
+  see below), so every function above is a safe no-op in production right now, independent
+  of whether Phase 3's migration has been applied to the live project.
+- Error handling/timeouts: `withTimeout`/`safeError`/`isAuthUpstreamError`, copied
+  verbatim from `Progressa/progressa-quantivita-api/src/server.js` rather than inventing a
+  second error-shape convention.
+
+Tested with a fake Supabase-js query-builder client (records every chained call, resolves
+through a test-supplied responder) in
+`services/quantivita-mcp/server/test/shared-db.test.js` — 14 cases covering the gating
+behavior, the read-path assembly (including the no-sets/synthesized-row case and a wrapped
+auth-error case), the insert-vs-update idempotency, the metadata-skip-without-a-start-time
+case, and the skip rules. No live or even disposable-local Postgres involved here (unlike
+Phase 3/4's tests) — `@supabase/supabase-js` talks to PostgREST over HTTP, not a Postgres
+connection string, so a real end-to-end check needs a real or staging Supabase project;
+that's Phase 10. `npm test` (38 cases total, up from 24) all pass.
+
+**Still not wired to run for real**: `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` aren't set
+for `services/quantivita-mcp/server` in `release/services.json` or GitHub Secrets, and
+Phase 3's migration hasn't been applied to the live Progressa Supabase project. Until both
+of those deliberately happen, `isSharedDbConfigured()` is `false` and this is inert code.
+Whether the service-role key is shared between `Progressa/progressa-quantivita-api` and
+this service, or each gets its own, is still an open operational/secrets-management
+question for whoever sets that up (`docs/git-flow.md`).
+
+### 2.9 Strava integration on the unified model — done (Phase 9)
+
+§2.7 added `quantivita_integrations(quantivita_account_id, provider, access_token_encrypted,
+refresh_token_encrypted, expires_at, metadata jsonb, ...)` specifically to replace the
+per-account `strava`/`progressa` JSON token blocks `server.js` already writes. This phase
+wires Strava's half of that up, additively — the JSON path stays authoritative, exactly
+the Phase 5 posture.
+
+Added to `shared-db.js`: `buildIntegrationUpsertRow`/`writeIntegrationTokens(WithClient)`/
+`deleteIntegrationTokens(WithClient)`. Unlike `workouts`' idempotency key (a *partial*
+unique index, needing the explicit select-then-insert-or-update dance in Phase 5),
+`(quantivita_account_id, provider)` is `quantivita_integrations`' real composite primary
+key, so a plain `upsert(onConflict: 'quantivita_account_id,provider')` works directly.
+`expires_at` is stored `timestamptz`; the JSON side stores `expiresAt` as Unix epoch
+seconds, converted here.
+
+Wired into the existing `POST .../integrations/strava/exchange` and
+`DELETE .../integrations/strava` handlers in `server.js`, best-effort, same pattern as
+Phase 5's `backfillOnLink` call in `saveProgressaConnection`: wrapped in try/catch, logged
+on failure, never blocks the real (JSON) connect/disconnect. Gated by both
+`isSharedDbConfigured()` and `isProgressaLinked(progressaUserId)` — an unlinked account's
+Strava connection never touches Postgres, consistent with §2.3's identity decision.
+
+Same "additive, inert until wired" posture as the rest of this integration:
+`isSharedDbConfigured()` is false until this service has its own Supabase credentials,
+which hasn't happened. `test/shared-db.test.js` gained 3 cases for the new functions; full
+suite 47/47.
+
+## 3. Data mapping (Training domain only — food/social/supplements/premium stay Progressa-only, untouched)
+
+| Quantivita JSON workout field (today) | Shared-DB target |
+| --- | --- |
+| `id` (`progressa:<externalWorkoutId>` or synthetic) | `workouts.id` directly (drop the `progressa:` prefix wrapping — the row *is* the workout now, no copy) |
+| `source` | `workouts.source` (already a column per the connect-era mapping; confirm/extend its allowed values to include `'healthkit'`, `'manual'`, `'strava'`) |
+| `externalWorkoutId` | becomes redundant for Progressa-sourced rows (== `workouts.id`); kept in `workout_health_metadata` for Health-sourced rows that reference an Apple Health / Strava id |
+| `title` | `workouts.title` |
+| `startTime` / `endTime` | `workouts.start_time` / `workouts.end_time` |
+| `durationMinutes`, `energyKcal`, `distanceMeters`, `averageHeartRate`, `maxHeartRate` | `workout_health_metadata.duration_secs` (convert), `.calories`, `.distance_m`, `.avg_heart_rate`, `.max_heart_rate` |
+| `typeCode` | `workout_health_metadata.activity_type` (free text) — convert via `activityTitleForCode()` (and its reverse) in `server.js`; no schema change needed |
+| `progressaDetails.exercises[].sets[]` | already native: `workout_exercise_blocks` + `sets`, no mapping needed — these rows already live in Postgres; Quantivita stops caching a flattened copy |
+| `healthActivityLink` | `workout_health_metadata` row for that `workout_id` (already the same table) |
+| Quantivita `daily[]` (Apple Health daily aggregates, sleep, biomarkers) | **new table**, not `workouts` — `health_daily_entries`, proposed shape in §2.7 |
+| `integrations` (Strava tokens, Progressa link tokens) | new `quantivita_accounts` / `quantivita_integrations` tables, proposed shape in §2.7 |
+
+## 4. Migration strategy
+
+1. **Back up both stores first**: `pg_dump` the Progressa Supabase project (schema +
+   data) before any DDL; snapshot every `${QUANTIVITA_DATA_DIR}/*.json` file. Neither store
+   is modified before both backups exist and are verified restorable.
+2. **Schema extension** (additive only) — **done, see §2.7/§6**: the new/extended columns
+   on `workouts`, new `health_daily_entries` / `quantivita_accounts` /
+   `quantivita_integrations` tables, as a tracked migration under
+   `ProgressaNative/Database/migrations/` (the existing migration mechanism — reused, not
+   replaced). Not yet applied to the live project.
+3. **Dry-run migration script — done**:
+   `services/quantivita-mcp/server/scripts/dry-run-shared-db-migration.js`. Reads every
+   `${QUANTIVITA_DATA_DIR}/<accountId>.json` plus the `accounts.json` registry; makes **no
+   database connection and writes nothing** — pure read-and-report. For each account:
+   - Skipped entirely (no migration planned) if not linked to Progressa (`accounts.json`'s
+     `progressa.userId`), per §2.3's decision — reported with `skippedReason`.
+   - Per workout: `source === 'progressa'` rows are skipped as already-native (counted in
+     `workoutsSkippedNativeProgressa`); `merge`/`duplicateSources.length > 1` rows are
+     flagged for the existing Merge Lab rather than auto-migrated (`workoutsFlaggedForMergeLab`,
+     per §5); a repeated workout `id` within one account's JSON (a data-quality anomaly, not
+     expected) has its first occurrence migrate normally and later occurrences rejected and
+     listed in `duplicateWorkoutIds`; everything else becomes a planned `workouts` +
+     `workout_health_metadata` insert.
+   - Idempotency key: `(quantivita_account_id, quantivita_workout_id)` — the one identifier
+     every Health-originated workout already has today (today's JSON `workout.id`). This is
+     why Phase 3's migration gained a `quantivita_workout_id` column (with a matching unique
+     partial index) beyond what §2.7 originally drafted: nothing in the current JSON shape
+     stamps a HealthKit UUID or Strava activity id onto a workout object the way
+     `apple_health_workout_id`/`strava_activity_id` would need, so those two stay for
+     Phase 5's write path to populate going forward, while the dry-run/migration script
+     keys on the identifier that actually exists today.
+   - Every daily entry for a linked account becomes a planned `health_daily_entries` upsert
+     (daily health data is never Progressa-sourced, so there's no "native" skip case for it).
+   - Verified idempotent and read-only by test (`test/dry-run-shared-db-migration.test.js`,
+     `npm test` in `services/quantivita-mcp/server` — all 24 tests pass): re-running on
+     unchanged input yields byte-identical output (minus the timestamp), and no file in the
+     data directory is created, modified, or removed.
+4. **Validation on the dry run**: the script's `summary` block *is* the validation report
+   (counts per category above). What it does **not** do, because that needs a live
+   connection it deliberately doesn't make: compare against rows that already exist in
+   Postgres (e.g. to confirm a Health-sourced workout once cached under a `progressa:<id>`
+   tag correctly maps back to that existing row rather than being planned as a new one).
+   That comparison is a Phase 11 concern, run against a real (non-production) copy of the
+   database, not added to this script to keep it provably side-effect-free.
+5. **Explicit user approval required** before the dry run's plan is ever executed for real
+   — per the brief and the hard constraint already acknowledged. No destructive step (schema
+   drop, deleting `${QUANTIVITA_DATA_DIR}`, altering `auth.users`) runs without it, and the
+   JSON files remain the fallback/rollback path until the user confirms the Postgres-backed
+   path is verified in production.
+6. **Rollback**: since nothing is deleted until explicitly approved later, rollback for the
+   migration itself is "stop using the new tables, keep reading the JSON files" — no schema
+   rollback needed for an additive migration; a later cleanup migration (dropping the
+   now-unused JSON-only code path) is its own separate, explicitly-approved step.
+
+## 5. Workout reconciliation — done (Phase 8)
+
+Already mostly solved by the existing integration's identifier-based matching
+(`externalWorkoutId`, `progressa:<id>` tagging in Strava sync) — extended rather than
+replaced, per the original plan:
+- Prefer matching on external ids (`apple_health_workout_id`, `strava_activity_id`, the
+  new `workouts` columns from §2.7) before any timestamp heuristic.
+- Fall back to the existing time-overlap heuristic (`startTime`/`endTime`/duration) only
+  when no identifier match exists.
+- Uncertain matches are never silently merged — left unattached (same posture as "no
+  match" already had) rather than building a new manual-reconciliation UI from scratch.
+
+What shipped: the matching logic that used to live as a private, untested
+`attachProgressaToHealthWorkouts` function in `server.js` was extracted into a new
+`services/quantivita-mcp/server/src/progressa-reconcile.js` (same reason
+`progressa-normalize.js` was extracted in Phase 5: a standalone, unit-testable module,
+`server.js` now imports it rather than defining it privately).
+
+- **Identifier match, tried first.** Quantivita's own HealthKit-sourced workouts use the
+  HKWorkout UUID as their `id` (`HealthKitService.swift:423`), so an incoming Progressa
+  workout's `apple_health_workout_id` is matched against `workout.id` directly; a Strava
+  activity id (`stravaActivityId`) is matched against `workout.externalWorkoutId`
+  (strava-sync.js's existing convention for a non-HealthKit identifier). A match only counts
+  if it's unique — more than one candidate sharing an id is treated as no match.
+- **Time-overlap heuristic, fallback only.** Unchanged from the original
+  `attachProgressaToHealthWorkouts` (5-second start-time window, `startDelta + endDelta`
+  scoring) except it now only runs when no identifier is present, and a near-tied result
+  between the best two candidates (within 1 second of each other's score) is left unmatched
+  instead of silently taking the closest one.
+- **Writing the identifiers.** `shared-db.js`'s `buildWorkoutUpsertRow` (Phase 5's writer)
+  now populates `apple_health_workout_id` when `workout.id` is UUID-shaped, and
+  `strava_activity_id` when `workout.externalWorkoutId` is purely numeric — previously
+  neither of the two columns Phase 3 added for exactly this purpose was ever written.
+  `readSharedWorkoutsWithClient`'s two `workouts` selects now include both columns, and
+  `progressa-normalize.js` surfaces them on the normalized workout as `appleHealthWorkoutId`
+  / `stravaActivityId`.
+
+Same "additive, inert until wired" posture as the rest of this integration: the identifier
+match is only ever reachable in practice once either (a) Progressa's own HTTP bridge
+(`Progressa/progressa-quantivita-api`) starts selecting/returning these two new columns in
+its `GET /api/users/:userId/workouts` response (not changed by this phase — that's Progressa's
+own codebase), or (b) the shared-DB direct-read path (`shared-db.js`) is wired into
+`sendProgressaWorkouts` in place of the HTTP bridge, which hasn't happened yet either. Until
+then this extends the exact same code path with a no-op-until-populated identifier field,
+and the pre-existing time-overlap behavior is unchanged for every case that doesn't involve
+those new columns. `test/progressa-reconcile.test.js` (5 cases) and an added case in
+`test/shared-db.test.js` cover it; full suite 44/44.
+
+One thing left unaddressed, deliberately out of this phase's scope: a Progressa workout that
+matches neither an identifier nor the time heuristic (or matches ambiguously) is still
+dropped from the persisted `data.workouts` cache rather than surfaced as its own entry for
+manual reconciliation — that's pre-existing `attachProgressaToHealthWorkouts` behavior, not
+a regression introduced here, and changing it is a product decision beyond "extend the
+matching, don't replace it."
+
+## 6. Known limitations / open items
+
+- ~~No full Postgres schema dump in this repo~~ — **resolved 2026-12-07.** A
+  `pg_dump --schema-only --schema=public --no-owner --no-privileges` of the live Progressa
+  Supabase project (self-hosted, `supabase-db`/`supabase/postgres:15.8.1.085` on the home
+  server) was obtained read-only via SSH + `docker exec` and used to confirm every column
+  name/type referenced in §1-§3 and to write Phase 3's migration against the real schema
+  rather than Swift-model inference. The dump itself is a local scratch file, not checked
+  into the repo (it also contains Progressa's full social/food/supplements schema, out of
+  scope for this document). Two corrections the dump surfaced: the routines child tables
+  are actually named `routine_exercise_entries`/`routine_set_entries` (§2.6, not
+  `routine_exercises`/`routine_sets` as an earlier draft guessed), and `workouts`/`sets`
+  have legacy, apparently-superseded sibling tables (`workout_exercises`,
+  `workout_exercise_order`, `workout_sets`) still present in the live schema — left
+  untouched, out of scope for this merge.
+- §2.7's new tables and the `workouts` column additions are now written as a real migration
+  (`ProgressaNative/Database/migrations/20261207_quantivita_shared_db.sql`) and exercised
+  against a disposable local Postgres 16 cluster via
+  `ProgressaNative/Database/tests/quantivita_shared_db.sql` (insert/link/cascade/unique-
+  constraint checks all pass). Confirmed no naming collision against the live schema.
+  **Not yet applied to the live Progressa Supabase project** — that is Phase 13's
+  production-migration step, gated on the dry-run script (Phase 4, not yet written) and
+  explicit user approval, per §4.
+
+## 7. Implementation checklist
+
+Phased per `qh-architecture` (no phase N+1 before phase N is reviewed):
+
+- [x] Phase 1 — repository/architecture analysis (this document, §1).
+- [x] Phase 2 — target architecture + high-level schema mapping (this document, §2-§3).
+- [x] Phase 2b — live schema dump obtained; identity model decided (§2.3, option (a)).
+- [x] Phase 3 — database schema extension migration, written and locally tested (§2.7,
+      §6) — **not yet applied to the live Progressa Supabase project.**
+- [x] Phase 4 — dry-run migration script, done (§4 item 3) — **no real migration run yet.**
+      Full validation report generation against a live/non-production DB copy is Phase 11.
+- [x] Phase 5 — Postgres data-access layer (`shared-db.js`) implemented and unit-tested,
+      wired into the connect/exchange flow as a best-effort backfill (§2.8) — **inert in
+      production** until `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are configured for this
+      service and Phase 3's migration is live.
+- [x] Phase 6 — UI migration / design-system alignment for the newly-surfaced Training
+      screens in QuantivitaNative. Done together with Phase 7 (§2.4) — necessarily so,
+      since Phase 6 has nothing to act on until Phase 7 creates the Training screens.
+- [x] Phase 7 — Health/Training environment switcher. Implemented, see §2.4.
+- [x] Phase 8 — workout reconciliation extension (identifier-first, per §5). Done, see §5.
+- [x] Phase 9 — Strava integration extension for the unified model. Done, see §2.9.
+- [ ] Phase 10 — testing (migration + rollback, idempotency, referential integrity,
+      reconciliation, regression).
+- [ ] Phase 11 — migration validation report generation.
+- [ ] Phase 12 — deployment preparation.
+- [ ] Phase 13 — production migration, **after explicit user approval of a passing dry
+      run**.
+- ~~Phase 14 — retire standalone Progressa app~~ — **dropped from scope**, see §0.
+
+## 8. Migration execution instructions
+
+**Dry run (safe — read-only, no DB connection, writes nothing):**
+
+```
+node services/quantivita-mcp/server/scripts/dry-run-shared-db-migration.js \
+  --data-dir "$QUANTIVITA_DATA_DIR" --out /tmp/migration-plan.json
+```
+
+(or `--data-dir` omitted to use the `QUANTIVITA_DATA_DIR` env var; omit `--out` to print to
+stdout.) Review the `summary` block and the per-account `skippedReason`/`duplicateWorkoutIds`
+fields before anything further happens.
+
+**Real migration run: not applicable yet.** No script writes to Postgres yet (that's part
+of Phase 13), and per the standing hard constraint it will not be written or run without a
+passing dry run on a real copy of the data plus explicit user approval.
+
+## 9. Validation and rollback procedures
+
+Not applicable yet beyond the high-level plan in §4 — exact validation queries/report
+format will be documented here once Phase 4's dry-run script exists.

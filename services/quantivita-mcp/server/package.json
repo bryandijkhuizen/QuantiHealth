@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@supabase/supabase-js": "^2.90.1",
     "cookie-parser": "^1.4.7",
     "express": "^4.19.2",
     "jose": "^6.2.3",

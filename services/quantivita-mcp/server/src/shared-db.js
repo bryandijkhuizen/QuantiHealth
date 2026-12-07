@@ -1,0 +1,378 @@
+// Phase 5 of the Quantivita/Progressa shared-DB merge (see docs/progressa-integration.md
+// §2.8). Sits ALONGSIDE the existing readUserData/writeUserData JSON-file functions, never
+// replacing them: every function here returns null (reads) or no-ops (writes) when the
+// account isn't linked to Progressa, or when the shared database isn't configured, so
+// callers fall back to the JSON path exactly as today. Reuses the service-role client
+// pattern and error-handling helpers from Progressa/progressa-quantivita-api/src/server.js
+// rather than introducing a second convention.
+//
+// Not yet wired to run against the live Progressa Supabase project: SUPABASE_URL /
+// SUPABASE_SERVICE_ROLE_KEY are not configured for this service in release/services.json
+// today, and Phase 3's migration has not been applied there either. isSharedDbConfigured()
+// is false until both are deliberately set up — until then every exported function here is
+// a safe no-op in production.
+import { createClient } from '@supabase/supabase-js';
+import { normalizeProgressaWorkouts } from './progressa-normalize.js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const queryTimeoutMs = Number(process.env.QUANTIVITA_SHARED_DB_TIMEOUT_MS || 15000);
+
+let cachedClient = null;
+
+export function isSharedDbConfigured() {
+  return Boolean(supabaseUrl && serviceRoleKey);
+}
+
+function getClient() {
+  if (!isSharedDbConfigured()) return null;
+  if (!cachedClient) {
+    cachedClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+  }
+  return cachedClient;
+}
+
+// The single gate every read/write function below checks first (§2.3): an account must
+// have linked Progressa (have a progressaUserId) before the shared-DB path applies to it.
+export function isProgressaLinked(progressaUserId) {
+  return Boolean(progressaUserId);
+}
+
+export function clampNumber(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, Math.round(value)));
+}
+
+export function withTimeout(promise, timeoutMs, message) {
+  let timeout;
+  const timer = new Promise((_, reject) => {
+    timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timer]).finally(() => clearTimeout(timeout));
+}
+
+// Identical to Progressa/progressa-quantivita-api/src/server.js's safeError/isAuthUpstreamError.
+export function safeError(error) {
+  const message =
+    error instanceof Error
+      ? error.message
+      : error && typeof error === 'object'
+        ? [error.message, error.details, error.hint, error.code].filter(Boolean).join(' ')
+        : String(error || '');
+  if (!message) return 'Shared database request failed';
+  return message.replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]');
+}
+
+export function isAuthUpstreamError(error) {
+  const message = safeError(error).toLowerCase();
+  const status = Number(error?.status || error?.statusCode || 0);
+  const code = String(error?.code || '').toLowerCase();
+  return (
+    status === 401 ||
+    code === 'pgrst301' ||
+    message.includes('jwt') ||
+    message.includes('token') ||
+    message.includes('unauthorized')
+  );
+}
+
+function wrapError(error) {
+  const wrapped = new Error(safeError(error));
+  wrapped.status = isAuthUpstreamError(error) ? 401 : 500;
+  wrapped.cause = error;
+  return wrapped;
+}
+
+// --- Pure helpers (no client/network involved — unit-tested directly) ---
+
+export function selectLinkedWorkouts(workouts, healthLinksByWorkoutId, linkedOnly) {
+  return linkedOnly ? workouts.filter((w) => healthLinksByWorkoutId.has(String(w.id))) : workouts;
+}
+
+// Mirrors Progressa/progressa-quantivita-api/src/server.js's GET /api/users/:userId/workouts
+// response assembly exactly, so normalizeProgressaWorkouts(...) sees the same row shapes
+// whether they came over HTTP (existing path) or straight from Postgres (this path).
+export function buildNormalizeInputRows(setRows, selectedWorkouts, healthLinksByWorkoutId) {
+  const rows = (setRows || []).map((row) => ({
+    ...row,
+    total_weight_kg: row.weight_kg,
+    health_activity: healthLinksByWorkoutId.get(String(row.workout_id)) || null,
+  }));
+  const workoutsWithoutSets = selectedWorkouts
+    .filter((workout) => !rows.some((row) => String(row.workout_id) === String(workout.id)))
+    .map((workout) => ({
+      workouts: workout,
+      workout_id: workout.id,
+      health_activity: healthLinksByWorkoutId.get(String(workout.id)) || null,
+    }));
+  return [...rows, ...workoutsWithoutSets];
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NUMERIC_ID_RE = /^\d+$/;
+
+// apple_health_workout_id / strava_activity_id (§2.7/§5) let a Progressa-side workout be
+// reconciled back against this same workout by identifier, not just by
+// (quantivita_account_id, quantivita_workout_id) — see progressa-reconcile.js (Phase 8).
+// Quantivita's own HealthKit-sourced workouts use the HKWorkout UUID as their `id`
+// (HealthKitService.swift), so a UUID-shaped id is treated as that identifier; a purely
+// numeric externalWorkoutId is treated as a Strava activity id.
+export function buildWorkoutUpsertRow(progressaUserId, accountId, workout) {
+  const id = String(workout.id || '');
+  const externalId = String(workout.externalWorkoutId || '');
+  return {
+    user_id: progressaUserId,
+    quantivita_account_id: accountId,
+    quantivita_workout_id: id,
+    title: workout.title || 'Workout',
+    start_time: workout.startTime || null,
+    end_time: workout.endTime || null,
+    source: 'quantivita',
+    apple_health_workout_id: UUID_RE.test(id) ? id : null,
+    strava_activity_id: NUMERIC_ID_RE.test(externalId) ? externalId : null,
+  };
+}
+
+// workout_health_metadata requires NOT NULL activity_type/health_start/health_end, so this
+// is only built (and only written) when the workout has a start time.
+export function buildHealthMetadataRow(workoutId, workout) {
+  const healthEnd =
+    workout.endTime ||
+    (workout.startTime && workout.durationMinutes != null
+      ? new Date(Date.parse(workout.startTime) + Number(workout.durationMinutes) * 60_000).toISOString()
+      : workout.startTime);
+  return {
+    workout_id: workoutId,
+    activity_type: workout.typeCode != null ? String(workout.typeCode) : 'unknown',
+    health_start: workout.startTime,
+    health_end: healthEnd,
+    duration_secs: workout.durationMinutes != null ? Math.round(Number(workout.durationMinutes) * 60) : null,
+    calories: workout.energyKcal ?? null,
+    avg_heart_rate: workout.averageHeartRate ?? null,
+    max_heart_rate: workout.maxHeartRate ?? null,
+    distance_m: workout.distanceMeters ?? null,
+  };
+}
+
+// A workout is skipped from the shared-DB write path for the same reasons the Phase 4
+// dry-run script skips it (see scripts/dry-run-shared-db-migration.js): already native in
+// Postgres, or ambiguous/flagged for the existing Merge Lab rather than auto-migrated.
+export function shouldSkipWorkout(workout) {
+  if (!workout?.id) return true;
+  if (workout.source === 'progressa') return true;
+  if (workout.merge || (workout.duplicateSources?.length || 0) > 1) return true;
+  return false;
+}
+
+// --- Client-calling functions ---
+
+export async function readSharedWorkouts(progressaUserId, options = {}) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return readSharedWorkoutsWithClient(client, progressaUserId, options);
+}
+
+export async function readSharedWorkoutsWithClient(
+  client,
+  progressaUserId,
+  { from, to, limit, workoutId, linkedOnly = true } = {},
+) {
+  const clampedLimit = clampNumber(Number(limit) || 50, 1, 200);
+  let workoutQuery = client
+    .from('workouts')
+    .select('id, user_id, title, created_at, source, location, apple_health_workout_id, strava_activity_id')
+    .eq('user_id', progressaUserId)
+    .order('created_at', { ascending: false })
+    .limit(clampedLimit);
+  if (workoutId) workoutQuery = workoutQuery.eq('id', workoutId);
+  if (from) workoutQuery = workoutQuery.gte('created_at', from);
+  if (to) workoutQuery = workoutQuery.lte('created_at', to);
+
+  const { data: workouts, error: workoutError } = await withTimeout(
+    workoutQuery,
+    queryTimeoutMs,
+    'Supabase workout query timed out',
+  );
+  if (workoutError) throw wrapError(workoutError);
+  if (!workouts?.length) return [];
+
+  const workoutIds = workouts.map((w) => String(w.id));
+  const { data: metadataRows, error: metadataError } = await withTimeout(
+    client
+      .from('workout_health_metadata')
+      .select(
+        'workout_id, activity_type, health_start, health_end, duration_secs, calories, distance_m, avg_heart_rate, max_heart_rate',
+      )
+      .in('workout_id', workoutIds),
+    queryTimeoutMs,
+    'Supabase workout health-link query timed out',
+  );
+  if (metadataError) throw wrapError(metadataError);
+
+  const healthLinks = new Map((metadataRows || []).map((row) => [String(row.workout_id), row]));
+  const selectedWorkouts = selectLinkedWorkouts(workouts, healthLinks, linkedOnly);
+  if (!selectedWorkouts.length) return [];
+  const selectedWorkoutIds = selectedWorkouts.map((w) => String(w.id));
+
+  const { data: setRows, error: setError } = await withTimeout(
+    client
+      .from('sets')
+      .select(
+        `id, user_id, workout_id, exercise_id, weight_kg, base_weight_kg, added_weight_kg, reps, rir, side, is_warmup, created_at, exercises:exercise_id ( id, name, weight_type, default_muscles ), workouts:workout_id ( id, title, created_at, apple_health_workout_id, strava_activity_id )`,
+      )
+      .eq('user_id', progressaUserId)
+      .in('workout_id', selectedWorkoutIds)
+      .order('created_at', { ascending: true }),
+    queryTimeoutMs,
+    'Supabase set query timed out',
+  );
+  if (setError) throw wrapError(setError);
+
+  return normalizeProgressaWorkouts(buildNormalizeInputRows(setRows, selectedWorkouts, healthLinks));
+}
+
+export async function writeHealthOriginatedWorkout(accountId, progressaUserId, workout) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return writeHealthOriginatedWorkoutWithClient(client, accountId, progressaUserId, workout);
+}
+
+// Idempotent on (quantivita_account_id, quantivita_workout_id), looked up explicitly rather
+// than via upsert(onConflict: ...): that pair is a PARTIAL unique index (nullable
+// quantivita_workout_id), and plain ON CONFLICT targets need a non-partial index unless the
+// conflict clause repeats the partial predicate, which the supabase-js upsert() builder
+// doesn't expose. An explicit select-then-insert-or-update avoids relying on that.
+export async function writeHealthOriginatedWorkoutWithClient(client, accountId, progressaUserId, workout) {
+  const workoutRow = buildWorkoutUpsertRow(progressaUserId, accountId, workout);
+
+  const { data: existing, error: lookupError } = await withTimeout(
+    client
+      .from('workouts')
+      .select('id')
+      .eq('quantivita_account_id', accountId)
+      .eq('quantivita_workout_id', workoutRow.quantivita_workout_id)
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase workout lookup timed out',
+  );
+  if (lookupError) throw wrapError(lookupError);
+
+  let workoutId = existing?.id;
+  if (workoutId) {
+    const { error: updateError } = await withTimeout(
+      client.from('workouts').update(workoutRow).eq('id', workoutId),
+      queryTimeoutMs,
+      'Supabase workout update timed out',
+    );
+    if (updateError) throw wrapError(updateError);
+  } else {
+    const { data: inserted, error: insertError } = await withTimeout(
+      client.from('workouts').insert(workoutRow).select('id').single(),
+      queryTimeoutMs,
+      'Supabase workout insert timed out',
+    );
+    if (insertError) throw wrapError(insertError);
+    workoutId = inserted.id;
+  }
+
+  if (workout.startTime) {
+    const metadataRow = buildHealthMetadataRow(workoutId, workout);
+    const { error: metadataError } = await withTimeout(
+      client.from('workout_health_metadata').upsert(metadataRow, { onConflict: 'workout_id' }),
+      queryTimeoutMs,
+      'Supabase workout health-metadata upsert timed out',
+    );
+    if (metadataError) throw wrapError(metadataError);
+  }
+
+  return { workoutId };
+}
+
+// Called from the existing POST .../integrations/progressa/connect and .../exchange
+// handlers (via saveProgressaConnection in server.js) the moment an account links. Walks
+// that account's already-loaded JSON workouts for non-Progressa-sourced entries and writes
+// them to the shared tables, idempotently, WITHOUT deleting them from the JSON file — same
+// "don't delete until separately approved" posture as the Phase 4 migration script.
+export async function backfillOnLink(accountId, progressaUserId, jsonWorkouts) {
+  if (!isProgressaLinked(progressaUserId)) return { migrated: 0, skipped: 0 };
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+
+  let migrated = 0;
+  let skipped = 0;
+  for (const workout of jsonWorkouts || []) {
+    if (shouldSkipWorkout(workout)) {
+      skipped += 1;
+      continue;
+    }
+    await writeHealthOriginatedWorkoutWithClient(client, accountId, progressaUserId, workout);
+    migrated += 1;
+  }
+  return { migrated, skipped };
+}
+
+// --- Phase 9: provider integration tokens (§2.7's quantivita_integrations table) ---
+// Mirrors the per-account strava/progressa JSON token blocks server.js already writes
+// (encrypted at the application layer with encryptSecret() before reaching this module —
+// never pass a plaintext token here, same posture §2.7 calls for). One row per
+// (quantivita_account_id, provider), a real composite primary key (not partial, unlike
+// workouts' idempotency index in Phase 5), so upsert(onConflict) works directly here.
+
+export function buildIntegrationUpsertRow(accountId, provider, tokens = {}) {
+  const expiresAtSeconds = Number(tokens.expiresAt);
+  return {
+    quantivita_account_id: accountId,
+    provider,
+    access_token_encrypted: tokens.accessToken || null,
+    refresh_token_encrypted: tokens.refreshToken || null,
+    expires_at: Number.isFinite(expiresAtSeconds) && expiresAtSeconds > 0 ? new Date(expiresAtSeconds * 1000).toISOString() : null,
+    metadata: tokens.metadata || {},
+  };
+}
+
+export async function writeIntegrationTokens(accountId, progressaUserId, provider, tokens) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return writeIntegrationTokensWithClient(client, accountId, provider, tokens);
+}
+
+export async function writeIntegrationTokensWithClient(client, accountId, provider, tokens) {
+  const row = buildIntegrationUpsertRow(accountId, provider, tokens);
+  const { error } = await withTimeout(
+    client.from('quantivita_integrations').upsert(row, { onConflict: 'quantivita_account_id,provider' }),
+    queryTimeoutMs,
+    'Supabase integration upsert timed out',
+  );
+  if (error) throw wrapError(error);
+  return { accountId, provider };
+}
+
+export async function deleteIntegrationTokens(accountId, progressaUserId, provider) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return deleteIntegrationTokensWithClient(client, accountId, provider);
+}
+
+export async function deleteIntegrationTokensWithClient(client, accountId, provider) {
+  const { error } = await withTimeout(
+    client.from('quantivita_integrations').delete().eq('quantivita_account_id', accountId).eq('provider', provider),
+    queryTimeoutMs,
+    'Supabase integration delete timed out',
+  );
+  if (error) throw wrapError(error);
+  return { accountId, provider };
+}

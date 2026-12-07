@@ -52,6 +52,17 @@
 		FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */; };
 		FDA4E71DBB4AFA261B90B808 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */; };
+		32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */; };
+		CC89E47B6521FF66E9F6BD24 /* StravaExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */; };
+		2A2DE3B17E3D69A87581CDD3 /* RDCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 344CF905DEE89EF390B585CE /* RDCard.swift */; };
+		B78FBC0F36BA362138C583D0 /* RDButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8E775F6C076E954592A90D /* RDButtons.swift */; };
+		B40EC6FE258542734A1ACA9E /* RDStatTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0451DB2DAE982FE48E22193E /* RDStatTile.swift */; };
+		6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C857670473835FD5A3929A /* RDStatusRow.swift */; };
+		8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */; };
+		E01CD04476A1804A9104A712 /* RDTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */; };
+		2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */; };
+		CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */; };
+		68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -118,6 +129,17 @@
 		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
 		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
 		F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaTCXBuilder.swift; path = Services/StravaTCXBuilder.swift; sourceTree = "<group>"; };
+		2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTheme.swift; path = UI/DesignSystem/RDTheme.swift; sourceTree = "<group>"; };
+		17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExerciseCatalog.swift; path = UI/Support/StravaExerciseCatalog.swift; sourceTree = "<group>"; };
+		344CF905DEE89EF390B585CE /* RDCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDCard.swift; path = UI/Components/RDCard.swift; sourceTree = "<group>"; };
+		2E8E775F6C076E954592A90D /* RDButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDButtons.swift; path = UI/Components/RDButtons.swift; sourceTree = "<group>"; };
+		0451DB2DAE982FE48E22193E /* RDStatTile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatTile.swift; path = UI/Components/RDStatTile.swift; sourceTree = "<group>"; };
+		32C857670473835FD5A3929A /* RDStatusRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatusRow.swift; path = UI/Components/RDStatusRow.swift; sourceTree = "<group>"; };
+		9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDControls.swift; path = UI/Components/RDControls.swift; sourceTree = "<group>"; };
+		63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTabBar.swift; path = UI/Components/RDTabBar.swift; sourceTree = "<group>"; };
+		0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetRow.swift; path = UI/Components/RDSetRow.swift; sourceTree = "<group>"; };
+		9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExercisePicker.swift; path = UI/Components/StravaExercisePicker.swift; sourceTree = "<group>"; };
+		2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDComponentPreviewView.swift; path = UI/Preview/RDComponentPreviewView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -177,6 +199,17 @@
 				1C2D3E4F5A6B7C8D9E0F1A2B /* TrainingViews.swift */,
 				1C68C033A70408E3FDA8C650 /* ActiveWorkoutFlowViews.swift */,
 				BB93D398BD2826A2C6F6C8D6 /* ExerciseLibraryViews.swift */,
+				2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */,
+				17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */,
+				344CF905DEE89EF390B585CE /* RDCard.swift */,
+				2E8E775F6C076E954592A90D /* RDButtons.swift */,
+				0451DB2DAE982FE48E22193E /* RDStatTile.swift */,
+				32C857670473835FD5A3929A /* RDStatusRow.swift */,
+				9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */,
+				63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */,
+				0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */,
+				9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */,
+				2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */,
 				4012498A578ADC4E760F5511 /* Resources */,
 			);
 			name = QuantivitaNative;
@@ -407,6 +440,17 @@
 				CFF55A08C2FD40768D577DCF /* QHComponents.swift in Sources */,
 				FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */,
 				42427DFDA0660315A4D1C2F3 /* DashboardCache.swift in Sources */,
+				32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */,
+				CC89E47B6521FF66E9F6BD24 /* StravaExerciseCatalog.swift in Sources */,
+				2A2DE3B17E3D69A87581CDD3 /* RDCard.swift in Sources */,
+				B78FBC0F36BA362138C583D0 /* RDButtons.swift in Sources */,
+				B40EC6FE258542734A1ACA9E /* RDStatTile.swift in Sources */,
+				6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */,
+				8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */,
+				E01CD04476A1804A9104A712 /* RDTabBar.swift in Sources */,
+				2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */,
+				CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */,
+				68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,

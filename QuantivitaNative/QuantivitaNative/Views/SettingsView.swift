@@ -97,6 +97,9 @@ struct SettingsView: View {
             } footer: {
                 Text("Sign out keeps your cached data on this device. Delete account removes your data from Quantivita servers and this device permanently.")
             }
+            Section("Developer") {
+                NavigationLink("Redesign component preview") { RDComponentPreviewView() }
+            }
             Section("About") { LabeledContent("Version", value: "0.1 native preview") }
         }
         .navigationTitle("You")

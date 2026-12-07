@@ -134,6 +134,21 @@ final class APIClient {
         )
     }
 
+    func stravaExerciseTypes(account: QuantivitaAccount) async throws -> [String] {
+        let response: StravaExerciseTypesResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-types",
+            token: account.syncToken
+        )
+        return response.types
+    }
+
+    func saveStravaExerciseMapping(name: String, stravaType: String, account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-mapping",
+            method: "POST", token: account.syncToken, body: ["name": name, "stravaType": stravaType]
+        ) as EmptyResponse
+    }
+
     func progressIndex(account: QuantivitaAccount, from: String?, to: String?) async throws -> StrengthIndex {
         var components = URLComponents(url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/progress-index"), resolvingAgainstBaseURL: false)!
         components.queryItems = [from.map { URLQueryItem(name: "from", value: $0) }, to.map { URLQueryItem(name: "to", value: $0) }].compactMap { $0 }
@@ -401,6 +416,7 @@ struct StravaStatusResponse: Codable {
 private struct StravaAuthorizeResponse: Codable { let url: String }
 private struct StravaUploadResponse: Codable { let uploadId: String? }
 struct StravaUploadStatusResponse: Codable { let state: String; let activityId: String?; let error: String? }
+private struct StravaExerciseTypesResponse: Decodable { let types: [String] }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
 private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
@@ -415,6 +431,7 @@ struct StravaQueueItem: Decodable, Identifiable {
     var state: String
     var error: String?
     var activityId: String?
+    var unmappedExercises: [String]?
     var startDate: Date? {
         let formatter = ISO8601DateFormatter()
         if let date = formatter.date(from: startTime) { return date }

@@ -393,7 +393,7 @@ final class AppModel: ObservableObject {
         guard let account else { return }
         do {
             let incoming = try await api.fetchTrainingWorkouts(account: account)
-            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts)
+            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
             cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
         } catch where !Self.isCancellation(error) {
             message = "Could not refresh the workout list. \(error.localizedDescription)"

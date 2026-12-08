@@ -1,14 +1,18 @@
 import Foundation
 
 enum ProgressaWorkoutLinker {
-    static func attach(_ linked: [Workout], to healthActivities: [Workout]) -> [Workout] {
+    /// `keepUnmatched` is false by default, matching every caller that merges the user's own
+    /// Progressa *app* history into the Health log (syncProgressa/disconnectProgressa): a
+    /// Progressa-app workout that can't be corroborated against an actual Apple Health
+    /// activity (no link, or a link that matches nothing here) is still just noise there, so
+    /// it's dropped exactly as before. refreshTrainingWorkouts() passes true instead — a
+    /// Training-tab workout is a row written directly by this app (createTrainingWorkout),
+    /// never a synced copy, so it's a real workout whether or not Apple Health ever recorded
+    /// a matching activity for it, and dropping it would be the original "workout never
+    /// appears in Log" bug.
+    static func attach(_ linked: [Workout], to healthActivities: [Workout], keepUnmatched: Bool = false) -> [Workout] {
         var result = healthActivities.filter { !$0.isProgressa }.map(clearingLink)
         var claimedHealthIds = Set<String>()
-        // A Progressa workout logged with no corresponding Apple Health activity (e.g. a
-        // strength workout started and finished entirely inside Quantivita, local-first,
-        // with Progressa unconnected) has no `healthActivityLink` and matches nothing below.
-        // It used to be silently dropped by the loop's `continue`, never appearing anywhere —
-        // collected here instead, so it still appears in its own right.
         var unmatched: [Workout] = []
 
         for progressa in linked
@@ -38,7 +42,7 @@ enum ProgressaWorkoutLinker {
             result[index].healthActivityLink = link
             result[index].progressaDetails = progressa.progressaDetails
         }
-        result.append(contentsOf: unmatched)
+        if keepUnmatched { result.append(contentsOf: unmatched) }
         return result.sorted { $0.startTime > $1.startTime }
     }
 

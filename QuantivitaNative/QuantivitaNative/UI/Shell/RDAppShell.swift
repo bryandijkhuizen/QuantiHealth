@@ -73,9 +73,9 @@ private struct RDHealthTabs: View {
             if path.isEmpty {
                 RDModeToggle(mode: $mode)
                     .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, RDSpacing.md)
                     .frame(maxWidth: .infinity)
-                    .background(RDColor.background)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -130,9 +130,9 @@ private struct RDTrainingTabs: View {
             if path.isEmpty {
                 RDModeToggle(mode: $mode)
                     .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, RDSpacing.md)
                     .frame(maxWidth: .infinity)
-                    .background(RDColor.background)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {

@@ -41,6 +41,7 @@ struct RDYouScreen: View {
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
         }
         .background(RDColor.background)
         .navigationTitle("You")
@@ -134,7 +135,7 @@ struct RDYouScreen: View {
         RDCard {
             RDSegmentedControl(options: [(value: "system", title: "System"), (value: "light", title: "Light"), (value: "dark", title: "Dark")], selection: $appearanceMode)
             HStack {
-                Text("Accent").font(RDFont.bodyBold())
+                Text("Accent").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                 Spacer()
                 HStack(spacing: RDSpacing.sm) {
                     ForEach(QuantivitaAppearance.accents) { accent in
@@ -166,7 +167,7 @@ struct RDYouScreen: View {
 
     private func profileRow(_ title: String, value: String) -> some View {
         HStack {
-            Text(title).font(RDFont.bodyBold())
+            Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             Spacer()
             Text(value).font(RDFont.body()).foregroundStyle(RDColor.muted)
         }.padding(.horizontal, RDSpacing.lg).frame(minHeight: 50)

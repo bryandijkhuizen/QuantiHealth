@@ -21,8 +21,8 @@ struct RDTrendsScreen: View {
 
                 RDSectionHeader(title: "Heart")
                 HStack(spacing: RDSpacing.md) {
-                    biomarkerTile(title: "HRV", unit: "ms", history: model.hrvHistory)
-                    biomarkerTile(title: "Resting heart rate", unit: "bpm", history: model.restingHeartHistory)
+                    biomarkerTile(title: "HRV", unit: "ms", history: model.hrvHistory, goodDirection: .higherIsBetter)
+                    biomarkerTile(title: "Resting heart rate", unit: "bpm", history: model.restingHeartHistory, goodDirection: .lowerIsBetter)
                 }
 
                 RDSectionHeader(title: "Breathing & temperature")
@@ -39,6 +39,7 @@ struct RDTrendsScreen: View {
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
         }
         .background(RDColor.background)
         .navigationTitle("Trends")
@@ -49,16 +50,17 @@ struct RDTrendsScreen: View {
         }
     }
 
-    private func biomarkerTile(title: String, unit: String, history: [BiomarkerSample]) -> some View {
-        let points = history.filter { $0.date >= cutoff }
-        let previousAverage = average(history.filter { $0.date >= previousCutoff && $0.date < cutoff })
+    private func biomarkerTile(title: String, unit: String, history: [BiomarkerSample], goodDirection: BiomarkerGoodDirection) -> some View {
+        let averaged = history.dailyAveraged()
+        let points = averaged.filter { $0.date >= cutoff }
+        let previousAverage = average(averaged.filter { $0.date >= previousCutoff && $0.date < cutoff })
         let currentAverage = average(points)
         return RDCard {
             Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted)
             if let latest = points.last {
-                Text(latest.value.formatted(.number.precision(.fractionLength(0...1))) + " " + unit).font(RDFont.cardTitle())
+                Text(latest.value.formatted(.number.precision(.fractionLength(0...1))) + " " + unit).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
             } else {
-                Text("No data").font(RDFont.cardTitle())
+                Text("No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
             }
             if points.count > 1 {
                 Chart(points) { LineMark(x: .value("Date", $0.date), y: .value(title, $0.value)) }
@@ -68,8 +70,12 @@ struct RDTrendsScreen: View {
             }
             if let previousAverage, let currentAverage, previousAverage > 0 {
                 let change = currentAverage - previousAverage
-                Text("\(change >= 0 ? "↑" : "↓") \(abs(change).formatted(.number.precision(.fractionLength(0...1)))) \(unit) vs previous period")
-                    .font(RDFont.captionBold()).foregroundStyle(RDColor.success)
+                let isImprovement = goodDirection.isImprovement(change: change)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(change >= 0 ? "↑" : "↓") \(abs(change).formatted(.number.precision(.fractionLength(0...1)))) \(unit)")
+                        .font(RDFont.captionBold()).foregroundStyle(isImprovement ? RDColor.success : RDColor.destructive)
+                    Text("vs previous period").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
             }
         }
     }
@@ -80,11 +86,11 @@ struct RDTrendsScreen: View {
 
     private func snapshotRow(_ name: String, value: Double, unit: String, note: String) -> some View {
         HStack {
-            Text(name).font(RDFont.bodyBold())
+            Text(name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             Spacer()
             if value > 0 {
                 Text(note).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                Text(value.formatted(.number.precision(.fractionLength(1))) + " " + unit).font(RDFont.bodyBold())
+                Text(value.formatted(.number.precision(.fractionLength(1))) + " " + unit).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             } else {
                 Text("No data").font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }
@@ -103,12 +109,12 @@ struct RDTrendsScreen: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text("Weight").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.bodyMassKg > 0 ? model.summary.bodyMassKg.formatted(.number.precision(.fractionLength(1))) + " kg" : "No data").font(RDFont.cardTitle())
+                    Text(model.summary.bodyMassKg > 0 ? model.summary.bodyMassKg.formatted(.number.precision(.fractionLength(1))) + " kg" : "No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                 }
                 Spacer()
                 VStack(alignment: .trailing) {
                     Text("Body fat").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.bodyFatPercent > 0 ? model.summary.bodyFatPercent.formatted(.number.precision(.fractionLength(1))) + " %" : "No data").font(RDFont.cardTitle())
+                    Text(model.summary.bodyFatPercent > 0 ? model.summary.bodyFatPercent.formatted(.number.precision(.fractionLength(1))) + " %" : "No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                 }
             }
             if weightPoints.count > 1 {

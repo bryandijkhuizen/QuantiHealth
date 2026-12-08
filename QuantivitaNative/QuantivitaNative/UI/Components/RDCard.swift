@@ -48,3 +48,18 @@ struct RDListCard<Content: View>: View {
 struct RDRowDivider: View {
     var body: some View { Rectangle().fill(RDColor.separator).frame(height: 1) }
 }
+
+/// Small non-blocking notice for a feature that's temporarily unavailable (e.g. a backend
+/// outage) — used instead of the app-wide alert so it doesn't interrupt whatever else the
+/// user is doing elsewhere in the app.
+struct RDUnavailableNotice: View {
+    let text: String
+    var body: some View {
+        RDCard {
+            HStack(spacing: RDSpacing.sm) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(RDColor.warningText)
+                Text(text).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+        }
+    }
+}

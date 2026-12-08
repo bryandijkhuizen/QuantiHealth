@@ -54,7 +54,7 @@ struct RDActiveWorkoutScreen: View {
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Started \(session.startedAt.formatted(date: .omitted, time: .shortened))").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                    Text(session.workout?.title ?? "Workout").font(RDFont.title()).rdTightTracking()
+                    Text(session.workout?.title ?? "Workout").font(RDFont.title()).foregroundStyle(RDColor.ink).rdTightTracking()
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
@@ -70,7 +70,7 @@ struct RDActiveWorkoutScreen: View {
                 HStack(spacing: RDSpacing.md) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("REST").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.muted)
-                        Text(restLabel).font(.system(size: 18, weight: .heavy)).monospacedDigit()
+                        Text(restLabel).font(.system(size: 18, weight: .heavy)).foregroundStyle(RDColor.ink).monospacedDigit()
                     }
                     .padding(.horizontal, RDSpacing.lg).frame(height: RDMetrics.primaryButtonHeight)
                     .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
@@ -107,7 +107,7 @@ struct RDActiveWorkoutScreen: View {
     private func upcomingRow(_ exercise: ActiveExercise) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(exercise.name).font(RDFont.headline())
+                Text(exercise.name).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Text("\(exercise.sets.count) set\(exercise.sets.count == 1 ? "" : "s") planned" + (exercise.previousSets.first.map { " · last \($0)" } ?? ""))
                     .font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }
@@ -122,7 +122,7 @@ struct RDActiveWorkoutScreen: View {
         RDCard {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(exercise.name).font(RDFont.headline())
+                    Text(exercise.name).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                     Text([exercise.muscleGroup, exercise.weightType.capitalized].compactMap { $0 }.joined(separator: " · "))
                         .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
@@ -169,7 +169,7 @@ struct RDActiveWorkoutScreen: View {
     }
 
     private func cell(_ text: String, width: CGFloat) -> some View {
-        Text(text).font(.system(size: 16, weight: .bold))
+        Text(text).font(.system(size: 16, weight: .bold)).foregroundStyle(RDColor.ink)
             .frame(width: width, height: 40)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
     }

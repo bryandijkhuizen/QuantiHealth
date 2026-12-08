@@ -23,7 +23,7 @@ struct RDSetEntryScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(exercise.name).font(.system(size: 26, weight: .heavy)).lineLimit(2)
+                    Text(exercise.name).font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink).lineLimit(2)
                     Text([exercise.muscleGroup, exercise.weightType.capitalized].compactMap { $0 }.joined(separator: " · "))
                         .font(RDFont.body()).foregroundStyle(RDColor.muted)
                 }
@@ -34,7 +34,7 @@ struct RDSetEntryScreen: View {
                         Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Last time").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
-                            Text(exercise.previousSets.joined(separator: " · ")).font(RDFont.bodyBold())
+                            Text(exercise.previousSets.joined(separator: " · ")).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         }
                         Spacer()
                         Button("+1 rep") { addRepToLastSet(from: previous) }
@@ -61,11 +61,11 @@ struct RDSetEntryScreen: View {
 
                 RDCard {
                     VStack(alignment: .leading, spacing: RDSpacing.sm) {
-                        Text("Reps in reserve").font(RDFont.bodyBold())
+                        Text("Reps in reserve").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         HStack(spacing: RDSpacing.sm) { ForEach(0...4, id: \.self) { rirButton($0) } }
                     }
                     VStack(alignment: .leading, spacing: RDSpacing.sm) {
-                        Text("Side").font(RDFont.bodyBold())
+                        Text("Side").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         RDSegmentedControl(options: [(value: 0, title: "Both"), (value: 1, title: "Left"), (value: 2, title: "Right")], selection: $side)
                             .onChange(of: side) { newValue in
                                 for setIndex in exercise.sets.indices {
@@ -75,11 +75,11 @@ struct RDSetEntryScreen: View {
                     }
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Equipment base").font(RDFont.bodyBold())
+                            Text("Equipment base").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                             Text("Bar or machine weight, added to each set").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         }
                         Spacer()
-                        Text("0 kg").font(RDFont.bodyBold())
+                        Text("0 kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     }
                     .padding(.top, RDSpacing.sm)
                     .overlay(alignment: .top) { RDRowDivider() }
@@ -114,7 +114,7 @@ struct RDSetEntryScreen: View {
     private func setRow(_ setIndex: Int) -> some View {
         let set = exercise.sets[setIndex]
         return HStack(spacing: RDSpacing.md) {
-            Text("\(setIndex + 1)").font(RDFont.bodyBold()).frame(width: 52, alignment: .leading)
+            Text("\(setIndex + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(width: 52, alignment: .leading)
             RDStepper(value: "\(Int(set.weightKg))", label: "kg",
                       onDecrement: { update(setIndex) { $0.weightKg = max(0, $0.weightKg - 1) } },
                       onIncrement: { update(setIndex) { $0.weightKg += 1 } })

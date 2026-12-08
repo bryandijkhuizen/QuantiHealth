@@ -16,7 +16,7 @@ struct RDLinkStatusRow: View {
                 Image(systemName: iconName).font(.system(size: 15, weight: .semibold)).foregroundStyle(iconColor)
             }
             .frame(width: 36, height: 36)
-            Text(title).font(RDFont.bodyBold())
+            Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             Spacer()
             Text(status).font(RDFont.captionBold()).foregroundStyle(statusColor ?? RDColor.success)
         }

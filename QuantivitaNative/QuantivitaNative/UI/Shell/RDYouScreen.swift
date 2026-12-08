@@ -6,13 +6,13 @@ import SwiftUI
 /// in with Apple's name is never captured — so this uses a generic icon instead of
 /// inventing one, rather than fabricating "Bryan" from nothing.
 /// Reset cached data / Delete account aren't in the mockup but are real, existing destructive
-/// account actions (SettingsView) that must stay reachable somewhere, so they're kept below.
+/// account actions (the old SettingsView, removed in Fase 6) that must stay reachable
+/// somewhere, so they're kept below.
 struct RDYouScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("accentColor") private var accentColor = "violet"
-    @AppStorage("useRedesignUI") private var useRedesignUI = true
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
@@ -37,10 +37,6 @@ struct RDYouScreen: View {
                     Button("Delete account", role: .destructive) { confirmDelete = true }
                 }
                 .font(RDFont.caption())
-                .padding(.top, RDSpacing.xs)
-                RDButton(title: "Switch back to current app", style: .outline, size: .medium, fillWidth: false) {
-                    useRedesignUI = false
-                }
                 .padding(.top, RDSpacing.xs)
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -158,7 +154,7 @@ struct RDYouScreen: View {
             RDRowDivider()
             profileRow("Biological sex", value: biologicalSexLabel)
             RDRowDivider()
-            NavigationLink { WeightHistoryView() } label: {
+            NavigationLink { RDWeightHistoryScreen() } label: {
                 HStack {
                     Text("Weight history").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Spacer()

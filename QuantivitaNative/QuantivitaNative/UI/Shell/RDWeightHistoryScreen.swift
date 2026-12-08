@@ -1,0 +1,75 @@
+import Charts
+import SwiftUI
+
+/// Weight history, pushed from You > Health profile. Built fresh (not the old UI's
+/// WeightHistoryView, which RDYouScreen's "Weight history" link pointed to by mistake during
+/// Fase 6 — caught before the old UI was deleted) but reuses its pure chartPoints/
+/// yAxisDomain helpers, same as RDTrendsScreen already does.
+struct RDWeightHistoryScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var rangeDays = 30
+
+    private var cutoff: Date { Calendar.current.date(byAdding: .day, value: -rangeDays, to: .now) ?? .distantPast }
+    private var filteredSamples: [WeightSample] { model.weightHistory.filter { $0.date >= cutoff } }
+    private var chartPoints: [WeightChartMath.ChartPoint] {
+        WeightChartMath.chartPoints(from: filteredSamples, aggregatesByWeek: rangeDays > 30)
+    }
+    private var change: Double? {
+        guard filteredSamples.count > 1, let first = filteredSamples.first, let last = filteredSamples.last else { return nil }
+        return last.kg - first.kg
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: RDSpacing.md) {
+                RDSegmentedControl(options: [(value: 7, title: "7 days"), (value: 30, title: "30 days"), (value: 90, title: "90 days")], selection: $rangeDays)
+
+                RDCard {
+                    if filteredSamples.isEmpty {
+                        Text("No weight data for this period.").foregroundStyle(RDColor.muted)
+                    } else {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(filteredSamples.last?.kg ?? 0, format: .number.precision(.fractionLength(1)))
+                                .font(.system(size: 28, weight: .heavy))
+                            Text("kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
+                        }
+                        if let change {
+                            Text("\(change >= 0 ? "+" : "")\(change.formatted(.number.precision(.fractionLength(1)))) kg since \(filteredSamples.first?.date.formatted(date: .abbreviated, time: .omitted) ?? "")")
+                                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        }
+                        if chartPoints.count > 1 {
+                            Chart(chartPoints) {
+                                LineMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).interpolationMethod(.catmullRom)
+                                AreaMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).interpolationMethod(.catmullRom).opacity(0.08)
+                            }
+                            .chartYScale(domain: WeightChartMath.yAxisDomain(for: chartPoints))
+                            .foregroundStyle(RDColor.primary)
+                            .frame(height: 180)
+                        }
+                    }
+                }
+
+                if !filteredSamples.isEmpty {
+                    RDSectionHeader(title: "Entries")
+                    RDListCard {
+                        ForEach(Array(filteredSamples.reversed().enumerated()), id: \.element.id) { index, sample in
+                            if index > 0 { RDRowDivider() }
+                            HStack {
+                                Text(sample.date.formatted(date: .abbreviated, time: .shortened)).font(RDFont.body())
+                                Spacer()
+                                Text("\(sample.kg.formatted(.number.precision(.fractionLength(1)))) kg").font(RDFont.bodyBold())
+                            }
+                            .padding(.horizontal, RDSpacing.lg).frame(minHeight: 44)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
+        }
+        .background(RDColor.background)
+        .navigationTitle("Weight")
+        .navigationBarTitleDisplayMode(.large)
+        .task { await model.loadWeightHistory() }
+    }
+}

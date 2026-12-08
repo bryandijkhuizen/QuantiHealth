@@ -1,0 +1,153 @@
+import Foundation
+
+/// One exercise block within the in-progress workout, and the sets logged against it so
+/// far — mirrors the server rows (TrainingExerciseBlock/TrainingSetRecord) but keeps
+/// unsaved draft state (weight/reps typed, not yet committed) alongside them.
+struct ActiveExercise: Identifiable {
+    let id: String // workout_exercise_blocks id
+    var exerciseId: String
+    var name: String
+    var weightType: String
+    var muscleGroup: String?
+    var sets: [ActiveSetDraft] = []
+    /// Best-effort "last time" sets for this exercise name, read from training history —
+    /// nil when the exercise has never been logged before.
+    var previousSets: [String] = []
+}
+
+struct ActiveSetDraft: Identifiable, Equatable {
+    let id = UUID()
+    var serverId: String?
+    var weightKg: Double = 0
+    var reps: Int = 0
+    var rir: Double?
+    var side: String?
+    var isWarmup = false
+    var isSaving = false
+
+    var input: TrainingSetInput { TrainingSetInput(weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup) }
+    var isValid: Bool { reps > 0 && weightKg >= 0 }
+}
+
+/// The single in-progress workout, shared across TrainingToday → ActiveWorkout →
+/// AddExercise → SetEntry → FinishWorkout via @EnvironmentObject so the state survives
+/// pushing between those screens. Owns both the local draft state and the calls into
+/// AppModel's /training/* write endpoints that persist it as a real Progressa workout.
+/// Moved here from the old UI's ActiveWorkoutFlowViews.swift in Fase 6 — this is
+/// service/session state, not a View, so it survives the old UI's removal.
+@MainActor
+final class ActiveWorkoutSession: ObservableObject {
+    @Published var isActive = false
+    @Published var workout: TrainingWorkout?
+    @Published var startedAt = Date()
+    @Published var exercises: [ActiveExercise] = []
+    @Published var restEndDate: Date?
+    @Published var error: String?
+
+    var totalSetsLogged: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.serverId != nil }.count } }
+    var totalVolumeKg: Double {
+        exercises.reduce(0.0) { total, exercise in
+            total + exercise.sets.filter { $0.serverId != nil }.reduce(0.0) { $0 + $1.weightKg * Double($1.reps) }
+        }
+    }
+
+    func start(title: String, model: AppModel) async {
+        error = nil
+        guard let created = await model.createTrainingWorkout(title: title) else {
+            error = "Couldn't start the workout. Try again."
+            return
+        }
+        workout = created
+        startedAt = Date()
+        exercises = []
+        restEndDate = nil
+        isActive = true
+    }
+
+    /// "Repeat last": starts a new workout with the same exercises as `previous` (sets
+    /// start empty — only the exercise list repeats, not the numbers).
+    func startRepeatingLast(from previous: Workout, model: AppModel) async {
+        await start(title: previous.title, model: model)
+        guard isActive, let details = previous.progressaDetails else { return }
+        for exercise in details.exercises {
+            let matches = await model.searchTrainingExercises(exercise.name)
+            if let match = matches.first(where: { $0.name.caseInsensitiveCompare(exercise.name) == .orderedSame }) ?? matches.first {
+                await addExercise(match, model: model, history: model.displayWorkouts)
+            }
+        }
+    }
+
+    func addExercise(_ option: TrainingExerciseOption, model: AppModel, history: [Workout]) async {
+        guard let workout else { return }
+        guard let result = await model.addTrainingExercise(
+            workoutId: workout.id, exerciseId: option.id, sortOrder: exercises.count, sets: []
+        ) else {
+            error = "Couldn't add \(option.name)."
+            return
+        }
+        var exercise = ActiveExercise(id: result.block.id, exerciseId: option.id, name: option.name, weightType: option.weightType, muscleGroup: option.primaryMuscleName)
+        exercise.previousSets = Self.previousSets(for: option.name, in: history)
+        exercises.append(exercise)
+    }
+
+    func addSet(exerciseIndex: Int) {
+        guard exercises.indices.contains(exerciseIndex) else { return }
+        let last = exercises[exerciseIndex].sets.last
+        var draft = ActiveSetDraft()
+        draft.weightKg = last?.weightKg ?? 0
+        draft.reps = last?.reps ?? 0
+        exercises[exerciseIndex].sets.append(draft)
+    }
+
+    func removeSet(exerciseIndex: Int, setIndex: Int, model: AppModel) async {
+        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
+        let draft = exercises[exerciseIndex].sets[setIndex]
+        exercises[exerciseIndex].sets.remove(at: setIndex)
+        if let serverId = draft.serverId { await model.deleteTrainingSet(serverId) }
+    }
+
+    func commitSet(exerciseIndex: Int, setIndex: Int, model: AppModel) async {
+        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
+        var draft = exercises[exerciseIndex].sets[setIndex]
+        guard draft.isValid else { return }
+        draft.isSaving = true
+        exercises[exerciseIndex].sets[setIndex] = draft
+        let saved: TrainingSetRecord?
+        if let serverId = draft.serverId {
+            saved = await model.updateTrainingSet(serverId, set: draft.input)
+        } else if let workout {
+            saved = await model.addTrainingSet(workoutId: workout.id, exerciseId: exercises[exerciseIndex].exerciseId, exerciseBlockId: exercises[exerciseIndex].id, set: draft.input)
+        } else {
+            saved = nil
+        }
+        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
+        exercises[exerciseIndex].sets[setIndex].isSaving = false
+        if let saved { exercises[exerciseIndex].sets[setIndex].serverId = saved.id }
+    }
+
+    func startRest(seconds: TimeInterval = 90) { restEndDate = Date().addingTimeInterval(seconds) }
+
+    func reset() {
+        isActive = false
+        workout = nil
+        exercises = []
+        restEndDate = nil
+        error = nil
+    }
+
+    /// Reads "last time" set values for an exercise name out of cached training history —
+    /// no dedicated API, so this is a best-effort scan of already-loaded workouts.
+    static func previousSets(for name: String, in history: [Workout], excluding workoutId: String? = nil) -> [String] {
+        let match = history
+            .filter { $0.id != workoutId }
+            .sorted { $0.startTime > $1.startTime }
+            .compactMap { $0.progressaDetails?.exercises.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
+            .first
+        guard let match else { return [] }
+        return match.sets.map { set in
+            let weight = set.totalWeightKg ?? set.weightKg ?? 0
+            let reps = set.reps ?? 0
+            return "\(Int(weight)) × \(reps)"
+        }
+    }
+}

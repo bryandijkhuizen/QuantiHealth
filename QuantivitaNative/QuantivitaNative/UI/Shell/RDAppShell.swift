@@ -19,9 +19,9 @@ enum RDTrainingRoute: Hashable {
     case syncCenter
 }
 
-/// The from-scratch app shell, behind the useRedesignUI flag (Settings > Developer).
-/// Pinned Health/Training toggle above a floating tab bar per mode, matching Main.dc.html
-/// and TrainingToday.dc.html. Independent of RootView's old DashboardContainer/AppEnvironment.
+/// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
+/// useRedesignUI flag. Pinned Health/Training toggle above a floating tab bar per mode,
+/// matching Main.dc.html and TrainingToday.dc.html.
 struct RDAppShell: View {
     @State private var mode: RDMode = .health
 
@@ -33,8 +33,7 @@ struct RDAppShell: View {
     }
 }
 
-/// Health mode's 5 tabs, matching Main.dc.html's nav. Only "Log" is in scope for this
-/// redesign (Fase 3); the rest are placeholders until/unless the user asks for them too.
+/// Health mode's 5 tabs, matching Main.dc.html's nav.
 ///
 /// One NavigationStack per mode, with the mode toggle and tab bar shown only while its path
 /// is empty — pushed screens like Detail/Upload/SyncCenter get their own full-screen chrome

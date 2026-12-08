@@ -93,9 +93,9 @@ struct RDTrendsScreen: View {
         .frame(minHeight: 50)
     }
 
-    private var weightPoints: [WeightHistoryView.ChartPoint] {
+    private var weightPoints: [WeightChartMath.ChartPoint] {
         let filtered = model.weightHistory.filter { $0.date >= cutoff }
-        return WeightHistoryView.chartPoints(from: filtered, aggregatesByWeek: rangeDays > 30)
+        return WeightChartMath.chartPoints(from: filtered, aggregatesByWeek: rangeDays > 30)
     }
 
     private var bodyCard: some View {
@@ -117,7 +117,7 @@ struct RDTrendsScreen: View {
                     AreaMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).opacity(0.08)
                 }
                 .chartXAxis(.hidden)
-                .chartYScale(domain: WeightHistoryView.yAxisDomain(for: weightPoints))
+                .chartYScale(domain: WeightChartMath.yAxisDomain(for: weightPoints))
                 .foregroundStyle(RDColor.primary)
                 .frame(height: 56)
                 HStack {

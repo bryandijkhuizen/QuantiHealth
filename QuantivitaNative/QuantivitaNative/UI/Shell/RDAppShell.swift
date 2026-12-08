@@ -72,6 +72,19 @@ private struct RDHealthTabs: View {
                 default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // Attached here, inside the NavigationStack's own root content, not chained
+                // onto the NavigationStack from outside: outside, the inset is applied through
+                // the hosting UINavigationController's layout pass, which can momentarily use a
+                // stale (zero) top inset on the first frame after a conditional branch swap
+                // below (e.g. loading -> error), letting that screen's content render one row
+                // too high, hidden under the header for that frame. Inside, it's plain SwiftUI
+                // safe-area propagation to the ScrollView, which doesn't have that timing gap.
+                if path.isEmpty {
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) { EmptyView() }
+                }
+            }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
@@ -80,12 +93,6 @@ private struct RDHealthTabs: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if path.isEmpty {
-                RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) { EmptyView() }
-            }
-        }
-        .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
@@ -130,6 +137,16 @@ private struct RDTrainingTabs: View {
                 default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // See RDHealthTabs for why this is attached inside the NavigationStack's root
+                // content rather than chained onto the NavigationStack from outside.
+                if path.isEmpty {
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) {
+                        headerActions
+                    }
+                }
+            }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDTrainingRoute.self) { route in
                 switch route {
@@ -155,14 +172,6 @@ private struct RDTrainingTabs: View {
             session.resumeIfNeeded()
             if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if path.isEmpty {
-                RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) {
-                    headerActions
-                }
-            }
-        }
-        .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)

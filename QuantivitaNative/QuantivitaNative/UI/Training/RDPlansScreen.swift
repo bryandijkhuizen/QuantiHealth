@@ -40,7 +40,7 @@ struct RDPlansScreen: View {
             .padding(.bottom, 110)
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private var header: some View {

@@ -83,7 +83,7 @@ struct RDNewPlanScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { bottomBar }
         .onChange(of: sessionsPerWeek) { _ in resizeDays() }
         .onChange(of: type) { newType in

@@ -45,7 +45,7 @@ struct RDTrainingTodayScreen: View {
             .padding(.bottom, 110)
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .task { await model.refreshStravaQueue() }
     }
 

@@ -45,7 +45,7 @@ struct RDSchedulePlanScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             guard !initialized, let plan else { return }
             selectedWeekdays = Self.defaultWeekdays(count: plan.sessionsPerWeek)

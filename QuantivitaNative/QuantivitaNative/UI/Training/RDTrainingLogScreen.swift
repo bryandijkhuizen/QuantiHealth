@@ -69,7 +69,7 @@ struct RDTrainingLogScreen: View {
             .padding(.bottom, 110)
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func logCard(_ workout: Workout) -> some View {

@@ -36,7 +36,7 @@ struct RDUseAsTemplateScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private var header: some View {

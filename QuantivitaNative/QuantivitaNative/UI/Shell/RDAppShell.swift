@@ -106,6 +106,13 @@ private struct RDTrainingTabs: View {
     @StateObject private var session = ActiveWorkoutSession()
     @State private var selection = 0
     @State private var path = NavigationPath()
+    // Measured RDModeToggle height, applied as explicit top padding to the tab content below.
+    // NavigationStack's `.safeAreaInset(edge: .top)` does not reliably reserve this space on a
+    // freshly-mounted root (reproduces every time right after switching Health -> Training: the
+    // custom title text renders partly behind the toggle pill) — unlike Health's tabs, which use
+    // native `.navigationTitle` and are unaffected. Measuring and padding explicitly sidesteps
+    // that NavigationStack/safeAreaInset interaction entirely instead of depending on it.
+    @State private var toggleHeight: CGFloat = 0
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
@@ -126,6 +133,7 @@ private struct RDTrainingTabs: View {
                 default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
+            .padding(.top, path.isEmpty ? toggleHeight : 0)
             .navigationDestination(for: RDTrainingRoute.self) { route in
                 switch route {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
@@ -149,8 +157,12 @@ private struct RDTrainingTabs: View {
                     .padding(.bottom, RDSpacing.md)
                     .frame(maxWidth: .infinity)
                     .background(.bar)
+                    .background(GeometryReader { geo in
+                        Color.clear.preference(key: RDModeToggleHeightKey.self, value: geo.size.height)
+                    })
             }
         }
+        .onPreferenceChange(RDModeToggleHeightKey.self) { toggleHeight = $0 }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
@@ -161,6 +173,11 @@ private struct RDTrainingTabs: View {
         .background(RDColor.background)
         .onChange(of: selection) { _ in path = NavigationPath() }
     }
+}
+
+private struct RDModeToggleHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 #Preview { RDAppShell() }

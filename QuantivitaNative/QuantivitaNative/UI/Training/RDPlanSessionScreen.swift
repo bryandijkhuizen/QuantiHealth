@@ -96,7 +96,7 @@ struct RDPlanSessionScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: tab) { _ in selectedId = nil }
         .safeAreaInset(edge: .bottom) { bottomBar }
     }

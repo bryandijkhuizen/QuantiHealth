@@ -103,3 +103,65 @@ struct TrainingPlanLibrary: Codable {
     var sessions: [ScheduledSession] = []
     var templates: [TrainingPlanTemplate] = []
 }
+
+struct ScheduledSessionDisplay {
+    var title: String
+    var subtitle: String
+    var kind: TrainingPlanType
+}
+
+extension TrainingPlanLibrary {
+    func plan(withId id: String) -> TrainingPlan? { plans.first { $0.id == id } }
+    func template(withId id: String) -> TrainingPlanTemplate? { templates.first { $0.id == id } }
+
+    func resolvedPlanDay(for session: ScheduledSession) -> (plan: TrainingPlan, day: PlanDay)? {
+        guard case .plan(let planId, let dayId) = session.source,
+              let plan = plan(withId: planId),
+              let day = plan.days.first(where: { $0.id == dayId })
+        else { return nil }
+        return (plan, day)
+    }
+
+    /// Every session from today onward, earliest first.
+    var upcomingSessions: [ScheduledSession] {
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        return sessions.filter { $0.date >= startOfToday }.sorted { $0.date < $1.date }
+    }
+
+    func sessions(forPlan planId: String) -> [ScheduledSession] {
+        sessions.filter {
+            if case .plan(let p, _) = $0.source { return p == planId }
+            return false
+        }
+    }
+
+    func sessions(on date: Date, calendar: Calendar = .current) -> [ScheduledSession] {
+        let day = calendar.startOfDay(for: date)
+        return sessions.filter { calendar.startOfDay(for: $0.date) == day }
+    }
+
+    func display(for session: ScheduledSession) -> ScheduledSessionDisplay {
+        switch session.source {
+        case .plan(let planId, let dayId):
+            guard let plan = plan(withId: planId), let day = plan.days.first(where: { $0.id == dayId }) else {
+                return ScheduledSessionDisplay(title: "Planned session", subtitle: "", kind: .strength)
+            }
+            let count = day.exercises.count
+            let subtitle = day.kind == .running
+                ? "\(plan.name) · week \(day.week)"
+                : "\(plan.name) · week \(day.week) · \(count) exercise\(count == 1 ? "" : "s")"
+            return ScheduledSessionDisplay(title: day.name, subtitle: subtitle, kind: day.kind)
+        case .template(let templateId):
+            guard let template = template(withId: templateId) else {
+                return ScheduledSessionDisplay(title: "Template session", subtitle: "", kind: .strength)
+            }
+            return ScheduledSessionDisplay(
+                title: template.name,
+                subtitle: "Template · \(template.exercises.count) exercise\(template.exercises.count == 1 ? "" : "s")",
+                kind: template.kind
+            )
+        case .adHocRun(let name, let target):
+            return ScheduledSessionDisplay(title: name, subtitle: target.style, kind: .running)
+        }
+    }
+}

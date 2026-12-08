@@ -1,0 +1,228 @@
+import SwiftUI
+
+/// Training > Plans (docs/design/plans/screens/Plans.dc.html). "Coming up" shows the single
+/// nearest upcoming ScheduledSession across every plan/template/ad-hoc run; "My plans" lists
+/// every TrainingPlan with a derived status badge (DRAFT / NOT SCHEDULED / SCHEDULED, or
+/// NEW · VIA MCP for an unreviewed MCP draft). The calendar button and "+ New plan" are shown
+/// but not wired yet — Plan calendar is Fase 3, New plan is Fase 4.
+struct RDPlansScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @Binding var path: NavigationPath
+
+    private var library: TrainingPlanLibrary { model.planLibrary }
+    private var nextSession: ScheduledSession? { library.upcomingSessions.first }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: RDSpacing.md) {
+                header
+
+                if let nextSession {
+                    RDSectionHeader(title: "Coming up")
+                    comingUpCard(nextSession)
+                }
+
+                RDSectionHeader(title: "My plans")
+                if library.plans.isEmpty {
+                    RDCard {
+                        Text("No training plans yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                        Text("Create a plan to schedule workouts ahead of time.")
+                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                } else {
+                    ForEach(library.plans) { plan in planCard(plan) }
+                }
+
+                newPlanButton
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
+        }
+        .background(RDColor.background)
+        .navigationBarHidden(true)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Plans").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
+                Text("Schedules you plan ahead. Nothing here is logged until you start a workout from it.")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+            Spacer()
+            Button {
+                // Plan calendar is Fase 3 — not wired yet.
+            } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(RDColor.primary)
+                    .frame(width: 44, height: 44)
+                    .background(RDColor.surface, in: Circle())
+            }
+        }
+        .padding(.top, RDSpacing.xs)
+    }
+
+    private func comingUpCard(_ session: ScheduledSession) -> some View {
+        let display = library.display(for: session)
+        return Button {
+            path.append(RDTrainingRoute.plannedSession(sessionId: session.id))
+        } label: {
+            HStack(spacing: RDSpacing.md) {
+                VStack(spacing: 0) {
+                    Text(session.date.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                        .font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)
+                    Text(session.date.formatted(.dateTime.day()))
+                        .font(.system(size: 22, weight: .heavy)).foregroundStyle(RDColor.primaryTintText)
+                }
+                .frame(width: 52, height: 56)
+                .background(RDColor.primaryTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(display.title).font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                    Text(display.subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(RDColor.muted)
+            }
+            .padding(RDSpacing.lg)
+            .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func planCard(_ plan: TrainingPlan) -> some View {
+        Button {
+            path.append(RDTrainingRoute.planDetail(planId: plan.id))
+        } label: {
+            RDCard {
+                HStack(alignment: .top, spacing: RDSpacing.sm) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(plan.name).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                        Text("\(plan.weeksCount) weeks · \(plan.sessionsPerWeek) sessions a week · \(plan.type.rawValue)")
+                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    Spacer()
+                    statusBadge(plan)
+                }
+
+                if plan.source == .mcp && plan.reviewedAt == nil {
+                    Text("Created by \(plan.sourceClient ?? "an AI assistant") via MCP. Check it before you schedule it.")
+                        .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                    RDButton(title: "Review plan", style: .tint, size: .medium) {
+                        path.append(RDTrainingRoute.planDetail(planId: plan.id))
+                    }
+                } else if let progress = scheduleProgress(plan) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(progress.rangeLabel).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                            Spacer()
+                            Text(progress.weekLabel).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                        }
+                        GeometryReader { geo in
+                            RoundedRectangle(cornerRadius: 3).fill(RDColor.weekDotInactive)
+                                .overlay(alignment: .leading) {
+                                    RoundedRectangle(cornerRadius: 3).fill(RDColor.primary)
+                                        .frame(width: geo.size.width * progress.fraction)
+                                }
+                        }
+                        .frame(height: 6)
+                    }
+                } else if !plan.hasIncompleteDays {
+                    RDButton(title: "Schedule in calendar", systemImage: "calendar", style: .tint, size: .medium) {
+                        // SchedulePlan is Fase 3 — not wired yet.
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func statusBadge(_ plan: TrainingPlan) -> some View {
+        let (text, color, tint): (String, Color, Color) = {
+            if plan.source == .mcp && plan.reviewedAt == nil { return ("NEW · VIA MCP", RDColor.mcp, RDColor.mcpTint) }
+            if scheduleProgress(plan) != nil { return ("SCHEDULED", RDColor.success, RDColor.successTint) }
+            if plan.hasIncompleteDays { return ("DRAFT", RDColor.mutedAlt, RDColor.background) }
+            return ("NOT SCHEDULED", RDColor.mutedAlt, RDColor.background)
+        }()
+        return Text(text)
+            .font(RDFont.micro())
+            .foregroundStyle(color)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(tint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private struct ScheduleProgress {
+        let rangeLabel: String
+        let weekLabel: String
+        let fraction: Double
+    }
+
+    /// nil when the plan has no session scheduled today or in the future.
+    private func scheduleProgress(_ plan: TrainingPlan) -> ScheduleProgress? {
+        let planSessions = library.sessions(forPlan: plan.id)
+        guard let first = planSessions.map(\.date).min(), let last = planSessions.map(\.date).max() else { return nil }
+        let today = Date.now
+        guard last >= Calendar.current.startOfDay(for: today) else { return nil }
+        let daysSinceStart = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: first), to: today).day ?? 0
+        let currentWeek = min(plan.weeksCount, max(1, daysSinceStart / 7 + 1))
+        let rangeLabel = "\(first.formatted(.dateTime.day().month(.abbreviated))) – \(last.formatted(.dateTime.day().month(.abbreviated)))"
+        return ScheduleProgress(
+            rangeLabel: rangeLabel,
+            weekLabel: "Week \(currentWeek) of \(plan.weeksCount)",
+            fraction: Double(currentWeek) / Double(plan.weeksCount)
+        )
+    }
+
+    private var newPlanButton: some View {
+        Button {
+            // New plan is Fase 4 — not wired yet.
+        } label: {
+            Text("+ New plan")
+                .font(RDFont.bodyBold())
+                .foregroundStyle(RDColor.primaryTintText)
+                .frame(maxWidth: .infinity)
+                .frame(height: RDMetrics.primaryButtonHeight)
+                .overlay(
+                    RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous)
+                        .strokeBorder(RDColor.dashedBorder, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+#Preview("Plans — with data") {
+    let model = AppModel()
+    let plan = TrainingPlan(
+        id: "p1", name: "Push / Pull / Legs", type: .strength, weeksCount: 4, sessionsPerWeek: 3,
+        progressionNote: "Add 1 rep per set each week.", status: .scheduled, source: .app, sourceClient: nil,
+        createdAt: .now, reviewedAt: nil,
+        days: [
+            PlanDay(id: "d1", week: 1, index: 1, name: "Push day", kind: .strength, runTarget: nil, notes: nil, exercises: [
+                PlannedExercise(id: "e1", order: 0, exerciseName: "Bench Press", targetSets: 4, repRangeLow: 6, repRangeHigh: 8, targetRIR: 2, notes: nil)
+            ])
+        ]
+    )
+    let draftPlan = TrainingPlan(
+        id: "p2", name: "Half marathon base", type: .running, weeksCount: 8, sessionsPerWeek: 3,
+        progressionNote: nil, status: .draft, source: .app, sourceClient: nil, createdAt: .now, reviewedAt: nil, days: []
+    )
+    let mcpPlan = TrainingPlan(
+        id: "p3", name: "Upper / Lower", type: .strength, weeksCount: 6, sessionsPerWeek: 4,
+        progressionNote: nil, status: .draft, source: .mcp, sourceClient: "Claude", createdAt: .now, reviewedAt: nil,
+        days: [PlanDay(id: "d2", week: 1, index: 1, name: "Upper", kind: .strength, runTarget: nil, notes: nil, exercises: [])]
+    )
+    model.planLibrary = TrainingPlanLibrary(
+        plans: [mcpPlan, plan, draftPlan],
+        sessions: [ScheduledSession(id: "s1", date: .now.addingTimeInterval(86400), weekNumber: 1, source: .plan(planId: "p1", dayId: "d1"))]
+    )
+    return NavigationStack { RDPlansScreen(path: .constant(NavigationPath())) }
+        .environmentObject(model)
+}
+
+#Preview("Plans — empty") {
+    NavigationStack { RDPlansScreen(path: .constant(NavigationPath())) }
+        .environmentObject(AppModel())
+}

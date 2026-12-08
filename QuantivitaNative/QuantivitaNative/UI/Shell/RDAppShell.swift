@@ -17,6 +17,8 @@ enum RDTrainingRoute: Hashable {
     case finish
     case workoutDetail(Workout)
     case syncCenter
+    case planDetail(planId: String)
+    case plannedSession(sessionId: String)
 }
 
 /// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
@@ -102,6 +104,7 @@ private struct RDTrainingTabs: View {
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
+        RDTabItem(title: "Plans", systemImage: "calendar"),
         RDTabItem(title: "Log", systemImage: "list.bullet.clipboard"),
         RDTabItem(title: "Index", systemImage: "chart.line.uptrend.xyaxis"),
         RDTabItem(title: "You", systemImage: "person.crop.circle"),
@@ -112,8 +115,9 @@ private struct RDTrainingTabs: View {
             Group {
                 switch selection {
                 case 0: RDTrainingTodayScreen(session: session, path: $path, selection: $selection)
-                case 1: RDTrainingLogScreen(session: session, path: $path)
-                case 2: RDProgressIndexScreen()
+                case 1: RDPlansScreen(path: $path)
+                case 2: RDTrainingLogScreen(session: session, path: $path)
+                case 3: RDProgressIndexScreen()
                 default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
@@ -123,6 +127,8 @@ private struct RDTrainingTabs: View {
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
                 case .syncCenter: RDSyncCenterScreen()
+                case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
+                case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
                 }
             }
         }

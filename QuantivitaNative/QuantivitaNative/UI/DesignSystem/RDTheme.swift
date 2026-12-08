@@ -84,11 +84,15 @@ enum RDColor {
     static let stravaTintText = rdAdaptiveColor(light: 0x9A3412, dark: 0xFFBA93)
 
     static let success = rdAdaptiveColor(light: 0x1F7A3D, dark: 0x4ADE80)
+    static let successTint = rdAdaptiveColor(light: 0xEAF6EE, dark: 0x16301F)
 
     static let health = rdAdaptiveColor(light: 0xC9455A, dark: 0xFF93A4)
     static let healthTint = rdAdaptiveColor(light: 0xFCEBEE, dark: 0x3A1E22)
 
     static let training = rdAdaptiveColor(light: 0xA4502F, dark: 0xE6A479)
+    static let run = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)
+    static let mcp = rdAdaptiveColor(light: 0x6B3FA0, dark: 0xC9A3F0)
+    static let mcpTint = rdAdaptiveColor(light: 0xF3ECFA, dark: 0x2E2038)
 
     static let progressa = rdAdaptiveColor(light: 0x8A2BB0, dark: 0xD79AF0)
     static let progressaTint = rdAdaptiveColor(light: 0xF6ECFA, dark: 0x33203A)

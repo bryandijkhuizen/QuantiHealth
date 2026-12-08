@@ -31,6 +31,7 @@ struct RDWeightHistoryScreen: View {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(filteredSamples.last?.kg ?? 0, format: .number.precision(.fractionLength(1)))
                                 .font(.system(size: 28, weight: .heavy))
+                                .foregroundStyle(RDColor.ink)
                             Text("kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
                         }
                         if let change {
@@ -55,9 +56,9 @@ struct RDWeightHistoryScreen: View {
                         ForEach(Array(filteredSamples.reversed().enumerated()), id: \.element.id) { index, sample in
                             if index > 0 { RDRowDivider() }
                             HStack {
-                                Text(sample.date.formatted(date: .abbreviated, time: .shortened)).font(RDFont.body())
+                                Text(sample.date.formatted(date: .abbreviated, time: .shortened)).font(RDFont.body()).foregroundStyle(RDColor.ink)
                                 Spacer()
-                                Text("\(sample.kg.formatted(.number.precision(.fractionLength(1)))) kg").font(RDFont.bodyBold())
+                                Text("\(sample.kg.formatted(.number.precision(.fractionLength(1)))) kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                             }
                             .padding(.horizontal, RDSpacing.lg).frame(minHeight: 44)
                         }

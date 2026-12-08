@@ -44,7 +44,7 @@ struct RDComponentPreviewView: View {
 
                 group("Card + stat tiles") {
                     RDCard {
-                        Text("Strength training").font(RDFont.cardTitle())
+                        Text("Strength training").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                         RDStatRow(tiles: [
                             RDStatTile(value: "39", label: "Time", valueSuffix: "min"),
                             RDStatTile(value: "7 · 18", label: "Exercises · sets"),

@@ -56,6 +56,33 @@ struct BiomarkerSample: Codable, Identifiable, Equatable {
     var id: Date { date }
 }
 
+/// Whether a rising value is good news for this metric — HRV rising is recovery improving,
+/// resting heart rate rising is the opposite. Trends' delta color follows this, not the
+/// direction of the arrow.
+enum BiomarkerGoodDirection {
+    case higherIsBetter
+    case lowerIsBetter
+
+    func isImprovement(change: Double) -> Bool {
+        switch self {
+        case .higherIsBetter: return change > 0
+        case .lowerIsBetter: return change < 0
+        }
+    }
+}
+
+extension Array where Element == BiomarkerSample {
+    /// Collapses same-day samples into one average per day, in chronological order — a Trends
+    /// sparkline plots this instead of every individual HealthKit measurement, which is too
+    /// noisy to read as a trend.
+    func dailyAveraged(calendar: Calendar = .current) -> [BiomarkerSample] {
+        let grouped = Dictionary(grouping: self) { calendar.startOfDay(for: $0.date) }
+        return grouped.map { day, samples in
+            BiomarkerSample(date: day, value: samples.map(\.value).reduce(0, +) / Double(samples.count))
+        }.sorted { $0.date < $1.date }
+    }
+}
+
 struct Workout: Codable, Identifiable, Hashable {
     let id: String
     var source = "healthkit"

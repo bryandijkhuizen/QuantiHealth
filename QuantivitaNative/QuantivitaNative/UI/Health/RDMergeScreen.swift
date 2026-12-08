@@ -53,7 +53,7 @@ struct RDMergeScreen: View {
                     RDCard {
                         Toggle(isOn: $uploadMerged) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Upload merged run to Strava").font(RDFont.bodyBold())
+                                Text("Upload merged run to Strava").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                                 Text("The parts were never uploaded").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                             }
                         }
@@ -95,14 +95,14 @@ struct RDMergeScreen: View {
                         .frame(width: 28, height: 28)
                         .background(index == 0 ? RDColor.primary : RDColor.primary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(workout.title).font(RDFont.bodyBold())
+                        Text(workout.title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         Text("\(workout.startTime.formatted(date: .omitted, time: .shortened)) – \(workoutEnd(workout).formatted(date: .omitted, time: .shortened)) · \(workout.sourceName ?? workout.source)")
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
                         if workout.distanceAvailable != false, workout.distanceMeters > 0 {
-                            Text("\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1)))) km").font(RDFont.bodyBold())
+                            Text("\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1)))) km").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         }
                         Text("\(Int(workout.effectiveDurationMinutes)) min").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
@@ -125,7 +125,7 @@ struct RDMergeScreen: View {
 
     private var gapCard: some View {
         RDCard {
-            Text("What to do with the gap").font(RDFont.headline())
+            Text("What to do with the gap").font(RDFont.headline()).foregroundStyle(RDColor.ink)
             RDSegmentedControl(
                 options: [(value: true, title: "Count as pause"), (value: false, title: "Remove gap")],
                 selection: $countAsPause
@@ -140,7 +140,7 @@ struct RDMergeScreen: View {
     private func resultCard(_ preview: WorkoutMergePreview) -> some View {
         RDCard(background: RDColor.primaryTint) {
             Text("MERGED RESULT").font(RDFont.captionBold()).tracking(0.6).foregroundStyle(RDColor.primaryTintText)
-            Text(preview.workout.title).font(RDFont.cardTitle())
+            Text(preview.workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
             RDStatGrid(tiles: resultTiles(preview), columns: 3)
             ForEach(preview.warnings, id: \.self) { warning in
                 Text(warning).font(RDFont.caption()).foregroundStyle(RDColor.warningText)

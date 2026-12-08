@@ -31,6 +31,11 @@ final class AppModel: ObservableObject {
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
+    /// Set when exercise search/catalog fetches fail (e.g. a backend misconfiguration). Shown
+    /// as a small inline notice where exercises are listed, not the app-wide blocking alert —
+    /// this failure is routine enough (and recoverable by retrying later) that it shouldn't
+    /// interrupt whatever else the user is doing.
+    @Published var exerciseSearchUnavailable = false
 
     private let accounts = SecureAccountStore()
     private let cache = DashboardCacheStore()
@@ -378,7 +383,6 @@ final class AppModel: ObservableObject {
             await syncProgressa()
             return workout
         } catch {
-            message = "Could not start the workout. \(error.localizedDescription)"
             return nil
         }
     }
@@ -393,9 +397,12 @@ final class AppModel: ObservableObject {
 
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
         guard let account else { return [] }
-        do { return try await api.searchTrainingExercises(query: query, account: account) }
-        catch {
-            message = "Could not search exercises. \(error.localizedDescription)"
+        do {
+            let results = try await api.searchTrainingExercises(query: query, account: account)
+            exerciseSearchUnavailable = false
+            return results
+        } catch {
+            exerciseSearchUnavailable = true
             return []
         }
     }

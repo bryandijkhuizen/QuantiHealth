@@ -108,7 +108,7 @@ struct StravaExercisePickerSheet: View {
     private var emptyState: some View {
         VStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 28)).foregroundStyle(RDColor.muted)
-            Text("No matching exercises").font(RDFont.bodyBold())
+            Text("No matching exercises").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             Text("Try a different search term.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
         }
         .frame(maxWidth: .infinity)

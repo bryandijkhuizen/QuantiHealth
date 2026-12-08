@@ -4,7 +4,7 @@ import SwiftUI
 /// styles of this single button, not separate types — the mockups never vary their shape,
 /// only their color and size.
 struct RDButton: View {
-    enum Style { case primary, strava, tint, outline, dark }
+    enum Style { case primary, strava, tint, outline, dark, neutral }
     enum Size { case large, medium, compact, small }
 
     var title: String
@@ -64,6 +64,7 @@ struct RDButton: View {
         case .tint: RDColor.primaryTint
         case .outline: RDColor.background
         case .dark: RDColor.ink
+        case .neutral: rdAdaptiveColor(light: 0xE4E4EA, dark: 0x2C2C2E)
         }
     }
     private var foreground: Color {
@@ -71,6 +72,7 @@ struct RDButton: View {
         case .primary, .strava, .dark: .white
         case .tint: RDColor.primaryTintText
         case .outline: RDColor.ink
+        case .neutral: RDColor.muted
         }
     }
 }

@@ -26,7 +26,7 @@ struct RDTrainingLogScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 HStack {
-                    Text("Training log").font(RDFont.largeTitle()).rdTightTracking()
+                    Text("Training log").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
                     Spacer()
                     Button {
                         Task {
@@ -78,12 +78,12 @@ struct RDTrainingLogScreen: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(workout.startTime.formatted(date: .abbreviated, time: .shortened)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                        Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle())
+                        Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                     }
                     Spacer(minLength: 8)
                     if let details = workout.progressaDetails {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(Int(details.totalVolumeKg).formatted()) kg").font(RDFont.bodyBold())
+                            Text("\(Int(details.totalVolumeKg).formatted()) kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                             Text("\(Int(workout.effectiveDurationMinutes)) min · \(details.totalSets) sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         }
                     }
@@ -107,7 +107,7 @@ struct RDTrainingLogScreen: View {
     }
 
     private func exerciseChip(_ text: String) -> some View {
-        Text(text).font(RDFont.captionBold())
+        Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
@@ -136,22 +136,27 @@ struct RDExerciseLogSection: View {
     @State private var options: [TrainingExerciseOption] = []
 
     var body: some View {
-        RDListCard {
-            ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                if index > 0 { RDRowDivider() }
-                NavigationLink {
-                    RDExerciseEditorScreen(existing: option)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(option.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                            Text([option.primaryMuscleName, option.weightType.capitalized].compactMap { $0 }.joined(separator: " · "))
-                                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+        VStack(alignment: .leading, spacing: RDSpacing.md) {
+            if model.exerciseSearchUnavailable {
+                RDUnavailableNotice(text: "Exercise search is temporarily unavailable")
+            }
+            RDListCard {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                    if index > 0 { RDRowDivider() }
+                    NavigationLink {
+                        RDExerciseEditorScreen(existing: option)
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                                Text([option.primaryMuscleName, option.weightType.capitalized].compactMap { $0 }.joined(separator: " · "))
+                                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                            }
+                            Spacer()
                         }
-                        Spacer()
+                        .padding(.horizontal, RDSpacing.lg)
+                        .frame(minHeight: 60)
                     }
-                    .padding(.horizontal, RDSpacing.lg)
-                    .frame(minHeight: 60)
                 }
             }
         }

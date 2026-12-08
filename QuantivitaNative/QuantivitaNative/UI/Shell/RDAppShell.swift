@@ -22,6 +22,8 @@ enum RDTrainingRoute: Hashable {
     case planCalendar
     case planSession(date: Date)
     case schedulePlan(planId: String)
+    case useAsTemplate(planId: String, dayId: String)
+    case newPlan
 }
 
 /// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
@@ -135,6 +137,8 @@ private struct RDTrainingTabs: View {
                 case .planCalendar: RDPlanCalendarScreen(path: $path)
                 case .planSession(let date): RDPlanSessionScreen(date: date, path: $path)
                 case .schedulePlan(let planId): RDSchedulePlanScreen(planId: planId, path: $path)
+                case .useAsTemplate(let planId, let dayId): RDUseAsTemplateScreen(planId: planId, dayId: dayId, session: session, path: $path)
+                case .newPlan: RDNewPlanScreen(path: $path)
                 }
             }
         }

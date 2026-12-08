@@ -3,8 +3,9 @@ import SwiftUI
 /// Training > Plans > Plan detail (docs/design/plans/screens/PlanDetail.dc.html). Each week can
 /// have its own exercises/targets (confirmed: not a repeating template), so the week segmented
 /// control is fully functional here and switches `plan.days(inWeek:)`. "Schedule"/"Change" opens
-/// Fase 3's RDSchedulePlanScreen; "Edit" and "Use as template" are shown but not wired yet —
-/// those land in Fase 4.
+/// RDSchedulePlanScreen; "Use as template" opens RDUseAsTemplateScreen. "Edit" (editing an
+/// existing plan's settings/days) is shown but not wired — RDNewPlanScreen only covers creating
+/// a new plan, not editing one in place; that's a reasonable follow-up, not asked for here.
 struct RDPlanDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     let planId: String
@@ -44,7 +45,7 @@ struct RDPlanDetailScreen: View {
 
             let days = plan.days(inWeek: selectedWeek).sorted { $0.index < $1.index }
             ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                dayCard(day, isFirst: index == 0)
+                dayCard(day, plan: plan, isFirst: index == 0)
             }
 
             if let note = plan.progressionNote, !note.isEmpty {
@@ -132,7 +133,7 @@ struct RDPlanDetailScreen: View {
         }
     }
 
-    private func dayCard(_ day: PlanDay, isFirst: Bool) -> some View {
+    private func dayCard(_ day: PlanDay, plan: TrainingPlan, isFirst: Bool) -> some View {
         let isExpanded = isFirst || expandedDayId == day.id
         return RDCard {
             Button {
@@ -170,14 +171,9 @@ struct RDPlanDetailScreen: View {
                     if index == 0 { Divider().overlay(RDColor.separator) }
                 }
                 HStack {
-                    Button {
-                        path.append(RDTrainingRoute.plannedSession(sessionId: day.id))
-                    } label: {
-                        Text("Show all \(day.exercises.count)").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
-                    }
                     Spacer()
                     Button {
-                        // "Use as template" is Fase 4 — not wired yet.
+                        path.append(RDTrainingRoute.useAsTemplate(planId: plan.id, dayId: day.id))
                     } label: {
                         Label("Use as template", systemImage: "doc.on.doc")
                             .font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)

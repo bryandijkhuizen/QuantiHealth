@@ -2,9 +2,8 @@ import SwiftUI
 
 /// Training > Plans > Planned session (docs/design/plans/screens/PlannedSession.dc.html). Shows a
 /// single scheduled session's exercise breakdown with "Last time" numbers pulled from logged
-/// history — this screen itself never writes to the log. "Start workout from this" creates a
-/// real, independent copy via `ActiveWorkoutSession` (the actual start-workout-as-copy wiring is
-/// Fase 4); for now it is a placeholder so the screen is complete and reviewable on its own.
+/// history — this screen itself never writes to the log. "Start workout from this" and "Save as
+/// template" both open Fase 4's RDUseAsTemplateScreen, which makes the actual copy.
 struct RDPlannedSessionScreen: View {
     @EnvironmentObject private var model: AppModel
     let sessionId: String
@@ -139,10 +138,10 @@ struct RDPlannedSessionScreen: View {
     private func bottomActions(plan: TrainingPlan, day: PlanDay) -> some View {
         VStack(spacing: RDSpacing.sm) {
             RDButton(title: "Start workout from this", style: .primary, size: .large) {
-                // Start-workout-as-copy wiring is Fase 4 — not wired yet.
+                path.append(RDTrainingRoute.useAsTemplate(planId: plan.id, dayId: day.id))
             }
             RDButton(title: "Save as template", style: .outline, size: .large) {
-                // Save as template is Fase 4 — not wired yet.
+                path.append(RDTrainingRoute.useAsTemplate(planId: plan.id, dayId: day.id))
             }
         }
         .padding(.top, RDSpacing.sm)

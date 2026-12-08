@@ -4,7 +4,7 @@ import SwiftUI
 /// nearest upcoming ScheduledSession across every plan/template/ad-hoc run; "My plans" lists
 /// every TrainingPlan with a derived status badge (DRAFT / NOT SCHEDULED / SCHEDULED, or
 /// NEW · VIA MCP for an unreviewed MCP draft). The calendar button opens Fase 3's
-/// RDPlanCalendarScreen; "+ New plan" is shown but not wired yet — that's Fase 4.
+/// RDPlanCalendarScreen; "+ New plan" opens Fase 4's RDNewPlanScreen.
 struct RDPlansScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var path: NavigationPath
@@ -177,7 +177,7 @@ struct RDPlansScreen: View {
 
     private var newPlanButton: some View {
         Button {
-            // New plan is Fase 4 — not wired yet.
+            path.append(RDTrainingRoute.newPlan)
         } label: {
             Text("+ New plan")
                 .font(RDFont.bodyBold())

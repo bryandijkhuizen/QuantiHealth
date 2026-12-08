@@ -70,6 +70,9 @@
 		848273034C7C4FF197818E01 /* RDPlanCalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */; };
 		FF137F7D7D244A7ABB29252E /* RDPlanSessionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */; };
 		F365CEA25085499F8A4CF716 /* RDSchedulePlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */; };
+		4598C5E7D7D74473A3B74DCF /* RDUseAsTemplateScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */; };
+		A09D46711EEB4091A642E8D6 /* RDNewPlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */; };
+		7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */; };
 		5CE22F2B37354129BD11ECF8 /* RDHealthTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */; };
 		AFDFBF2A804B4EF2BB95C8F1 /* RDTrendsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */; };
 		F2C279E36A84451481A06113 /* RDProgressIndexScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */; };
@@ -168,6 +171,9 @@
 		A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanCalendarScreen.swift; path = UI/Training/RDPlanCalendarScreen.swift; sourceTree = "<group>"; };
 		C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanSessionScreen.swift; path = UI/Training/RDPlanSessionScreen.swift; sourceTree = "<group>"; };
 		4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSchedulePlanScreen.swift; path = UI/Training/RDSchedulePlanScreen.swift; sourceTree = "<group>"; };
+		BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUseAsTemplateScreen.swift; path = UI/Training/RDUseAsTemplateScreen.swift; sourceTree = "<group>"; };
+		3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDNewPlanScreen.swift; path = UI/Training/RDNewPlanScreen.swift; sourceTree = "<group>"; };
+		A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDEditPlanDayScreen.swift; path = UI/Training/RDEditPlanDayScreen.swift; sourceTree = "<group>"; };
 		4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthTodayScreen.swift; path = UI/Health/RDHealthTodayScreen.swift; sourceTree = "<group>"; };
 		7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrendsScreen.swift; path = UI/Health/RDTrendsScreen.swift; sourceTree = "<group>"; };
 		61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDProgressIndexScreen.swift; path = UI/Training/RDProgressIndexScreen.swift; sourceTree = "<group>"; };
@@ -259,6 +265,9 @@
 				A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */,
 				C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */,
 				4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */,
+				BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */,
+				3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */,
+				A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */,
 				E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */,
 				DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */,
 				C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */,
@@ -529,6 +538,9 @@
 				848273034C7C4FF197818E01 /* RDPlanCalendarScreen.swift in Sources */,
 				FF137F7D7D244A7ABB29252E /* RDPlanSessionScreen.swift in Sources */,
 				F365CEA25085499F8A4CF716 /* RDSchedulePlanScreen.swift in Sources */,
+				4598C5E7D7D74473A3B74DCF /* RDUseAsTemplateScreen.swift in Sources */,
+				A09D46711EEB4091A642E8D6 /* RDNewPlanScreen.swift in Sources */,
+				7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */,
 				5CE22F2B37354129BD11ECF8 /* RDHealthTodayScreen.swift in Sources */,
 				AFDFBF2A804B4EF2BB95C8F1 /* RDTrendsScreen.swift in Sources */,
 				F2C279E36A84451481A06113 /* RDProgressIndexScreen.swift in Sources */,

@@ -139,7 +139,7 @@ final class APIClient {
             path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-mapping/status?names=\(query)",
             token: account.syncToken
         )
-        return Dictionary(uniqueKeysWithValues: response.matches.map { ($0.name, $0.stravaType) })
+        return response.matches.reduce(into: [String: String?]()) { dict, match in dict[match.name] = match.stravaType }
     }
 
     func stravaUploadStatus(_ uploadId: String, account: QuantivitaAccount) async throws -> StravaUploadStatusResponse {

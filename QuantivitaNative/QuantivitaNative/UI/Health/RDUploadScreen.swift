@@ -119,7 +119,7 @@ struct RDUploadScreen: View {
                 await model.loadStravaExerciseTypesIfNeeded()
                 let names = workout.progressaDetails?.exercises.map(\.name) ?? []
                 let resolved = await model.checkStravaExerciseMappings(names: names)
-                unmappedExerciseNames = names.filter { resolved[$0] == nil }
+                unmappedExerciseNames = names.filter { (resolved[$0] ?? nil) == nil }
             }
         }
     }

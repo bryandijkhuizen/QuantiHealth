@@ -13,6 +13,7 @@ struct RDSetEntryScreen: View {
 
     @State private var side = 0 // 0 both, 1 left, 2 right
     @State private var warmupFirstSet = false
+    @State private var pushNext = false
 
     private var exercise: ActiveExercise { session.exercises[index] }
     private var isLast: Bool { index == session.exercises.count - 1 }
@@ -98,11 +99,14 @@ struct RDSetEntryScreen: View {
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
                 RDButton(title: isLast ? "Done" : "Next: \(nextName)", style: .primary, size: .large) {
-                    if isLast { onFinishedAll() }
+                    if isLast { onFinishedAll() } else { pushNext = true }
                 }
             }
         }
         .task { if exercise.sets.isEmpty { session.addSet(exerciseIndex: index) } }
+        .navigationDestination(isPresented: $pushNext) {
+            RDSetEntryScreen(session: session, index: index + 1, total: total, onFinishedAll: onFinishedAll)
+        }
     }
 
     private var nextName: String { session.exercises.indices.contains(index + 1) ? session.exercises[index + 1].name : "" }

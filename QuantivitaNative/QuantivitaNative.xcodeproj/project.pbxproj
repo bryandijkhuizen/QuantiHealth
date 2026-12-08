@@ -700,6 +700,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = QuantivitaNative/Resources/QuantivitaNative.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -734,6 +735,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = QuantivitaNative/Resources/QuantivitaNative.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;

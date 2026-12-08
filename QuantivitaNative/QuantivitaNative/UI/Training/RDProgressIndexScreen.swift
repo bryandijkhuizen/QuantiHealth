@@ -54,6 +54,7 @@ struct RDProgressIndexScreen: View {
                                 ForEach(dates.filter { $0 >= from }, id: \.self) { Text($0).tag($0) }
                             }
                         }
+                        .tint(RDColor.ink)
                     }
                 }
 
@@ -75,6 +76,7 @@ struct RDProgressIndexScreen: View {
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
         }
         .background(RDColor.background)
         .navigationTitle("Progress Index")
@@ -106,7 +108,7 @@ struct RDProgressIndexScreen: View {
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your index").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(overallIndex?.formatted(.number.precision(.fractionLength(2))) ?? "—").font(.system(size: 36, weight: .heavy))
+                    Text(overallIndex?.formatted(.number.precision(.fractionLength(2))) ?? "—").font(.system(size: 36, weight: .heavy)).foregroundStyle(RDColor.ink)
                 }
                 Spacer()
                 if let overallIndex {
@@ -126,7 +128,7 @@ struct RDProgressIndexScreen: View {
             ForEach(Array(byMuscleGroup.enumerated()), id: \.offset) { index, group in
                 if index > 0 { RDRowDivider() }
                 HStack(spacing: RDSpacing.md) {
-                    Text(group.name).font(RDFont.bodyBold()).frame(width: 90, alignment: .leading)
+                    Text(group.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(width: 90, alignment: .leading)
                     GeometryReader { geo in
                         RoundedRectangle(cornerRadius: 4).fill(RDColor.separator)
                             .overlay(alignment: .leading) {
@@ -134,7 +136,7 @@ struct RDProgressIndexScreen: View {
                                     .frame(width: geo.size.width * min(group.index / 2, 1))
                             }
                     }.frame(height: 8)
-                    Text(group.index.formatted(.number.precision(.fractionLength(2)))).font(RDFont.bodyBold()).frame(width: 48, alignment: .trailing)
+                    Text(group.index.formatted(.number.precision(.fractionLength(2)))).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(width: 48, alignment: .trailing)
                 }
                 .padding(.horizontal, RDSpacing.lg)
                 .frame(minHeight: 48)
@@ -148,7 +150,7 @@ struct RDProgressIndexScreen: View {
                 if index > 0 { RDRowDivider() }
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.name).font(RDFont.bodyBold())
+                        Text(row.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         Text(measurement(row.baseline) + (row.days > 1 ? " → " + measurement(row.current) : "")).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     Spacer()

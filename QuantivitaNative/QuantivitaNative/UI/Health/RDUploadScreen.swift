@@ -45,7 +45,7 @@ struct RDUploadScreen: View {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Sport type").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                                Text(sportTypeLabel).font(RDFont.body())
+                                Text(sportTypeLabel).font(RDFont.body()).foregroundStyle(RDColor.ink)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, 10).frame(height: 46)
                                     .background(RDColor.background)
@@ -143,12 +143,12 @@ struct RDUploadScreen: View {
             HStack(spacing: 8) {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(RDColor.strava)
                 Text("\(unmappedExerciseNames.count) exercise\(unmappedExerciseNames.count == 1 ? "" : "s") need\(unmappedExerciseNames.count == 1 ? "s" : "") a Strava match")
-                    .font(RDFont.bodyBold())
+                    .font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             }
             ForEach(unmappedExerciseNames, id: \.self) { name in
                 VStack(alignment: .leading, spacing: 6) {
                     Text("In Progressa").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(name).font(RDFont.bodyBold())
+                    Text(name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text("Upload to Strava as").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     RDStravaExercisePickerField(
                         exerciseName: name,
@@ -188,7 +188,7 @@ struct RDUploadScreen: View {
     private func toggleRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(RDFont.bodyBold())
+                Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                 if !subtitle.isEmpty { Text(subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted) }
             }
         }

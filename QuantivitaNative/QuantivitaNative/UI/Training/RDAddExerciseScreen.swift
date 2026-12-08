@@ -59,6 +59,9 @@ struct RDAddExerciseScreen: View {
                         }
                     }
 
+                    if model.exerciseSearchUnavailable {
+                        RDUnavailableNotice(text: "Exercise search is temporarily unavailable")
+                    }
                     if query.isEmpty, muscleFilter == nil, !recent.isEmpty {
                         RDSectionHeader(title: "Recent")
                         RDListCard { ForEach(Array(recent.enumerated()), id: \.element.id) { index, option in

@@ -71,7 +71,7 @@ struct RDStepper: View {
             }
             .accessibilityLabel("Decrease \(label)")
             Spacer(minLength: 0)
-            Text(value).font(RDFont.headline())
+            Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink)
             Spacer(minLength: 0)
             Button(action: onIncrement) {
                 Text("+").font(.system(size: 20)).foregroundStyle(RDColor.primary).frame(width: 36, height: 44)

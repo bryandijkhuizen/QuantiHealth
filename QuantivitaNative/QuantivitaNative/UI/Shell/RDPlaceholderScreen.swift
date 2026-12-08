@@ -10,7 +10,7 @@ struct RDPlaceholderScreen: View {
     var body: some View {
         VStack(spacing: RDSpacing.sm) {
             Spacer()
-            Text(title).font(RDFont.title()).rdTightTracking()
+            Text(title).font(RDFont.title()).foregroundStyle(RDColor.ink).rdTightTracking()
             Text(message)
                 .font(RDFont.body())
                 .foregroundStyle(RDColor.muted)

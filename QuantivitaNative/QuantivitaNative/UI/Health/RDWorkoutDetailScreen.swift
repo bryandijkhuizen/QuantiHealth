@@ -25,7 +25,7 @@ struct RDWorkoutDetailScreen: View {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(dateLabel).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.title())
+                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -120,13 +120,13 @@ struct RDWorkoutDetailScreen: View {
             if let details = workout.progressaDetails {
                 RDCard {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Exercises").font(RDFont.headline())
+                        Text("Exercises").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                         Text("\(details.exerciseCount) exercises · \(details.totalSets) sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     ForEach(showAllExercises ? details.exercises : Array(details.exercises.prefix(3))) { exercise in
                         HStack {
-                            Text(exercise.name).font(RDFont.body())
+                            Text(exercise.name).font(RDFont.body()).foregroundStyle(RDColor.ink)
                             Spacer()
                             Text("\(exercise.sets.count) sets").font(RDFont.body()).foregroundStyle(RDColor.muted)
                         }

@@ -1,0 +1,176 @@
+import Foundation
+
+/// Training plans (docs/design/plans/PLANS_HANDOFF.md). Entirely separate from workouts/log
+/// storage: a plan, its scheduled sessions and templates are never logged data. Nothing here
+/// is written to Workout, StravaQueueItem, Apple Health or any sync path — only "Start workout
+/// from this" or "Save as template" makes a copy, via the existing training-workout endpoints.
+enum TrainingPlanType: String, Codable {
+    case strength, running, hybrid
+}
+
+enum TrainingPlanStatus: String, Codable {
+    case draft, scheduled, archived
+}
+
+enum PlanSource: String, Codable {
+    case app, mcp
+}
+
+struct RunTarget: Codable, Hashable {
+    var distanceKm: Double?
+    var style: String
+}
+
+struct TrainingPlan: Codable, Identifiable, Hashable {
+    let id: String
+    var name: String
+    var type: TrainingPlanType
+    var weeksCount: Int
+    var sessionsPerWeek: Int
+    var progressionNote: String?
+    var status: TrainingPlanStatus
+    var source: PlanSource
+    var sourceClient: String?
+    var createdAt: Date
+    var reviewedAt: Date?
+    /// Flattened across every week — weeksCount * sessionsPerWeek entries. Each week can have
+    /// its own exercises/targets (e.g. a lighter week 4); nothing here is computed from a
+    /// "week 1 template", per the explicit per-week-content decision for this feature.
+    var days: [PlanDay]
+
+    /// A strength/hybrid day with zero exercises, or a running day with no target, isn't
+    /// fleshed out yet; shown as the "DRAFT" badge detail alongside `status` on the Plans
+    /// screen. Checked per-day-kind, not just `.strength`, so a Running or Hybrid plan left
+    /// empty is flagged too.
+    var hasIncompleteDays: Bool {
+        days.contains { day in
+            switch day.kind {
+            case .strength, .hybrid: return day.exercises.isEmpty
+            case .running: return day.runTarget == nil
+            }
+        }
+    }
+
+    func days(inWeek week: Int) -> [PlanDay] {
+        days.filter { $0.week == week }.sorted { $0.index < $1.index }
+    }
+}
+
+struct PlanDay: Codable, Identifiable, Hashable {
+    let id: String
+    var week: Int
+    var index: Int
+    var name: String
+    var kind: TrainingPlanType
+    var runTarget: RunTarget?
+    var notes: String?
+    var exercises: [PlannedExercise]
+}
+
+struct PlannedExercise: Codable, Identifiable, Hashable {
+    let id: String
+    var order: Int
+    var exerciseName: String
+    var targetSets: Int
+    var repRangeLow: Int
+    var repRangeHigh: Int?
+    var targetRIR: Int?
+    var notes: String?
+
+    var repRangeLabel: String {
+        if let repRangeHigh, repRangeHigh != repRangeLow { return "\(repRangeLow)–\(repRangeHigh)" }
+        return "\(repRangeLow)"
+    }
+}
+
+enum ScheduledSessionSource: Codable, Hashable {
+    case plan(planId: String, dayId: String)
+    case template(templateId: String)
+    case adHocRun(name: String, target: RunTarget)
+}
+
+struct ScheduledSession: Codable, Identifiable, Hashable {
+    let id: String
+    var date: Date
+    var weekNumber: Int
+    var source: ScheduledSessionSource
+    var notesOverride: String?
+}
+
+struct TrainingPlanTemplate: Codable, Identifiable, Hashable {
+    let id: String
+    var name: String
+    var sourceLabel: String
+    var kind: TrainingPlanType
+    var runTarget: RunTarget?
+    var exercises: [PlannedExercise]
+    var createdAt: Date
+}
+
+struct TrainingPlanLibrary: Codable {
+    var plans: [TrainingPlan] = []
+    var sessions: [ScheduledSession] = []
+    var templates: [TrainingPlanTemplate] = []
+}
+
+struct ScheduledSessionDisplay {
+    var title: String
+    var subtitle: String
+    var kind: TrainingPlanType
+}
+
+extension TrainingPlanLibrary {
+    func plan(withId id: String) -> TrainingPlan? { plans.first { $0.id == id } }
+    func template(withId id: String) -> TrainingPlanTemplate? { templates.first { $0.id == id } }
+
+    func resolvedPlanDay(for session: ScheduledSession) -> (plan: TrainingPlan, day: PlanDay)? {
+        guard case .plan(let planId, let dayId) = session.source,
+              let plan = plan(withId: planId),
+              let day = plan.days.first(where: { $0.id == dayId })
+        else { return nil }
+        return (plan, day)
+    }
+
+    /// Every session from today onward, earliest first.
+    var upcomingSessions: [ScheduledSession] {
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        return sessions.filter { $0.date >= startOfToday }.sorted { $0.date < $1.date }
+    }
+
+    func sessions(forPlan planId: String) -> [ScheduledSession] {
+        sessions.filter {
+            if case .plan(let p, _) = $0.source { return p == planId }
+            return false
+        }
+    }
+
+    func sessions(on date: Date, calendar: Calendar = .current) -> [ScheduledSession] {
+        let day = calendar.startOfDay(for: date)
+        return sessions.filter { calendar.startOfDay(for: $0.date) == day }
+    }
+
+    func display(for session: ScheduledSession) -> ScheduledSessionDisplay {
+        switch session.source {
+        case .plan(let planId, let dayId):
+            guard let plan = plan(withId: planId), let day = plan.days.first(where: { $0.id == dayId }) else {
+                return ScheduledSessionDisplay(title: "Planned session", subtitle: "", kind: .strength)
+            }
+            let count = day.exercises.count
+            let subtitle = day.kind == .running
+                ? "\(plan.name) · week \(day.week)"
+                : "\(plan.name) · week \(day.week) · \(count) exercise\(count == 1 ? "" : "s")"
+            return ScheduledSessionDisplay(title: day.name, subtitle: subtitle, kind: day.kind)
+        case .template(let templateId):
+            guard let template = template(withId: templateId) else {
+                return ScheduledSessionDisplay(title: "Template session", subtitle: "", kind: .strength)
+            }
+            return ScheduledSessionDisplay(
+                title: template.name,
+                subtitle: "Template · \(template.exercises.count) exercise\(template.exercises.count == 1 ? "" : "s")",
+                kind: template.kind
+            )
+        case .adHocRun(let name, let target):
+            return ScheduledSessionDisplay(title: name, subtitle: target.style, kind: .running)
+        }
+    }
+}

@@ -14,7 +14,7 @@ struct RDFinishWorkoutScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(session.startedAt.formatted(date: .abbreviated, time: .shortened)) – \(Date().formatted(date: .omitted, time: .shortened))")
                         .font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                    Text("Workout complete").font(RDFont.title()).rdTightTracking()
+                    Text("Workout complete").font(RDFont.title()).foregroundStyle(RDColor.ink).rdTightTracking()
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -27,12 +27,12 @@ struct RDFinishWorkoutScreen: View {
 
                 if !personalBests.isEmpty {
                     RDCard {
-                        Text("New personal best").font(RDFont.headline())
+                        Text("New personal best").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         ForEach(personalBests, id: \.name) { best in
                             HStack {
-                                Text(best.name).font(RDFont.body())
+                                Text(best.name).font(RDFont.body()).foregroundStyle(RDColor.ink)
                                 Spacer()
-                                Text(best.detail).font(RDFont.bodyBold())
+                                Text(best.detail).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                             }
                         }
                     }
@@ -41,7 +41,7 @@ struct RDFinishWorkoutScreen: View {
                 RDCard {
                     HStack(spacing: RDSpacing.md) {
                         Image(systemName: "heart.fill").foregroundStyle(RDColor.health)
-                        Text("Linked to Apple Health").font(RDFont.headline())
+                        Text("Linked to Apple Health").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                     }
                     Text("\(session.workout?.title ?? "Workout") \(session.startedAt.formatted(date: .omitted, time: .shortened))–\(Date().formatted(date: .omitted, time: .shortened))")
@@ -51,7 +51,7 @@ struct RDFinishWorkoutScreen: View {
                 RDCard(background: RDColor.stravaTint) {
                     HStack(spacing: RDSpacing.md) {
                         Image(systemName: "arrow.up").foregroundStyle(RDColor.strava)
-                        Text("Ready for Strava").font(RDFont.headline())
+                        Text("Ready for Strava").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                     }
                     Text("“\(session.workout?.title ?? "Workout")” · \(session.exercises.count) exercises · \(session.totalSetsLogged) sets included")

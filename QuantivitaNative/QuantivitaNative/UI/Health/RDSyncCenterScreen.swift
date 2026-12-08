@@ -114,7 +114,7 @@ struct RDSyncCenterScreen: View {
     private func needsActionRow(title: String, subtitle: String, actionTitle: String, actionStyle: RDButton.Style, action: @escaping () -> Void) -> some View {
         HStack(spacing: RDSpacing.md) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(RDFont.bodyBold())
+                Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                 Text(subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }
             Spacer()

@@ -26,6 +26,7 @@ struct RDWorkoutLogScreen: View {
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
         }
         .background(RDColor.background)
         .navigationTitle("Workout log")
@@ -42,25 +43,39 @@ struct RDWorkoutLogScreen: View {
         .task { await model.refreshStravaQueue() }
     }
 
+    private var stravaIconBackground: Color {
+        toUploadCount > 0 ? RDColor.stravaTint : (splitRunCandidates.isEmpty ? RDColor.stravaTint : RDColor.primaryTint)
+    }
+    private var stravaIconForeground: Color {
+        toUploadCount > 0 ? RDColor.strava : (splitRunCandidates.isEmpty ? RDColor.strava : RDColor.primary)
+    }
+    private var stravaIconSystemImage: String {
+        toUploadCount > 0 ? "arrow.up" : (splitRunCandidates.isEmpty ? "checkmark" : "arrow.triangle.merge")
+    }
+
     private var stravaSummaryCard: some View {
         RDCard {
             HStack(spacing: RDSpacing.md) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(RDColor.stravaTint)
-                    Image(systemName: "arrow.up").font(.system(size: 17, weight: .bold)).foregroundStyle(RDColor.strava)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(stravaIconBackground)
+                    Image(systemName: stravaIconSystemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(stravaIconForeground)
                 }
                 .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Strava").font(RDFont.bodyBold())
+                    Text("Strava").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text(stravaSummarySubtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
                 Spacer()
             }
             HStack(spacing: RDSpacing.sm) {
-                RDButton(title: "Upload to Strava", style: .strava, size: .medium) {
-                    uploadTarget = firstUploadWorkout
+                if let target = firstUploadWorkout {
+                    RDButton(title: "Upload to Strava", style: .strava, size: .medium) {
+                        uploadTarget = target
+                    }
+                } else {
+                    RDButton(title: "Nothing to upload", style: .neutral, size: .medium) {}
+                        .disabled(true)
                 }
-                .disabled(firstUploadWorkout == nil)
                 NavigationLink(value: RDHealthRoute.syncCenter) {
                     Text("Sync center")
                         .font(RDFont.bodyBold())
@@ -86,7 +101,7 @@ struct RDWorkoutLogScreen: View {
             HStack(alignment: .top, spacing: RDSpacing.md) {
                 Image(systemName: "arrow.triangle.merge").font(.system(size: 19)).foregroundStyle(RDColor.primary)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Your run was split in two").font(RDFont.bodyBold())
+                    Text("Your run was split in two").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text("Two runs on \(candidate.first.startTime.formatted(.dateTime.day().month(.abbreviated))), only \(candidate.gapMinutes) min apart. Stick them together into one activity.")
                         .font(RDFont.caption()).foregroundStyle(RDColor.primaryTintText)
                 }
@@ -144,7 +159,7 @@ struct RDWorkoutLogScreen: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                 }
-                Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle())
+                Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                 RDStatRow(tiles: statTiles(workout))
             }
             RDRowDivider()
@@ -237,12 +252,12 @@ struct RDWorkoutLogScreen: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(dateLabel(workout)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                Text("\(workoutKindLabel(workout)) · \(label)").font(RDFont.cardTitle())
+                Text("\(workoutKindLabel(workout)) · \(label)").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 if workout.distanceMeters > 0 {
-                    Text((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1))) + " km").font(RDFont.cardTitle())
+                    Text((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1))) + " km").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                 }
                 Text("\(Int(workout.durationMinutes)) min").font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }

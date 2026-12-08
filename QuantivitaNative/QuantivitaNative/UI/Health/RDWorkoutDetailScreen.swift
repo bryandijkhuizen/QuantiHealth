@@ -1,6 +1,12 @@
 import SwiftUI
 
-/// Detail: stats grid, "Where this workout lives", exercises summary, sticky upload/merge bar.
+/// Detail: stats grid, "Where this workout lives", full per-exercise set breakdown (weight ×
+/// reps × RIR, BEST/PR badges, volume, estimated 1RM via Epley — docs/design/plans/screens/
+/// Detail.dc.html), sticky upload/merge bar. Entirely computed from this workout's own logged
+/// sets plus `model.displayWorkouts` history; adds no new storage. Design deviation: the mock
+/// shows a dumbbell exercise's footer as "Weight per dumbbell" instead of an Est. 1RM, and omits
+/// its BEST badge — that needs an equipment-type flag the logged data doesn't carry, so every
+/// exercise here gets the same volume + Est. 1RM footer and badge logic regardless of equipment.
 struct RDWorkoutDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
@@ -25,7 +31,7 @@ struct RDWorkoutDetailScreen: View {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(dateLabel).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.title())
+                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -118,25 +124,125 @@ struct RDWorkoutDetailScreen: View {
     private var exercisesCard: some View {
         Group {
             if let details = workout.progressaDetails {
-                RDCard {
+                VStack(alignment: .leading, spacing: RDSpacing.md) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Exercises").font(RDFont.headline())
+                        Text("Exercises").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                         Text("\(details.exerciseCount) exercises · \(details.totalSets) sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     ForEach(showAllExercises ? details.exercises : Array(details.exercises.prefix(3))) { exercise in
-                        HStack {
-                            Text(exercise.name).font(RDFont.body())
-                            Spacer()
-                            Text("\(exercise.sets.count) sets").font(RDFont.body()).foregroundStyle(RDColor.muted)
-                        }
+                        exerciseDetailCard(exercise)
                     }
                     if !showAllExercises, details.exercises.count > 3 {
-                        Button("Show all \(details.exercises.count)") { showAllExercises = true }
-                            .font(RDFont.bodyBold())
+                        Button {
+                            showAllExercises = true
+                        } label: {
+                            Text("Show \(details.exercises.count - 3) more exercise\(details.exercises.count - 3 == 1 ? "" : "s")")
+                                .font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                                .frame(maxWidth: .infinity).frame(height: RDMetrics.secondaryButtonHeight)
+                                .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// Full set-by-set breakdown for one exercise (weight × reps × RIR), with BEST/PR badges and
+    /// a volume + estimated-1RM footer — all computed from this workout's own logged sets plus
+    /// `model.displayWorkouts` history, no new storage. BEST marks this workout's own
+    /// highest-Epley-1RM set for the exercise; PR upgrades that badge when it also beats every
+    /// other logged workout's best set for the same exercise name.
+    private func exerciseDetailCard(_ exercise: ProgressaExercise) -> some View {
+        let breakdown = exerciseBreakdown(for: exercise)
+        return RDCard {
+            Text(exercise.name).font(RDFont.headline()).foregroundStyle(RDColor.ink)
+            HStack {
+                Text("SET").frame(width: 36, alignment: .leading)
+                Text("WEIGHT × REPS").frame(maxWidth: .infinity, alignment: .leading)
+                Text("RIR").frame(width: 48, alignment: .trailing)
+            }
+            .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.muted)
+
+            ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
+                let isBestInWorkout = index == breakdown.bestIndex
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(index + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted).frame(width: 36, alignment: .leading)
+                    HStack(spacing: 6) {
+                        Text("\(formatWeight(set.weightKg ?? 0)) kg × \(set.reps ?? 0)")
+                            .font(isBestInWorkout ? RDFont.bodyBold() : RDFont.body())
+                            .foregroundStyle(RDColor.ink)
+                        if isBestInWorkout {
+                            Text(breakdown.isAllTimePR ? "PR" : "BEST")
+                                .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.success)
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(RDColor.successTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(formatRIR(set.rir)).font(RDFont.body()).foregroundStyle(RDColor.muted).frame(width: 48, alignment: .trailing)
+                }
+                .padding(.vertical, 6)
+                RDRowDivider()
+            }
+
+            HStack {
+                Text("Volume \(formatWeight(breakdown.volumeKg)) kg").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                Spacer()
+                Text("Est. 1RM \(formatWeight(breakdown.bestEpley)) kg").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+        }
+    }
+
+    private struct ExerciseBreakdown {
+        let volumeKg: Double
+        let bestIndex: Int?
+        let bestEpley: Double
+        let isAllTimePR: Bool
+    }
+
+    private func exerciseBreakdown(for exercise: ProgressaExercise) -> ExerciseBreakdown {
+        var volume = 0.0
+        var bestIndex: Int?
+        var bestEpley = 0.0
+        for (index, set) in exercise.sets.enumerated() {
+            let weight = set.weightKg ?? 0
+            let reps = set.reps ?? 0
+            volume += weight * Double(reps)
+            let estimate = epley1RM(weight: weight, reps: reps)
+            if bestIndex == nil || estimate > bestEpley {
+                bestEpley = estimate
+                bestIndex = index
+            }
+        }
+        let isAllTimePR = bestIndex != nil && bestEpley > historicalBestEpley(for: exercise.name)
+        return ExerciseBreakdown(volumeKg: volume, bestIndex: bestIndex, bestEpley: bestEpley, isAllTimePR: isAllTimePR)
+    }
+
+    private func historicalBestEpley(for exerciseName: String) -> Double {
+        var best = 0.0
+        for other in model.displayWorkouts where other.id != workout.id {
+            guard let exercises = other.progressaDetails?.exercises else { continue }
+            for exercise in exercises where exercise.name.caseInsensitiveCompare(exerciseName) == .orderedSame {
+                for set in exercise.sets {
+                    best = max(best, epley1RM(weight: set.weightKg ?? 0, reps: set.reps ?? 0))
+                }
+            }
+        }
+        return best
+    }
+
+    private func epley1RM(weight: Double, reps: Int) -> Double {
+        guard reps > 0, weight > 0 else { return weight }
+        return weight * (1 + Double(reps) / 30.0)
+    }
+
+    private func formatWeight(_ kg: Double) -> String {
+        kg == kg.rounded() ? "\(Int(kg))" : String(format: "%.1f", kg)
+    }
+
+    private func formatRIR(_ rir: Double?) -> String {
+        guard let rir else { return "–" }
+        return rir == rir.rounded() ? "\(Int(rir))" : String(format: "%.1f", rir)
     }
 }

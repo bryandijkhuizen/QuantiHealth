@@ -21,7 +21,7 @@ struct RDTrainingTodayScreen: View {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                    Text("Training").font(RDFont.largeTitle()).rdTightTracking()
+                    Text("Training").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -29,6 +29,9 @@ struct RDTrainingTodayScreen: View {
                     RDProgressaLinkCard()
                 } else {
                     startCard
+                    if let error = session.error {
+                        RDUnavailableNotice(text: error)
+                    }
                     weekSummaryCard
                     if let latest {
                         RDSectionHeader(title: "Latest workout")
@@ -51,14 +54,13 @@ struct RDTrainingTodayScreen: View {
                 Task { await start(title: "Workout") }
             }
             HStack(spacing: RDSpacing.sm) {
-                quickAction(title: "Repeat last", value: latest?.progressaWorkoutTitle ?? latest?.title ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
+                quickAction(title: "Repeat last", value: latest.map { $0.progressaWorkoutTitle ?? $0.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
                     guard let latest else { return }
                     Task { await repeatLast(latest) }
                 }
                 .disabled(latest == nil)
                 quickAction(title: "From sequence", value: "Not set up", detail: "Coming soon") {}
                     .disabled(true)
-                    .opacity(0.5)
             }
         }
     }
@@ -80,9 +82,9 @@ struct RDTrainingTodayScreen: View {
     private var weekSummaryCard: some View {
         RDCard {
             HStack(alignment: .firstTextBaseline) {
-                Text("This week").font(RDFont.headline())
+                Text("This week").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Spacer()
-                Button("See log") { selection = 1 }.font(RDFont.bodyBold())
+                Button("See log") { selection = 2 }.font(RDFont.bodyBold())
             }
             HStack(spacing: RDSpacing.sm) {
                 ForEach(weekDays, id: \.self) { day in
@@ -123,7 +125,7 @@ struct RDTrainingTodayScreen: View {
 
     private func weekStat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: 22, weight: .heavy))
+            Text(value).font(.system(size: 22, weight: .heavy)).foregroundStyle(RDColor.ink)
             Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -134,7 +136,7 @@ struct RDTrainingTodayScreen: View {
                 VStack(alignment: .leading, spacing: RDSpacing.sm) {
                     Text("\(workout.startTime.formatted(date: .abbreviated, time: .omitted)) \(workout.startTime.formatted(date: .omitted, time: .shortened))")
                         .font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle())
+                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                     RDStatRow(tiles: [
                         RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Duration", valueSuffix: "min"),
                         RDStatTile(value: "\(workout.progressaDetails?.exerciseCount ?? 0)", label: "Exercises"),
@@ -183,7 +185,7 @@ struct RDProgressaLinkCard: View {
 
     var body: some View {
         RDCard {
-            Text("Link Progressa").font(RDFont.headline())
+            Text("Link Progressa").font(RDFont.headline()).foregroundStyle(RDColor.ink)
             Text("Connect your Progressa account to bring your strength-training workouts into Quantivita.")
                 .font(RDFont.body()).foregroundStyle(RDColor.muted)
             RDButton(title: "Connect Progressa", style: .primary, size: .large, isLoading: model.isLoading) {

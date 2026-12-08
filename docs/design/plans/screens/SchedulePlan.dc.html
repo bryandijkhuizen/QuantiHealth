@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedule plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3F4FD1;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="PlanDetail.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">Schedule plan</div>
+    <div style="width: 56px"></div>
+  </div>
+  <div style="padding: 8px 20px 0">
+    <div style="font-size: 22px; font-weight: 800">Push / Pull / Legs</div>
+    <div style="font-size: 14px; color: #5F6068; margin-top: 2px">12 sessions · 3 per week</div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column">
+      <a href="PlanCalendar.dc.html" style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; color: #15161A; border-bottom: 1px solid #EEEEF2"><span style="font-size: 15px; font-weight: 600">Start on</span><span style="font-size: 15px; font-weight: 600; color: #3F4FD1">Mon 7 Dec ›</span></a>
+      <div style="padding: 12px 0 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600">Training days</span><span style="font-size: 13px; color: #5F6068">{{ dayCount }}</span></div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{ weekdays }}" as="w" hint-placeholder-count="7">
+            <button onClick="{{ w.toggle }}" aria-pressed="{{ w.pressed }}" aria-label="{{ w.full }}" style="{{ w.style }}">{{ w.short }}</button>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px"><span style="font-size: 15px; font-weight: 700">Preview</span><span style="font-size: 13px; color: #5F6068">{{ endLabel }}</span></div>
+      <sc-for list="{{ preview }}" as="p" hint-placeholder-count="6">
+        <div style="min-height: 40px; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 10px; align-items: center; border-top: 1px solid #EEEEF2">
+          <span style="font-size: 14px; font-weight: 600; color: #42434A">{{ p.date }}</span>
+          <span style="font-size: 15px; font-weight: 600">{{ p.name }}</span>
+          <span style="{{ p.noteStyle }}">{{ p.note }}</span>
+        </div>
+      </sc-for>
+      <div style="font-size: 13px; color: #5F6068; padding-top: 6px">+ {{ moreCount }} more sessions</div>
+    </div>
+
+    <label style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Skip days that already have a session</span><span style="font-size: 13px; color: #5F6068">Moves to your next training day instead</span></span>
+      <input type="checkbox" checked>
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px; display: flex; flex-direction: column; gap: 6px">
+    <a href="PlanCalendar.dc.html" style="height: 52px; border-radius: 14px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">Add 12 sessions to calendar</a>
+    <div style="font-size: 12px; color: #5F6068; text-align: center">Only plans your calendar. Nothing is logged.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { days: [true, false, true, false, true, false, false] }; }
+  renderVals() {
+    const sel = this.state.days;
+    const short = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const wdName = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekdays = short.map((s, i) => ({
+      short: s, full: full[i], pressed: sel[i] ? 'true' : 'false',
+      toggle: () => { const d = sel.slice(); d[i] = !d[i]; if (d.some(Boolean)) this.setState({ days: d }); },
+      style: 'height: 44px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 700; ' + (sel[i] ? 'background: #3F4FD1; color: #FFFFFF;' : 'background: #F2F2F7; color: #42434A;')
+    }));
+    const seq = ['Push day', 'Pull day', 'Legs'];
+    const busy = { 12: 'Easy run', 19: 'Easy run' };
+    const out = [];
+    let k = 0, lastLabel = '';
+    while (out.length < 12 && k < 120) {
+      const wd = k % 7;
+      const dom = 7 + k;
+      const inDec = dom <= 31;
+      const label = wdName[wd] + ' ' + (inDec ? dom : dom - 31) + (inDec ? ' Dec' : ' Jan');
+      if (sel[wd]) {
+        if (inDec && busy[dom]) { k++; continue; }
+        out.push({ date: label, name: seq[out.length % 3] });
+        lastLabel = label;
+      }
+      k++;
+    }
+    const preview = out.slice(0, 6).map((p, i) => ({ ...p, note: 'Wk ' + (Math.floor(i / 3) + 1), noteStyle: 'font-size: 12px; color: #5F6068;' }));
+    const n = sel.filter(Boolean).length;
+    return { weekdays, preview, moreCount: Math.max(out.length - 6, 0), endLabel: 'Ends ' + lastLabel, dayCount: n + (n === 1 ? ' day' : ' days') + ' a week' };
+  }
+}
+</script>
+</body>
+</html>

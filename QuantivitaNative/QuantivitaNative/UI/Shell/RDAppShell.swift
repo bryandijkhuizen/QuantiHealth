@@ -17,6 +17,13 @@ enum RDTrainingRoute: Hashable {
     case finish
     case workoutDetail(Workout)
     case syncCenter
+    case planDetail(planId: String)
+    case plannedSession(sessionId: String)
+    case planCalendar
+    case planSession(date: Date)
+    case schedulePlan(planId: String)
+    case useAsTemplate(planId: String, dayId: String)
+    case newPlan
 }
 
 /// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
@@ -73,9 +80,9 @@ private struct RDHealthTabs: View {
             if path.isEmpty {
                 RDModeToggle(mode: $mode)
                     .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, RDSpacing.md)
                     .frame(maxWidth: .infinity)
-                    .background(RDColor.background)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -102,6 +109,7 @@ private struct RDTrainingTabs: View {
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
+        RDTabItem(title: "Plans", systemImage: "calendar"),
         RDTabItem(title: "Log", systemImage: "list.bullet.clipboard"),
         RDTabItem(title: "Index", systemImage: "chart.line.uptrend.xyaxis"),
         RDTabItem(title: "You", systemImage: "person.crop.circle"),
@@ -112,8 +120,9 @@ private struct RDTrainingTabs: View {
             Group {
                 switch selection {
                 case 0: RDTrainingTodayScreen(session: session, path: $path, selection: $selection)
-                case 1: RDTrainingLogScreen(session: session, path: $path)
-                case 2: RDProgressIndexScreen()
+                case 1: RDPlansScreen(path: $path)
+                case 2: RDTrainingLogScreen(session: session, path: $path)
+                case 3: RDProgressIndexScreen()
                 default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
@@ -123,6 +132,13 @@ private struct RDTrainingTabs: View {
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
                 case .syncCenter: RDSyncCenterScreen()
+                case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
+                case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
+                case .planCalendar: RDPlanCalendarScreen(path: $path)
+                case .planSession(let date): RDPlanSessionScreen(date: date, path: $path)
+                case .schedulePlan(let planId): RDSchedulePlanScreen(planId: planId, path: $path)
+                case .useAsTemplate(let planId, let dayId): RDUseAsTemplateScreen(planId: planId, dayId: dayId, session: session, path: $path)
+                case .newPlan: RDNewPlanScreen(path: $path)
                 }
             }
         }
@@ -130,9 +146,9 @@ private struct RDTrainingTabs: View {
             if path.isEmpty {
                 RDModeToggle(mode: $mode)
                     .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, 2)
+                    .padding(.bottom, RDSpacing.md)
                     .frame(maxWidth: .infinity)
-                    .background(RDColor.background)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Design tokens for the from-scratch Quantivita redesign (docs/design/DESIGN_HANDOFF.md).
 /// Independent of the existing DesignSystem/QH* tokens: nothing here is shared with them.
@@ -12,40 +13,94 @@ func rdColor(_ hex: UInt32, opacity: Double = 1) -> Color {
     )
 }
 
+/// An adaptive color: `light` in light mode, `dark` in dark mode. Every RDColor token is built
+/// from this, not from a fixed `rdColor(_:)` value — a fixed value stays the same hex in both
+/// modes, which is how the redesign originally shipped with unreadable (invisible) text: default,
+/// unstyled SwiftUI text uses the system's adaptive `.primary`/`.secondary` colors and so turns
+/// white under a dark colorScheme, while a fixed-hex RDColor.background/surface stayed locked to
+/// its light value — producing white text on a white card. Tying every token to the same
+/// light/dark switch keeps text and its background in sync in both modes.
+func rdAdaptiveColor(light: UInt32, dark: UInt32, opacity: Double = 1) -> Color {
+    Color(UIColor { traits in
+        UIColor(rdColor(traits.userInterfaceStyle == .dark ? dark : light, opacity: opacity))
+    })
+}
+
+private extension Color {
+    /// This color's own RGB, blended toward pure white/black by `amount` (0 = unchanged, 1 =
+    /// fully white/black) — SwiftUI has no color-mixing API before iOS 18, so RDColor.primary's
+    /// light tint/readable-text variants are derived this way from whichever accent the user
+    /// picked, instead of needing a hand-picked hex pair per accent color.
+    func rdBlended(towardWhite amount: Double) -> Color { rdBlended(toward: (1, 1, 1), amount: amount) }
+    func rdBlended(towardBlack amount: Double) -> Color { rdBlended(toward: (0, 0, 0), amount: amount) }
+    private func rdBlended(toward target: (Double, Double, Double), amount: Double) -> Color {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return Color(
+            red: Double(r) * (1 - amount) + target.0 * amount,
+            green: Double(g) * (1 - amount) + target.1 * amount,
+            blue: Double(b) * (1 - amount) + target.2 * amount
+        )
+    }
+}
+
+/// The user's chosen accent (You > Appearance), darkened enough that the white text used on a
+/// `.primary`-style filled button stays legible regardless of which of the 6 accent swatches is
+/// picked — a few of them (lime, cyan, the brighter orange) are too light on their own for
+/// readable white text. The picker itself still shows the true, undarkened swatch; only
+/// RDColor's own tokens apply this.
+private var rdSelectedAccent: Color {
+    QuantivitaAppearance.color(UserDefaults.standard.string(forKey: "accentColor") ?? "violet").rdBlended(towardBlack: 0.22)
+}
+
+/// An adaptive color derived from `rdSelectedAccent` rather than a fixed light/dark hex pair —
+/// `light`/`dark` transform it into that mode's tint or readable-text variant.
+private func rdAdaptiveAccentColor(light: @escaping (Color) -> Color, dark: @escaping (Color) -> Color) -> Color {
+    Color(UIColor { traits in
+        UIColor(traits.userInterfaceStyle == .dark ? dark(rdSelectedAccent) : light(rdSelectedAccent))
+    })
+}
+
 enum RDColor {
-    static let background = rdColor(0xF2F2F7)
-    static let surface = Color.white
-    static let ink = rdColor(0x15161A)
-    static let muted = rdColor(0x5F6068)
-    static let mutedAlt = rdColor(0x42434A)
-    static let separator = rdColor(0xEEEEF2)
-    static let separatorStrong = rdColor(0xE5E5EA)
-    static let inactiveBorder = rdColor(0xC7C7CC)
-    static let dashedBorder = rdColor(0xB9BEEA)
-    static let destructive = rdColor(0xB42318)
+    static let background = rdAdaptiveColor(light: 0xF2F2F7, dark: 0x000000)
+    static let surface = rdAdaptiveColor(light: 0xFFFFFF, dark: 0x1C1C1E)
+    static let ink = rdAdaptiveColor(light: 0x15161A, dark: 0xF2F2F7)
+    static let muted = rdAdaptiveColor(light: 0x5F6068, dark: 0xA1A1AA)
+    static let mutedAlt = rdAdaptiveColor(light: 0x42434A, dark: 0xC7C7CC)
+    static let separator = rdAdaptiveColor(light: 0xEEEEF2, dark: 0x2C2C2E)
+    static let separatorStrong = rdAdaptiveColor(light: 0xE5E5EA, dark: 0x3A3A3C)
+    static let inactiveBorder = rdAdaptiveColor(light: 0xC7C7CC, dark: 0x48484A)
+    static let dashedBorder = rdAdaptiveColor(light: 0xB9BEEA, dark: 0x4B4F8C)
+    static let destructive = rdAdaptiveColor(light: 0xB42318, dark: 0xFF6961)
 
-    static let primary = rdColor(0x3F4FD1)
-    static let primaryTint = rdColor(0xEEF0FF)
-    static let primaryTintText = rdColor(0x2F3BA8)
+    /// Tracks the user's chosen accent (You > Appearance) live, not a fixed indigo — every
+    /// screen that calls RDColor.primary re-themes when the user picks a different accent.
+    static var primary: Color { rdSelectedAccent }
+    static var primaryTint: Color { rdAdaptiveAccentColor(light: { $0.rdBlended(towardWhite: 0.88) }, dark: { $0.rdBlended(towardBlack: 0.72) }) }
+    static var primaryTintText: Color { rdAdaptiveAccentColor(light: { $0.rdBlended(towardBlack: 0.35) }, dark: { $0.rdBlended(towardWhite: 0.4) }) }
 
-    static let strava = rdColor(0xC73B00)
-    static let stravaTint = rdColor(0xFFF1EA)
-    static let stravaTintText = rdColor(0x9A3412)
+    static let strava = rdAdaptiveColor(light: 0xC73B00, dark: 0xFF9359)
+    static let stravaTint = rdAdaptiveColor(light: 0xFFF1EA, dark: 0x3A2514)
+    static let stravaTintText = rdAdaptiveColor(light: 0x9A3412, dark: 0xFFBA93)
 
-    static let success = rdColor(0x1F7A3D)
+    static let success = rdAdaptiveColor(light: 0x1F7A3D, dark: 0x4ADE80)
+    static let successTint = rdAdaptiveColor(light: 0xEAF6EE, dark: 0x16301F)
 
-    static let health = rdColor(0xC9455A)
-    static let healthTint = rdColor(0xFCEBEE)
+    static let health = rdAdaptiveColor(light: 0xC9455A, dark: 0xFF93A4)
+    static let healthTint = rdAdaptiveColor(light: 0xFCEBEE, dark: 0x3A1E22)
 
-    static let training = rdColor(0xA4502F)
+    static let training = rdAdaptiveColor(light: 0xA4502F, dark: 0xE6A479)
+    static let run = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)
+    static let mcp = rdAdaptiveColor(light: 0x6B3FA0, dark: 0xC9A3F0)
+    static let mcpTint = rdAdaptiveColor(light: 0xF3ECFA, dark: 0x2E2038)
 
-    static let progressa = rdColor(0x8A2BB0)
-    static let progressaTint = rdColor(0xF6ECFA)
+    static let progressa = rdAdaptiveColor(light: 0x8A2BB0, dark: 0xD79AF0)
+    static let progressaTint = rdAdaptiveColor(light: 0xF6ECFA, dark: 0x33203A)
 
-    static let warningTint = rdColor(0xFFF7ED)
-    static let warningText = rdColor(0x7C2D12)
+    static let warningTint = rdAdaptiveColor(light: 0xFFF7ED, dark: 0x3A2E1A)
+    static let warningText = rdAdaptiveColor(light: 0x7C2D12, dark: 0xFFBE98)
 
-    static let weekDotInactive = rdColor(0xECECF1)
+    static let weekDotInactive = rdAdaptiveColor(light: 0xECECF1, dark: 0x2C2C2E)
 }
 
 enum RDSpacing {

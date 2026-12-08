@@ -31,9 +31,19 @@ final class AppModel: ObservableObject {
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
+    /// Set when exercise search/catalog fetches fail (e.g. a backend misconfiguration). Shown
+    /// as a small inline notice where exercises are listed, not the app-wide blocking alert —
+    /// this failure is routine enough (and recoverable by retrying later) that it shouldn't
+    /// interrupt whatever else the user is doing.
+    @Published var exerciseSearchUnavailable = false
+
+    /// Training plans: entirely separate from the log/workouts above (docs/design/plans).
+    /// Loaded/saved per account alongside the dashboard cache, but never read by it.
+    @Published var planLibrary = TrainingPlanLibrary()
 
     private let accounts = SecureAccountStore()
     private let cache = DashboardCacheStore()
+    private let planStore = TrainingPlanStore()
     private let api = APIClient()
     private let health = HealthKitService()
     private let progressaAuth = ProgressaAuthService()
@@ -93,6 +103,7 @@ final class AppModel: ObservableObject {
         do {
             account = try accounts.load()
             if let account {
+                planLibrary = planStore.load(accountId: account.accountId)
                 let cached = cache.load(accountId: account.accountId)
                 if let cached {
                     mergeState = cached.workoutMerges ?? WorkoutMergeState()
@@ -119,6 +130,7 @@ final class AppModel: ObservableObject {
         defer { isLoading = false }
         do {
             account = try accounts.ensureLocalAccount()
+            planLibrary = planStore.load(accountId: account!.accountId)
             stage = cache.load(accountId: account!.accountId) == nil ? .permissions : .dashboard
             do { try await api.register(account!) }
             catch { message = "Offline mode is active. Server sync will retry when the homeserver is available." }
@@ -131,6 +143,7 @@ final class AppModel: ObservableObject {
         defer { isLoading = false }
         do {
             account = try accounts.linkAppleUser(userIdentifier)
+            planLibrary = planStore.load(accountId: account!.accountId)
             stage = .permissions
             do { try await api.register(account!) }
             catch { message = "Signed in. Server sync will retry when the homeserver is available." }
@@ -170,6 +183,7 @@ final class AppModel: ObservableObject {
             return
         } catch {}
         cache.clear(accountId: account.accountId)
+        planStore.clear(accountId: account.accountId)
         try? accounts.clear()
         self.account = nil
         resetSessionState()
@@ -179,6 +193,7 @@ final class AppModel: ObservableObject {
 
     private func resetSessionState() {
         mergeState = WorkoutMergeState()
+        planLibrary = TrainingPlanLibrary()
         summary = HealthSummary()
         workouts = []
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
@@ -378,7 +393,6 @@ final class AppModel: ObservableObject {
             await syncProgressa()
             return workout
         } catch {
-            message = "Could not start the workout. \(error.localizedDescription)"
             return nil
         }
     }
@@ -393,9 +407,12 @@ final class AppModel: ObservableObject {
 
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
         guard let account else { return [] }
-        do { return try await api.searchTrainingExercises(query: query, account: account) }
-        catch {
-            message = "Could not search exercises. \(error.localizedDescription)"
+        do {
+            let results = try await api.searchTrainingExercises(query: query, account: account)
+            exerciseSearchUnavailable = false
+            return results
+        } catch {
+            exerciseSearchUnavailable = true
             return []
         }
     }
@@ -407,6 +424,57 @@ final class AppModel: ObservableObject {
             message = "Could not create the exercise. \(error.localizedDescription)"
             return nil
         }
+    }
+
+    // MARK: - Training plans (local-only; never touches the log/workouts API above)
+
+    private func persistPlanLibrary() {
+        guard let account else { return }
+        planStore.save(accountId: account.accountId, library: planLibrary)
+    }
+
+    func savePlan(_ plan: TrainingPlan) {
+        if let index = planLibrary.plans.firstIndex(where: { $0.id == plan.id }) {
+            planLibrary.plans[index] = plan
+        } else {
+            planLibrary.plans.append(plan)
+        }
+        persistPlanLibrary()
+    }
+
+    func deletePlan(_ planId: String) {
+        planLibrary.plans.removeAll { $0.id == planId }
+        planLibrary.sessions.removeAll {
+            if case .plan(let sessionPlanId, _) = $0.source { return sessionPlanId == planId }
+            return false
+        }
+        persistPlanLibrary()
+    }
+
+    func addScheduledSessions(_ sessions: [ScheduledSession]) {
+        planLibrary.sessions.append(contentsOf: sessions)
+        persistPlanLibrary()
+    }
+
+    func moveScheduledSession(_ sessionId: String, to date: Date) {
+        guard let index = planLibrary.sessions.firstIndex(where: { $0.id == sessionId }) else { return }
+        planLibrary.sessions[index].date = date
+        persistPlanLibrary()
+    }
+
+    func removeScheduledSession(_ sessionId: String) {
+        planLibrary.sessions.removeAll { $0.id == sessionId }
+        persistPlanLibrary()
+    }
+
+    func saveAsTemplate(_ template: TrainingPlanTemplate) {
+        planLibrary.templates.append(template)
+        persistPlanLibrary()
+    }
+
+    func deleteTemplate(_ templateId: String) {
+        planLibrary.templates.removeAll { $0.id == templateId }
+        persistPlanLibrary()
     }
 
     func addTrainingExercise(

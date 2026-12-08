@@ -11,18 +11,21 @@ struct RDHealthTodayScreen: View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
                 bodyBatteryCard
-                RDStatGrid(tiles: [
-                    RDStatTile(value: "\(model.recovery.score)", label: "Recovery", valueSuffix: "%"),
-                    RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21"),
-                    RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil),
-                    RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil),
-                ])
+                RDCard {
+                    RDStatGrid(tiles: [
+                        RDStatTile(value: "\(model.recovery.score)", label: "Recovery", valueSuffix: "%"),
+                        RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21"),
+                        RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil),
+                        RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil),
+                    ])
+                }
                 activityCard
                 nutritionCard
                 if let latest = model.displayWorkouts.first { latestWorkoutCard(latest) }
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
         }
         .background(RDColor.background)
         .navigationTitle("Today")
@@ -48,14 +51,14 @@ struct RDHealthTodayScreen: View {
                         .stroke(RDColor.success, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy))
+                        Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
                         Text("%").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
                     }
                 }
                 .frame(width: 100, height: 100)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
-                    Text(model.dailyScores.bodyBattery.title).font(RDFont.bodyBold())
+                    Text(model.dailyScores.bodyBattery.title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text(model.dailyScores.bodyBattery.summary).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
@@ -67,11 +70,11 @@ struct RDHealthTodayScreen: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Steps").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.steps.formatted(.number.precision(.fractionLength(0)))).font(RDFont.headline())
+                    Text(model.summary.steps.formatted(.number.precision(.fractionLength(0)))).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Active energy").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text("\(Int(model.summary.activeEnergyKcal)) kcal").font(RDFont.headline())
+                    Text("\(Int(model.summary.activeEnergyKcal)) kcal").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -90,7 +93,7 @@ struct RDHealthTodayScreen: View {
                 }
                 .frame(width: 40, height: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Nutrition & hydration").font(RDFont.bodyBold())
+                    Text("Nutrition & hydration").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     if hasNutritionData {
                         Text("\(Int(model.summary.dietaryEnergyKcal)) kcal · \(Int(model.summary.dietaryWaterMl)) ml").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     } else {
@@ -107,10 +110,11 @@ struct RDHealthTodayScreen: View {
             RDCard {
                 Text("Latest workout · \(workout.startTime.formatted(date: .omitted, time: .shortened))").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 HStack(alignment: .firstTextBaseline) {
-                    Text(workout.title).font(RDFont.headline())
+                    Text(workout.title).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                     Spacer()
                     Text("\(Int(workout.effectiveDurationMinutes)) min" + (workout.energyAvailable == false ? "" : " · \(Int(workout.effectiveEnergyKcal)) kcal"))
                         .font(RDFont.bodyBold())
+                        .foregroundStyle(RDColor.ink)
                 }
                 RDRowDivider()
                 statusFooter(workout)

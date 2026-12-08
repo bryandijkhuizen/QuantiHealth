@@ -69,20 +69,27 @@ private struct RDHealthTabs: View {
                 default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
                 }
             }
+            // Attached here, inside the NavigationStack's own root content, not chained onto
+            // the NavigationStack from outside: outside, the inset is applied through the
+            // hosting UINavigationController's own layout pass, which can momentarily use a
+            // stale (zero) top inset on the first frame after a conditional branch swap above
+            // (e.g. loading -> error), letting that screen's content render one row too high,
+            // hidden under the toggle pill for that frame. Inside, it's plain SwiftUI safe-area
+            // propagation, which doesn't have that timing gap.
+            .safeAreaInset(edge: .top) {
+                if path.isEmpty {
+                    RDModeToggle(mode: $mode)
+                        .padding(.top, RDSpacing.xs)
+                        .padding(.bottom, RDSpacing.md)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
+                }
+            }
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
                 case .syncCenter: RDSyncCenterScreen()
                 }
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            if path.isEmpty {
-                RDModeToggle(mode: $mode)
-                    .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, RDSpacing.md)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -134,6 +141,21 @@ private struct RDTrainingTabs: View {
                 }
             }
             .padding(.top, path.isEmpty ? toggleHeight : 0)
+            // See RDHealthTabs for why this is attached inside the NavigationStack's root
+            // content rather than chained onto the NavigationStack from outside.
+            .safeAreaInset(edge: .top) {
+                if path.isEmpty {
+                    RDModeToggle(mode: $mode)
+                        .padding(.top, RDSpacing.xs)
+                        .padding(.bottom, RDSpacing.md)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
+                        .background(GeometryReader { geo in
+                            Color.clear.preference(key: RDModeToggleHeightKey.self, value: geo.size.height)
+                        })
+                }
+            }
+            .onPreferenceChange(RDModeToggleHeightKey.self) { toggleHeight = $0 }
             .navigationDestination(for: RDTrainingRoute.self) { route in
                 switch route {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
@@ -150,19 +172,6 @@ private struct RDTrainingTabs: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top) {
-            if path.isEmpty {
-                RDModeToggle(mode: $mode)
-                    .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, RDSpacing.md)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
-                    .background(GeometryReader { geo in
-                        Color.clear.preference(key: RDModeToggleHeightKey.self, value: geo.size.height)
-                    })
-            }
-        }
-        .onPreferenceChange(RDModeToggleHeightKey.self) { toggleHeight = $0 }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)

@@ -1,0 +1,195 @@
+import SwiftUI
+
+/// TrainingToday: Start workout (primary), Repeat last / From sequence, week strip +
+/// workouts/sets/volume, latest workout with status.
+struct RDTrainingTodayScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var session: ActiveWorkoutSession
+    @Binding var path: NavigationPath
+    @Binding var selection: Int
+    @State private var starting = false
+
+    private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
+    private var latest: Workout? { trainingWorkouts.first }
+    private var weekWorkouts: [Workout] {
+        let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
+        return trainingWorkouts.filter { $0.startTime >= weekAgo }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: RDSpacing.md) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    Text("Training").font(RDFont.largeTitle()).rdTightTracking()
+                }
+                .padding(.top, RDSpacing.xs)
+
+                if !model.progressaConnected {
+                    RDProgressaLinkCard()
+                } else {
+                    startCard
+                    weekSummaryCard
+                    if let latest {
+                        RDSectionHeader(title: "Latest workout")
+                        RDCard { latestWorkoutContent(latest) }
+                    }
+                }
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
+            .padding(.bottom, 110)
+        }
+        .background(RDColor.background)
+        .navigationBarHidden(true)
+        .task { await model.refreshStravaQueue() }
+    }
+
+    private var startCard: some View {
+        RDCard {
+            RDButton(title: "Start workout", systemImage: "plus", style: .primary, size: .large, isLoading: starting) {
+                Task { await start(title: "Workout") }
+            }
+            HStack(spacing: RDSpacing.sm) {
+                quickAction(title: "Repeat last", value: latest?.progressaWorkoutTitle ?? latest?.title ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
+                    guard let latest else { return }
+                    Task { await repeatLast(latest) }
+                }
+                .disabled(latest == nil)
+                quickAction(title: "From sequence", value: "Not set up", detail: "Coming soon") {}
+                    .disabled(true)
+                    .opacity(0.5)
+            }
+        }
+    }
+
+    private func quickAction(title: String, value: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                Text(value).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).lineLimit(1)
+                Text(detail).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(RDSpacing.md)
+            .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var weekSummaryCard: some View {
+        RDCard {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This week").font(RDFont.headline())
+                Spacer()
+                Button("See log") { selection = 1 }.font(RDFont.bodyBold())
+            }
+            HStack(spacing: RDSpacing.sm) {
+                ForEach(weekDays, id: \.self) { day in
+                    VStack(spacing: 6) {
+                        Text(day.symbol).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Circle()
+                            .fill(day.hasWorkout ? RDColor.training : RDColor.weekDotInactive)
+                            .overlay { if day.isToday { Circle().strokeBorder(RDColor.ink, lineWidth: 2) } }
+                            .frame(width: 32, height: 32)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            RDRowDivider()
+            HStack {
+                weekStat("\(weekWorkouts.count)", "Workouts")
+                weekStat("\(totalSets(weekWorkouts))", "Sets")
+                weekStat("\(Int(totalVolume(weekWorkouts)).formatted()) kg", "Volume")
+            }
+        }
+    }
+
+    private struct WeekDay: Hashable { let symbol: String; let isToday: Bool; let hasWorkout: Bool }
+    private var weekDays: [WeekDay] {
+        let calendar = Calendar.current
+        let weekday = calendar.component(.weekday, from: Date())
+        let mondayOffset = (weekday + 5) % 7
+        let monday = calendar.date(byAdding: .day, value: -mondayOffset, to: calendar.startOfDay(for: Date())) ?? Date()
+        let symbols = ["M", "T", "W", "T", "F", "S", "S"]
+        return (0..<7).map { offset in
+            let day = calendar.date(byAdding: .day, value: offset, to: monday) ?? monday
+            let hasWorkout = trainingWorkouts.contains { calendar.isDate($0.startTime, inSameDayAs: day) }
+            return WeekDay(symbol: symbols[offset], isToday: calendar.isDateInToday(day), hasWorkout: hasWorkout)
+        }
+    }
+    private func totalSets(_ workouts: [Workout]) -> Int { workouts.reduce(0) { $0 + ($1.progressaDetails?.totalSets ?? 0) } }
+    private func totalVolume(_ workouts: [Workout]) -> Double { workouts.reduce(0) { $0 + ($1.progressaDetails?.totalVolumeKg ?? 0) } }
+
+    private func weekStat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 22, weight: .heavy))
+            Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func latestWorkoutContent(_ workout: Workout) -> some View {
+        VStack(alignment: .leading, spacing: RDSpacing.md) {
+            Button { path.append(RDTrainingRoute.workoutDetail(workout)) } label: {
+                VStack(alignment: .leading, spacing: RDSpacing.sm) {
+                    Text("\(workout.startTime.formatted(date: .abbreviated, time: .omitted)) \(workout.startTime.formatted(date: .omitted, time: .shortened))")
+                        .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle())
+                    RDStatRow(tiles: [
+                        RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Duration", valueSuffix: "min"),
+                        RDStatTile(value: "\(workout.progressaDetails?.exerciseCount ?? 0)", label: "Exercises"),
+                        RDStatTile(value: "\(workout.progressaDetails?.totalSets ?? 0)", label: "Sets"),
+                    ])
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            RDRowDivider()
+            statusFooter(workout)
+        }
+    }
+
+    private func statusFooter(_ workout: Workout) -> some View {
+        let item = model.stravaQueue.first { $0.id == workout.id }
+        let isOnStrava = item?.state == "ready" || item?.state == "existing"
+        let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
+        return RDWorkoutStatusFooter(
+            chips: [
+                RDInlineStatusChip(text: healthLinked ? "Health linked" : "No Apple Health workout", tone: healthLinked ? .success : .neutral),
+                RDInlineStatusChip(text: isOnStrava ? "On Strava" : "Not on Strava", tone: isOnStrava ? .success : .strava, showMarker: false),
+            ],
+            actionTitle: isOnStrava ? nil : "Upload",
+            actionStyle: .strava,
+            action: isOnStrava ? nil : { Task { await model.uploadStravaWorkouts(ids: [workout.id]) } }
+        )
+    }
+
+    private func start(title: String) async {
+        starting = true; defer { starting = false }
+        await session.start(title: title, model: model)
+        if session.isActive { path.append(RDTrainingRoute.active) }
+    }
+    private func repeatLast(_ previous: Workout) async {
+        starting = true; defer { starting = false }
+        await session.startRepeatingLast(from: previous, model: model)
+        if session.isActive { path.append(RDTrainingRoute.active) }
+    }
+}
+
+/// Shown wherever Training content requires Progressa to be linked first (no shadow data
+/// to show before that — docs/progressa-integration.md §0).
+struct RDProgressaLinkCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        RDCard {
+            Text("Link Progressa").font(RDFont.headline())
+            Text("Connect your Progressa account to bring your strength-training workouts into Quantivita.")
+                .font(RDFont.body()).foregroundStyle(RDColor.muted)
+            RDButton(title: "Connect Progressa", style: .primary, size: .large, isLoading: model.isLoading) {
+                Task { await model.connectProgressa() }
+            }
+            .disabled(model.isLoading)
+        }
+    }
+}

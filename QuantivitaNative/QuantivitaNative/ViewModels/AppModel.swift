@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     var displayWorkouts: [Workout] { mergeState.applying(to: workouts) }
 
     @Published var weightHistory: [WeightSample] = []
+    @Published var hrvHistory: [BiomarkerSample] = []
+    @Published var restingHeartHistory: [BiomarkerSample] = []
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
     @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: [])
     @Published var isLoading = false
@@ -36,7 +38,6 @@ final class AppModel: ObservableObject {
     private let health = HealthKitService()
     private let progressaAuth = ProgressaAuthService()
     private let stravaAuth = StravaAuthService()
-    var indexAccountID: String? { account?.accountId }
     private var account: QuantivitaAccount?
     private var sessionGeneration = 0
     private var stravaGeneration = 0
@@ -299,6 +300,12 @@ final class AppModel: ObservableObject {
         weightHistory = await health.weightHistory(since: .distantPast)
     }
 
+    func loadTrendsHistory() async {
+        async let hrv = health.hrvHistory(since: .distantPast)
+        async let rhr = health.restingHeartHistory(since: .distantPast)
+        (hrvHistory, restingHeartHistory) = await (hrv, rhr)
+    }
+
     func connectProgressa() async {
         guard let account else { return }
         isLoading = true
@@ -555,6 +562,53 @@ final class AppModel: ObservableObject {
     func mapStravaExercise(name: String, to stravaType: String) async throws {
         guard let account else { return }
         try await api.saveStravaExerciseMapping(name: name, stravaType: stravaType, account: account)
+    }
+
+    /// Resolves each name against saved overrides, so the Upload sheet can show "needs a
+    /// Strava match" before an upload attempt, not only after one fails.
+    func checkStravaExerciseMappings(names: [String]) async -> [String: String?] {
+        guard let account, !names.isEmpty else { return [:] }
+        return (try? await api.stravaExerciseMappingStatus(names: names, account: account)) ?? [:]
+    }
+
+    /// Single, option-aware upload for the redesign's Upload screen. Distinct from
+    /// uploadStravaWorkouts(ids:), which Sync center's "Upload all ready" keeps using with
+    /// every previous default untouched.
+    func uploadToStrava(workoutId: String, options: StravaUploadOptions) async -> StravaQueueItem? {
+        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return nil }
+        let generation = (sessionGeneration, stravaGeneration)
+        isUploadingStrava = true
+        defer { if generation == (sessionGeneration, stravaGeneration) { isUploadingStrava = false } }
+        guard let queued = stravaQueue.first(where: { $0.id == workoutId }), queued.canUpload || queued.canCheck else {
+            return stravaQueue.first(where: { $0.id == workoutId })
+        }
+        do {
+            var result: StravaQueueItem
+            if queued.canCheck {
+                result = try await api.stravaQueueItem(workoutId, account: account)
+            } else {
+                updateStravaItem(id: workoutId, state: "uploading", error: nil)
+                let workout = try await api.stravaWorkout(workoutId, account: account)
+                let route = await stravaRoutePoints(for: [workout])
+                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
+                let tcx = StravaTCXBuilder.build(workouts: [workout], route: route, includeHeartRateAndCalories: options.includeHeartRateAndCalories)
+                result = try await api.uploadToStrava(account: account, workout: workout, tcx: tcx, options: options)
+            }
+            guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
+            replaceStravaItem(result)
+            for _ in 0..<12 where result.state == "processing" {
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
+                result = try await api.stravaQueueItem(workoutId, account: account)
+                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
+                replaceStravaItem(result)
+            }
+            return result
+        } catch {
+            guard generation == (sessionGeneration, stravaGeneration) else { return nil }
+            updateStravaItem(id: workoutId, state: "failed", error: error.localizedDescription)
+            return stravaQueue.first(where: { $0.id == workoutId })
+        }
     }
 
     private func replaceStravaItem(_ item: StravaQueueItem) {

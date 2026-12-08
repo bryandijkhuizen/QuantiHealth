@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 20px 20px 8px; display: flex; justify-content: center">
+    <div style="display: flex; background: #FFFFFF; border-radius: 999px; padding: 4px; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.06)">
+      <a href="Main.dc.html" style="color: #5F6068; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Health</a>
+      <button style="border: 0; background: #A4502F; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Training</button>
+    </div>
+  </div>
+  <div style="padding: 12px 20px 0">
+    <div style="font-size: 13px; color: #5F6068; font-weight: 600">Monday 7 December</div>
+    <h1 style="margin: 2px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em">Training</h1>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <a href="ActiveWorkout.dc.html" style="height: 56px; border-radius: 16px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start workout</a>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <a href="ActiveWorkout.dc.html" style="background: #F2F2F7; border-radius: 14px; padding: 12px; color: #15161A; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F6068; font-weight: 600">Repeat last</span><span style="font-size: 15px; font-weight: 700">Push day</span><span style="font-size: 12px; color: #5F6068">7 exercises</span></a>
+        <a href="#" style="background: #F2F2F7; border-radius: 14px; padding: 12px; color: #15161A; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: #5F6068; font-weight: 600">From sequence</span><span style="font-size: 15px; font-weight: 700">Pull day</span><span style="font-size: 12px; color: #5F6068">Next in your split</span></a>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <div style="font-size: 17px; font-weight: 700">This week</div>
+        <a href="TrainingLog.dc.html" style="font-size: 14px; font-weight: 600">See log</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center">
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">M</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #3F4FD1; border: 2px solid #15161A; box-sizing: border-box"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">T</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">W</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">T</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">F</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">S</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: center"><span style="font-size: 12px; color: #5F6068">S</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #ECECF1"></span></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid #EEEEF2; padding-top: 14px">
+        <div><div style="font-size: 22px; font-weight: 800">1</div><div style="font-size: 12px; color: #5F6068">Workouts</div></div>
+        <div><div style="font-size: 22px; font-weight: 800">18</div><div style="font-size: 12px; color: #5F6068">Sets</div></div>
+        <div><div style="font-size: 22px; font-weight: 800">3.660<span style="font-size: 13px; color: #5F6068; font-weight: 600"> kg</span></div><div style="font-size: 12px; color: #5F6068">Volume</div></div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Latest workout</div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <a href="Detail.dc.html" style="color: #15161A; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 13px; color: #5F6068">Today 12:18 – 12:57</div>
+        <div style="font-size: 20px; font-weight: 700">Push day</div>
+        <div style="display: flex; gap: 24px">
+          <div><div style="font-size: 18px; font-weight: 700">39 min</div><div style="font-size: 12px; color: #5F6068">Duration</div></div>
+          <div><div style="font-size: 18px; font-weight: 700">7</div><div style="font-size: 12px; color: #5F6068">Exercises</div></div>
+          <div><div style="font-size: 18px; font-weight: 700">18</div><div style="font-size: 12px; color: #5F6068">Sets</div></div>
+        </div>
+      </a>
+      <div style="height: 1px; background: #E5E5EA"></div>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <div style="flex: 1; display: flex; gap: 12px; font-size: 13px; font-weight: 600">
+          <span style="color: #1F7A3D">♥ Health linked</span>
+          <span style="color: #9A3412">Not on Strava</span>
+        </div>
+        <a href="Upload.dc.html" style="height: 36px; padding: 0 14px; border-radius: 10px; background: #FFF1EA; color: #9A3412; font-weight: 600; font-size: 14px; display: flex; align-items: center">Upload</a>
+      </div>
+    </div>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.96); border-radius: 34px; box-shadow: 0 4px 20px rgba(0,0,0,0.10); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #3F4FD1; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Today</a>
+    <a href="TrainingLog.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Index</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

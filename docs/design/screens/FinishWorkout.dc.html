@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Finish workout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="ActiveWorkout.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Keep training</a>
+  </div>
+  <div style="padding: 4px 20px 0">
+    <div style="font-size: 13px; color: #5F6068; font-weight: 600">Mon 7 Dec · 12:18 – 12:57</div>
+    <h1 style="margin: 2px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Workout complete</h1>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+      <div><div style="font-size: 13px; color: #5F6068">Duration</div><div style="font-size: 24px; font-weight: 800">39 min</div></div>
+      <div><div style="font-size: 13px; color: #5F6068">Volume</div><div style="font-size: 24px; font-weight: 800">3.660 kg</div></div>
+      <div><div style="font-size: 13px; color: #5F6068">Exercises</div><div style="font-size: 24px; font-weight: 800">7</div></div>
+      <div><div style="font-size: 13px; color: #5F6068">Sets</div><div style="font-size: 24px; font-weight: 800">18</div></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 15px; font-weight: 700">New personal best</div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Shoulder Press</span><span style="font-weight: 700">25 kg × 12</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Incline Smith Machine Chest Press</span><span style="font-weight: 700">30 kg × 6</span></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#C9455A" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>
+        <div style="flex: 1; font-size: 15px; font-weight: 700">Linked to Apple Health</div>
+        <a href="#" style="font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center">Change</a>
+      </div>
+      <div style="font-size: 13px; color: #42434A; line-height: 1.45">Strength Training 12:18–12:57 · avg 109 bpm · max 141 bpm · 205 kcal</div>
+    </div>
+
+    <div style="background: #FFF7F2; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; border: 1px solid #F8D2BD">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C73B00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+        <div style="flex: 1; font-size: 15px; font-weight: 700">Ready for Strava</div>
+        <a href="Upload.dc.html" style="font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center">Edit</a>
+      </div>
+      <div style="font-size: 13px; color: #42434A; line-height: 1.45">“Push day · chest &amp; shoulders” · Weight Training · Followers · heart rate and all 18 sets included</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 8px">
+    <a href="TrainingToday.dc.html" style="height: 52px; border-radius: 14px; background: #C73B00; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>Save &amp; upload to Strava</a>
+    <a href="TrainingToday.dc.html" style="height: 44px; border-radius: 14px; color: #3F4FD1; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">Save without uploading</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

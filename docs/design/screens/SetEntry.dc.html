@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3F4FD1;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 12px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="AddExercise.dc.html" aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; color: #15161A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <div style="font-size: 13px; color: #5F6068; font-weight: 600">Exercise 1 of 2</div>
+    <div style="width: 44px"></div>
+  </div>
+
+  <div style="padding: 8px 20px 0">
+    <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15">Alternating Rotational Dumbbell Curl</h1>
+    <div style="font-size: 14px; color: #5F6068; margin-top: 4px">Biceps · Standard · <a href="ExerciseEditor.dc.html" style="font-weight: 600">Edit</a></div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #EEF0FF; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3F4FD1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      <div style="flex: 1"><div style="font-size: 13px; color: #42465C">Last time · 30 Nov</div><div style="font-size: 15px; font-weight: 700">7 kg × 8 · 8 · 8</div></div>
+      <button style="height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: #3F4FD1; color: #FFFFFF; font-weight: 600; font-size: 14px">+1 rep</button>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 10px; font-size: 11px; font-weight: 700; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding-bottom: 4px">
+        <span>Set</span><span style="text-align: center">kg (added)</span><span style="text-align: center">Reps</span><span></span>
+      </div>
+      <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 10px; align-items: center; min-height: 56px; border-top: 1px solid #EEEEF2">
+        <span style="font-size: 15px; font-weight: 700">1</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Less weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">7</span><button aria-label="More weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Fewer reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">9</span><button aria-label="More reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <button aria-label="Remove set 1" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #B42318; font-size: 20px">×</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 10px; align-items: center; min-height: 56px; border-top: 1px solid #EEEEF2">
+        <span style="font-size: 15px; font-weight: 700">2</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Less weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">7</span><button aria-label="More weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Fewer reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">9</span><button aria-label="More reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <button aria-label="Remove set 2" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #B42318; font-size: 20px">×</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 10px; align-items: center; min-height: 56px; border-top: 1px solid #EEEEF2">
+        <span style="font-size: 15px; font-weight: 700">3</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Less weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">7</span><button aria-label="More weight" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #F2F2F7; border-radius: 12px; height: 44px"><button aria-label="Fewer reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">−</button><span style="font-size: 17px; font-weight: 700">9</span><button aria-label="More reps" style="width: 36px; height: 44px; border: 0; background: transparent; font-size: 20px; color: #3F4FD1">+</button></div>
+        <button aria-label="Remove set 3" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #B42318; font-size: 20px">×</button>
+      </div>
+      <button style="height: 44px; border: 0; border-radius: 12px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 15px; margin-top: 8px">+ Add set</button>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 14px; font-weight: 600">Reps in reserve</div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+          <button style="height: 40px; border: 0; border-radius: 10px; background: #F2F2F7; font-size: 15px; font-weight: 600; color: #15161A">0</button>
+          <button style="height: 40px; border: 0; border-radius: 10px; background: #3F4FD1; font-size: 15px; font-weight: 700; color: #FFFFFF">1</button>
+          <button style="height: 40px; border: 0; border-radius: 10px; background: #F2F2F7; font-size: 15px; font-weight: 600; color: #15161A">2</button>
+          <button style="height: 40px; border: 0; border-radius: 10px; background: #F2F2F7; font-size: 15px; font-weight: 600; color: #15161A">3</button>
+          <button style="height: 40px; border: 0; border-radius: 10px; background: #F2F2F7; font-size: 15px; font-weight: 600; color: #15161A">4+</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 14px; font-weight: 600">Side</div>
+        <div style="display: flex; background: #F2F2F7; border-radius: 12px; padding: 3px; gap: 3px">
+          <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #15161A; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">Both</button>
+          <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 600; color: #5F6068">Left</button>
+          <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 600; color: #5F6068">Right</button>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #EEEEF2; padding-top: 12px">
+        <div><div style="font-size: 15px; font-weight: 600">Equipment base</div><div style="font-size: 13px; color: #5F6068">Bar or machine weight, added to each set</div></div>
+        <div style="font-size: 16px; font-weight: 700">0 kg</div>
+      </div>
+      <label style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 600">First set is a warm-up</span><input type="checkbox"></label>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px">
+    <a href="ActiveWorkout.dc.html" style="height: 52px; border-radius: 14px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">Next: Overhead Triceps Extension</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

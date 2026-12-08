@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strava sync center</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 8px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Main.dc.html" style="height: 44px; display: flex; align-items: center; gap: 4px; font-size: 17px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Log</a>
+    <div style="font-size: 17px; font-weight: 700">Strava</div>
+    <div style="width: 60px"></div>
+  </div>
+
+  <div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px"><div style="font-size: 24px; font-weight: 800; color: #9A3412">1</div><div style="font-size: 12px; color: #5F6068">To upload</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px"><div style="font-size: 24px; font-weight: 800; color: #2F3BA8">1</div><div style="font-size: 12px; color: #5F6068">To merge</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px"><div style="font-size: 24px; font-weight: 800; color: #1F7A3D">12</div><div style="font-size: 12px; color: #5F6068">On Strava</div></div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Needs action</div>
+    <div style="background: #FFFFFF; border-radius: 20px; display: flex; flex-direction: column">
+      <div style="padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600">Strength training</div><div style="font-size: 13px; color: #5F6068">Today 12:18 · 1 exercise to match</div></div>
+        <a href="Upload.dc.html" style="height: 36px; padding: 0 14px; border-radius: 10px; background: #C73B00; color: #FFFFFF; font-weight: 600; font-size: 14px; display: flex; align-items: center">Upload</a>
+      </div>
+      <div style="padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1; min-width: 0"><div style="font-size: 15px; font-weight: 600">Running · 2 parts</div><div style="font-size: 13px; color: #5F6068">6 Dec 10:57 · 4 min gap</div></div>
+        <a href="Merge.dc.html" style="height: 36px; padding: 0 14px; border-radius: 10px; background: #3F4FD1; color: #FFFFFF; font-weight: 600; font-size: 14px; display: flex; align-items: center">Merge</a>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Uploaded</div>
+    <div style="background: #FFFFFF; border-radius: 20px; display: flex; flex-direction: column">
+      <div style="padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F7A3D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Cycling</div><div style="font-size: 13px; color: #5F6068">5 Dec 19:49 · from Strava</div></div>
+        <a href="#" style="font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center">Open</a>
+      </div>
+      <div style="padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F7A3D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Walking</div><div style="font-size: 13px; color: #5F6068">5 Dec 11:42 · uploaded with sets</div></div>
+        <a href="#" style="font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center">Open</a>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column">
+      <a href="#" style="min-height: 52px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; color: #15161A; border-bottom: 1px solid #EEEEF2">Exercise name matches<span style="color: #5F6068; font-weight: 500">14 saved ›</span></a>
+      <a href="#" style="min-height: 52px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600; color: #15161A">Auto-upload new workouts<span style="color: #5F6068; font-weight: 500">Off ›</span></a>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 14px 16px 30px">
+    <button style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: #C73B00; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>Upload all ready (1)</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

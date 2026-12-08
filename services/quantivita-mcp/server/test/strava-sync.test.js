@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { completedWorkout, exerciseType, strengthJSON, stravaExerciseTypes, UnmappedExerciseError } from '../src/strava-sync.js';
+import { completedWorkout, exerciseType, strengthJSON, stravaExerciseTypes, uploadDescription, UnmappedExerciseError } from '../src/strava-sync.js';
 
 const workout = {
   id:'health-1', source:'healthkit', startTime:'2026-01-01T12:00:00Z',
@@ -23,6 +23,23 @@ test('strength JSON combines measured timing, energy, heart rate and all Progres
   assert.deepEqual(json.sets.map(s => s.repetitions),[10,8,8]);
   assert.ok(json.sets.every(s => s.exercise_type === 'BENCH_PRESS_GENERIC' && !s.start_time));
   assert.deepEqual(json.streams,{time:[0,60],heartrate:[90,120]});
+});
+test('the redesign’s upload toggles can exclude sets or heart rate/calories without failing', () => {
+  const noSets = strengthJSON(workout, 3600, {}, {includeExerciseSets: false});
+  assert.deepEqual(noSets.sets, []);
+  assert.equal(noSets.total_calories, 150);
+  const noHeartRate = strengthJSON(workout, 3600, {}, {includeHeartRateAndCalories: false});
+  assert.equal(noHeartRate.total_calories, undefined);
+  assert.equal(noHeartRate.streams, undefined);
+  assert.equal(noHeartRate.sets.length, 3);
+});
+test('upload description summarizes volume and the top set, or falls back when the toggle is off', () => {
+  const withTotals = {...workout, progressaDetails: {...workout.progressaDetails, totalSets: 3, totalVolumeKg: 70}};
+  const description = uploadDescription(withTotals, {});
+  assert.match(description, /20 min · 3 sets · 70 kg volume/);
+  assert.match(description, /Top set: Bench Press 30 kg × 10/);
+  assert.match(description, /Logged with Quantivita$/);
+  assert.equal(uploadDescription(withTotals, {includeDescriptionSummary: false}), 'Uploaded by Quantivita.');
 });
 test('unsupported names and malformed sets fail visibly instead of silently losing exercises', () => {
   assert.equal(exerciseType('Machine Leg Press'),'MACHINE_LEG_PRESS');

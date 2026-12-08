@@ -98,7 +98,7 @@ struct RDActiveWorkoutScreen: View {
     private var appleWatchNotice: some View {
         HStack(spacing: RDSpacing.md) {
             Image(systemName: "heart.fill").foregroundStyle(RDColor.health)
-            Text("Apple Watch is recording · links automatically when you finish").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+            Text("Recording on Apple Watch too? It'll link automatically when you finish").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
         }
         .padding(.horizontal, RDSpacing.md).padding(.vertical, RDSpacing.sm)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.row, style: .continuous))

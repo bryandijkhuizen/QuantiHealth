@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload to Strava</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input,select{font-family:inherit}
+input[type=checkbox]{width:22px;height:22px;accent-color:#C73B00;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 8px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Detail.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">Upload to Strava</div>
+    <div style="width: 52px"></div>
+  </div>
+
+  <div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="t" style="font-size: 13px; font-weight: 600; color: #5F6068">Title on Strava</label>
+        <input id="t" value="Push day · chest &amp; shoulders" style="height: 46px; border: 1px solid #D8D8DE; border-radius: 12px; padding: 0 12px; font-size: 16px; color: #15161A; background: #FAFAFC">
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="ty" style="font-size: 13px; font-weight: 600; color: #5F6068">Sport type</label>
+          <select id="ty" style="height: 46px; border: 1px solid #D8D8DE; border-radius: 12px; padding: 0 10px; font-size: 15px; background: #FAFAFC; color: #15161A"><option>Weight Training</option></select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="v" style="font-size: 13px; font-weight: 600; color: #5F6068">Who can see</label>
+          <select id="v" style="height: 46px; border: 1px solid #D8D8DE; border-radius: 12px; padding: 0 10px; font-size: 15px; background: #FAFAFC; color: #15161A"><option>Followers</option></select>
+        </div>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column">
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid #EEEEF2">
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Heart rate &amp; calories</span><span style="font-size: 13px; color: #5F6068">From Apple Watch</span></span>
+        <input type="checkbox" checked>
+      </label>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid #EEEEF2">
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Exercise sets</span><span style="font-size: 13px; color: #5F6068">7 exercises · 18 sets from Progressa</span></span>
+        <input type="checkbox" checked>
+      </label>
+      <label style="display: flex; align-items: center; gap: 12px; min-height: 52px">
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Summary in description</span><span style="font-size: 13px; color: #5F6068">Volume, top sets, RIR</span></span>
+        <input type="checkbox" checked>
+      </label>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; border: 2px solid #F4B48F">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C73B00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <div style="font-size: 15px; font-weight: 700">1 exercise needs a Strava match</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; color: #5F6068">In Progressa</div>
+        <div style="font-size: 15px; font-weight: 600">Incline Smith Machine Chest Press</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="m" style="font-size: 13px; color: #5F6068">Upload to Strava as</label>
+        <select id="m" style="height: 46px; border: 1px solid #D8D8DE; border-radius: 12px; padding: 0 10px; font-size: 15px; background: #FAFAFC; color: #15161A"><option>Incline Bench Press</option></select>
+      </div>
+      <label style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #15161A"><input type="checkbox" checked>Remember this match for next time</label>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em">Description preview</div>
+      <div style="font-size: 14px; line-height: 1.5; color: #2A2B31; white-space: pre-line">39 min · 18 sets · 3.660 kg volume
+Top set: Incline Bench Press 30 kg × 6
+Logged with Quantivita</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 10px">
+    <button style="height: 52px; border: 0; border-radius: 14px; background: #C73B00; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>Upload to Strava</button>
+    <div style="font-size: 12px; color: #5F6068; text-align: center; line-height: 1.4">Creates a new Strava activity. Activities already on Strava stay unchanged.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

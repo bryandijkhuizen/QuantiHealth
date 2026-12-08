@@ -330,6 +330,27 @@ final class HealthKitService {
         return samples.map { WeightSample(date: $0.startDate, kg: $0.quantity.doubleValue(for: .gramUnit(with: .kilo))) }
     }
 
+    /// Same pattern as weightHistory, generalized for the Trends screen's HRV/resting
+    /// heart rate sparklines, which (unlike weight) had no history query before Fase 6.
+    private func biomarkerHistory(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, since: Date) async -> [BiomarkerSample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: since, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKQuantitySample]) ?? [])
+            }
+            store.execute(query)
+        }
+        return samples.map { BiomarkerSample(date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
+    }
+
+    func hrvHistory(since: Date) async -> [BiomarkerSample] {
+        await biomarkerHistory(.heartRateVariabilitySDNN, unit: .secondUnit(with: .milli), since: since)
+    }
+
+    func restingHeartHistory(since: Date) async -> [BiomarkerSample] {
+        await biomarkerHistory(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()), since: since)
+    }
+
     private func sleepSummary(since: Date) async -> (total: Double, rem: Double, core: Double, deep: Double, awake: Double, inBed: Double) {
         guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return (0, 0, 0, 0, 0, 0) }
         return await withCheckedContinuation { continuation in

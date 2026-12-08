@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>You</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3F4FD1;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 20px 20px 8px; display: flex; justify-content: center">
+    <div style="display: flex; background: #FFFFFF; border-radius: 999px; padding: 4px; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.06)">
+      <button style="border: 0; background: #C9455A; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Health</button>
+      <a href="TrainingToday.dc.html" style="color: #5F6068; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Training</a>
+    </div>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 16px; display: flex; align-items: center; gap: 14px">
+      <div style="width: 56px; height: 56px; border-radius: 28px; background: #3F4FD1; color: #FFFFFF; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center">B</div>
+      <div style="flex: 1"><div style="font-size: 20px; font-weight: 800">Bryan</div><div style="font-size: 13px; color: #5F6068">77,2 kg · 185 cm · 15,9 % body fat</div></div>
+      <a href="#" style="height: 36px; padding: 0 12px; border-radius: 10px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 14px; display: flex; align-items: center">Edit</a>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Connections</div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+      <a href="#" style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2; color: #15161A">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #FCEBEE; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="#C9455A" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Apple Health</span><span style="font-size: 13px; color: #1F7A3D">Data available</span></span>
+        <span style="color: #8E8E93; font-size: 18px">›</span>
+      </a>
+      <a href="#" style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2; color: #15161A">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #F6ECFA; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A2BB0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Progressa</span><span style="font-size: 13px; color: #1F7A3D">Connected</span></span>
+        <span style="color: #8E8E93; font-size: 18px">›</span>
+      </a>
+      <a href="SyncCenter.dc.html" style="min-height: 60px; display: flex; align-items: center; gap: 12px; color: #15161A">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #FFF1EA; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C73B00" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Strava</span><span style="font-size: 13px; color: #1F7A3D">Connected · 1 to upload</span></span>
+        <span style="color: #8E8E93; font-size: 18px">›</span>
+      </a>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Appearance</div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; background: #F2F2F7; border-radius: 12px; padding: 3px; gap: 3px">
+        <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #15161A; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">System</button>
+        <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 600; color: #5F6068">Light</button>
+        <button style="flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; font-size: 14px; font-weight: 600; color: #5F6068">Dark</button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 15px; font-weight: 600">Accent</span>
+        <div style="display: flex; gap: 10px">
+          <button aria-label="Violet" style="width: 30px; height: 30px; border-radius: 15px; border: 0; background: #6247E0"></button>
+          <button aria-label="Indigo, selected" style="width: 30px; height: 30px; border-radius: 15px; border: 3px solid #FFFFFF; outline: 2px solid #3F4FD1; background: #3F4FD1"></button>
+          <button aria-label="Cyan" style="width: 30px; height: 30px; border-radius: 15px; border: 0; background: #2C93AE"></button>
+          <button aria-label="Lime" style="width: 30px; height: 30px; border-radius: 15px; border: 0; background: #5E9A2A"></button>
+          <button aria-label="Rose" style="width: 30px; height: 30px; border-radius: 15px; border: 0; background: #C9455A"></button>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 4px 0">Health profile</div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+      <div style="min-height: 50px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2; font-size: 15px"><span>Date of birth</span><span style="color: #5F6068">16 Feb 2001</span></div>
+      <div style="min-height: 50px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2; font-size: 15px"><span>Biological sex</span><span style="color: #5F6068">Male</span></div>
+      <a href="#" style="min-height: 50px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: #15161A"><span>Weight history</span><span style="color: #8E8E93; font-size: 18px">›</span></a>
+    </div>
+
+    <div style="font-size: 12px; color: #5F6068; line-height: 1.45; padding: 0 4px">Health data is cached on this device and synced only to your Quantivita account.</div>
+    <button style="height: 48px; border: 0; border-radius: 14px; background: #FFFFFF; color: #B42318; font-weight: 600; font-size: 16px">Sign out</button>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.96); border-radius: 34px; box-shadow: 0 4px 20px rgba(0,0,0,0.10); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="HealthToday.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
+    <a href="Trends.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="ProgressIndex.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Index</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #3F4FD1; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

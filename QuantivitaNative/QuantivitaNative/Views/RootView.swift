@@ -4,14 +4,13 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("accentColor") private var accentColor = "violet"
-    @AppStorage("appEnvironment") private var appEnvironment: AppEnvironment = .health
 
     var body: some View {
         Group {
             switch model.stage {
             case .authentication: AuthView()
             case .permissions: HealthPermissionView()
-            case .dashboard: DashboardContainer(appEnvironment: $appEnvironment)
+            case .dashboard: RDAppShell()
             }
         }
         .tint(QuantivitaAppearance.color(accentColor))
@@ -22,34 +21,12 @@ struct RootView: View {
     }
 }
 
-/// Branches between the Health and Training tab sets, with a persistent switcher pinned
-/// above both (see docs/progressa-integration.md §2.4).
-private struct DashboardContainer: View {
-    @Binding var appEnvironment: AppEnvironment
-
-    var body: some View {
-        Group {
-            switch appEnvironment {
-            case .health: MainTabView()
-            case .training: TrainingTabView()
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            QHEnvironmentSwitcher(environment: $appEnvironment)
-                .padding(.top, QHSpacing.xs)
-                .padding(.bottom, 2)
-                .frame(maxWidth: .infinity)
-                .background(.bar)
-        }
-    }
-}
-
 private struct AuthView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         ZStack {
-            QHSurface.background.ignoresSafeArea()
+            RDColor.background.ignoresSafeArea()
             VStack(spacing: 24) {
                 Spacer()
                 VStack(spacing: 18) {
@@ -80,7 +57,7 @@ private struct AuthView: View {
                     }
                     .signInWithAppleButtonStyle(.black)
                     .frame(height: 54)
-                    .clipShape(RoundedRectangle(cornerRadius: QHRadius.control, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
                     .disabled(model.isLoading)
 
                     Button { Task { await model.continueOffline() } } label: {
@@ -91,7 +68,7 @@ private struct AuthView: View {
                     }
                     .buttonStyle(.bordered)
                     .foregroundStyle(.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: QHRadius.control, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
                     .disabled(model.isLoading)
                     .opacity(model.isLoading ? 0.55 : 1)
                 }
@@ -112,7 +89,7 @@ private struct HealthPermissionView: View {
     var body: some View {
         VStack(spacing: 22) {
             Spacer()
-            Image(systemName: "heart.text.square.fill").font(.system(size: 60)).foregroundStyle(QHDomain.heart.color)
+            Image(systemName: "heart.text.square.fill").font(.system(size: 60)).foregroundStyle(RDColor.health)
             Text("Connect Apple Health").font(.largeTitle.bold())
             Text("Quantivita reads only the health categories needed for recovery, sleep and workout insights. You control every permission in Apple Health.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
@@ -123,125 +100,6 @@ private struct HealthPermissionView: View {
             }
             .buttonStyle(.borderedProminent).controlSize(.large)
         }
-        .padding(28).background(QHSurface.background.ignoresSafeArea())
-    }
-}
-
-private struct MainTabView: View {
-    @EnvironmentObject private var model: AppModel
-    var body: some View {
-        TabView {
-            NavigationStack { TodayView() }.tabItem { Label("Today", systemImage: "sun.max.fill") }
-            NavigationStack { BiomarkersView() }.tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
-            NavigationStack { WorkoutsView() }.tabItem { Label("Log", systemImage: "figure.run") }
-            NavigationStack { if let id = model.indexAccountID { StrengthIndexView(accountID: id).id(id) } }.tabItem { Label("Progress Index", systemImage: "chart.line.uptrend.xyaxis") }
-            NavigationStack { SettingsView() }.tabItem { Label("You", systemImage: "person.crop.circle") }
-        }
-    }
-}
-
-struct StrengthIndexView: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage private var chosen: Data
-    @State private var choosing = false
-    @State private var catalog: [StrengthIndex.Exercise] = []
-    init(accountID: String) {
-        _chosen = AppStorage(wrappedValue: Data(), "progressIndex.exercises." + accountID)
-    }
-    private var selected: Set<String>? {
-        try? JSONDecoder().decode(Set<String>.self, from: chosen)
-    }
-    private var visibleRows: [StrengthIndex.Exercise] {
-        guard let selected else { return rows }
-        return rows.filter { selected.contains($0.id) }
-    }
-    @State private var dates: [String] = []
-    @State private var from = ""
-    @State private var to = ""
-    @State private var rows: [StrengthIndex.Exercise] = []
-    @State private var error: String?
-    @State private var loading = true
-    @State private var retry = 0
-
-    var body: some View {
-        List {
-            if !dates.isEmpty {
-                Section("Logged workout dates") {
-                    Picker("From", selection: $from) {
-                        ForEach(dates.filter { $0 <= to }, id: \.self) { Text($0).tag($0) }
-                    }
-                    Picker("Through", selection: $to) {
-                        ForEach(dates.filter { $0 >= from }, id: \.self) { Text($0).tag($0) }
-                    }
-                }
-            }
-            if loading { ProgressView() }
-            else if let error {
-                Text(error)
-                Button("Retry") { retry += 1 }
-            } else if selected?.isEmpty == true {
-                Button("Choose exercises") { choosing = true }
-            } else if visibleRows.isEmpty {
-                Text("No weighted working sets in this period.")
-            } else {
-                Section {
-                    ForEach(visibleRows) { row in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(row.name).font(.headline)
-                            if row.days > 1 {
-                                Text("Index \(row.index.formatted(.number.precision(.fractionLength(2)))) · \((row.index - 1).formatted(.percent.precision(.fractionLength(0)).sign(strategy: .always())))")
-                                    .font(.title3.bold())
-                            } else { Text("Baseline · 1.00").font(.subheadline) }
-                            measurement(row.baseline)
-                            if row.days > 1 { measurement(row.current) }
-                        }.padding(.vertical, 4)
-                    }
-                } footer: { Text("Each exercise starts at 1.00. The index compares the best estimated 1RM on its first and last logged days in this period, using total weight × (1 + reps / 30).") }
-            }
-        }
-        .navigationTitle("Progress Index")
-        .toolbar {
-            Button("Exercises", systemImage: "list.bullet") { choosing = true }.disabled(catalog.isEmpty)
-        }
-        .sheet(isPresented: $choosing) {
-            NavigationStack {
-                List(catalog) { exercise in
-                    let selection = selected ?? Set(catalog.map(\.id))
-                    Button {
-                        var next = selection
-                        if next.contains(exercise.id) { next.remove(exercise.id) } else { next.insert(exercise.id) }
-                        if let data = try? JSONEncoder().encode(next) { chosen = data }
-                    } label: {
-                        HStack {
-                            Text(exercise.name)
-                            Spacer()
-                            if selection.contains(exercise.id) { Image(systemName: "checkmark") }
-                        }
-                    }.accessibilityAddTraits(selection.contains(exercise.id) ? .isSelected : [])
-                }
-                .navigationTitle("Choose exercises")
-                .toolbar { Button("Done") { choosing = false } }
-            }
-        }
-        .task(id: "\(from)|\(to)|\(retry)|\(model.progressaConnected)") {
-            loading = true
-            error = nil
-            do {
-                let result = try await model.progressIndex(from: from.isEmpty ? nil : from, to: to.isEmpty ? nil : to)
-                try Task.checkCancellation()
-                if from.isEmpty && to.isEmpty { catalog = result.exercises }
-                dates = result.loggedDates
-                if from.isEmpty { from = dates.first ?? ""; to = dates.last ?? "" }
-                rows = result.exercises
-                loading = false
-            } catch where Task.isCancelled {} catch { self.error = error.localizedDescription; loading = false }
-        }
-    }
-
-    private func measurement(_ set: StrengthIndex.Measurement) -> some View {
-        VStack(alignment: .leading) {
-            Text("\(set.day) · \(set.total.formatted()) kg × \(set.reps) · e1RM \(set.estimate.formatted(.number.precision(.fractionLength(0...1)))) kg")
-            if set.base > 0 { Text("Base \(set.base.formatted()) + added \(set.added.formatted()) kg") }
-        }.font(.caption).foregroundStyle(.secondary)
+        .padding(28).background(RDColor.background.ignoresSafeArea())
     }
 }

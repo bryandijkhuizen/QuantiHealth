@@ -48,6 +48,14 @@ struct WeightSample: Codable, Identifiable, Equatable {
     var id: Date { date }
 }
 
+/// A single-value-over-time sample, for metrics that (unlike WeightSample) have no
+/// dedicated model yet: HRV and resting heart rate history (Trends screen sparklines).
+struct BiomarkerSample: Codable, Identifiable, Equatable {
+    let date: Date
+    let value: Double
+    var id: Date { date }
+}
+
 struct Workout: Codable, Identifiable, Hashable {
     let id: String
     var source = "healthkit"

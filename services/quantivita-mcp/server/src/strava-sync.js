@@ -42,43 +42,87 @@ export function completedWorkout(w, now = Date.now()) {
   return Boolean(w.id) && Number.isFinite(start) && end > start && end <= now &&
     w.isInProgress !== true && (w.source !== 'progressa' || Boolean(w.endTime));
 }
-export function strengthJSON(w, utcOffset, overrides = {}) {
+export function strengthJSON(w, utcOffset, overrides = {}, options = {}) {
   if (!Number.isInteger(utcOffset) || Math.abs(utcOffset) > 50400) throw new Error('A valid local UTC offset is required.');
   const {start, end} = workoutBounds(w);
   if (!completedWorkout(w)) throw new Error('Only completed workouts can be uploaded.');
+  const includeSets = options.includeExerciseSets !== false;
+  const includeHeartRateAndCalories = options.includeHeartRateAndCalories !== false;
   const sets = [];
   const unmapped = [];
-  for (const exercise of w.progressaDetails?.exercises || []) {
-    if (!exercise.sets?.length) continue;
-    const type = exerciseType(exercise.name, overrides);
-    if (!type) { if (!unmapped.includes(exercise.name)) unmapped.push(exercise.name); continue; }
-    for (const set of exercise.sets) {
-      const reps = finite(set.reps);
-      const weight = finite(set.totalWeightKg ?? set.weightKg ?? set.total_weight_kg ?? set.weight_kg);
-      if (reps != null && (!Number.isInteger(reps) || reps < 0)) throw new Error(`Invalid repetitions for ${exercise.name}.`);
-      if (weight != null && weight < 0) throw new Error(`Invalid weight for ${exercise.name}.`);
-      // Progressa's legacy weightKg is already total load, including the base weight.
-      // createdAt is a logging time, not the start of a set. Never invent set timing.
-      sets.push({exercise_type: type, ...(reps != null ? {repetitions: reps} : {}), ...(weight != null ? {weight} : {})});
+  if (includeSets) {
+    for (const exercise of w.progressaDetails?.exercises || []) {
+      if (!exercise.sets?.length) continue;
+      const type = exerciseType(exercise.name, overrides);
+      if (!type) { if (!unmapped.includes(exercise.name)) unmapped.push(exercise.name); continue; }
+      for (const set of exercise.sets) {
+        const reps = finite(set.reps);
+        const weight = finite(set.totalWeightKg ?? set.weightKg ?? set.total_weight_kg ?? set.weight_kg);
+        if (reps != null && (!Number.isInteger(reps) || reps < 0)) throw new Error(`Invalid repetitions for ${exercise.name}.`);
+        if (weight != null && weight < 0) throw new Error(`Invalid weight for ${exercise.name}.`);
+        // Progressa's legacy weightKg is already total load, including the base weight.
+        // createdAt is a logging time, not the start of a set. Never invent set timing.
+        sets.push({exercise_type: type, ...(reps != null ? {repetitions: reps} : {}), ...(weight != null ? {weight} : {})});
+      }
     }
+    if (unmapped.length) throw new UnmappedExerciseError(unmapped);
+    if (!sets.length) throw new Error('No recorded exercise sets are available.');
   }
-  if (unmapped.length) throw new UnmappedExerciseError(unmapped);
-  if (!sets.length) throw new Error('No recorded exercise sets are available.');
   const result = {version: '1.0', start_time: new Date(start).toISOString(), utc_offset: utcOffset,
     elapsed_time: Math.round((end - start) / 1000), creator: {name: 'Quantivita'}, sets};
   if (w.durationMinutes > 0) result.active_time = Math.min(result.elapsed_time, Math.round(w.durationMinutes * 60));
-  const calories = finite(w.totalEnergyKcal) > 0 ? finite(w.totalEnergyKcal) : finite(w.energyKcal);
-  if (w.energyAvailable !== false && calories > 0) result.total_calories = Math.round(calories);
-  const samples = new Map();
-  for (const sample of w.telemetry?.heartRateSamples || w.heartRateSamples || []) {
-    const time = Math.round((Date.parse(sample.time) - start) / 1000);
-    if (time >= 0 && time <= result.elapsed_time && finite(sample.bpm) > 0) samples.set(time, Math.round(sample.bpm));
-  }
-  if (samples.size) {
-    const rows = [...samples].sort((a,b) => a[0] - b[0]);
-    result.streams = {time: rows.map(r => r[0]), heartrate: rows.map(r => r[1])};
+  if (includeHeartRateAndCalories) {
+    const calories = finite(w.totalEnergyKcal) > 0 ? finite(w.totalEnergyKcal) : finite(w.energyKcal);
+    if (w.energyAvailable !== false && calories > 0) result.total_calories = Math.round(calories);
+    const samples = new Map();
+    for (const sample of w.telemetry?.heartRateSamples || w.heartRateSamples || []) {
+      const time = Math.round((Date.parse(sample.time) - start) / 1000);
+      if (time >= 0 && time <= result.elapsed_time && finite(sample.bpm) > 0) samples.set(time, Math.round(sample.bpm));
+    }
+    if (samples.size) {
+      const rows = [...samples].sort((a,b) => a[0] - b[0]);
+      result.streams = {time: rows.map(r => r[0]), heartrate: rows.map(r => r[1])};
+    }
   }
   return result;
+}
+
+const STRAVA_VISIBILITIES = new Set(['everyone', 'followers_only', 'only_me']);
+
+/// Volume/top-set summary matching the redesign's Upload screen preview, or the fixed
+/// fallback when the user turns "Summary in description" off.
+export function uploadDescription(w, options = {}) {
+  if (options.includeDescriptionSummary === false) return 'Uploaded by Quantivita.';
+  const details = w.progressaDetails;
+  const parts = [];
+  const duration = w.durationMinutes > 0 ? `${Math.round(w.durationMinutes)} min` : null;
+  const setsCount = details?.totalSets > 0 ? `${details.totalSets} sets` : null;
+  const volume = details?.totalVolumeKg > 0 ? `${Math.round(details.totalVolumeKg)} kg volume` : null;
+  const headline = [duration, setsCount, volume].filter(Boolean).join(' · ');
+  if (headline) parts.push(headline);
+  let top = null, topExercise = null;
+  for (const exercise of details?.exercises || []) {
+    for (const set of exercise.sets || []) {
+      const weight = finite(set.totalWeightKg ?? set.weightKg) || 0;
+      const reps = finite(set.reps) || 0;
+      if (weight > 0 && (!top || weight > top.weight)) { top = {weight, reps}; topExercise = exercise.name; }
+    }
+  }
+  if (top && topExercise) parts.push(`Top set: ${topExercise} ${Math.round(top.weight)} kg × ${top.reps}`);
+  parts.push('Logged with Quantivita');
+  return parts.join('\n');
+}
+
+async function applyVisibility(record, visibility, token, fetchWithTimeout, stravaApiBaseUrl) {
+  if (!record.activityId || !visibility || record.visibilityApplied) return;
+  try {
+    await fetchWithTimeout(new URL(`/api/v3/activities/${encodeURIComponent(record.activityId)}`, stravaApiBaseUrl), {
+      method: 'PUT',
+      headers: {authorization: `Bearer ${token}`, 'content-type': 'application/x-www-form-urlencoded'},
+      body: new URLSearchParams({visibility}),
+    });
+    record.visibilityApplied = true;
+  } catch { /* Best-effort; the activity keeps Strava's default visibility. */ }
 }
 
 export function stravaSport(w) {
@@ -147,6 +191,7 @@ export function registerStravaSync(app, deps) {
     record.state = body.error ? (/duplicate/i.test(body.error) ? 'blocked' : 'failed') : body.activity_id ? 'ready' : 'processing';
     record.activityId = body.activity_id == null ? null : String(body.activity_id);
     record.error = body.error ? plainError(body.error) : null;
+    if (record.state === 'ready') await applyVisibility(record, record.pendingVisibility, token, fetchWithTimeout, stravaApiBaseUrl);
   }
   function reconcile(w, records, remote) {
     const id = externalId(w);
@@ -222,9 +267,11 @@ export function registerStravaSync(app, deps) {
         }
         const strength = Boolean(w.progressaDetails?.exercises?.some(e => e.sets?.length));
         const type = strength ? 'json' : 'tcx';
+        const options = req.body?.options && typeof req.body.options === 'object' ? req.body.options : {};
+        const visibility = STRAVA_VISIBILITIES.has(options.visibility) ? options.visibility : null;
         let payload;
         try {
-          payload = strength ? JSON.stringify(strengthJSON(w, req.body.utcOffset, ctx.ledger.exerciseOverrides || {})) : req.body.tcx;
+          payload = strength ? JSON.stringify(strengthJSON(w, req.body.utcOffset, ctx.ledger.exerciseOverrides || {}, options)) : req.body.tcx;
           if (typeof payload !== 'string' || !payload.length || payload.length > 2_000_000) throw new Error('Open this workout on the device to prepare its activity file.');
           if (!strength) {
             // Reject old clients that shifted the timeline to bypass Strava duplicate detection.
@@ -237,14 +284,14 @@ export function registerStravaSync(app, deps) {
           return row(w, ctx.records[id]);
         }
         const form = new FormData();
-        form.set('name', w.progressaWorkoutTitle || w.title || 'Quantivita workout');
-        form.set('description', 'Uploaded by Quantivita.');
-        form.set('sport_type', strength && !['WeightTraining','HighIntensityIntervalTraining','Workout','Crossfit'].includes(stravaSport(w)) ? 'WeightTraining' : stravaSport(w));
+        form.set('name', (typeof options.title === 'string' && options.title.trim()) || w.progressaWorkoutTitle || w.title || 'Quantivita workout');
+        form.set('description', uploadDescription(w, options));
+        form.set('sport_type', (typeof options.sportType === 'string' && options.sportType.trim()) || (strength && !['WeightTraining','HighIntensityIntervalTraining','Workout','Crossfit'].includes(stravaSport(w)) ? 'WeightTraining' : stravaSport(w)));
         form.set('data_type', type);
         form.set('external_id', `${id}.${type}`);
         form.set('file', new Blob([payload], {type:strength ? 'application/json' : 'application/vnd.garmin.tcx+xml'}), `${id}.${type}`);
         // Persist BEFORE sending. A timeout/crash may occur after Strava accepted the upload.
-        ctx.records[id] = {state:'uncertain', sourceIds:identities(w), error:'Acceptance could not be confirmed. Refresh to check Strava; this workout will not be sent twice.'};
+        ctx.records[id] = {state:'uncertain', sourceIds:identities(w), error:'Acceptance could not be confirmed. Refresh to check Strava; this workout will not be sent twice.', ...(visibility ? {pendingVisibility: visibility} : {})};
         await saveLedger(key, ctx.ledger);
         try {
           const response = await fetchWithTimeout(new URL('/api/v3/uploads', stravaApiBaseUrl), {method:'POST',headers:{authorization:`Bearer ${ctx.token}`},body:form});
@@ -252,6 +299,7 @@ export function registerStravaSync(app, deps) {
           const uploadId = body.id_str || (body.id == null ? null : String(body.id));
           if (uploadId) {
             Object.assign(ctx.records[id], {uploadId, state:body.error ? (/duplicate/i.test(body.error) ? 'blocked' : 'failed') : body.activity_id ? 'ready' : 'processing', activityId:body.activity_id == null ? null : String(body.activity_id), error:body.error ? plainError(body.error) : null});
+            if (ctx.records[id].state === 'ready') await applyVisibility(ctx.records[id], visibility, ctx.token, fetchWithTimeout, stravaApiBaseUrl);
           } else if (response.status >= 400 && response.status < 500) {
             Object.assign(ctx.records[id], {state: /duplicate/i.test(body.error || body.message || '') ? 'blocked' : 'failed', error:plainError(body.error || body.message || `Strava rejected the upload (${response.status}).`)});
           }
@@ -263,6 +311,15 @@ export function registerStravaSync(app, deps) {
     } catch (error) { res.status(error.status || 502).json({error:plainError(error.message)}); }
   });
   app.get(`${base}/exercise-types`, (req, res) => { res.json({types: stravaExerciseTypes()}); });
+  app.get(`${base}/exercise-mapping/status`, async (req, res) => {
+    try {
+      const key = safeAccountId(req.params.accountId);
+      const names = String(req.query?.names || '').split(',').map(n => n.trim()).filter(Boolean);
+      const ledger = await readLedger(key);
+      const overrides = ledger.exerciseOverrides || {};
+      res.json({matches: names.map(name => ({name, stravaType: exerciseType(name, overrides)}))});
+    } catch (error) { res.status(500).json({error:plainError(error.message)}); }
+  });
   app.post(`${base}/exercise-mapping`, async (req, res) => {
     try {
       const key = safeAccountId(req.params.accountId);

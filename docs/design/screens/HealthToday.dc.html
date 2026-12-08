@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 20px 20px 8px; display: flex; justify-content: center">
+    <div style="display: flex; background: #FFFFFF; border-radius: 999px; padding: 4px; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.06)">
+      <button style="border: 0; background: #C9455A; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Health</button>
+      <a href="TrainingToday.dc.html" style="color: #5F6068; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Training</a>
+    </div>
+  </div>
+  <div style="padding: 12px 20px 0; display: flex; justify-content: space-between; align-items: flex-end">
+    <div>
+      <div style="font-size: 13px; color: #5F6068; font-weight: 600">Monday 7 December</div>
+      <h1 style="margin: 2px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em">Today</h1>
+    </div>
+    <button aria-label="Share today" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3F4FD1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 24px; padding: 20px; display: flex; align-items: center; gap: 20px">
+      <div style="position: relative; width: 120px; height: 120px; flex: none">
+        <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#E3EFEE" stroke-width="14"/><circle cx="60" cy="60" r="50" fill="none" stroke="#2E7D74" stroke-width="14" stroke-linecap="round" stroke-dasharray="100.5 314.2" transform="rotate(-90 60 60)"/></svg>
+        <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><span style="font-size: 30px; font-weight: 800">32<span style="font-size: 16px">%</span></span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; font-weight: 700; color: #2E7D74; text-transform: uppercase; letter-spacing: 0.04em">Body Battery</div>
+        <div style="font-size: 17px; font-weight: 700; line-height: 1.3">Running low. Keep the evening easy.</div>
+        <div style="font-size: 13px; color: #5F6068; line-height: 1.4">Based on recovery, sleep, activity and stress.</div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 13px; color: #5F6068; font-weight: 600">Recovery</div>
+        <div style="font-size: 30px; font-weight: 800">63<span style="font-size: 15px; color: #5F6068; font-weight: 600"> %</span></div>
+        <div style="height: 6px; border-radius: 3px; background: #ECECF1"><div style="width: 63%; height: 6px; border-radius: 3px; background: #2E7D74"></div></div>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 13px; color: #5F6068; font-weight: 600">Strain</div>
+        <div style="font-size: 30px; font-weight: 800">7,2<span style="font-size: 15px; color: #5F6068; font-weight: 600"> / 21</span></div>
+        <div style="height: 6px; border-radius: 3px; background: #ECECF1"><div style="width: 34%; height: 6px; border-radius: 3px; background: #3F4FD1"></div></div>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 13px; color: #5F6068; font-weight: 600">Sleep</div>
+        <div style="font-size: 30px; font-weight: 800">89<span style="font-size: 15px; color: #5F6068; font-weight: 600"> %</span></div>
+        <div style="font-size: 13px; color: #5F6068">7h 19m asleep</div>
+      </div>
+      <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 13px; color: #5F6068; font-weight: 600">HRV</div>
+        <div style="font-size: 30px; font-weight: 800">53<span style="font-size: 15px; color: #5F6068; font-weight: 600"> ms</span></div>
+        <div style="font-size: 13px; color: #5F6068">Within your range</div>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div><div style="font-size: 13px; color: #5F6068; font-weight: 600">Steps</div><div style="font-size: 22px; font-weight: 800">3.116</div></div>
+      <div><div style="font-size: 13px; color: #5F6068; font-weight: 600">Active energy</div><div style="font-size: 22px; font-weight: 800">460<span style="font-size: 14px; color: #5F6068; font-weight: 600"> kcal</span></div></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; gap: 12px">
+      <div style="width: 40px; height: 40px; border-radius: 12px; background: #F5F0E4; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8A6D1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></div>
+      <div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Nutrition &amp; hydration</div><div style="font-size: 13px; color: #5F6068">Nothing logged today</div></div>
+      <a href="#" style="height: 36px; padding: 0 14px; border-radius: 10px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 14px; display: flex; align-items: center">Connect</a>
+    </div>
+
+    <a href="Detail.dc.html" style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; color: #15161A">
+      <div style="font-size: 13px; color: #5F6068; font-weight: 600">Latest workout · 12:18</div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 18px; font-weight: 700">Strength training</span><span style="font-size: 15px; font-weight: 700">39 min · 205 kcal</span></div>
+      <div style="display: flex; align-items: center; gap: 12px; border-top: 1px solid #EEEEF2; padding-top: 10px; font-size: 13px; font-weight: 600">
+        <span style="flex: 1; color: #9A3412">Not on Strava</span>
+        <span style="height: 32px; padding: 0 12px; border-radius: 9px; background: #FFF1EA; color: #9A3412; display: flex; align-items: center">Upload</span>
+      </div>
+    </a>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.96); border-radius: 34px; box-shadow: 0 4px 20px rgba(0,0,0,0.10); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #3F4FD1; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
+    <a href="Trends.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="ProgressIndex.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Index</a>
+    <a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

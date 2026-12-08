@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Use as template</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:#3F4FD1;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="PlannedSession.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">Use as template</div>
+    <div style="width: 56px"></div>
+  </div>
+  <div style="padding: 8px 20px 0">
+    <div style="font-size: 22px; font-weight: 800">Pull day</div>
+    <div style="font-size: 14px; color: #5F6068; margin-top: 2px">Push / Pull / Legs · week 1 · 6 exercises</div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 600; color: #5F6068; padding-left: 4px">What do you want to do?</div>
+      <sc-for list="{{ modes }}" as="m" hint-placeholder-count="2">
+        <button onClick="{{ m.pick }}" style="{{ m.style }}">
+          <span style="{{ m.radio }}"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left">
+            <span style="font-size: 15px; font-weight: 700; color: #15161A">{{ m.label }}</span>
+            <span style="font-size: 13px; color: #5F6068; line-height: 1.35">{{ m.hint }}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 600; color: #5F6068; padding-left: 4px">Copy into it</div>
+      <div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+        <label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2"><span style="flex: 1; font-size: 15px; font-weight: 600">Exercises and order</span><input type="checkbox" checked disabled></label>
+        <label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2"><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Target sets and reps</span><span style="font-size: 13px; color: #5F6068">e.g. 4 × 8–10, as empty sets</span></span><input type="checkbox" checked></label>
+        <label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2"><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Weights from last time</span><span style="font-size: 13px; color: #5F6068">Pre-fills kg as a suggestion</span></span><input type="checkbox" checked></label>
+        <label style="min-height: 52px; display: flex; align-items: center; gap: 12px"><span style="flex: 1; font-size: 15px; font-weight: 600">Session notes</span><input type="checkbox"></label>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: flex-start; padding: 0 4px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6068" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
+      <div style="font-size: 13px; color: #5F6068; line-height: 1.45">{{ note }}</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px">
+    <a href="{{ target }}" style="height: 52px; border-radius: 14px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">{{ cta }}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'start' }; }
+  renderVals() {
+    const cur = this.state.mode;
+    const modes = [
+      { id: 'start', label: 'Start a workout now', hint: 'Opens a new workout with these exercises. It goes in your log when you finish.' },
+      { id: 'save', label: 'Save to My templates', hint: 'Keep it for later, under Start workout › Templates.' }
+    ].map((m) => {
+      const on = m.id === cur;
+      return {
+        ...m,
+        pick: () => this.setState({ mode: m.id }),
+        style: 'display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; background: #FFFFFF; font-family: inherit; cursor: pointer; ' + (on ? 'border: 2px solid #3F4FD1;' : 'border: 2px solid transparent;'),
+        radio: 'width: 22px; height: 22px; border-radius: 11px; box-sizing: border-box; flex: none; ' + (on ? 'border: 7px solid #3F4FD1;' : 'border: 2px solid #C7C7CC;')
+      };
+    });
+    return {
+      modes,
+      cta: cur === 'start' ? 'Start workout' : 'Save template',
+      target: cur === 'start' ? 'ActiveWorkout.dc.html' : 'Plans.dc.html',
+      note: 'This makes a copy. Changing the workout or template later does not change the plan, and the planned session stays in your calendar.'
+    };
+  }
+}
+</script>
+</body>
+</html>

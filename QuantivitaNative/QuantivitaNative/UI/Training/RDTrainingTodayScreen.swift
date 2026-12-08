@@ -84,7 +84,7 @@ struct RDTrainingTodayScreen: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Spacer()
-                Button("See log") { selection = 1 }.font(RDFont.bodyBold())
+                Button("See log") { selection = 2 }.font(RDFont.bodyBold())
             }
             HStack(spacing: RDSpacing.sm) {
                 ForEach(weekDays, id: \.self) { day in

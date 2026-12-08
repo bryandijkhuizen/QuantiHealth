@@ -77,6 +77,36 @@ final class ActiveWorkoutSession: ObservableObject {
         }
     }
 
+    /// "Start workout from this" (Training plans): starts a new workout named after the plan
+    /// day and adds each `PlannedExercise`, matched to the real exercise catalog by name. Sets
+    /// start as empty drafts — nothing is logged until the user actually commits a set — but can
+    /// be pre-seeded with the plan's target reps/RIR and/or the last logged weight for that
+    /// exercise, per the two toggles on RDUseAsTemplateScreen. This makes a fully independent
+    /// copy: nothing here writes back to `day` or the plan it came from.
+    func startFromPlanDay(_ day: PlanDay, model: AppModel, includeTargets: Bool, includeLastTimeWeights: Bool, history: [Workout]) async {
+        await start(title: day.name, model: model)
+        guard isActive else { return }
+        for planned in day.exercises.sorted(by: { $0.order < $1.order }) {
+            let matches = await model.searchTrainingExercises(planned.exerciseName)
+            guard let match = matches.first(where: { $0.name.caseInsensitiveCompare(planned.exerciseName) == .orderedSame }) ?? matches.first else { continue }
+            let countBeforeAdd = exercises.count
+            await addExercise(match, model: model, history: history)
+            // addExercise only appends on success; if the server call failed, exercises.count
+            // is unchanged — fall through without touching whatever exercise happened to be last.
+            guard exercises.count > countBeforeAdd, let exerciseIndex = exercises.indices.last else { continue }
+            let lastWeight = includeLastTimeWeights ? Self.lastTopWeight(for: planned.exerciseName, in: history) : nil
+            for _ in 0..<max(planned.targetSets, 0) {
+                var draft = ActiveSetDraft()
+                if includeTargets {
+                    draft.reps = planned.repRangeLow
+                    draft.rir = planned.targetRIR.map(Double.init)
+                }
+                if let lastWeight { draft.weightKg = lastWeight }
+                exercises[exerciseIndex].sets.append(draft)
+            }
+        }
+    }
+
     func addExercise(_ option: TrainingExerciseOption, model: AppModel, history: [Workout]) async {
         guard let workout else { return }
         guard let result = await model.addTrainingExercise(
@@ -149,5 +179,15 @@ final class ActiveWorkoutSession: ObservableObject {
             let reps = set.reps ?? 0
             return "\(Int(weight)) × \(reps)"
         }
+    }
+
+    /// The heaviest set logged last time this exercise appeared, for pre-filling a planned
+    /// session's weight fields — same history scan as `previousSets`, just reduced to a number.
+    static func lastTopWeight(for name: String, in history: [Workout]) -> Double? {
+        let match = history
+            .sorted { $0.startTime > $1.startTime }
+            .compactMap { $0.progressaDetails?.exercises.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } }
+            .first
+        return match?.sets.compactMap { $0.totalWeightKg ?? $0.weightKg }.max()
     }
 }

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan a session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="PlanCalendar.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">Plan a session</div>
+    <div style="width: 56px"></div>
+  </div>
+  <div style="padding: 8px 20px 0; display: flex; align-items: center; gap: 12px">
+    <div style="width: 52px; height: 56px; border-radius: 14px; background: #EEF0FF; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none"><span style="font-size: 11px; font-weight: 700; color: #2F3BA8">THU</span><span style="font-size: 22px; font-weight: 800; color: #2F3BA8">10</span></div>
+    <div><div style="font-size: 20px; font-weight: 800">Thursday 10 December</div><a href="PlanCalendar.dc.html" style="font-size: 14px; font-weight: 600">Change date</a></div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; background: #E4E4EA; border-radius: 12px; padding: 3px; gap: 3px">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button>
+      </sc-for>
+    </div>
+    <div style="font-size: 13px; color: #5F6068; padding: 0 4px">{{ hint }}</div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+      <sc-for list="{{ options }}" as="o" hint-placeholder-count="4">
+        <button onClick="{{ o.pick }}" style="{{ o.rowStyle }}">
+          <span style="{{ o.radio }}"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left"><span style="font-size: 15px; font-weight: 600; color: #15161A">{{ o.name }}</span><span style="font-size: 13px; color: #5F6068">{{ o.meta }}</span></span>
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px; display: flex; flex-direction: column; gap: 6px">
+    <a href="PlanCalendar.dc.html" style="height: 52px; border-radius: 14px; background: #3F4FD1; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">Add to Thu 10 Dec</a>
+    <div style="font-size: 12px; color: #5F6068; text-align: center">Only plans your calendar. Nothing is logged.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'plan', pick: 0 }; }
+  renderVals() {
+    const s = this.state;
+    const data = {
+      plan: { hint: 'Pick a day from one of your plans.', items: [
+        { name: 'Push day', meta: 'Push / Pull / Legs · 7 exercises' },
+        { name: 'Pull day', meta: 'Push / Pull / Legs · 6 exercises' },
+        { name: 'Legs', meta: 'Push / Pull / Legs · 5 exercises' },
+        { name: 'Upper', meta: 'Upper / Lower (draft) · 6 exercises' }
+      ] },
+      template: { hint: 'Your saved templates.', items: [
+        { name: 'Push day · quick', meta: 'Template · 5 exercises' },
+        { name: 'Full body', meta: 'Template · 6 exercises' }
+      ] },
+      run: { hint: 'A run without exercises. Distance is a target.', items: [
+        { name: 'Easy run · 8 km', meta: 'Zone 2' },
+        { name: 'Tempo run · 6 km', meta: 'Comfortably hard' },
+        { name: 'Long run · 14 km', meta: 'Slow and steady' },
+        { name: 'Intervals', meta: '6 × 800 m' }
+      ] }
+    };
+    const cur = data[s.tab];
+    const tabs = [['plan', 'From a plan'], ['template', 'Template'], ['run', 'Run']].map(([id, label]) => ({
+      label, pick: () => this.setState({ tab: id, pick: 0 }),
+      style: 'flex: 1; height: 36px; border: 0; border-radius: 9px; font-size: 14px; font-weight: 600; ' + (id === s.tab ? 'background: #FFFFFF; color: #15161A; box-shadow: 0 1px 3px rgba(0,0,0,0.12);' : 'background: transparent; color: #42434A;')
+    }));
+    const n = cur.items.length;
+    const options = cur.items.map((it, i) => ({
+      ...it,
+      pick: () => this.setState({ pick: i }),
+      rowStyle: 'min-height: 62px; width: 100%; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; padding: 0; cursor: pointer; font-family: inherit; ' + (i < n - 1 ? 'border-bottom: 1px solid #EEEEF2;' : ''),
+      radio: 'width: 22px; height: 22px; border-radius: 11px; box-sizing: border-box; flex: none; ' + (i === s.pick ? 'border: 7px solid #3F4FD1;' : 'border: 2px solid #C7C7CC;')
+    }));
+    return { tabs, options, hint: cur.hint };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 12px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="Main.dc.html" style="height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 4px; font-size: 17px; font-weight: 500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Log</a>
+    <button aria-label="More actions" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#15161A" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </div>
+
+  <div style="padding: 4px 20px 0; display: flex; flex-direction: column; gap: 4px">
+    <div style="font-size: 13px; color: #5F6068">Mon 7 Dec · 12:18 – 12:57 · Apple Watch</div>
+    <h1 style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Push day</h1>
+  </div>
+
+  <div style="padding: 14px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <div><div style="font-size: 12px; color: #5F6068">Duration</div><div style="font-size: 18px; font-weight: 800">39 min</div></div>
+      <div><div style="font-size: 12px; color: #5F6068">Volume</div><div style="font-size: 18px; font-weight: 800">3.660 kg</div></div>
+      <div><div style="font-size: 12px; color: #5F6068">Avg HR</div><div style="font-size: 18px; font-weight: 800">110</div></div>
+      <div><div style="font-size: 12px; color: #5F6068">kcal</div><div style="font-size: 18px; font-weight: 800">206</div></div>
+    </div>
+
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <span style="height: 32px; padding: 0 10px; border-radius: 16px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #1F7A3D; display: flex; align-items: center; gap: 5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>Apple Health</span>
+      <span style="height: 32px; padding: 0 10px; border-radius: 16px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #1F7A3D; display: flex; align-items: center; gap: 5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Progressa</span>
+      <span style="height: 32px; padding: 0 10px; border-radius: 16px; background: #FFF1EA; font-size: 13px; font-weight: 600; color: #9A3412; display: flex; align-items: center">Not on Strava</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 4px 4px 0">
+      <div style="font-size: 17px; font-weight: 700">Exercises</div>
+      <div style="font-size: 13px; color: #5F6068">7 exercises · 18 sets</div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+      <div style="font-size: 16px; font-weight: 700; padding-bottom: 6px">Incline Smith Machine Chest Press</div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; font-size: 11px; font-weight: 700; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding-bottom: 4px"><span>Set</span><span>Weight × reps</span><span style="text-align: right">RIR</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">1</span><span style="font-weight: 600">20 kg × 10</span><span style="text-align: right; color: #5F6068">–</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">2</span><span style="font-weight: 700">30 kg × 6 <span style="font-size: 11px; font-weight: 700; color: #1F7A3D; background: #EAF6EE; padding: 2px 6px; border-radius: 5px; margin-left: 4px">BEST</span></span><span style="text-align: right; color: #5F6068">0</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">3</span><span style="font-weight: 600">30 kg × 5</span><span style="text-align: right; color: #5F6068">0</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">4</span><span style="font-weight: 600">20 kg × 6</span><span style="text-align: right; color: #5F6068">3</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6068; padding-top: 6px; border-top: 1px solid #EEEEF2"><span>Volume 650 kg</span><span>Est. 1RM 36 kg</span></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+      <div style="font-size: 16px; font-weight: 700; padding-bottom: 6px">Dumbbell Chest Press</div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">1</span><span style="font-weight: 600">10 kg × 12</span><span style="text-align: right; color: #5F6068">1</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">2</span><span style="font-weight: 600">10 kg × 12</span><span style="text-align: right; color: #5F6068">0,5</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">3</span><span style="font-weight: 600">10 kg × 10</span><span style="text-align: right; color: #5F6068">0</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6068; padding-top: 6px; border-top: 1px solid #EEEEF2"><span>Volume 340 kg</span><span>Weight per dumbbell</span></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+      <div style="font-size: 16px; font-weight: 700; padding-bottom: 6px">Shoulder Press</div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">1</span><span style="font-weight: 600">22,5 kg × 10</span><span style="text-align: right; color: #5F6068">1,5</span></div>
+      <div style="display: grid; grid-template-columns: 44px minmax(0, 1fr) 60px; align-items: center; min-height: 32px; border-top: 1px solid #EEEEF2; font-size: 15px"><span style="color: #5F6068; font-weight: 600">2</span><span style="font-weight: 700">25 kg × 12 <span style="font-size: 11px; font-weight: 700; color: #1F7A3D; background: #EAF6EE; padding: 2px 6px; border-radius: 5px; margin-left: 4px">PR</span></span><span style="text-align: right; color: #5F6068">1</span></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6068; padding-top: 6px; border-top: 1px solid #EEEEF2"><span>Volume 525 kg</span><span>+2,5 kg vs last time</span></div>
+    </div>
+
+    <a href="#" style="height: 48px; border-radius: 14px; background: #FFFFFF; color: #3F4FD1; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Show 4 more exercises</a>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 10px">
+    <a href="Upload.dc.html" style="height: 52px; border-radius: 14px; background: #C73B00; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>Upload to Strava</a>
+    <a href="Merge.dc.html" style="height: 48px; border-radius: 14px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">Merge with previous or next activity</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

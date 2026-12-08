@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Training plans</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 20px 20px 8px; display: flex; justify-content: center">
+    <div style="display: flex; background: #FFFFFF; border-radius: 999px; padding: 4px; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.06)">
+      <a href="HealthToday.dc.html" style="color: #5F6068; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Health</a>
+      <button style="border: 0; background: #A4502F; color: #FFFFFF; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 999px">Training</button>
+    </div>
+  </div>
+  <div style="padding: 12px 20px 0; display: flex; justify-content: space-between; align-items: center">
+    <h1 style="margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.02em">Plans</h1>
+    <a href="PlanCalendar.dc.html" aria-label="Open calendar" style="width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3F4FD1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></a>
+  </div>
+  <div style="padding: 4px 20px 0; font-size: 14px; color: #5F6068; line-height: 1.4">Schedules you plan ahead. Nothing here is logged until you start a workout from it.</div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 4px">Coming up</div>
+    <a href="PlannedSession.dc.html" style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; align-items: center; gap: 14px; color: #15161A">
+      <div style="width: 52px; height: 56px; border-radius: 14px; background: #EEF0FF; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none"><span style="font-size: 11px; font-weight: 700; color: #2F3BA8">WED</span><span style="font-size: 22px; font-weight: 800; color: #2F3BA8">9</span></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 700">Pull day</span><span style="font-size: 13px; color: #5F6068">Push / Pull / Legs · week 1 · 6 exercises</span></div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 4px 0">My plans</div>
+    <a href="PlanDetail.dc.html" style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; color: #15161A">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+        <div><div style="font-size: 18px; font-weight: 700">Push / Pull / Legs</div><div style="font-size: 13px; color: #5F6068">4 weeks · 3 sessions a week · strength</div></div>
+        <span style="font-size: 12px; font-weight: 700; color: #1F7A3D; background: #EAF6EE; padding: 4px 8px; border-radius: 6px; white-space: nowrap">SCHEDULED</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #42434A"><span>7 Dec – 3 Jan</span><span>Week 1 of 4</span></div>
+        <div style="height: 6px; border-radius: 3px; background: #ECECF1"><div style="width: 25%; height: 6px; border-radius: 3px; background: #3F4FD1"></div></div>
+      </div>
+    </a>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+        <div><div style="font-size: 18px; font-weight: 700">Half marathon base</div><div style="font-size: 13px; color: #5F6068">8 weeks · 3 runs a week · running</div></div>
+        <span style="font-size: 12px; font-weight: 700; color: #42434A; background: #F2F2F7; padding: 4px 8px; border-radius: 6px; white-space: nowrap">NOT SCHEDULED</span>
+      </div>
+      <a href="SchedulePlan.dc.html" style="height: 40px; border-radius: 12px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Schedule in calendar</a>
+    </div>
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+        <div><div style="font-size: 18px; font-weight: 700">Upper / Lower</div><div style="font-size: 13px; color: #5F6068">6 weeks · 4 sessions a week · strength</div></div>
+        <span style="font-size: 12px; font-weight: 700; color: #6B3FA0; background: #F3ECFA; padding: 4px 8px; border-radius: 6px; white-space: nowrap">NEW · VIA MCP</span>
+      </div>
+      <div style="font-size: 13px; color: #42434A; line-height: 1.4">Created by Claude via MCP, 10 min ago. Check it before you schedule it.</div>
+      <a href="PlanDetail.dc.html" style="height: 40px; border-radius: 12px; background: #EEF0FF; color: #2F3BA8; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Review plan</a>
+    </div>
+    <button style="height: 52px; border-radius: 16px; border: 2px dashed #B9BEEA; background: transparent; color: #2F3BA8; font-weight: 600; font-size: 15px">+ New plan</button>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.96); border-radius: 34px; box-shadow: 0 4px 20px rgba(0,0,0,0.10); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="TrainingToday.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>Today</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #3F4FD1; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plans</a>
+    <a href="TrainingLog.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="ProgressIndex.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Index</a>
+    <a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

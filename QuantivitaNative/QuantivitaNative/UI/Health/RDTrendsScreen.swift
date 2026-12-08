@@ -40,10 +40,10 @@ struct RDTrendsScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationTitle("Trends")
-        .navigationBarTitleDisplayMode(.large)
         .task {
             await model.loadWeightHistory()
             await model.loadTrendsHistory()

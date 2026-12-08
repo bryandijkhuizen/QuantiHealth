@@ -4,13 +4,22 @@ enum ProgressaWorkoutLinker {
     static func attach(_ linked: [Workout], to healthActivities: [Workout]) -> [Workout] {
         var result = healthActivities.filter { !$0.isProgressa }.map(clearingLink)
         var claimedHealthIds = Set<String>()
+        // A Progressa workout logged with no corresponding Apple Health activity (e.g. a
+        // strength workout started and finished entirely inside Quantivita, local-first,
+        // with Progressa unconnected) has no `healthActivityLink` and matches nothing below.
+        // It used to be silently dropped by the loop's `continue`, never appearing anywhere —
+        // collected here instead, so it still appears in its own right.
+        var unmatched: [Workout] = []
 
         for progressa in linked
-            .filter({ $0.isProgressa && $0.healthActivityLink != nil })
+            .filter({ $0.isProgressa })
             .sorted(by: { ($0.externalWorkoutId ?? $0.id) < ($1.externalWorkoutId ?? $1.id) }) {
             guard let link = progressa.healthActivityLink,
                   let linkStart = date(link.healthStart),
-                  let linkEnd = date(link.healthEnd) else { continue }
+                  let linkEnd = date(link.healthEnd) else {
+                unmatched.append(progressa)
+                continue
+            }
             let candidates = result.enumerated().compactMap { index, health -> (Int, TimeInterval)? in
                 guard !claimedHealthIds.contains(health.id) else { return nil }
                 let startDelta = abs(health.startTime.timeIntervalSince(linkStart))
@@ -19,13 +28,17 @@ enum ProgressaWorkoutLinker {
                 guard startDelta <= 5, endDelta <= 90 else { return nil }
                 return (index, startDelta + endDelta)
             }.sorted { $0.1 < $1.1 }
-            guard let index = candidates.first?.0 else { continue }
+            guard let index = candidates.first?.0 else {
+                unmatched.append(progressa)
+                continue
+            }
             claimedHealthIds.insert(result[index].id)
             result[index].externalWorkoutId = progressa.externalWorkoutId
             result[index].progressaWorkoutTitle = progressa.title
             result[index].healthActivityLink = link
             result[index].progressaDetails = progressa.progressaDetails
         }
+        result.append(contentsOf: unmatched)
         return result.sorted { $0.startTime > $1.startTime }
     }
 

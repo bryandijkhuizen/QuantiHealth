@@ -10,6 +10,11 @@ struct RDHealthTodayScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
+                HStack {
+                    Spacer()
+                    ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up").foregroundStyle(RDColor.primary) }
+                }
+                .padding(.top, RDSpacing.xs)
                 bodyBatteryCard
                 RDCard {
                     RDStatGrid(tiles: [
@@ -26,15 +31,10 @@ struct RDHealthTodayScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationTitle("Today")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up") }
-            }
-        }
     }
 
     private var shareText: String {

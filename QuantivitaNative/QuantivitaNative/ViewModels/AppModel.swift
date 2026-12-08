@@ -382,14 +382,30 @@ final class AppModel: ObservableObject {
     // addTrainingExercise resync the canonical workout list afterward since they change
     // which workouts/exercises exist; per-set edits don't, so TrainingWorkoutEditor can hold
     // its own optimistic set list while open without a refetch on every keystroke — it calls
-    // syncProgressa() itself once when the editor closes.
+    // refreshTrainingWorkouts() itself once when the editor closes.
+
+    /// Refreshes `workouts` straight from the homeserver's own `/training/*` tables, unlike
+    /// `syncProgressa()` (which proxies Progressa's own `/integrations/progressa/workouts`
+    /// API and 401s when Progressa isn't connected). A workout logged here is written to the
+    /// same shared Postgres regardless of that connection, so refreshing through this path
+    /// — not syncProgressa() — is what makes it appear immediately for local-first logging.
+    func refreshTrainingWorkouts() async {
+        guard let account else { return }
+        do {
+            let incoming = try await api.fetchTrainingWorkouts(account: account)
+            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts)
+            cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
+        } catch where !Self.isCancellation(error) {
+            message = "Could not refresh the workout list. \(error.localizedDescription)"
+        } catch {}
+    }
 
     func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
         guard let account else { return nil }
         isLoggingTrainingWorkout = true
         defer { isLoggingTrainingWorkout = false }
         let workout = try await api.createTrainingWorkout(title: title, account: account)
-        await syncProgressa()
+        await refreshTrainingWorkouts()
         return workout
     }
 
@@ -397,7 +413,7 @@ final class AppModel: ObservableObject {
         guard let account else { return }
         do {
             try await api.deleteTrainingWorkout(workoutId, account: account)
-            await syncProgressa()
+            await refreshTrainingWorkouts()
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }
 
@@ -481,7 +497,7 @@ final class AppModel: ObservableObject {
             let result = try await api.addTrainingExercise(
                 workoutId: workoutId, exerciseId: exerciseId, sortOrder: sortOrder, sets: sets, account: account
             )
-            await syncProgressa()
+            await refreshTrainingWorkouts()
             return result
         } catch {
             message = "Could not add the exercise. \(error.localizedDescription)"

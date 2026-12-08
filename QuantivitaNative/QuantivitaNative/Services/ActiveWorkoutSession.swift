@@ -3,7 +3,7 @@ import Foundation
 /// One exercise block within the in-progress workout, and the sets logged against it so
 /// far — mirrors the server rows (TrainingExerciseBlock/TrainingSetRecord) but keeps
 /// unsaved draft state (weight/reps typed, not yet committed) alongside them.
-struct ActiveExercise: Identifiable {
+struct ActiveExercise: Identifiable, Codable {
     let id: String // workout_exercise_blocks id
     var exerciseId: String
     var name: String
@@ -15,8 +15,8 @@ struct ActiveExercise: Identifiable {
     var previousSets: [String] = []
 }
 
-struct ActiveSetDraft: Identifiable, Equatable {
-    let id = UUID()
+struct ActiveSetDraft: Identifiable, Equatable, Codable {
+    var id = UUID()
     var serverId: String?
     var weightKg: Double = 0
     var reps: Int = 0
@@ -38,11 +38,48 @@ struct ActiveSetDraft: Identifiable, Equatable {
 @MainActor
 final class ActiveWorkoutSession: ObservableObject {
     @Published var isActive = false
-    @Published var workout: TrainingWorkout?
+    @Published var workout: TrainingWorkout? { didSet { persist() } }
     @Published var startedAt = Date()
-    @Published var exercises: [ActiveExercise] = []
+    // didSet fires for in-place mutations too (`exercises[i].sets[j] = ...`), not just whole
+    // reassignment, so every set/exercise edit anywhere in the flow gets persisted for free.
+    @Published var exercises: [ActiveExercise] = [] { didSet { persist() } }
     @Published var restEndDate: Date?
     @Published var error: String?
+
+    private static let snapshotKey = "activeWorkoutSession.snapshot"
+
+    private struct Snapshot: Codable {
+        let workout: TrainingWorkout
+        let startedAt: Date
+        let exercises: [ActiveExercise]
+        let restEndDate: Date?
+    }
+
+    /// Whether a workout was left in progress last time the app quit — checked once at
+    /// launch, before any session exists, to decide whether to open straight into Training
+    /// mode's active workout instead of the usual Health landing tab.
+    static func hasPersistedSession() -> Bool {
+        UserDefaults.standard.data(forKey: snapshotKey) != nil
+    }
+
+    private func persist() {
+        guard isActive, let workout else { return }
+        let snapshot = Snapshot(workout: workout, startedAt: startedAt, exercises: exercises, restEndDate: restEndDate)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        UserDefaults.standard.set(data, forKey: Self.snapshotKey)
+    }
+
+    /// Resumes a workout left in progress when the app last quit, if any — call once, right
+    /// after creating the session. No-op when there is nothing saved.
+    func resumeIfNeeded() {
+        guard let data = UserDefaults.standard.data(forKey: Self.snapshotKey),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+        startedAt = snapshot.startedAt
+        restEndDate = snapshot.restEndDate
+        exercises = snapshot.exercises
+        workout = snapshot.workout
+        isActive = true
+    }
 
     var totalSetsLogged: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.serverId != nil }.count } }
     var totalVolumeKg: Double {
@@ -64,11 +101,14 @@ final class ActiveWorkoutSession: ObservableObject {
             error = "Couldn't start the workout. Try again."
             return
         }
+        // isActive first: workout/exercises' didSet persists only once this is true, so the
+        // freshly-started (still empty) workout is itself saved immediately, not just once
+        // the first exercise or set is added.
+        isActive = true
         workout = created
         startedAt = Date()
         exercises = []
         restEndDate = nil
-        isActive = true
     }
 
     /// "Repeat last": starts a new workout with the same exercises as `previous` (sets
@@ -162,10 +202,16 @@ final class ActiveWorkoutSession: ObservableObject {
         if let saved { exercises[exerciseIndex].sets[setIndex].serverId = saved.id }
     }
 
-    func startRest(seconds: TimeInterval = 90) { restEndDate = Date().addingTimeInterval(seconds) }
+    func startRest(seconds: TimeInterval = 90) {
+        restEndDate = Date().addingTimeInterval(seconds)
+        persist()
+    }
 
     func reset() {
+        // isActive first, same reasoning as start(): persist() checks it before writing, so
+        // clearing the other fields below can't resurrect a snapshot of the just-finished workout.
         isActive = false
+        UserDefaults.standard.removeObject(forKey: Self.snapshotKey)
         workout = nil
         exercises = []
         restEndDate = nil

@@ -44,6 +44,15 @@ struct RDProgressIndexScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
+                HStack {
+                    Spacer()
+                    Button("Exercises", systemImage: "list.bullet") { choosing = true }
+                        .disabled(catalog.isEmpty)
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(RDColor.primary)
+                }
+                .padding(.top, RDSpacing.xs)
+
                 if !dates.isEmpty {
                     RDCard {
                         HStack {
@@ -77,15 +86,10 @@ struct RDProgressIndexScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationTitle("Progress Index")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Exercises", systemImage: "list.bullet") { choosing = true }.disabled(catalog.isEmpty)
-            }
-        }
         .sheet(isPresented: $choosing) { chooseExercisesSheet }
         .task { catalog = await model.searchTrainingExercises("") }
         .task(id: "\(from)|\(to)|\(retry)|\(model.progressaConnected)") { await load() }

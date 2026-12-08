@@ -53,7 +53,14 @@ final class ActiveWorkoutSession: ObservableObject {
 
     func start(title: String, model: AppModel) async {
         error = nil
-        guard let created = await model.createTrainingWorkout(title: title) else {
+        let created: TrainingWorkout?
+        do {
+            created = try await model.createTrainingWorkout(title: title)
+        } catch {
+            self.error = "Couldn't start the workout. \(error.localizedDescription)"
+            return
+        }
+        guard let created else {
             error = "Couldn't start the workout. Try again."
             return
         }

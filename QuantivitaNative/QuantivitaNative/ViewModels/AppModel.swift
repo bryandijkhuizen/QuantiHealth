@@ -384,17 +384,13 @@ final class AppModel: ObservableObject {
     // its own optimistic set list while open without a refetch on every keystroke — it calls
     // syncProgressa() itself once when the editor closes.
 
-    func createTrainingWorkout(title: String) async -> TrainingWorkout? {
+    func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
         guard let account else { return nil }
         isLoggingTrainingWorkout = true
         defer { isLoggingTrainingWorkout = false }
-        do {
-            let workout = try await api.createTrainingWorkout(title: title, account: account)
-            await syncProgressa()
-            return workout
-        } catch {
-            return nil
-        }
+        let workout = try await api.createTrainingWorkout(title: title, account: account)
+        await syncProgressa()
+        return workout
     }
 
     func deleteTrainingWorkout(_ workoutId: String) async {

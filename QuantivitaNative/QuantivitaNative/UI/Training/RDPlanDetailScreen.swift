@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Training > Plans > Plan detail (docs/design/plans/screens/PlanDetail.dc.html). Each week can
 /// have its own exercises/targets (confirmed: not a repeating template), so the week segmented
-/// control is fully functional here and switches `plan.days(inWeek:)`. "Edit", "Use as template"
-/// and "Change" (schedule) are shown but not wired yet — those land in Fase 3/4.
+/// control is fully functional here and switches `plan.days(inWeek:)`. "Schedule"/"Change" opens
+/// Fase 3's RDSchedulePlanScreen; "Edit" and "Use as template" are shown but not wired yet —
+/// those land in Fase 4.
 struct RDPlanDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     let planId: String
@@ -123,7 +124,7 @@ struct RDPlanDetailScreen: View {
                 }
                 Spacer()
                 Button {
-                    // SchedulePlan is Fase 3 — not wired yet.
+                    path.append(RDTrainingRoute.schedulePlan(planId: plan.id))
                 } label: {
                     Text(dates.isEmpty ? "Schedule" : "Change").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
                 }

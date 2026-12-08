@@ -19,6 +19,9 @@ enum RDTrainingRoute: Hashable {
     case syncCenter
     case planDetail(planId: String)
     case plannedSession(sessionId: String)
+    case planCalendar
+    case planSession(date: Date)
+    case schedulePlan(planId: String)
 }
 
 /// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
@@ -129,6 +132,9 @@ private struct RDTrainingTabs: View {
                 case .syncCenter: RDSyncCenterScreen()
                 case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
                 case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
+                case .planCalendar: RDPlanCalendarScreen(path: $path)
+                case .planSession(let date): RDPlanSessionScreen(date: date, path: $path)
+                case .schedulePlan(let planId): RDSchedulePlanScreen(planId: planId, path: $path)
                 }
             }
         }

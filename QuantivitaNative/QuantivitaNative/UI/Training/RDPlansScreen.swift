@@ -3,8 +3,8 @@ import SwiftUI
 /// Training > Plans (docs/design/plans/screens/Plans.dc.html). "Coming up" shows the single
 /// nearest upcoming ScheduledSession across every plan/template/ad-hoc run; "My plans" lists
 /// every TrainingPlan with a derived status badge (DRAFT / NOT SCHEDULED / SCHEDULED, or
-/// NEW · VIA MCP for an unreviewed MCP draft). The calendar button and "+ New plan" are shown
-/// but not wired yet — Plan calendar is Fase 3, New plan is Fase 4.
+/// NEW · VIA MCP for an unreviewed MCP draft). The calendar button opens Fase 3's
+/// RDPlanCalendarScreen; "+ New plan" is shown but not wired yet — that's Fase 4.
 struct RDPlansScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var path: NavigationPath
@@ -52,7 +52,7 @@ struct RDPlansScreen: View {
             }
             Spacer()
             Button {
-                // Plan calendar is Fase 3 — not wired yet.
+                path.append(RDTrainingRoute.planCalendar)
             } label: {
                 Image(systemName: "calendar")
                     .font(.system(size: 17, weight: .semibold))
@@ -131,7 +131,7 @@ struct RDPlansScreen: View {
                     }
                 } else if !plan.hasIncompleteDays {
                     RDButton(title: "Schedule in calendar", systemImage: "calendar", style: .tint, size: .medium) {
-                        // SchedulePlan is Fase 3 — not wired yet.
+                        path.append(RDTrainingRoute.schedulePlan(planId: plan.id))
                     }
                 }
             }

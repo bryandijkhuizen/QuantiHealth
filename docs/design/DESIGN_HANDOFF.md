@@ -44,5 +44,12 @@ Type: SF Pro (Inter in the mocks). Large title 30–34 bold (-0.02em), card titl
 11. **ExerciseEditor** — Name, weight type as 3 selectable cards (Standard / Bodyweight / Assisted with explanation), muscle group, equipment, Strava name picker.
 12. **FinishWorkout** — Summary stats, personal bests, linked Apple Health workout (Change), "Ready for Strava" preview (Edit → Upload screen). Buttons: Save & upload to Strava (orange) / Save without uploading.
 
+### Health tabs (rebuild these too — do not plug in old TodayView / BiomarkersView / StrengthIndexView / SettingsView)
+Tab bar in Health mode: Today · Trends · Log · Index · You.
+13. **HealthToday** — Large title "Today" + date, share button. Body Battery hero (ring + one-line status + explanation), 2×2 grid Recovery (bar) / Strain x/21 (bar) / Sleep % + duration / HRV + "within your range", Steps + Active energy card, Nutrition card with empty state + Connect, Latest workout card with Strava status.
+14. **Trends** — Range segmented 7/30/90 days. Heart: HRV and Resting HR tiles with sparkline + change vs previous period. Breathing & temperature list (respiratory rate, SpO2, wrist temp) with range label. Body card: weight + body fat with line chart, height. Sparkline shapes are placeholders: use real series.
+15. **ProgressIndex** — Index score + change over 8 weeks with weekly bar chart, per-muscle-group bars, top lifts with PR badges. The design does NOT define how the index is calculated: values shown as [INDEX] / [ ] are placeholders — use the existing calculation from StrengthIndexView's data layer.
+16. **You** — Profile header (initial, name, weight/height/body fat, Edit), Connections (Apple Health, Progressa, Strava → Sync center) with status, Appearance (System/Light/Dark + accent swatches), Health profile (date of birth, sex, weight history), privacy note, Sign out.
+
 ## Flow
 TrainingToday → ActiveWorkout → AddExercise → SetEntry → ActiveWorkout → FinishWorkout → (Strava upload). Health Main → Detail → Upload / Merge; Main → SyncCenter.

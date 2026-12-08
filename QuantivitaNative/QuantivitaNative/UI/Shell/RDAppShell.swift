@@ -16,6 +16,7 @@ enum RDTrainingRoute: Hashable {
     case active
     case finish
     case workoutDetail(Workout)
+    case syncCenter
 }
 
 /// The from-scratch app shell, behind the useRedesignUI flag (Settings > Developer).
@@ -55,11 +56,11 @@ private struct RDHealthTabs: View {
         NavigationStack(path: $path) {
             Group {
                 switch selection {
-                case 0: RDPlaceholderScreen(title: "Today")
-                case 1: RDPlaceholderScreen(title: "Trends")
+                case 0: RDHealthTodayScreen()
+                case 1: RDTrendsScreen()
                 case 2: RDWorkoutLogScreen()
-                case 3: RDPlaceholderScreen(title: "Progress Index")
-                default: RDYouPlaceholder()
+                case 3: RDProgressIndexScreen()
+                default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
                 }
             }
             .navigationDestination(for: RDHealthRoute.self) { route in
@@ -113,8 +114,8 @@ private struct RDTrainingTabs: View {
                 switch selection {
                 case 0: RDTrainingTodayScreen(session: session, path: $path, selection: $selection)
                 case 1: RDTrainingLogScreen(session: session, path: $path)
-                case 2: RDPlaceholderScreen(title: "Progress Index")
-                default: RDYouPlaceholder()
+                case 2: RDProgressIndexScreen()
+                default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
             .navigationDestination(for: RDTrainingRoute.self) { route in
@@ -122,6 +123,7 @@ private struct RDTrainingTabs: View {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
+                case .syncCenter: RDSyncCenterScreen()
                 }
             }
         }

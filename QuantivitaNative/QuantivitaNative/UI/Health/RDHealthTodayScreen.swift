@@ -1,0 +1,137 @@
+import SwiftUI
+
+/// Health > Today (docs/design/screens/HealthToday.dc.html). Native large-title nav bar
+/// instead of the mockup's custom in-content header, same chrome choice as RDWorkoutLogScreen.
+/// All values come from AppModel's existing scoring engine and HealthSummary — nothing here
+/// is new data, this only replaces the old TodayView's presentation.
+struct RDHealthTodayScreen: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: RDSpacing.md) {
+                bodyBatteryCard
+                RDStatGrid(tiles: [
+                    RDStatTile(value: "\(model.recovery.score)", label: "Recovery", valueSuffix: "%"),
+                    RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21"),
+                    RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil),
+                    RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil),
+                ])
+                activityCard
+                nutritionCard
+                if let latest = model.displayWorkouts.first { latestWorkoutCard(latest) }
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
+        }
+        .background(RDColor.background)
+        .navigationTitle("Today")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    private var shareText: String {
+        "Body Battery \(model.dailyScores.bodyBattery.score)% · Recovery \(model.recovery.score)% · Strain \(model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))))/21"
+    }
+
+    private var bodyBatteryCard: some View {
+        RDCard {
+            HStack(spacing: RDSpacing.xl) {
+                ZStack {
+                    Circle().stroke(RDColor.separator, lineWidth: 12)
+                    Circle()
+                        .trim(from: 0, to: Double(model.dailyScores.bodyBattery.score) / 100)
+                        .stroke(RDColor.success, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy))
+                        Text("%").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
+                    }
+                }
+                .frame(width: 100, height: 100)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
+                    Text(model.dailyScores.bodyBattery.title).font(RDFont.bodyBold())
+                    Text(model.dailyScores.bodyBattery.summary).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+            }
+        }
+    }
+
+    private var activityCard: some View {
+        RDCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Steps").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text(model.summary.steps.formatted(.number.precision(.fractionLength(0)))).font(RDFont.headline())
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Active energy").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text("\(Int(model.summary.activeEnergyKcal)) kcal").font(RDFont.headline())
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private var hasNutritionData: Bool {
+        model.summary.dietaryEnergyKcal > 0 || model.summary.dietaryWaterMl > 0
+    }
+
+    private var nutritionCard: some View {
+        RDCard {
+            HStack(spacing: RDSpacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(RDColor.warningTint)
+                    Image(systemName: "drop.fill").foregroundStyle(RDColor.warningText)
+                }
+                .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Nutrition & hydration").font(RDFont.bodyBold())
+                    if hasNutritionData {
+                        Text("\(Int(model.summary.dietaryEnergyKcal)) kcal · \(Int(model.summary.dietaryWaterMl)) ml").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    } else {
+                        Text("Nothing logged today").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                }
+                Spacer()
+            }
+        }
+    }
+
+    private func latestWorkoutCard(_ workout: Workout) -> some View {
+        NavigationLink(value: RDHealthRoute.workoutDetail(workout)) {
+            RDCard {
+                Text("Latest workout · \(workout.startTime.formatted(date: .omitted, time: .shortened))").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(workout.title).font(RDFont.headline())
+                    Spacer()
+                    Text("\(Int(workout.effectiveDurationMinutes)) min" + (workout.energyAvailable == false ? "" : " · \(Int(workout.effectiveEnergyKcal)) kcal"))
+                        .font(RDFont.bodyBold())
+                }
+                RDRowDivider()
+                statusFooter(workout)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Same status text/tone mapping as RDWorkoutLogScreen.statusFooter — duplicated rather
+    /// than shared, since the two cards differ in layout (this one has no upload action here).
+    private func statusFooter(_ workout: Workout) -> some View {
+        let item = model.stravaQueue.first { $0.id == workout.id }
+        let (text, color): (String, Color) = {
+            switch item?.state {
+            case "ready", "existing": return ("On Strava", RDColor.success)
+            case "failed": return ("Upload failed", RDColor.stravaTintText)
+            case "processing", "uncertain": return ("Checking Strava…", RDColor.muted)
+            case "blocked": return (item?.error ?? "Needs review", RDColor.muted)
+            default: return ("Not on Strava", RDColor.stravaTintText)
+            }
+        }()
+        return Text(text).font(RDFont.captionBold()).foregroundStyle(color)
+    }
+}

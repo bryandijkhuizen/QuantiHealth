@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     var displayWorkouts: [Workout] { mergeState.applying(to: workouts) }
 
     @Published var weightHistory: [WeightSample] = []
+    @Published var hrvHistory: [BiomarkerSample] = []
+    @Published var restingHeartHistory: [BiomarkerSample] = []
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
     @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: [])
     @Published var isLoading = false
@@ -297,6 +299,12 @@ final class AppModel: ObservableObject {
 
     func loadWeightHistory() async {
         weightHistory = await health.weightHistory(since: .distantPast)
+    }
+
+    func loadTrendsHistory() async {
+        async let hrv = health.hrvHistory(since: .distantPast)
+        async let rhr = health.restingHeartHistory(since: .distantPast)
+        (hrvHistory, restingHeartHistory) = await (hrv, rhr)
     }
 
     func connectProgressa() async {

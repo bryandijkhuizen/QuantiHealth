@@ -1,0 +1,192 @@
+import SwiftUI
+
+/// "You" tab, shared by Health and Training mode (docs/design/screens/You.dc.html).
+/// The mockup's profile header shows a name + initial, but the account model
+/// (SecureAccountStore.QuantivitaAccount) has no display name anywhere in this app — Sign
+/// in with Apple's name is never captured — so this uses a generic icon instead of
+/// inventing one, rather than fabricating "Bryan" from nothing.
+/// Reset cached data / Delete account aren't in the mockup but are real, existing destructive
+/// account actions (SettingsView) that must stay reachable somewhere, so they're kept below.
+struct RDYouScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.colorScheme) private var systemColorScheme
+    @AppStorage("appearanceMode") private var appearanceMode = "system"
+    @AppStorage("accentColor") private var accentColor = "violet"
+    @AppStorage("useRedesignUI") private var useRedesignUI = true
+    @State private var editingProfile = false
+    @State private var confirmReset = false
+    @State private var confirmDelete = false
+    var onOpenSyncCenter: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: RDSpacing.md) {
+                profileCard
+                RDSectionHeader(title: "Connections")
+                connectionsCard
+                RDSectionHeader(title: "Appearance")
+                appearanceCard
+                RDSectionHeader(title: "Health profile")
+                healthProfileCard
+                Text("Health data is cached on this device and synced only to your Quantivita account.")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    .padding(.horizontal, RDSpacing.xs)
+                RDButton(title: "Sign out", style: .outline, size: .medium) { model.signOut() }
+                VStack(spacing: RDSpacing.sm) {
+                    Button("Reset cached data", role: .destructive) { confirmReset = true }
+                    Button("Delete account", role: .destructive) { confirmDelete = true }
+                }
+                .font(RDFont.caption())
+                .padding(.top, RDSpacing.xs)
+                RDButton(title: "Switch back to current app", style: .outline, size: .medium, fillWidth: false) {
+                    useRedesignUI = false
+                }
+                .padding(.top, RDSpacing.xs)
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.vertical, RDSpacing.md)
+        }
+        .background(RDColor.background)
+        .navigationTitle("You")
+        .navigationBarTitleDisplayMode(.large)
+        .sheet(isPresented: $editingProfile) { RDHealthProfileEditorScreen() }
+        .confirmationDialog("Reset cached data?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Reset", role: .destructive) { Task { await model.resetLocalData() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This clears the on-device cache and re-reads everything from Apple Health.") }
+        .confirmationDialog("Delete account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) { Task { await model.deleteAccount() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This permanently deletes your Quantivita account and all data on the server and this device. This cannot be undone.") }
+    }
+
+    private var profileCard: some View {
+        RDCard {
+            HStack(spacing: RDSpacing.md) {
+                ZStack {
+                    Circle().fill(RDColor.primary)
+                    Image(systemName: "person.fill").foregroundStyle(.white)
+                }.frame(width: 56, height: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(measurement(model.summary.bodyMassKg, unit: "kg") + " · " + measurement(model.summary.heightCm, unit: "cm") + " · " + measurement(model.summary.bodyFatPercent, unit: "% body fat"))
+                        .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+                Spacer()
+                Button("Edit") { editingProfile = true }
+                    .font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryTintText)
+                    .padding(.horizontal, RDSpacing.md).frame(height: 36)
+                    .background(RDColor.primaryTint, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
+            }
+        }
+    }
+
+    private func measurement(_ value: Double, unit: String) -> String {
+        value > 0 ? "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(unit)" : "No data"
+    }
+
+    private var connectionsCard: some View {
+        RDListCard {
+            connectionRow(
+                title: "Apple Health", icon: "heart.fill", tint: RDColor.health, tintBackground: RDColor.healthTint,
+                status: model.healthConnectionLabel, statusColor: model.healthConnectionLabel == "Data available" ? RDColor.success : RDColor.muted
+            ) { Task { await model.authorizeHealth() } }
+            RDRowDivider()
+            HStack {
+                connectionRow(
+                    title: "Progressa", icon: "figure.strengthtraining.traditional", tint: RDColor.progressa, tintBackground: RDColor.progressaTint,
+                    status: model.progressaConnected ? "Connected" : "Not connected", statusColor: model.progressaConnected ? RDColor.success : RDColor.muted
+                ) {}
+                Button(model.progressaConnected ? "Disconnect" : "Connect") {
+                    Task { if model.progressaConnected { await model.disconnectProgressa() } else { await model.connectProgressa() } }
+                }
+                .font(RDFont.caption()).padding(.trailing, RDSpacing.lg)
+            }
+            RDRowDivider()
+            Button(action: onOpenSyncCenter) {
+                connectionRow(
+                    title: "Strava", icon: "figure.run", tint: RDColor.strava, tintBackground: RDColor.stravaTint,
+                    status: model.stravaConnected ? (model.pendingStravaCount > 0 ? "Connected · \(model.pendingStravaCount) to upload" : "Connected") : "Not connected",
+                    statusColor: model.stravaConnected ? RDColor.success : RDColor.muted, chevron: true
+                ) {}
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private func connectionRow(
+        title: String, icon: String, tint: Color, tintBackground: Color,
+        status: String, statusColor: Color, chevron: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: RDSpacing.md) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tintBackground)
+                    Image(systemName: icon).font(.system(size: 15)).foregroundStyle(tint)
+                }.frame(width: 36, height: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text(status).font(RDFont.caption()).foregroundStyle(statusColor)
+                }
+                Spacer()
+                if chevron { Image(systemName: "chevron.right").font(.caption).foregroundStyle(RDColor.muted) }
+            }
+            .padding(.horizontal, RDSpacing.lg).frame(minHeight: 60)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var appearanceCard: some View {
+        RDCard {
+            RDSegmentedControl(options: [(value: "system", title: "System"), (value: "light", title: "Light"), (value: "dark", title: "Dark")], selection: $appearanceMode)
+            HStack {
+                Text("Accent").font(RDFont.bodyBold())
+                Spacer()
+                HStack(spacing: RDSpacing.sm) {
+                    ForEach(QuantivitaAppearance.accents) { accent in
+                        Button { accentColor = accent.id } label: {
+                            Circle().fill(accent.color).frame(width: 28, height: 28)
+                                .overlay(Circle().strokeBorder(RDColor.ink, lineWidth: accentColor == accent.id ? 2 : 0))
+                        }.accessibilityLabel(accent.name)
+                    }
+                }
+            }
+        }
+    }
+
+    private var healthProfileCard: some View {
+        RDListCard {
+            profileRow("Date of birth", value: birthDateLabel)
+            RDRowDivider()
+            profileRow("Biological sex", value: biologicalSexLabel)
+            RDRowDivider()
+            NavigationLink { WeightHistoryView() } label: {
+                HStack {
+                    Text("Weight history").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(RDColor.muted)
+                }.padding(.horizontal, RDSpacing.lg).frame(minHeight: 50)
+            }
+        }
+    }
+
+    private func profileRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title).font(RDFont.bodyBold())
+            Spacer()
+            Text(value).font(RDFont.body()).foregroundStyle(RDColor.muted)
+        }.padding(.horizontal, RDSpacing.lg).frame(minHeight: 50)
+    }
+
+    private var birthDateLabel: String {
+        guard model.summary.birthYear > 0 else { return "No data" }
+        return String(format: "%04d-%02d-%02d", model.summary.birthYear, model.summary.birthMonth, model.summary.birthDay)
+    }
+
+    private var biologicalSexLabel: String {
+        switch model.summary.biologicalSex {
+        case 1: return "Female"
+        case 2: return "Male"
+        case 3: return "Other"
+        default: return "Not set"
+        }
+    }
+}

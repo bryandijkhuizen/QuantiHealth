@@ -86,6 +86,10 @@ struct RDUseAsTemplateScreen: View {
                 Text("This makes a copy. Changing the workout or template later does not change the plan, and the planned session stays in your calendar.")
                     .font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }
+
+            if let error = session.error {
+                RDUnavailableNotice(text: error)
+            }
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.vertical, RDSpacing.md)

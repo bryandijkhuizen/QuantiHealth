@@ -93,7 +93,8 @@ struct RDPlansScreen: View {
     }
 
     private func planCard(_ plan: TrainingPlan) -> some View {
-        Button {
+        let progress = scheduleProgress(plan)
+        return Button {
             path.append(RDTrainingRoute.planDetail(planId: plan.id))
         } label: {
             RDCard {
@@ -104,7 +105,7 @@ struct RDPlansScreen: View {
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     Spacer()
-                    statusBadge(plan)
+                    statusBadge(plan, progress: progress)
                 }
 
                 if plan.source == .mcp && plan.reviewedAt == nil {
@@ -113,7 +114,7 @@ struct RDPlansScreen: View {
                     RDButton(title: "Review plan", style: .tint, size: .medium) {
                         path.append(RDTrainingRoute.planDetail(planId: plan.id))
                     }
-                } else if let progress = scheduleProgress(plan) {
+                } else if let progress {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text(progress.rangeLabel).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
@@ -139,10 +140,10 @@ struct RDPlansScreen: View {
         .buttonStyle(.plain)
     }
 
-    private func statusBadge(_ plan: TrainingPlan) -> some View {
+    private func statusBadge(_ plan: TrainingPlan, progress: ScheduleProgress?) -> some View {
         let (text, color, tint): (String, Color, Color) = {
             if plan.source == .mcp && plan.reviewedAt == nil { return ("NEW · VIA MCP", RDColor.mcp, RDColor.mcpTint) }
-            if scheduleProgress(plan) != nil { return ("SCHEDULED", RDColor.success, RDColor.successTint) }
+            if progress != nil { return ("SCHEDULED", RDColor.success, RDColor.successTint) }
             if plan.hasIncompleteDays { return ("DRAFT", RDColor.mutedAlt, RDColor.background) }
             return ("NOT SCHEDULED", RDColor.mutedAlt, RDColor.background)
         }()

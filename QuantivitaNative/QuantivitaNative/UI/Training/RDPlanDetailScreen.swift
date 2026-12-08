@@ -26,6 +26,7 @@ struct RDPlanDetailScreen: View {
         .background(RDColor.background)
         .navigationBarHidden(true)
         .onAppear { expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
+        .onChange(of: selectedWeek) { _ in expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
     }
 
     private func content(for plan: TrainingPlan) -> some View {

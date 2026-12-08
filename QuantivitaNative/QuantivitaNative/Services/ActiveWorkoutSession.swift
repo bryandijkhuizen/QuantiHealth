@@ -89,8 +89,11 @@ final class ActiveWorkoutSession: ObservableObject {
         for planned in day.exercises.sorted(by: { $0.order < $1.order }) {
             let matches = await model.searchTrainingExercises(planned.exerciseName)
             guard let match = matches.first(where: { $0.name.caseInsensitiveCompare(planned.exerciseName) == .orderedSame }) ?? matches.first else { continue }
+            let countBeforeAdd = exercises.count
             await addExercise(match, model: model, history: history)
-            guard let exerciseIndex = exercises.indices.last else { continue }
+            // addExercise only appends on success; if the server call failed, exercises.count
+            // is unchanged — fall through without touching whatever exercise happened to be last.
+            guard exercises.count > countBeforeAdd, let exerciseIndex = exercises.indices.last else { continue }
             let lastWeight = includeLastTimeWeights ? Self.lastTopWeight(for: planned.exerciseName, in: history) : nil
             for _ in 0..<max(planned.targetSets, 0) {
                 var draft = ActiveSetDraft()

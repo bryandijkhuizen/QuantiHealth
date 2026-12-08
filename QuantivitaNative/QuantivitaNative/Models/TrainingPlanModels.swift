@@ -38,9 +38,18 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
     /// "week 1 template", per the explicit per-week-content decision for this feature.
     var days: [PlanDay]
 
-    /// A day with zero exercises isn't fleshed out yet; shown as the "DRAFT" badge detail
-    /// alongside `status` on the Plans screen.
-    var hasIncompleteDays: Bool { days.contains { $0.kind == .strength && $0.exercises.isEmpty } }
+    /// A strength/hybrid day with zero exercises, or a running day with no target, isn't
+    /// fleshed out yet; shown as the "DRAFT" badge detail alongside `status` on the Plans
+    /// screen. Checked per-day-kind, not just `.strength`, so a Running or Hybrid plan left
+    /// empty is flagged too.
+    var hasIncompleteDays: Bool {
+        days.contains { day in
+            switch day.kind {
+            case .strength, .hybrid: return day.exercises.isEmpty
+            case .running: return day.runTarget == nil
+            }
+        }
+    }
 
     func days(inWeek week: Int) -> [PlanDay] {
         days.filter { $0.week == week }.sorted { $0.index < $1.index }

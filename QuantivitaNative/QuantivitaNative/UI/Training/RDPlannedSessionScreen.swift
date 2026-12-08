@@ -79,21 +79,12 @@ struct RDPlannedSessionScreen: View {
                 Text("From \(plan.name) · week \(day.week)").font(RDFont.caption()).foregroundStyle(RDColor.primary)
             }
 
-            HStack(spacing: RDSpacing.sm) {
-                Button {
-                    // Move to other day is Fase 3 (plan calendar) — not wired yet.
-                } label: {
-                    Text("Move to other day").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
-                        .padding(.horizontal, 12).frame(height: 36)
-                        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                Button {
-                    path.append(RDTrainingRoute.planDetail(planId: plan.id))
-                } label: {
-                    Text("Edit session").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
-                        .padding(.horizontal, 12).frame(height: 36)
-                        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
+            Button {
+                // Move to other day is Fase 3 (plan calendar) — not wired yet.
+            } label: {
+                Text("Move to other day").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    .padding(.horizontal, 12).frame(height: 36)
+                    .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .padding(.top, RDSpacing.xs)
         }

@@ -577,7 +577,10 @@ export function buildProgressaSetRow(progressaUserId, { id, workoutId, exerciseI
     workout_id: workoutId,
     exercise_id: exerciseId,
     exercise_block_id: exerciseBlockId,
-    base_weight_kg: null,
+    // base_weight_kg is NOT NULL (default 0) — there's no UI for setting an equipment base
+    // weight yet, so this must be omitted (letting the default apply), never an explicit
+    // null, or every insert violates the not-null constraint (23502, same shape as the
+    // workout_exercise_blocks.id bug this branch already fixes).
     weight_kg: set?.weightKg ?? null,
     reps: set?.reps ?? null,
     rir: set?.rir ?? null,

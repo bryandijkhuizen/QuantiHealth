@@ -6,6 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import {
   createProgressaWorkoutWithClient,
   addProgressaExerciseWithClient,
+  addProgressaSetWithClient,
   updateProgressaWorkoutWithClient,
   findActiveProgressaWorkoutWithClient,
   deleteProgressaWorkoutWithClient,
@@ -51,6 +52,32 @@ test('addProgressaExerciseWithClient never hits the workout_exercise_blocks id N
   const retried = await addProgressaExerciseWithClient(client, testUserId, { id: blockId, workoutId: workout.id, exerciseId, sortOrder: 1, sets: [] });
   assert.equal(first.block.id, retried.block.id);
   assert.equal(first.block.id, blockId);
+});
+
+test('addProgressaSetWithClient never hits the sets.base_weight_kg NOT NULL bug, against the real DB', { skip: !canRun }, async (t) => {
+  const client = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+  const testUserId = randomUUID();
+  const exerciseId = randomUUID();
+  psql(`
+    insert into auth.users (id) values ('${testUserId}');
+    insert into exercises (id, user_id, name, weight_type, is_active) values ('${exerciseId}', '${testUserId}', 'Integration Test Exercise', 'standard', true);
+  `);
+  t.after(() => psql(`delete from auth.users where id = '${testUserId}';`));
+
+  const workout = await createProgressaWorkoutWithClient(client, testUserId, { title: 'Set insert test workout' });
+  const { block } = await addProgressaExerciseWithClient(client, testUserId, { workoutId: workout.id, exerciseId, sortOrder: 0, sets: [] });
+
+  // The bug this fixes: buildProgressaSetRow used to send an explicit base_weight_kg: null,
+  // which violates that column's NOT NULL constraint (23502) — undiscovered until a real set
+  // insert, with real values, actually ran against production.
+  const saved = await addProgressaSetWithClient(client, testUserId, {
+    workoutId: workout.id, exerciseId, exerciseBlockId: block.id,
+    set: { weightKg: 60, reps: 8, rir: 2, side: null, isWarmup: false },
+  });
+  assert.ok(saved.id);
+  assert.equal(saved.base_weight_kg, 0); // the column's own default, not a sent value
+  assert.equal(saved.weight_kg, 60);
+  assert.equal(saved.reps, 8);
 });
 
 test('finishing a workout sets end_time on the same row; findActive sees it before and not after', { skip: !canRun }, async (t) => {

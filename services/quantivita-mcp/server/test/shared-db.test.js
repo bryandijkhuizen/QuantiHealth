@@ -426,7 +426,7 @@ test('createProgressaCustomExerciseWithClient inserts a non-builtin exercise for
   assert.equal(exercise.id, 'ex1');
 });
 
-test('buildProgressaSetRow carries the set input through with base_weight_kg left null', () => {
+test('buildProgressaSetRow carries the set input through and omits base_weight_kg', () => {
   const row = buildProgressaSetRow('prog-user', {
     workoutId: 'w1', exerciseId: 'e1', exerciseBlockId: 'b1',
     set: { weightKg: 60, reps: 8, rir: 2, side: null, isWarmup: false },
@@ -434,7 +434,12 @@ test('buildProgressaSetRow carries the set input through with base_weight_kg lef
   assert.equal(row.user_id, 'prog-user');
   assert.equal(row.workout_id, 'w1');
   assert.equal(row.exercise_block_id, 'b1');
-  assert.equal(row.base_weight_kg, null);
+  // base_weight_kg is NOT NULL (default 0) in production with no UI to set it yet — the key
+  // must be absent so the column default applies, never an explicit null (23502: this was a
+  // real, previously undiscovered bug — every set insert violated the constraint until this
+  // was fixed, caught only once fix/logging-flow's new write paths were actually exercised
+  // against the real database).
+  assert.ok(!('base_weight_kg' in row));
   assert.equal(row.weight_kg, 60);
   assert.equal(row.is_warmup, false);
 });

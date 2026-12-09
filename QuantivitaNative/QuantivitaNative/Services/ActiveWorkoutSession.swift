@@ -89,6 +89,14 @@ final class ActiveWorkoutSession: ObservableObject {
     }
 
     func start(title: String, model: AppModel) async {
+        // The header's "+" and the Today "Start workout" button both call this with no
+        // guard of their own, so a second tap while a workout is already active (e.g.
+        // after navigating back to Today mid-workout) would otherwise try to create a
+        // second row for the same user and hit the DB's one-active-workout-per-user
+        // constraint — a confusing 500 that then sits in `error`, shown unchanged on every
+        // later screen since nothing else clears it. Already-active callers just want back
+        // in, not a new workout.
+        guard !isActive else { return }
         error = nil
         let created: TrainingWorkout?
         do {

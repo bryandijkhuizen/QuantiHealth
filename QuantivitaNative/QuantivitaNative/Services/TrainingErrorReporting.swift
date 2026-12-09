@@ -8,6 +8,13 @@ import os
 /// Xcode, and in `log show` on a device) is the best available durable sink today.
 let trainingLog = Logger(subsystem: "com.bryandijkh.quantivita", category: "training")
 
+/// Step-by-step trace for the workout-save flow (local mutation, server sync, Progressa
+/// finish, UI update) — a separate category from `trainingLog`'s error-only logging, so a
+/// future crash there can be placed at the exact step immediately, rather than reconstructed
+/// from a stack trace alone (as the RDActiveWorkoutScreen.weightBinding index-out-of-range
+/// crash in TestFlight build 57 had to be).
+let workoutSaveLog = Logger(subsystem: "com.bryandijkh.quantivita", category: "workout-save")
+
 /// Logs the real error and returns the copy to show instead. `kept` should say what already
 /// happened locally and will still sync, e.g. "Your workout is kept on this device and will
 /// sync when it can." — never claim that when nothing was actually saved locally.

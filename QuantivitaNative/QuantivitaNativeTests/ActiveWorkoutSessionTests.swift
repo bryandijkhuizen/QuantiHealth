@@ -92,6 +92,37 @@ final class ActiveWorkoutSessionTests: XCTestCase {
         XCTAssertEqual(safeWeightKg(60), 60)
     }
 
+    // MARK: - Reading a stale (exerciseIndex, setIndex) after Finish/Discard resets exercises
+    // must never trap (TestFlight build 57 crash: EXC_BREAKPOINT, "Index out of range" inside
+    // RDActiveWorkoutScreen.weightBinding's getter closure, right after Finish workout called
+    // session.reset() — SwiftUI's attribute graph re-invoked the row's Binding getter, bound
+    // to a captured index, in the same render pass that had already emptied `exercises`,
+    // before the row itself was torn down). Every Binding getter and sheet-presentation
+    // closure in RDActiveWorkoutScreen/RDSetEntryScreen now reads through exercise(at:)/
+    // set(exerciseIndex:setIndex:) instead of subscripting exercises directly — this test
+    // covers those two accessors, the shared root cause fixed in both screens.
+
+    func testExerciseAtAndSetReturnNilInsteadOfTrappingOnceExercisesHasBeenReset() {
+        let session = ActiveWorkoutSession()
+        var exercise = makeExercise(sortOrder: 0)
+        exercise.sets = [draft(weightKg: 60, reps: 8, serverId: "s1", isWarmup: false)]
+        session.exercises = [exercise]
+
+        // Sanity: valid indices resolve before the reset.
+        XCTAssertNotNil(session.exercise(at: 0))
+        XCTAssertEqual(session.set(exerciseIndex: 0, setIndex: 0)?.weightKg, 60)
+
+        // What Finish/Discard does synchronously (ActiveWorkoutSession.reset()) while a row
+        // bound to the now-stale (0, 0) pair can still be re-read by SwiftUI this same pass.
+        session.exercises = []
+
+        XCTAssertNil(session.exercise(at: 0))
+        XCTAssertNil(session.set(exerciseIndex: 0, setIndex: 0))
+        // Also out of range within a non-empty array (e.g. the last set of two was removed).
+        session.exercises = [exercise]
+        XCTAssertNil(session.set(exerciseIndex: 0, setIndex: 5))
+    }
+
     // MARK: - Write payloads always carry a non-empty id, never null (§2b)
 
     func testTrainingWorkoutPayloadAlwaysHasANonEmptyId() {

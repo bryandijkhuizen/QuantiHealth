@@ -60,6 +60,23 @@ final class ActiveWorkoutSession: ObservableObject {
         let restEndDate: Date?
     }
 
+    /// Safe reads for a captured (exerciseIndex, setIndex)/exerciseIndex pair — for SwiftUI
+    /// Binding getters and sheet-presentation closures in RDActiveWorkoutScreen/
+    /// RDSetEntryScreen, which capture a raw index when a row is built and can be
+    /// re-invoked by SwiftUI's attribute graph during the same render pass that empties
+    /// `exercises` (Finish/Discard/removeSet), before the row itself is torn down. A direct
+    /// array subscript there traps — confirmed via a TestFlight crash (build 57): "Index out
+    /// of range" inside weightBinding's getter, right after Finish workout called reset().
+    /// Returns nil instead for that one stale frame; callers show a harmless placeholder.
+    func exercise(at exerciseIndex: Int) -> ActiveExercise? {
+        exercises.indices.contains(exerciseIndex) ? exercises[exerciseIndex] : nil
+    }
+
+    func set(exerciseIndex: Int, setIndex: Int) -> ActiveSetDraft? {
+        guard let exercise = exercise(at: exerciseIndex), exercise.sets.indices.contains(setIndex) else { return nil }
+        return exercise.sets[setIndex]
+    }
+
     /// Whether a workout was left in progress last time the app quit — checked once at
     /// launch, before any session exists, to decide whether to open straight into Training
     /// mode's active workout instead of the usual Health landing tab.
@@ -270,6 +287,7 @@ final class ActiveWorkoutSession: ObservableObject {
         guard draft.isValid else { return }
         draft.isSaving = true
         exercises[exerciseIndex].sets[setIndex] = draft
+        workoutSaveLog.notice("commitSet: saved locally (exercise \(exerciseIndex), set \(setIndex)), starting sync (hasServerId \(draft.serverId != nil))")
         let saved: TrainingSetRecord?
         if let serverId = draft.serverId {
             saved = await model.updateTrainingSet(serverId, set: draft.input)
@@ -278,7 +296,11 @@ final class ActiveWorkoutSession: ObservableObject {
         } else {
             saved = nil
         }
-        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
+        workoutSaveLog.notice("commitSet: sync \(saved != nil ? "succeeded" : "failed") for exercise \(exerciseIndex), set \(setIndex)")
+        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else {
+            workoutSaveLog.notice("commitSet: exercise/set no longer present after sync, skipping UI update (exercise \(exerciseIndex), set \(setIndex))")
+            return
+        }
         exercises[exerciseIndex].sets[setIndex].isSaving = false
         if let saved { exercises[exerciseIndex].sets[setIndex].serverId = saved.id }
     }
@@ -295,6 +317,7 @@ final class ActiveWorkoutSession: ObservableObject {
     @discardableResult
     func finish(model: AppModel) async -> Bool {
         guard let workout else { return false }
+        workoutSaveLog.notice("finish: starting sync for workout \(workout.id, privacy: .public)")
         error = nil
         let updated: TrainingWorkout?
         do {
@@ -311,9 +334,12 @@ final class ActiveWorkoutSession: ObservableObject {
         // response that silently didn't set it must not be treated as success.
         guard updated?.endTime != nil else {
             self.error = "Couldn't confirm the workout finished. Your workout is kept on this device and will sync when it can."
+            workoutSaveLog.error("finish: server confirmed no end_time for workout \(workout.id, privacy: .public)")
             return false
         }
+        workoutSaveLog.notice("finish: sync confirmed, clearing local session (exercises count \(self.exercises.count))")
         reset()
+        workoutSaveLog.notice("finish: local session cleared, UI should now pop to Today")
         return true
     }
 

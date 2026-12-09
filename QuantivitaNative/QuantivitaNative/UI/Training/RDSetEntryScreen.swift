@@ -19,7 +19,15 @@ struct RDSetEntryScreen: View {
 
     @State private var presentingSet: SetSheetTarget?
 
-    private var exercise: ActiveExercise { session.exercises[index] }
+    // index is fixed for this screen's whole lifetime, but exercises can still shrink out
+    // from under it (Discard workout, or removing this exercise's last set) while this
+    // screen hasn't been torn down yet — same stale-index crash as RDActiveWorkoutScreen's
+    // weightBinding (TestFlight build 57: "Index out of range" in a Binding getter right
+    // after a reset()). A direct session.exercises[index] traps; fall back to a harmless
+    // placeholder for that one frame instead.
+    private var exercise: ActiveExercise {
+        session.exercise(at: index) ?? ActiveExercise(id: "", exerciseId: "", name: "", weightType: "standard", sortOrder: 0)
+    }
 
     var body: some View {
         ScrollView {
@@ -104,7 +112,7 @@ struct RDSetEntryScreen: View {
     }
 
     private func setRow(_ setIndex: Int) -> some View {
-        let set = exercise.sets[setIndex]
+        let set = exercise.sets.indices.contains(setIndex) ? exercise.sets[setIndex] : ActiveSetDraft()
         return HStack(spacing: RDSpacing.md) {
             Text("\(setIndex + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(width: 52, alignment: .leading)
             numberField(weightBinding(setIndex))
@@ -125,13 +133,16 @@ struct RDSetEntryScreen: View {
 
     private func weightBinding(_ setIndex: Int) -> Binding<Double> {
         Binding(
-            get: { exercise.sets[setIndex].weightKg },
+            // Same stale-index risk as RDActiveWorkoutScreen's weightBinding: this closure
+            // can be re-invoked after exercise.sets has already shrunk, in the same render
+            // pass that's about to remove this row.
+            get: { session.set(exerciseIndex: index, setIndex: setIndex)?.weightKg ?? 0 },
             set: { newValue in update(setIndex) { $0.weightKg = safeWeightKg(newValue) } }
         )
     }
 
     private func repsBinding(_ setIndex: Int) -> Binding<Double> {
-        Binding(get: { Double(exercise.sets[setIndex].reps) }, set: { newValue in update(setIndex) { $0.reps = safeRepsCount(newValue) } })
+        Binding(get: { Double(session.set(exerciseIndex: index, setIndex: setIndex)?.reps ?? 0) }, set: { newValue in update(setIndex) { $0.reps = safeRepsCount(newValue) } })
     }
 
     private func numberField(_ value: Binding<Double>) -> some View {

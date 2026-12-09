@@ -121,13 +121,16 @@ struct RDFinishWorkoutScreen: View {
         saving = true; defer { saving = false }
         // The workout to upload, captured before finish() resets the session on success.
         let workout = session.workout
+        workoutSaveLog.notice("RDFinishWorkoutScreen.save: uploadToStrava \(uploadToStrava)")
         guard await session.finish(model: model) else { return } // session.error now holds why; UI shows it + Retry.
         if uploadToStrava, let workout {
+            workoutSaveLog.notice("RDFinishWorkoutScreen.save: finish confirmed, starting Strava upload")
             await model.refreshStravaQueue()
             if let matched = model.displayWorkouts.first(where: { $0.externalWorkoutId == workout.id || $0.progressaWorkoutTitle == workout.title }) {
                 await model.uploadStravaWorkouts(ids: [matched.id])
             }
         }
+        workoutSaveLog.notice("RDFinishWorkoutScreen.save: popping navigation path back to Today")
         path.removeLast(path.count)
     }
 }

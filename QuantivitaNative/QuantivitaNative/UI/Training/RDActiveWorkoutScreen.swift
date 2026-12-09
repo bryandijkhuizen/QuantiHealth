@@ -112,27 +112,32 @@ struct RDActiveWorkoutScreen: View {
         .onReceive(timer) { now = $0 }
         .sheet(isPresented: $showingAddExercise) { RDAddExerciseScreen(session: session) }
         .sheet(item: $presentingSet) { target in
-            let exercise = session.exercises[target.exerciseIndex]
-            if let setIndex = target.setIndex, exercise.sets.indices.contains(setIndex) {
-                let set = exercise.sets[setIndex]
-                RDSetDetailSheet(isEditing: true, weightKg: set.weightKg, reps: set.reps, rir: set.rir,
-                                  side: set.side == "left" ? 1 : (set.side == "right" ? 2 : 0), isWarmup: set.isWarmup) { weightKg, reps, rir, side, isWarmup in
-                    update(exerciseIndex: target.exerciseIndex, setIndex: setIndex) {
-                        $0.weightKg = weightKg; $0.reps = reps; $0.rir = rir; $0.side = side; $0.isWarmup = isWarmup
+            // session.exercise(at:) can come back nil for the one stale render where this
+            // sheet is still presented but Finish/Discard/removeSet already shrank
+            // exercises — EmptyView lets SwiftUI finish dismissing it instead of trapping.
+            if let exercise = session.exercise(at: target.exerciseIndex) {
+                if let setIndex = target.setIndex, exercise.sets.indices.contains(setIndex) {
+                    let set = exercise.sets[setIndex]
+                    RDSetDetailSheet(isEditing: true, weightKg: set.weightKg, reps: set.reps, rir: set.rir,
+                                      side: set.side == "left" ? 1 : (set.side == "right" ? 2 : 0), isWarmup: set.isWarmup) { weightKg, reps, rir, side, isWarmup in
+                        update(exerciseIndex: target.exerciseIndex, setIndex: setIndex) {
+                            $0.weightKg = weightKg; $0.reps = reps; $0.rir = rir; $0.side = side; $0.isWarmup = isWarmup
+                        }
+                    }
+                } else {
+                    let defaults = defaultsForNewSet(exercise: exercise)
+                    RDSetDetailSheet(isEditing: false, weightKg: defaults.weightKg, reps: defaults.reps, rir: defaults.rir,
+                                      side: defaults.side, isWarmup: false) { weightKg, reps, rir, side, isWarmup in
+                        Task { await session.addSet(exerciseIndex: target.exerciseIndex, weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup, model: model) }
                     }
                 }
             } else {
-                let defaults = defaultsForNewSet(exerciseIndex: target.exerciseIndex)
-                RDSetDetailSheet(isEditing: false, weightKg: defaults.weightKg, reps: defaults.reps, rir: defaults.rir,
-                                  side: defaults.side, isWarmup: false) { weightKg, reps, rir, side, isWarmup in
-                    Task { await session.addSet(exerciseIndex: target.exerciseIndex, weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup, model: model) }
-                }
+                EmptyView()
             }
         }
     }
 
-    private func defaultsForNewSet(exerciseIndex: Int) -> (weightKg: Double, reps: Int, rir: Double?, side: Int) {
-        let exercise = session.exercises[exerciseIndex]
+    private func defaultsForNewSet(exercise: ActiveExercise) -> (weightKg: Double, reps: Int, rir: Double?, side: Int) {
         if let last = exercise.sets.last {
             return (last.weightKg, last.reps, last.rir, last.side == "left" ? 1 : (last.side == "right" ? 2 : 0))
         }
@@ -209,7 +214,7 @@ struct RDActiveWorkoutScreen: View {
     }
 
     private func setRow(exerciseIndex: Int, setIndex: Int, previous: String?) -> some View {
-        let set = session.exercises[exerciseIndex].sets[setIndex]
+        let set = session.set(exerciseIndex: exerciseIndex, setIndex: setIndex) ?? ActiveSetDraft()
         return HStack(spacing: RDSpacing.sm) {
             Text("\(setIndex + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.mutedAlt).frame(width: 36)
             Text(previous ?? "—").font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(maxWidth: .infinity, alignment: .leading)
@@ -229,14 +234,18 @@ struct RDActiveWorkoutScreen: View {
 
     private func weightBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
         Binding(
-            get: { session.exercises[exerciseIndex].sets[setIndex].weightKg },
+            // Bound via a captured index that can go stale (see the sheet comment above) —
+            // SwiftUI's attribute graph can re-invoke this getter after exercises has already
+            // shrunk, in the same render pass that's about to remove this row. 0 for that one
+            // stale frame, never a trap.
+            get: { session.set(exerciseIndex: exerciseIndex, setIndex: setIndex)?.weightKg ?? 0 },
             set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg = safeWeightKg(newValue) } }
         )
     }
 
     private func repsBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
         Binding(
-            get: { Double(session.exercises[exerciseIndex].sets[setIndex].reps) },
+            get: { Double(session.set(exerciseIndex: exerciseIndex, setIndex: setIndex)?.reps ?? 0) },
             set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps = safeRepsCount(newValue) } }
         )
     }

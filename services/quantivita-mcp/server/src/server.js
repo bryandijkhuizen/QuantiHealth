@@ -4,8 +4,9 @@ import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.j
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
-  readSharedWorkouts, createProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
+  readSharedWorkouts, createProgressaWorkout, updateProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
+  findActiveProgressaWorkout,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import crypto from 'node:crypto';
@@ -471,12 +472,30 @@ app.get('/api/users/:accountId/training/workouts', async (request, response) => 
   } catch (error) { handleTrainingError(error, response); }
 });
 
+app.get('/api/users/:accountId/training/workouts/active', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await findActiveProgressaWorkout(progressaUserId);
+    response.json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
 app.post('/api/users/:accountId/training/workouts', async (request, response) => {
   const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
   if (!progressaUserId) return;
   try {
     const workout = await createProgressaWorkout(progressaUserId, request.body || {});
     response.status(201).json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.patch('/api/users/:accountId/training/workouts/:workoutId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await updateProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
+    response.json({ workout });
   } catch (error) { handleTrainingError(error, response); }
 });
 

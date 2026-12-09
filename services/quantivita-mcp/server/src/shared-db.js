@@ -407,9 +407,10 @@ async function assertProgressaWorkoutOwnership(client, workoutId, progressaUserI
   }
 }
 
-export function buildProgressaWorkoutRow(progressaUserId, { title, startTime } = {}) {
+export function buildProgressaWorkoutRow(progressaUserId, { id, title, startTime } = {}) {
   const createdAt = startTime || new Date().toISOString();
   return {
+    ...(id ? { id } : {}),
     user_id: progressaUserId,
     start_time: createdAt,
     created_at: createdAt,
@@ -422,10 +423,17 @@ export async function createProgressaWorkout(progressaUserId, input) {
   return createProgressaWorkoutWithClient(requireClient(), progressaUserId, input);
 }
 
+// `input.id`, when the caller supplies one, makes this idempotent: a retried create (after a
+// timeout or a dropped response, say) upserts onto the same row instead of making a second
+// workout. Without one (existing callers, existing tests) this is a plain insert relying on
+// the id column's own default, exactly as before.
 export async function createProgressaWorkoutWithClient(client, progressaUserId, input) {
   const row = buildProgressaWorkoutRow(progressaUserId, input);
+  const query = row.id
+    ? client.from('workouts').upsert(row, { onConflict: 'id' })
+    : client.from('workouts').insert(row);
   const { data, error } = await withTimeout(
-    client.from('workouts').insert(row).select('id, user_id, title, start_time, created_at').single(),
+    query.select('id, user_id, title, start_time, created_at').single(),
     queryTimeoutMs,
     'Supabase workout insert timed out',
   );
@@ -433,9 +441,69 @@ export async function createProgressaWorkoutWithClient(client, progressaUserId, 
   return data;
 }
 
+export async function updateProgressaWorkout(progressaUserId, workoutId, input) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return updateProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId, input);
+}
+
+// The only write that ends a workout: sets end_time on the SAME row created by
+// createProgressaWorkoutWithClient (never a second insert). Progressa's own "in progress"
+// state is exactly start_time IS NOT NULL AND end_time IS NULL (see the
+// workouts_one_active_per_user partial index) — there is no separate status column — so this
+// one update is both necessary and sufficient to make Progressa stop showing it as running.
+export async function updateProgressaWorkoutWithClient(client, progressaUserId, workoutId, { endTime } = {}) {
+  const { data, error } = await withTimeout(
+    client
+      .from('workouts')
+      .update({ end_time: endTime || new Date().toISOString() })
+      .eq('id', workoutId)
+      .eq('user_id', progressaUserId)
+      .select('id, user_id, title, start_time, end_time, created_at')
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase workout update timed out',
+  );
+  if (error) throw wrapError(error);
+  if (!data) {
+    const notFound = new Error('Workout not found for this Progressa account');
+    notFound.status = 404;
+    throw notFound;
+  }
+  return data;
+}
+
 export async function deleteProgressaWorkout(progressaUserId, workoutId) {
   if (!isProgressaLinked(progressaUserId)) return null;
   return deleteProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId);
+}
+
+export async function findActiveProgressaWorkout(progressaUserId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return findActiveProgressaWorkoutWithClient(requireClient(), progressaUserId);
+}
+
+// Lets the app notice, right at launch, a workout that is still open on the server (start_time
+// set, end_time not) with no matching local session — e.g. after a reinstall, or a finish that
+// never reached the server — so it can offer Resume/Finish instead of starting a second one and
+// hitting workouts_one_active_per_user. Deliberately its own narrow query rather than reusing
+// readSharedWorkoutsWithClient's select/normalize pipeline, which doesn't carry start_time/
+// end_time at all (it drives the Health/Strava merge view, not this in-progress check).
+export async function findActiveProgressaWorkoutWithClient(client, progressaUserId) {
+  const { data, error } = await withTimeout(
+    client
+      .from('workouts')
+      .select('id, user_id, title, start_time, created_at')
+      .eq('user_id', progressaUserId)
+      .not('start_time', 'is', null)
+      .is('end_time', null)
+      .order('start_time', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase active-workout query timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
 }
 
 export async function deleteProgressaWorkoutWithClient(client, progressaUserId, workoutId) {
@@ -502,8 +570,9 @@ export async function createProgressaCustomExerciseWithClient(client, progressaU
   return data;
 }
 
-export function buildProgressaSetRow(progressaUserId, { workoutId, exerciseId, exerciseBlockId, set }) {
+export function buildProgressaSetRow(progressaUserId, { id, workoutId, exerciseId, exerciseBlockId, set }) {
   return {
+    ...(id ? { id } : {}),
     user_id: progressaUserId,
     workout_id: workoutId,
     exercise_id: exerciseId,
@@ -525,14 +594,16 @@ export async function addProgressaExercise(progressaUserId, input) {
   return addProgressaExerciseWithClient(requireClient(), progressaUserId, input);
 }
 
-export async function addProgressaExerciseWithClient(client, progressaUserId, { workoutId, exerciseId, sortOrder, sets }) {
+export async function addProgressaExerciseWithClient(client, progressaUserId, { id, workoutId, exerciseId, sortOrder, sets }) {
   await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const blockRow = { ...(id ? { id } : {}), workout_id: workoutId, exercise_id: exerciseId, sort_order: sortOrder ?? 0 };
+  // With a client-supplied id this is an upsert: a retried add-exercise call (after a
+  // timeout, say) lands on the same block row instead of creating a duplicate.
+  const blockQuery = id
+    ? client.from('workout_exercise_blocks').upsert(blockRow, { onConflict: 'id' })
+    : client.from('workout_exercise_blocks').insert(blockRow);
   const { data: block, error: blockError } = await withTimeout(
-    client
-      .from('workout_exercise_blocks')
-      .insert({ workout_id: workoutId, exercise_id: exerciseId, sort_order: sortOrder ?? 0 })
-      .select('id, workout_id, exercise_id, sort_order')
-      .single(),
+    blockQuery.select('id, workout_id, exercise_id, sort_order').single(),
     queryTimeoutMs,
     'Supabase exercise block insert timed out',
   );
@@ -576,12 +647,11 @@ export async function addProgressaSet(progressaUserId, input) {
 
 export async function addProgressaSetWithClient(client, progressaUserId, input) {
   const row = buildProgressaSetRow(progressaUserId, input);
+  const query = row.id
+    ? client.from('sets').upsert(row, { onConflict: 'id' })
+    : client.from('sets').insert(row);
   const { data, error } = await withTimeout(
-    client
-      .from('sets')
-      .insert(row)
-      .select('id,base_weight_kg,weight_kg,reps,rir,side,is_warmup,created_at')
-      .single(),
+    query.select('id,base_weight_kg,weight_kg,reps,rir,side,is_warmup,created_at').single(),
     queryTimeoutMs,
     'Supabase set insert timed out',
   );

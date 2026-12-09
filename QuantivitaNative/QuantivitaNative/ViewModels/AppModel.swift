@@ -396,7 +396,7 @@ final class AppModel: ObservableObject {
             workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
             cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
         } catch where !Self.isCancellation(error) {
-            message = "Could not refresh the workout list. \(error.localizedDescription)"
+            message = trainingFriendlyMessage("refresh the workout list", error: error)
         } catch {}
     }
 
@@ -409,12 +409,39 @@ final class AppModel: ObservableObject {
         return workout
     }
 
+    /// Ends the workout on the server (end_time) — the one write that makes Progressa stop
+    /// showing it as in progress. Throws (doesn't catch internally) like createTrainingWorkout
+    /// above, so ActiveWorkoutSession.finish() can show its own retryable message without the
+    /// local "workout complete" state being shown first.
+    func finishTrainingWorkout(_ workoutId: String) async throws -> TrainingWorkout? {
+        guard let account else { return nil }
+        let workout = try await api.finishTrainingWorkout(workoutId, account: account)
+        await refreshTrainingWorkouts()
+        return workout
+    }
+
+    /// A workout left open on the server with no matching local session — checked at launch
+    /// so the app can offer Resume/Finish instead of starting a second one.
+    func fetchActiveTrainingWorkout() async throws -> TrainingWorkout? {
+        guard let account else { return nil }
+        return try await api.fetchActiveTrainingWorkout(account: account)
+    }
+
     func deleteTrainingWorkout(_ workoutId: String) async {
         guard let account else { return }
         do {
             try await api.deleteTrainingWorkout(workoutId, account: account)
             await refreshTrainingWorkouts()
-        } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
+        } catch { message = trainingFriendlyMessage("delete the workout", error: error) }
+    }
+
+    /// Same call as deleteTrainingWorkout above, but throwing instead of swallowing the error
+    /// into `message` — used by ActiveWorkoutSession.discard(), which shows its own retryable
+    /// `session.error` and needs to know unambiguously whether the delete actually succeeded.
+    func discardTrainingWorkout(_ workoutId: String) async throws {
+        guard let account else { return }
+        try await api.deleteTrainingWorkout(workoutId, account: account)
+        await refreshTrainingWorkouts()
     }
 
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
@@ -433,7 +460,7 @@ final class AppModel: ObservableObject {
         guard let account else { return nil }
         do { return try await api.createTrainingCustomExercise(name: name, weightType: weightType, account: account) }
         catch {
-            message = "Could not create the exercise. \(error.localizedDescription)"
+            message = trainingFriendlyMessage("create the exercise", error: error)
             return nil
         }
     }
@@ -500,7 +527,7 @@ final class AppModel: ObservableObject {
             await refreshTrainingWorkouts()
             return result
         } catch {
-            message = "Could not add the exercise. \(error.localizedDescription)"
+            message = trainingFriendlyMessage("add the exercise", error: error)
             return nil
         }
     }
@@ -509,7 +536,7 @@ final class AppModel: ObservableObject {
         guard let account else { return nil }
         do { return try await api.addTrainingSet(workoutId: workoutId, exerciseId: exerciseId, exerciseBlockId: exerciseBlockId, set: set, account: account) }
         catch {
-            message = "Could not save the set. \(error.localizedDescription)"
+            message = trainingFriendlyMessage("save this set", error: error, kept: "It's kept on this device and will sync when it can.")
             return nil
         }
     }
@@ -518,7 +545,7 @@ final class AppModel: ObservableObject {
         guard let account else { return nil }
         do { return try await api.updateTrainingSet(setId, set: set, account: account) }
         catch {
-            message = "Could not save the set. \(error.localizedDescription)"
+            message = trainingFriendlyMessage("save this set", error: error, kept: "It's kept on this device and will sync when it can.")
             return nil
         }
     }
@@ -526,7 +553,7 @@ final class AppModel: ObservableObject {
     func deleteTrainingSet(_ setId: String) async {
         guard let account else { return }
         do { try await api.deleteTrainingSet(setId, account: account) }
-        catch { message = "Could not delete the set. \(error.localizedDescription)" }
+        catch { message = trainingFriendlyMessage("delete the set", error: error) }
     }
 
     func handle(url: URL) {

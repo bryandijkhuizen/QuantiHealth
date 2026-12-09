@@ -232,11 +232,6 @@ struct RDWorkoutDetailScreen: View {
         return best
     }
 
-    private func epley1RM(weight: Double, reps: Int) -> Double {
-        guard reps > 0, weight > 0 else { return weight }
-        return weight * (1 + Double(reps) / 30.0)
-    }
-
     private func formatWeight(_ kg: Double) -> String {
         kg == kg.rounded() ? "\(Int(kg))" : String(format: "%.1f", kg)
     }

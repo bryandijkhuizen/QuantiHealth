@@ -204,9 +204,17 @@ final class APIClient {
     func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
         let response: TrainingWorkoutResponse = try await request(
             path: "/api/users/\(escaped(account.accountId))/training/workouts", method: "POST", token: account.syncToken,
-            body: ["title": title, "startTime": startTime.ISO8601Format()]
+            body: trainingWorkoutPayload(title: title, startTime: startTime)
         )
         return response.workout
+    }
+
+    // A server-assigned id would mean a request whose response never arrived (though the
+    // insert went through) always reads as failed; sending our own here lets a retry upsert
+    // onto the same row instead of risking a second one. Exposed (like workoutPayload above)
+    // so a test can assert the id is always present and non-empty, never sent as null.
+    func trainingWorkoutPayload(title: String, startTime: Date) -> [String: Any] {
+        ["id": UUID().uuidString, "title": title, "startTime": startTime.ISO8601Format()]
     }
 
     func deleteTrainingWorkout(_ workoutId: String, account: QuantivitaAccount) async throws {
@@ -214,6 +222,25 @@ final class APIClient {
             path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
             method: "DELETE", token: account.syncToken
         ) as EmptyResponse
+    }
+
+    /// Ends the SAME workout row `createTrainingWorkout` made (never a second insert) by
+    /// setting end_time — the only thing Progressa's own "in progress" state checks.
+    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
+        let response: TrainingWorkoutResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
+            method: "PATCH", token: account.syncToken, body: ["endTime": endTime.ISO8601Format()]
+        )
+        return response.workout
+    }
+
+    /// A workout left open on the server with no matching local session (app reinstalled,
+    /// or a finish that never reached the server) — nil when there is none.
+    func fetchActiveTrainingWorkout(account: QuantivitaAccount) async throws -> TrainingWorkout? {
+        let response: OptionalTrainingWorkoutResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/active", token: account.syncToken
+        )
+        return response.workout
     }
 
     func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
@@ -241,8 +268,13 @@ final class APIClient {
         try await request(
             path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises",
             method: "POST", token: account.syncToken,
-            body: ["exerciseId": exerciseId, "sortOrder": sortOrder, "sets": sets.map(trainingSetPayload)]
+            body: trainingExercisePayload(exerciseId: exerciseId, sortOrder: sortOrder, sets: sets)
         )
+    }
+
+    // id client-generated, same reasoning as trainingWorkoutPayload above.
+    func trainingExercisePayload(exerciseId: String, sortOrder: Int, sets: [TrainingSetInput]) -> [String: Any] {
+        ["id": UUID().uuidString, "exerciseId": exerciseId, "sortOrder": sortOrder, "sets": sets.map(trainingSetPayload)]
     }
 
     func addTrainingSet(
@@ -250,12 +282,16 @@ final class APIClient {
     ) async throws -> TrainingSetRecord {
         let response: TrainingSetResponse = try await request(
             path: "/api/users/\(escaped(account.accountId))/training/sets", method: "POST", token: account.syncToken,
-            body: [
-                "workoutId": workoutId, "exerciseId": exerciseId, "exerciseBlockId": exerciseBlockId,
-                "set": trainingSetPayload(set),
-            ]
+            body: trainingSetCreatePayload(workoutId: workoutId, exerciseId: exerciseId, exerciseBlockId: exerciseBlockId, set: set)
         )
         return response.set
+    }
+
+    func trainingSetCreatePayload(workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput) -> [String: Any] {
+        [
+            "id": UUID().uuidString, "workoutId": workoutId, "exerciseId": exerciseId, "exerciseBlockId": exerciseBlockId,
+            "set": trainingSetPayload(set),
+        ]
     }
 
     func updateTrainingSet(_ setId: String, set: TrainingSetInput, account: QuantivitaAccount) async throws -> TrainingSetRecord {
@@ -438,6 +474,7 @@ struct StravaUploadStatusResponse: Codable { let state: String; let activityId: 
 private struct StravaExerciseTypesResponse: Decodable { let types: [String] }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
+private struct OptionalTrainingWorkoutResponse: Codable { let workout: TrainingWorkout? }
 private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
 private struct TrainingCustomExerciseResponse: Codable { let exercise: TrainingExerciseOption }
 private struct TrainingSetResponse: Codable { let set: TrainingSetRecord }

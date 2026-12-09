@@ -9,6 +9,7 @@ struct RDActiveWorkoutScreen: View {
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var showingAddExercise = false
+    @State private var showingDiscardConfirm = false
     @State private var now = Date()
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -17,6 +18,7 @@ struct RDActiveWorkoutScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 appleWatchNotice
+                if let error = session.error { RDUnavailableNotice(text: error) }
                 ForEach(Array(session.exercises.enumerated()), id: \.element.id) { index, exercise in
                     if index == 0 {
                         activeExerciseCard(exercise, index: index)
@@ -49,6 +51,24 @@ struct RDActiveWorkoutScreen: View {
                 Button { showingAddExercise = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Add exercise")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(role: .destructive) { showingDiscardConfirm = true } label: {
+                        Label("Discard workout", systemImage: "trash")
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("More")
+            }
+        }
+        .confirmationDialog("Discard this workout?", isPresented: $showingDiscardConfirm, titleVisibility: .visible) {
+            Button("Discard workout", role: .destructive) {
+                Task {
+                    if await session.discard(model: model) { path.removeLast(path.count) }
+                }
+            }
+            Button("Keep training", role: .cancel) {}
+        } message: {
+            Text("This removes it entirely — nothing is kept.")
         }
         .safeAreaInset(edge: .top) {
             HStack(alignment: .lastTextBaseline) {

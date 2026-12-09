@@ -171,6 +171,20 @@ private struct RDTrainingTabs: View {
             // would otherwise be lost even within the same app run).
             session.resumeIfNeeded()
             if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+            Task { await session.checkForOrphanedWorkout(model: model) }
+        }
+        .alert(
+            "Workout still open",
+            isPresented: Binding(get: { session.orphanedWorkout != nil }, set: { if !$0 { session.orphanedWorkout = nil } })
+        ) {
+            Button("Resume") {
+                session.adoptOrphaned(model: model)
+                if path.isEmpty { path.append(RDTrainingRoute.active) }
+            }
+            Button("Finish now") { Task { await session.finishOrphaned(model: model) } }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("\"\(session.orphanedWorkout?.title ?? "A workout")\" is still open from an earlier session.")
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {

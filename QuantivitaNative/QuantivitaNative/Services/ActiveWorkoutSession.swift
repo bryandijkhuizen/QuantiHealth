@@ -9,6 +9,7 @@ struct ActiveExercise: Identifiable, Codable {
     var name: String
     var weightType: String
     var muscleGroup: String?
+    var sortOrder: Int
     var sets: [ActiveSetDraft] = []
     /// Best-effort "last time" sets for this exercise name, read from training history —
     /// nil when the exercise has never been logged before.
@@ -45,6 +46,10 @@ final class ActiveWorkoutSession: ObservableObject {
     @Published var exercises: [ActiveExercise] = [] { didSet { persist() } }
     @Published var restEndDate: Date?
     @Published var error: String?
+    /// A workout left open on the server with no matching local session (checked once at
+    /// launch by checkForOrphanedWorkout) — surfaced so the UI can offer Resume/Finish
+    /// instead of silently starting a second workout into the one-active-per-user conflict.
+    @Published var orphanedWorkout: TrainingWorkout?
 
     private static let snapshotKey = "activeWorkoutSession.snapshot"
 
@@ -81,11 +86,58 @@ final class ActiveWorkoutSession: ObservableObject {
         isActive = true
     }
 
+    /// Call once at launch, after resumeIfNeeded(), only while no local session is active —
+    /// if resumeIfNeeded() already restored one, that IS the workout the server has open,
+    /// so there's nothing orphaned to find.
+    func checkForOrphanedWorkout(model: AppModel) async {
+        guard !isActive else { return }
+        orphanedWorkout = try? await model.fetchActiveTrainingWorkout()
+    }
+
+    /// Continues the orphaned workout rather than starting a second one. Exercises already
+    /// logged against it stay correctly saved server-side (they'll show once it's finished)
+    /// but aren't re-fetched into this editable session — the set/exercise-block ids that
+    /// would need are not exposed by the read model this app uses for history display.
+    func adoptOrphaned(model: AppModel) {
+        guard let orphanedWorkout else { return }
+        workout = orphanedWorkout
+        startedAt = ISO8601DateFormatter().date(from: orphanedWorkout.startTime) ?? Date()
+        exercises = []
+        restEndDate = nil
+        error = nil
+        isActive = true
+        self.orphanedWorkout = nil
+    }
+
+    @discardableResult
+    func finishOrphaned(model: AppModel) async -> Bool {
+        guard let orphanedWorkout else { return false }
+        do {
+            _ = try await model.finishTrainingWorkout(orphanedWorkout.id)
+        } catch {
+            self.error = trainingFriendlyMessage("finish that workout", error: error)
+            return false
+        }
+        self.orphanedWorkout = nil
+        return true
+    }
+
     var totalSetsLogged: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.serverId != nil }.count } }
+    // Warm-up sets are deliberately excluded here (and from bestEstimated1RM below) — they
+    // don't represent working effort, so counting them would inflate volume/PR tracking.
     var totalVolumeKg: Double {
         exercises.reduce(0.0) { total, exercise in
-            total + exercise.sets.filter { $0.serverId != nil }.reduce(0.0) { $0 + $1.weightKg * Double($1.reps) }
+            total + exercise.sets.filter { $0.serverId != nil && !$0.isWarmup }.reduce(0.0) { $0 + $1.weightKg * Double($1.reps) }
         }
+    }
+
+    /// The heaviest estimated 1RM (Epley) among an exercise's committed, non-warm-up sets so
+    /// far this workout — nil while there are none yet.
+    func bestEstimated1RM(exerciseIndex: Int) -> Double? {
+        guard exercises.indices.contains(exerciseIndex) else { return nil }
+        let committed = exercises[exerciseIndex].sets.filter { $0.serverId != nil && !$0.isWarmup }
+        guard !committed.isEmpty else { return nil }
+        return committed.map { epley1RM(weight: $0.weightKg, reps: $0.reps) }.max()
     }
 
     func start(title: String, model: AppModel) async {
@@ -102,7 +154,7 @@ final class ActiveWorkoutSession: ObservableObject {
         do {
             created = try await model.createTrainingWorkout(title: title)
         } catch {
-            self.error = "Couldn't start the workout. \(error.localizedDescription)"
+            self.error = trainingFriendlyMessage("start the workout", error: error)
             return
         }
         guard let created else {
@@ -162,15 +214,27 @@ final class ActiveWorkoutSession: ObservableObject {
         }
     }
 
+    /// The new block's position in the workout: one past whatever is already there, not just
+    /// `exercises.count` — those only coincide while nothing is ever removed from the array.
+    static func nextSortOrder(after exercises: [ActiveExercise]) -> Int {
+        (exercises.map(\.sortOrder).max() ?? -1) + 1
+    }
+
     func addExercise(_ option: TrainingExerciseOption, model: AppModel, history: [Workout]) async {
         guard let workout else { return }
+        error = nil
         guard let result = await model.addTrainingExercise(
-            workoutId: workout.id, exerciseId: option.id, sortOrder: exercises.count, sets: []
+            workoutId: workout.id, exerciseId: option.id, sortOrder: Self.nextSortOrder(after: exercises), sets: []
         ) else {
-            error = "Couldn't add \(option.name)."
+            // Nothing is added to `exercises` on failure (below), so unlike the set/finish
+            // errors there is nothing local to say is "kept" here — just ask to retry.
+            error = "Couldn't add \(option.name). Try again."
             return
         }
-        var exercise = ActiveExercise(id: result.block.id, exerciseId: option.id, name: option.name, weightType: option.weightType, muscleGroup: option.primaryMuscleName)
+        var exercise = ActiveExercise(
+            id: result.block.id, exerciseId: option.id, name: option.name, weightType: option.weightType,
+            muscleGroup: option.primaryMuscleName, sortOrder: result.block.sortOrder
+        )
         exercise.previousSets = Self.previousSets(for: option.name, in: history)
         exercises.append(exercise)
     }
@@ -213,6 +277,56 @@ final class ActiveWorkoutSession: ObservableObject {
     func startRest(seconds: TimeInterval = 90) {
         restEndDate = Date().addingTimeInterval(seconds)
         persist()
+    }
+
+    /// Ends the SAME workout row on the server (end_time), so Progressa stops showing it as
+    /// in progress, then clears the local session. On failure the local session is left
+    /// exactly as it was — isActive stays true, the snapshot is untouched — so nothing is
+    /// lost and the caller can show `error` with a Retry that just calls this again.
+    @discardableResult
+    func finish(model: AppModel) async -> Bool {
+        guard let workout else { return false }
+        error = nil
+        let updated: TrainingWorkout?
+        do {
+            updated = try await model.finishTrainingWorkout(workout.id)
+        } catch {
+            self.error = trainingFriendlyMessage(
+                "finish the workout", error: error,
+                kept: "Your workout is kept on this device and will sync when it can."
+            )
+            return false
+        }
+        // Confirm the response actually carries end_time before showing "Workout complete" —
+        // this is the one write that stops Progressa showing it as still running, so a
+        // response that silently didn't set it must not be treated as success.
+        guard updated?.endTime != nil else {
+            self.error = "Couldn't confirm the workout finished. Your workout is kept on this device and will sync when it can."
+            return false
+        }
+        reset()
+        return true
+    }
+
+    /// Discards the workout: deletes the row entirely (there's no separate "discarded"
+    /// status column — Progressa's own in-progress check is just start_time/end_time — so
+    /// deleting it is exactly as effective and reuses the existing delete endpoint). Clears
+    /// the local session only once the server confirms, same reasoning as finish() above.
+    @discardableResult
+    func discard(model: AppModel) async -> Bool {
+        guard let workout else { reset(); return true }
+        error = nil
+        do {
+            try await model.discardTrainingWorkout(workout.id)
+        } catch {
+            self.error = trainingFriendlyMessage(
+                "discard the workout", error: error,
+                kept: "It's kept on this device; discard again once you're back online."
+            )
+            return false
+        }
+        reset()
+        return true
     }
 
     func reset() {

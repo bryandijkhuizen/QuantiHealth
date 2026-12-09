@@ -63,7 +63,13 @@ struct RDFinishWorkoutScreen: View {
                 if session.totalSetsLogged == 0 {
                     RDUnavailableNotice(text: "No sets logged yet — finishing now saves an empty workout.")
                 }
-                if let error = session.error { Text(error).font(RDFont.caption()).foregroundStyle(RDColor.destructive) }
+                if let error = session.error {
+                    VStack(alignment: .leading, spacing: RDSpacing.xs) {
+                        Text(error).font(RDFont.caption()).foregroundStyle(RDColor.destructive)
+                        Button("Retry") { Task { await save(uploadToStrava: pendingUpload) } }
+                            .font(RDFont.captionBold())
+                    }
+                }
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
@@ -91,11 +97,13 @@ struct RDFinishWorkoutScreen: View {
     }
 
     private func confirmOrSave(uploadToStrava: Bool) {
+        // Remembered beyond the empty-sets confirmation path too, so a Retry after a finish
+        // failure resends with whichever button (Strava or not) the user actually pressed.
+        pendingUpload = uploadToStrava
         guard session.totalSetsLogged == 0 else {
             Task { await save(uploadToStrava: uploadToStrava) }
             return
         }
-        pendingUpload = uploadToStrava
         confirmEmptyFinish = true
     }
 
@@ -111,14 +119,15 @@ struct RDFinishWorkoutScreen: View {
 
     private func save(uploadToStrava: Bool) async {
         saving = true; defer { saving = false }
-        await model.refreshTrainingWorkouts()
-        if uploadToStrava, let workout = session.workout {
+        // The workout to upload, captured before finish() resets the session on success.
+        let workout = session.workout
+        guard await session.finish(model: model) else { return } // session.error now holds why; UI shows it + Retry.
+        if uploadToStrava, let workout {
             await model.refreshStravaQueue()
             if let matched = model.displayWorkouts.first(where: { $0.externalWorkoutId == workout.id || $0.progressaWorkoutTitle == workout.title }) {
                 await model.uploadStravaWorkouts(ids: [matched.id])
             }
         }
-        session.reset()
         path.removeLast(path.count)
     }
 }

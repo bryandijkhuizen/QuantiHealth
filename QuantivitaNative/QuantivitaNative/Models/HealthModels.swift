@@ -311,11 +311,15 @@ struct TrainingWorkout: Codable, Identifiable, Hashable {
     var id: String
     var title: String
     var startTime: String
+    // Absent on create/list; present once finishTrainingWorkout (or the active-workout check)
+    // has set it. Progressa's own "in progress" state is exactly start_time set && end_time nil.
+    var endTime: String?
     var createdAt: String
 
     enum CodingKeys: String, CodingKey {
         case id, title
         case startTime = "start_time"
+        case endTime = "end_time"
         case createdAt = "created_at"
     }
 }

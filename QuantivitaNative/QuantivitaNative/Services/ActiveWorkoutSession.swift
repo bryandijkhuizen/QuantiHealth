@@ -239,13 +239,22 @@ final class ActiveWorkoutSession: ObservableObject {
         exercises.append(exercise)
     }
 
-    func addSet(exerciseIndex: Int) {
-        guard exercises.indices.contains(exerciseIndex) else { return }
-        let last = exercises[exerciseIndex].sets.last
+    /// Builds a set with every value already filled in, from the Add/Edit set sheet — pulled
+    /// out as its own pure step so it's testable without the network call `addSet` makes.
+    static func makeSetDraft(weightKg: Double, reps: Int, rir: Double?, side: String?, isWarmup: Bool) -> ActiveSetDraft {
         var draft = ActiveSetDraft()
-        draft.weightKg = last?.weightKg ?? 0
-        draft.reps = last?.reps ?? 0
-        exercises[exerciseIndex].sets.append(draft)
+        draft.weightKg = weightKg
+        draft.reps = reps
+        draft.rir = rir
+        draft.side = side
+        draft.isWarmup = isWarmup
+        return draft
+    }
+
+    func addSet(exerciseIndex: Int, weightKg: Double, reps: Int, rir: Double?, side: String?, isWarmup: Bool, model: AppModel) async {
+        guard exercises.indices.contains(exerciseIndex) else { return }
+        exercises[exerciseIndex].sets.append(Self.makeSetDraft(weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup))
+        await commitSet(exerciseIndex: exerciseIndex, setIndex: exercises[exerciseIndex].sets.count - 1, model: model)
     }
 
     func removeSet(exerciseIndex: Int, setIndex: Int, model: AppModel) async {

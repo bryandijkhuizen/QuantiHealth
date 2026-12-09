@@ -24,16 +24,14 @@ final class ActiveWorkoutSessionTests: XCTestCase {
 
     // MARK: - Sets: add / edit / remove, volume, estimated 1RM, warm-up exclusion
 
-    func testAddSetCopiesTheLastSetsWeightAndReps() {
-        let session = ActiveWorkoutSession()
-        session.exercises = [makeExercise(sortOrder: 0)]
-        session.addSet(exerciseIndex: 0)
-        session.exercises[0].sets[0].weightKg = 60
-        session.exercises[0].sets[0].reps = 8
-        session.addSet(exerciseIndex: 0)
-        XCTAssertEqual(session.exercises[0].sets.count, 2)
-        XCTAssertEqual(session.exercises[0].sets[1].weightKg, 60)
-        XCTAssertEqual(session.exercises[0].sets[1].reps, 8)
+    func testMakeSetDraftFillsInEveryFieldFromTheAddSetSheet() {
+        let draft = ActiveWorkoutSession.makeSetDraft(weightKg: 60, reps: 8, rir: 2, side: "left", isWarmup: true)
+        XCTAssertEqual(draft.weightKg, 60)
+        XCTAssertEqual(draft.reps, 8)
+        XCTAssertEqual(draft.rir, 2)
+        XCTAssertEqual(draft.side, "left")
+        XCTAssertTrue(draft.isWarmup)
+        XCTAssertNil(draft.serverId) // not yet committed — commitSet's insert path sets this
     }
 
     func testTotalVolumeCountsOnlyCommittedWorkingSets() {

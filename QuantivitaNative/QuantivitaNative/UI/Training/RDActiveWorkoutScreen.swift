@@ -1,8 +1,15 @@
 import SwiftUI
 
+private struct SetSheetTarget: Identifiable {
+    let id = UUID()
+    let exerciseIndex: Int
+    let setIndex: Int? // nil = adding a new set
+}
+
 /// ActiveWorkout: header with start time + running timer, Apple Watch recording notice,
-/// exercise card with set table (Set, Previous, kg, Reps, RIR — no checkmarks, long-press
-/// to adjust), Add set, collapsed upcoming exercises, dashed Add exercise, bottom bar:
+/// exercise card with set table (Set, Previous, kg, Reps, RIR), kg/reps editable in place,
+/// tapping a row opens the full Edit set sheet (RIR/side/warm-up), Add set opens the same
+/// sheet to fill in a new one, collapsed upcoming exercises, dashed Add exercise, bottom bar:
 /// rest timer + Finish workout.
 struct RDActiveWorkoutScreen: View {
     @EnvironmentObject private var model: AppModel
@@ -10,6 +17,7 @@ struct RDActiveWorkoutScreen: View {
     @Binding var path: NavigationPath
     @State private var showingAddExercise = false
     @State private var showingDiscardConfirm = false
+    @State private var presentingSet: SetSheetTarget?
     @State private var now = Date()
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -103,6 +111,36 @@ struct RDActiveWorkoutScreen: View {
         }
         .onReceive(timer) { now = $0 }
         .sheet(isPresented: $showingAddExercise) { RDAddExerciseScreen(session: session) }
+        .sheet(item: $presentingSet) { target in
+            let exercise = session.exercises[target.exerciseIndex]
+            if let setIndex = target.setIndex, exercise.sets.indices.contains(setIndex) {
+                let set = exercise.sets[setIndex]
+                RDSetDetailSheet(isEditing: true, weightKg: set.weightKg, reps: set.reps, rir: set.rir,
+                                  side: set.side == "left" ? 1 : (set.side == "right" ? 2 : 0), isWarmup: set.isWarmup) { weightKg, reps, rir, side, isWarmup in
+                    update(exerciseIndex: target.exerciseIndex, setIndex: setIndex) {
+                        $0.weightKg = weightKg; $0.reps = reps; $0.rir = rir; $0.side = side; $0.isWarmup = isWarmup
+                    }
+                }
+            } else {
+                let defaults = defaultsForNewSet(exerciseIndex: target.exerciseIndex)
+                RDSetDetailSheet(isEditing: false, weightKg: defaults.weightKg, reps: defaults.reps, rir: defaults.rir,
+                                  side: defaults.side, isWarmup: false) { weightKg, reps, rir, side, isWarmup in
+                    Task { await session.addSet(exerciseIndex: target.exerciseIndex, weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup, model: model) }
+                }
+            }
+        }
+    }
+
+    private func defaultsForNewSet(exerciseIndex: Int) -> (weightKg: Double, reps: Int, rir: Double?, side: Int) {
+        let exercise = session.exercises[exerciseIndex]
+        if let last = exercise.sets.last {
+            return (last.weightKg, last.reps, last.rir, last.side == "left" ? 1 : (last.side == "right" ? 2 : 0))
+        }
+        if let previous = exercise.previousSets.first {
+            let parts = previous.split(separator: "×").map { $0.trimmingCharacters(in: .whitespaces) }
+            return (Double(parts.first ?? "") ?? 0, Int(parts.count > 1 ? parts[1] : "") ?? 0, nil, 0)
+        }
+        return (0, 0, nil, 0)
     }
 
     private var elapsedLabel: String {
@@ -158,7 +196,9 @@ struct RDActiveWorkoutScreen: View {
             ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { setIndex, _ in
                 setRow(exerciseIndex: index, setIndex: setIndex, previous: exercise.previousSets.indices.contains(setIndex) ? exercise.previousSets[setIndex] : nil)
             }
-            RDButton(title: "Add set", systemImage: "plus", style: .tint, size: .compact) { session.addSet(exerciseIndex: index) }
+            RDButton(title: "Add set", systemImage: "plus", style: .tint, size: .compact) {
+                presentingSet = SetSheetTarget(exerciseIndex: index, setIndex: nil)
+            }
         }
     }
 
@@ -173,19 +213,41 @@ struct RDActiveWorkoutScreen: View {
         return HStack(spacing: RDSpacing.sm) {
             Text("\(setIndex + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.mutedAlt).frame(width: 36)
             Text(previous ?? "—").font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(maxWidth: .infinity, alignment: .leading)
-            cell("\(Int(set.weightKg))", width: 64)
-            cell("\(set.reps)", width: 56)
-            cell(set.rir.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "–", width: 52)
+            numberField(weightBinding(exerciseIndex: exerciseIndex, setIndex: setIndex), width: 64)
+            numberField(repsBinding(exerciseIndex: exerciseIndex, setIndex: setIndex), width: 56)
+            Button { presentingSet = SetSheetTarget(exerciseIndex: exerciseIndex, setIndex: setIndex) } label: {
+                cell(set.rir.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "–", width: 52)
+            }
         }
         .padding(.top, RDSpacing.xs)
         .overlay(alignment: .top) { RDRowDivider() }
         .contextMenu {
-            stepButton("−1 kg") { update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg = max(0, $0.weightKg - 1) } }
-            stepButton("+1 kg") { update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg += 1 } }
-            stepButton("−1 rep") { update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps = max(0, $0.reps - 1) } }
-            stepButton("+1 rep") { update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps += 1 } }
+            Button { presentingSet = SetSheetTarget(exerciseIndex: exerciseIndex, setIndex: setIndex) } label: { Label("Edit set", systemImage: "pencil") }
             Button(role: .destructive) { Task { await session.removeSet(exerciseIndex: exerciseIndex, setIndex: setIndex, model: model) } } label: { Label("Remove set", systemImage: "trash") }
         }
+    }
+
+    private func weightBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
+        Binding(
+            get: { session.exercises[exerciseIndex].sets[setIndex].weightKg },
+            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg = max(0, newValue) } }
+        )
+    }
+
+    private func repsBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
+        Binding(
+            get: { Double(session.exercises[exerciseIndex].sets[setIndex].reps) },
+            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps = max(0, Int(newValue)) } }
+        )
+    }
+
+    private func numberField(_ value: Binding<Double>, width: CGFloat) -> some View {
+        TextField("0", value: value, format: .number)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .font(.system(size: 16, weight: .bold)).foregroundStyle(RDColor.ink)
+            .frame(width: width, height: 40)
+            .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
     }
 
     private func cell(_ text: String, width: CGFloat) -> some View {
@@ -193,8 +255,6 @@ struct RDActiveWorkoutScreen: View {
             .frame(width: width, height: 40)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
     }
-
-    private func stepButton(_ title: String, action: @escaping () -> Void) -> some View { Button(title, action: action) }
 
     private func update(exerciseIndex: Int, setIndex: Int, _ change: (inout ActiveSetDraft) -> Void) {
         guard session.exercises.indices.contains(exerciseIndex), session.exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }

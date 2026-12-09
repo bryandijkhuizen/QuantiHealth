@@ -1,8 +1,13 @@
 import SwiftUI
 
+private struct SetSheetTarget: Identifiable {
+    let id = UUID()
+    let setIndex: Int? // nil = adding a new set
+}
+
 /// SetEntry: exercise name + meta, "Last time" card with +1 rep shortcut, set rows with
-/// −/+ steppers for kg (added) and reps, RIR picker 0–4+, Side (Both/Left/Right),
-/// equipment base (display-only — no write API for it yet), warm-up toggle, button
+/// kg/reps editable in place and a tap-to-edit RIR cell, "+ Add set" opens the same sheet
+/// used to edit a set (weight, reps, RIR, side, warm-up, all filled in up front), button
 /// "Add to workout" — one exercise at a time (AddExercise is single-select: adding an
 /// exercise opens straight here, and this always goes back to the workout rather than
 /// chaining into the next exercise).
@@ -12,8 +17,7 @@ struct RDSetEntryScreen: View {
     let index: Int
     var onAddedToWorkout: () -> Void
 
-    @State private var side = 0 // 0 both, 1 left, 2 right
-    @State private var warmupFirstSet = false
+    @State private var presentingSet: SetSheetTarget?
 
     private var exercise: ActiveExercise { session.exercises[index] }
 
@@ -48,43 +52,14 @@ struct RDSetEntryScreen: View {
                 RDCard {
                     HStack {
                         Text("SET").frame(width: 52, alignment: .leading)
-                        Text("KG (ADDED)").frame(maxWidth: .infinity)
+                        Text("KG").frame(maxWidth: .infinity)
                         Text("REPS").frame(maxWidth: .infinity)
+                        Text("RIR").frame(width: 52)
                         Color.clear.frame(width: 32)
                     }
                     .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.muted)
                     ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { setIndex, _ in setRow(setIndex) }
-                    RDButton(title: "+ Add set", style: .tint, size: .compact) { session.addSet(exerciseIndex: index) }
-                }
-
-                RDCard {
-                    VStack(alignment: .leading, spacing: RDSpacing.sm) {
-                        Text("Reps in reserve").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                        HStack(spacing: RDSpacing.sm) { ForEach(0...4, id: \.self) { rirButton($0) } }
-                    }
-                    VStack(alignment: .leading, spacing: RDSpacing.sm) {
-                        Text("Side").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                        RDSegmentedControl(options: [(value: 0, title: "Both"), (value: 1, title: "Left"), (value: 2, title: "Right")], selection: $side)
-                            .onChange(of: side) { newValue in
-                                for setIndex in exercise.sets.indices {
-                                    update(setIndex) { $0.side = newValue == 0 ? nil : (newValue == 1 ? "left" : "right") }
-                                }
-                            }
-                    }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Equipment base").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                            Text("Bar or machine weight, added to each set").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                        }
-                        Spacer()
-                        Text("0 kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    }
-                    .padding(.top, RDSpacing.sm)
-                    .overlay(alignment: .top) { RDRowDivider() }
-                    Toggle("First set is a warm-up", isOn: $warmupFirstSet)
-                        .font(RDFont.bodyBold())
-                        .tint(RDColor.primary)
-                        .onChange(of: warmupFirstSet) { applyWarmup($0) }
+                    RDButton(title: "+ Add set", style: .tint, size: .compact) { presentingSet = SetSheetTarget(setIndex: nil) }
                 }
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -99,19 +74,47 @@ struct RDSetEntryScreen: View {
                 RDButton(title: "Add to workout", style: .primary, size: .large) { onAddedToWorkout() }
             }
         }
-        .task { if exercise.sets.isEmpty { session.addSet(exerciseIndex: index) } }
+        .task { if exercise.sets.isEmpty { presentingSet = SetSheetTarget(setIndex: nil) } }
+        .sheet(item: $presentingSet) { target in
+            if let setIndex = target.setIndex, exercise.sets.indices.contains(setIndex) {
+                let set = exercise.sets[setIndex]
+                RDSetDetailSheet(isEditing: true, weightKg: set.weightKg, reps: set.reps, rir: set.rir,
+                                  side: set.side == "left" ? 1 : (set.side == "right" ? 2 : 0), isWarmup: set.isWarmup) { weightKg, reps, rir, side, isWarmup in
+                    update(setIndex) { $0.weightKg = weightKg; $0.reps = reps; $0.rir = rir; $0.side = side; $0.isWarmup = isWarmup }
+                }
+            } else {
+                let defaults = defaultsForNewSet()
+                RDSetDetailSheet(isEditing: false, weightKg: defaults.weightKg, reps: defaults.reps, rir: defaults.rir,
+                                  side: defaults.side, isWarmup: exercise.sets.isEmpty) { weightKg, reps, rir, side, isWarmup in
+                    Task { await session.addSet(exerciseIndex: index, weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup, model: model) }
+                }
+            }
+        }
+    }
+
+    private func defaultsForNewSet() -> (weightKg: Double, reps: Int, rir: Double?, side: Int) {
+        if let last = exercise.sets.last {
+            return (last.weightKg, last.reps, last.rir, last.side == "left" ? 1 : (last.side == "right" ? 2 : 0))
+        }
+        if let previous = exercise.previousSets.first {
+            let parts = previous.split(separator: "×").map { $0.trimmingCharacters(in: .whitespaces) }
+            return (Double(parts.first ?? "") ?? 0, Int(parts.count > 1 ? parts[1] : "") ?? 0, nil, 0)
+        }
+        return (0, 0, nil, 0)
     }
 
     private func setRow(_ setIndex: Int) -> some View {
         let set = exercise.sets[setIndex]
         return HStack(spacing: RDSpacing.md) {
             Text("\(setIndex + 1)").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(width: 52, alignment: .leading)
-            RDStepper(value: "\(Int(set.weightKg))", label: "kg",
-                      onDecrement: { update(setIndex) { $0.weightKg = max(0, $0.weightKg - 1) } },
-                      onIncrement: { update(setIndex) { $0.weightKg += 1 } })
-            RDStepper(value: "\(set.reps)", label: "reps",
-                      onDecrement: { update(setIndex) { $0.reps = max(0, $0.reps - 1) } },
-                      onIncrement: { update(setIndex) { $0.reps += 1 } })
+            numberField(weightBinding(setIndex))
+            numberField(repsBinding(setIndex))
+            Button { presentingSet = SetSheetTarget(setIndex: setIndex) } label: {
+                Text(set.rir.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "–")
+                    .font(.system(size: 16, weight: .bold)).foregroundStyle(RDColor.ink)
+                    .frame(width: 52, height: 44)
+                    .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
+            }
             Button { Task { await session.removeSet(exerciseIndex: index, setIndex: setIndex, model: model) } } label: {
                 Image(systemName: "xmark").foregroundStyle(RDColor.destructive)
             }
@@ -120,29 +123,30 @@ struct RDSetEntryScreen: View {
         .padding(.top, 2)
     }
 
-    private func rirButton(_ value: Int) -> some View {
-        let isOn = exercise.sets.last?.rir == Double(value) || (value == 4 && (exercise.sets.last?.rir ?? -1) >= 4)
-        return Button {
-            guard let last = exercise.sets.indices.last else { return }
-            update(last) { $0.rir = Double(value) }
-        } label: {
-            Text(value == 4 ? "4+" : "\(value)")
-                .font(.system(size: 15, weight: isOn ? .bold : .semibold))
-                .frame(maxWidth: .infinity).frame(height: 40)
-        }
-        .foregroundStyle(isOn ? .white : RDColor.ink)
-        .background(isOn ? RDColor.primary : RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
+    private func weightBinding(_ setIndex: Int) -> Binding<Double> {
+        Binding(
+            get: { exercise.sets[setIndex].weightKg },
+            set: { newValue in update(setIndex) { $0.weightKg = max(0, newValue) } }
+        )
+    }
+
+    private func repsBinding(_ setIndex: Int) -> Binding<Double> {
+        Binding(get: { Double(exercise.sets[setIndex].reps) }, set: { newValue in update(setIndex) { $0.reps = max(0, Int(newValue)) } })
+    }
+
+    private func numberField(_ value: Binding<Double>) -> some View {
+        TextField("0", value: value, format: .number)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .font(RDFont.headline()).foregroundStyle(RDColor.ink)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
     }
 
     private func addRepToLastSet(from previous: String) {
         guard let lastIndex = exercise.sets.indices.last else { return }
         let reps = Int(previous.split(separator: "×").last?.trimmingCharacters(in: .whitespaces) ?? "") ?? exercise.sets[lastIndex].reps
         update(lastIndex) { $0.reps = reps + 1 }
-    }
-
-    private func applyWarmup(_ isOn: Bool) {
-        guard let first = exercise.sets.indices.first else { return }
-        update(first) { $0.isWarmup = isOn }
     }
 
     private func update(_ setIndex: Int, _ change: (inout ActiveSetDraft) -> Void) {

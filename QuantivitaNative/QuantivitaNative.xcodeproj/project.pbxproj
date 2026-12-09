@@ -88,6 +88,7 @@
 		3BBED5F285D7493B930FE7AB /* RDActiveWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */; };
 		45C8B969F6F64688819CBCD8 /* RDAddExerciseScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */; };
 		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
+		7B061BE136464F4093FA86B5 /* RDSetDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */; };
 		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
 		4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */; };
 /* End PBXBuildFile section */
@@ -192,6 +193,7 @@
 		DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDActiveWorkoutScreen.swift; path = UI/Training/RDActiveWorkoutScreen.swift; sourceTree = "<group>"; };
 		C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAddExerciseScreen.swift; path = UI/Training/RDAddExerciseScreen.swift; sourceTree = "<group>"; };
 		0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetEntryScreen.swift; path = UI/Training/RDSetEntryScreen.swift; sourceTree = "<group>"; };
+		EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetDetailSheet.swift; path = UI/Training/RDSetDetailSheet.swift; sourceTree = "<group>"; };
 		991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDExerciseEditorScreen.swift; path = UI/Training/RDExerciseEditorScreen.swift; sourceTree = "<group>"; };
 		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -278,6 +280,7 @@
 				DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */,
 				C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */,
 				0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */,
+				EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */,
 				991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */,
 				19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */,
 				4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */,
@@ -565,6 +568,7 @@
 				3BBED5F285D7493B930FE7AB /* RDActiveWorkoutScreen.swift in Sources */,
 				45C8B969F6F64688819CBCD8 /* RDAddExerciseScreen.swift in Sources */,
 				C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */,
+				7B061BE136464F4093FA86B5 /* RDSetDetailSheet.swift in Sources */,
 				F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */,
 				4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,

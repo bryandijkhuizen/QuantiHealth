@@ -72,6 +72,26 @@ final class ActiveWorkoutSessionTests: XCTestCase {
         XCTAssertEqual(epley1RM(weight: 0, reps: 10), 0) // guarded: no weight, no estimate above 0
     }
 
+    // MARK: - Number-field guards: Int(Double)/JSONSerialization both crash (don't throw) on
+    // NaN or an out-of-range value, which a live decimal-pad TextField binding can produce
+    // mid-edit (a cleared field, a long run of fat-fingered digits) — this is the crash fixed
+    // in the Add/Edit set sheet and the active-workout table's inline kg/reps fields.
+
+    func testSafeRepsCountNeverTrapsOnNonFiniteOrOutOfRangeInput() {
+        XCTAssertEqual(safeRepsCount(.nan), 0)
+        XCTAssertEqual(safeRepsCount(.infinity), 0) // not finite either — same crash risk as NaN
+        XCTAssertEqual(safeRepsCount(-5), 0)
+        XCTAssertEqual(safeRepsCount(1e30), 9_999) // finite but would overflow Int(_:) if converted directly
+        XCTAssertEqual(safeRepsCount(8), 8)
+    }
+
+    func testSafeWeightKgNeverTrapsOnNonFiniteInput() {
+        XCTAssertEqual(safeWeightKg(.nan), 0)
+        XCTAssertEqual(safeWeightKg(.infinity), 0)
+        XCTAssertEqual(safeWeightKg(-5), 0)
+        XCTAssertEqual(safeWeightKg(60), 60)
+    }
+
     // MARK: - Write payloads always carry a non-empty id, never null (§2b)
 
     func testTrainingWorkoutPayloadAlwaysHasANonEmptyId() {

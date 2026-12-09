@@ -230,14 +230,14 @@ struct RDActiveWorkoutScreen: View {
     private func weightBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
         Binding(
             get: { session.exercises[exerciseIndex].sets[setIndex].weightKg },
-            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg = max(0, newValue) } }
+            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.weightKg = safeWeightKg(newValue) } }
         )
     }
 
     private func repsBinding(exerciseIndex: Int, setIndex: Int) -> Binding<Double> {
         Binding(
             get: { Double(session.exercises[exerciseIndex].sets[setIndex].reps) },
-            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps = max(0, Int(newValue)) } }
+            set: { newValue in update(exerciseIndex: exerciseIndex, setIndex: setIndex) { $0.reps = safeRepsCount(newValue) } }
         )
     }
 

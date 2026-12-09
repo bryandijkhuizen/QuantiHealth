@@ -19,8 +19,8 @@ struct RDSetDetailSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RDSpacing.lg) {
                     HStack(spacing: RDSpacing.md) {
-                        numberField(title: "KG", value: $weightKg)
-                        numberField(title: "REPS", value: Binding(get: { Double(reps) }, set: { reps = max(0, Int($0)) }))
+                        numberField(title: "KG", value: Binding(get: { weightKg }, set: { weightKg = safeWeightKg($0) }))
+                        numberField(title: "REPS", value: Binding(get: { Double(reps) }, set: { reps = safeRepsCount($0) }))
                     }
 
                     VStack(alignment: .leading, spacing: RDSpacing.sm) {

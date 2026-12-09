@@ -126,12 +126,12 @@ struct RDSetEntryScreen: View {
     private func weightBinding(_ setIndex: Int) -> Binding<Double> {
         Binding(
             get: { exercise.sets[setIndex].weightKg },
-            set: { newValue in update(setIndex) { $0.weightKg = max(0, newValue) } }
+            set: { newValue in update(setIndex) { $0.weightKg = safeWeightKg(newValue) } }
         )
     }
 
     private func repsBinding(_ setIndex: Int) -> Binding<Double> {
-        Binding(get: { Double(exercise.sets[setIndex].reps) }, set: { newValue in update(setIndex) { $0.reps = max(0, Int(newValue)) } })
+        Binding(get: { Double(exercise.sets[setIndex].reps) }, set: { newValue in update(setIndex) { $0.reps = safeRepsCount(newValue) } })
     }
 
     private func numberField(_ value: Binding<Double>) -> some View {

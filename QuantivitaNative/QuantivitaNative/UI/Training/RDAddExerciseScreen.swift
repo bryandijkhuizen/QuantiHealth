@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// AddExercise: search, muscle-group chips, Recent (with last performance), My exercises
-/// A–Z, multi-select, "no Strava match yet" warning, button "Add N exercises", "+ New" →
-/// editor. Presented as its own sheet/NavigationStack from ActiveWorkout, so SetEntry's
-/// per-exercise paging and the "+ New" editor both push within it.
+/// A–Z, single-select — tapping an exercise adds it immediately and opens Set details for
+/// it — "+ New" → editor. Presented as its own sheet/NavigationStack from ActiveWorkout, so
+/// SetEntry and the "+ New" editor both push within it.
 struct RDAddExerciseScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveWorkoutSession
@@ -12,10 +12,9 @@ struct RDAddExerciseScreen: View {
     @State private var query = ""
     @State private var muscleFilter: String?
     @State private var catalog: [TrainingExerciseOption] = []
-    @State private var selected: [TrainingExerciseOption] = []
+    @State private var adding: TrainingExerciseOption?
     @State private var pushSetEntry = false
-    @State private var startIndex = 0
-    @State private var addedCount = 0
+    @State private var addedIndex = 0
 
     private var muscles: [String] { Array(Set(catalog.compactMap(\.primaryMuscleName))).sorted() }
     private var recent: [TrainingExerciseOption] {
@@ -81,7 +80,6 @@ struct RDAddExerciseScreen: View {
                 }
                 .padding(.horizontal, RDSpacing.lg)
                 .padding(.vertical, RDSpacing.md)
-                .padding(.bottom, selected.isEmpty ? 0 : 110)
             }
             .background(RDColor.background)
             .navigationTitle("Add exercise")
@@ -89,49 +87,37 @@ struct RDAddExerciseScreen: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    NavigationLink { RDExerciseEditorScreen { created in catalog.append(created); selected.append(created) } } label: {
+                    NavigationLink { RDExerciseEditorScreen { created in catalog.append(created); Task { await add(created) } } } label: {
                         Label("New", systemImage: "plus").font(RDFont.bodyBold())
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if !selected.isEmpty {
-                    RDBottomActionBar {
-                        RDButton(title: "Add \(selected.count) exercise\(selected.count == 1 ? "" : "s")", style: .primary, size: .large) {
-                            Task { await addSelected() }
-                        }
-                    }
-                }
-            }
             .navigationDestination(isPresented: $pushSetEntry) {
-                RDSetEntryScreen(session: session, index: startIndex, total: addedCount) { dismiss() }
+                RDSetEntryScreen(session: session, index: addedIndex) { dismiss() }
             }
             .task { catalog = await model.searchTrainingExercises("") }
         }
     }
 
     private func row(_ option: TrainingExerciseOption) -> some View {
-        let isSelected = selected.contains(option)
-        return Button {
-            if isSelected { selected.removeAll { $0.id == option.id } } else { selected.append(option) }
-        } label: {
+        Button { Task { await add(option) } } label: {
             HStack(spacing: RDSpacing.md) {
-                ZStack {
-                    Circle().fill(isSelected ? RDColor.primary : .clear)
-                    if !isSelected { Circle().strokeBorder(RDColor.inactiveBorder, lineWidth: 2) }
-                    if isSelected { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white) }
+                if adding?.id == option.id {
+                    ProgressView().frame(width: 26, height: 26)
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(option.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                        Text(subtitle(for: option)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "plus.circle.fill").foregroundStyle(RDColor.primary).font(.system(size: 22))
                 }
-                .frame(width: 26, height: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(option.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text(subtitle(for: option)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                }
-                Spacer()
             }
             .padding(.horizontal, RDSpacing.lg)
             .frame(minHeight: 64)
         }
         .buttonStyle(.plain)
+        .disabled(adding != nil)
     }
 
     private func subtitle(for option: TrainingExerciseOption) -> String {
@@ -141,15 +127,16 @@ struct RDAddExerciseScreen: View {
         return parts.joined(separator: " · ")
     }
 
-    private func addSelected() async {
-        startIndex = session.exercises.count
-        for option in selected { await session.addExercise(option, model: model, history: model.displayWorkouts) }
-        addedCount = session.exercises.count - startIndex
-        // If every add failed (session.error is already set to say why), there's nothing at
-        // startIndex to push to: RDSetEntryScreen indexes session.exercises[index] unchecked,
-        // so pushing with an empty range here would be an out-of-bounds crash instead of the
-        // error banner above actually being seen.
-        guard addedCount > 0 else { return }
+    private func add(_ option: TrainingExerciseOption) async {
+        adding = option
+        let countBefore = session.exercises.count
+        await session.addExercise(option, model: model, history: model.displayWorkouts)
+        adding = nil
+        // On failure nothing is appended (session.error, shown above, already says why) —
+        // there's then nothing at countBefore to push SetEntry to, which indexes
+        // session.exercises[index] unchecked.
+        guard session.exercises.count > countBefore else { return }
+        addedIndex = countBefore
         pushSetEntry = true
     }
 }

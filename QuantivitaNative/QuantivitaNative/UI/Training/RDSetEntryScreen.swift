@@ -3,21 +3,19 @@ import SwiftUI
 /// SetEntry: exercise name + meta, "Last time" card with +1 rep shortcut, set rows with
 /// −/+ steppers for kg (added) and reps, RIR picker 0–4+, Side (Both/Left/Right),
 /// equipment base (display-only — no write API for it yet), warm-up toggle, button
-/// "Next: <exercise>".
+/// "Add to workout" — one exercise at a time (AddExercise is single-select: adding an
+/// exercise opens straight here, and this always goes back to the workout rather than
+/// chaining into the next exercise).
 struct RDSetEntryScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveWorkoutSession
     let index: Int
-    let total: Int
-    var onFinishedAll: () -> Void
+    var onAddedToWorkout: () -> Void
 
     @State private var side = 0 // 0 both, 1 left, 2 right
     @State private var warmupFirstSet = false
-    @State private var pushNext = false
 
     private var exercise: ActiveExercise { session.exercises[index] }
-    private var isLast: Bool { index == session.exercises.count - 1 }
-    private var ordinal: Int { index - (session.exercises.count - total) + 1 }
 
     var body: some View {
         ScrollView {
@@ -94,22 +92,15 @@ struct RDSetEntryScreen: View {
             .padding(.bottom, 100)
         }
         .background(RDColor.background)
-        .navigationTitle("Exercise \(max(1, ordinal)) of \(total)")
+        .navigationTitle(exercise.name)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
-                RDButton(title: isLast ? "Done" : "Next: \(nextName)", style: .primary, size: .large) {
-                    if isLast { onFinishedAll() } else { pushNext = true }
-                }
+                RDButton(title: "Add to workout", style: .primary, size: .large) { onAddedToWorkout() }
             }
         }
         .task { if exercise.sets.isEmpty { session.addSet(exerciseIndex: index) } }
-        .navigationDestination(isPresented: $pushNext) {
-            RDSetEntryScreen(session: session, index: index + 1, total: total, onFinishedAll: onFinishedAll)
-        }
     }
-
-    private var nextName: String { session.exercises.indices.contains(index + 1) ? session.exercises[index + 1].name : "" }
 
     private func setRow(_ setIndex: Int) -> some View {
         let set = exercise.sets[setIndex]

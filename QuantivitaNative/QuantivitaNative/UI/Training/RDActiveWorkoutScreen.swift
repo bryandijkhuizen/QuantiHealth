@@ -81,7 +81,16 @@ struct RDActiveWorkoutScreen: View {
                 }
             }
         }
-        .onReceive(timer) { now = $0 }
+        .onReceive(timer) {
+            now = $0
+            // Ending from the watch's own End button doesn't otherwise tell this screen
+            // anything — it would just keep ticking forever with no idea the workout was
+            // already over. Route to the same Finish screen a manual tap would.
+            if PhoneWorkoutMirroringService.shared.endedRemotely {
+                PhoneWorkoutMirroringService.shared.endedRemotely = false
+                path.append(RDTrainingRoute.finish)
+            }
+        }
         .sheet(isPresented: $showingAddExercise) { RDAddExerciseScreen(session: session) }
     }
 

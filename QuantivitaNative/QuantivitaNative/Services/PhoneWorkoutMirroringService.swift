@@ -25,6 +25,12 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     @Published var activeEnergyKcal: Double = 0
     @Published var lastError: String?
     @Published var noticeText: String?
+    /// Set when the mirrored session reaches .ended without this device's own finish()
+    /// having cleared mirroredSession first — i.e. the watch's own End button ended it,
+    /// not a tap on this iPhone's Finish screen. A view observes this to auto-navigate to
+    /// Finish, since otherwise ending from the watch left the iPhone's workout screen
+    /// running forever with no idea the workout was actually over.
+    @Published var endedRemotely = false
 
     private let store = HKHealthStore()
     private var mirroredSession: HKWorkoutSession?
@@ -86,12 +92,16 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     /// pattern HealthKitService.exportMergedWorkout already uses).
     func finish() async {
         if let mirroredSession {
-            let end = Date()
-            mirroredSession.stopActivity(with: end)
-            mirroredSession.end()
+            // Cleared before .end(): same reentrancy reasoning as WatchWorkoutManager —
+            // ending can loop back through this device's own HKWorkoutSessionDelegate
+            // callback, and clearing first makes that callback's "did the watch end this,
+            // not us" check correctly see it as self-initiated.
             self.mirroredSession = nil
             self.mirroredBuilder = nil
             isRecordingOnWatch = false
+            let end = Date()
+            mirroredSession.stopActivity(with: end)
+            mirroredSession.end()
             return
         }
         guard let localBuilder else { return }
@@ -114,14 +124,15 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     }
 
     func discard() {
-        mirroredSession?.stopActivity(with: Date())
-        mirroredSession?.end()
-        localBuilder?.discardWorkout()
+        let endingSession = mirroredSession
         mirroredSession = nil
         mirroredBuilder = nil
+        localBuilder?.discardWorkout()
         localBuilder = nil
         isRecordingOnWatch = false
         isRecordingOnPhone = false
+        endingSession?.stopActivity(with: Date())
+        endingSession?.end()
     }
 
     /// Mirrors HealthKitService.existingLiveWorkout — only ever matches a workout carrying
@@ -184,7 +195,19 @@ extension PhoneWorkoutMirroringService: HKWorkoutSessionDelegate {
     nonisolated func workoutSession(
         _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
         from fromState: HKWorkoutSessionState, date: Date
-    ) {}
+    ) {
+        guard toState == .ended else { return }
+        Task { @MainActor in
+            // finish()/discard() on this device both clear mirroredSession *before*
+            // calling .end() (same reentrancy reasoning as the watch side), so seeing it
+            // still set here means the watch ended this on its own, not us.
+            guard self.mirroredSession != nil else { return }
+            self.mirroredSession = nil
+            self.mirroredBuilder = nil
+            self.isRecordingOnWatch = false
+            self.endedRemotely = true
+        }
+    }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Task { @MainActor in self.lastError = error.localizedDescription }

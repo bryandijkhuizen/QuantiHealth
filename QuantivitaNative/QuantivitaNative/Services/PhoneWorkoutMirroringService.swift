@@ -49,7 +49,11 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         WorkoutLinkMessenger.shared.send(["externalId": workoutId])
 
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        let watchReachable = WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
+        // "Record with Apple Watch" toggle in the You tab (RDYouScreen) — same UserDefaults
+        // key as its @AppStorage, default on.
+        let watchRecordingEnabled = UserDefaults.standard.object(forKey: "recordWithAppleWatch") as? Bool ?? true
+        let watchReachable = watchRecordingEnabled
+            && WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
         if watchReachable {
             let configuration = HKWorkoutConfiguration()
             configuration.activityType = activityType

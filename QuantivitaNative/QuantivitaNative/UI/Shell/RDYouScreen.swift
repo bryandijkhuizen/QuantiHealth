@@ -13,6 +13,7 @@ struct RDYouScreen: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("accentColor") private var accentColor = "violet"
+    @AppStorage("recordWithAppleWatch") private var recordWithAppleWatch = true
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
@@ -87,6 +88,15 @@ struct RDYouScreen: View {
                 title: "Apple Health", icon: "heart.fill", tint: RDColor.health, tintBackground: RDColor.healthTint,
                 status: model.healthConnectionLabel, statusColor: model.healthConnectionLabel == "Data available" ? RDColor.success : RDColor.muted
             ) { Task { await model.authorizeHealth() } }
+            RDRowDivider()
+            Toggle(isOn: $recordWithAppleWatch) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Record with Apple Watch").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text("Starts your watch automatically when you start a workout").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+            }
+            .tint(RDColor.health)
+            .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
             RDRowDivider()
             HStack {
                 connectionRow(

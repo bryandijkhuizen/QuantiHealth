@@ -123,6 +123,113 @@ final class ActiveWorkoutSessionTests: XCTestCase {
         XCTAssertNil(session.set(exerciseIndex: 0, setIndex: 5))
     }
 
+    // MARK: - Resume workout (max one in-progress, live timer, resume summary, stale prompt)
+
+    func testStartingASecondWorkoutWhileOneIsActiveIsANoOp() async {
+        let session = ActiveWorkoutSession()
+        let existing = makeTrainingWorkout(id: "w-1", title: "Push day")
+        session.isActive = true
+        session.workout = existing
+        // The one-active-workout-per-user guard in start() must return immediately, before
+        // ever calling AppModel — if it didn't, this would also attempt a network request
+        // with no account configured.
+        await session.start(title: "Second workout", model: AppModel())
+        XCTAssertTrue(session.isActive)
+        XCTAssertEqual(session.workout?.id, "w-1")
+        XCTAssertEqual(session.workout?.title, "Push day")
+    }
+
+    func testElapsedSecondsIsAlwaysNowMinusStartedAtNotAnIndependentCounter() {
+        let startedAt = Date().addingTimeInterval(-125)
+        XCTAssertEqual(ActiveWorkoutSession.elapsedSeconds(startedAt: startedAt, now: startedAt.addingTimeInterval(125)), 125)
+        // Negative clock skew (e.g. right at the start, before any rounding) never goes negative.
+        XCTAssertEqual(ActiveWorkoutSession.elapsedSeconds(startedAt: startedAt, now: startedAt.addingTimeInterval(-5)), 0)
+    }
+
+    func testResumeSummaryIsNilWithNoActiveWorkout() {
+        let session = ActiveWorkoutSession()
+        XCTAssertNil(session.resumeSummary)
+    }
+
+    func testResumeSummaryReportsCountsAndLastLoggedSet() {
+        let session = ActiveWorkoutSession()
+        session.workout = makeTrainingWorkout(id: "w-1", title: "Push day")
+        session.isActive = true
+        var bench = makeExercise(sortOrder: 0)
+        bench.name = "Bench press"
+        bench.sets = [draft(weightKg: 60, reps: 8, serverId: "s1", isWarmup: false)]
+        var squat = makeExercise(sortOrder: 1)
+        squat.name = "Squat"
+        squat.sets = [
+            draft(weightKg: 100, reps: 5, serverId: "s2", isWarmup: false),
+            draft(weightKg: 80, reps: 5, serverId: nil, isWarmup: false), // not yet committed
+        ]
+        session.exercises = [bench, squat]
+
+        let summary = try! XCTUnwrap(session.resumeSummary)
+        XCTAssertEqual(summary.title, "Push day")
+        XCTAssertEqual(summary.exerciseCount, 2)
+        XCTAssertEqual(summary.setCount, 2) // only the two committed sets
+        XCTAssertEqual(summary.lastSetDescription, "Squat · 100 kg × 5")
+    }
+
+    func testResumeIfNeededSurfacesStalePromptInsteadOfSilentlyResumingPast12Hours() {
+        let defaults = UserDefaults.standard
+        let key = "activeWorkoutSession.snapshot"
+        let original = defaults.data(forKey: key)
+        defer { defaults.set(original, forKey: key) } // restore whatever was there, if anything
+
+        let staleStart = Date().addingTimeInterval(-13 * 3600)
+        let workout = makeTrainingWorkout(id: "w-stale", title: "Old push day")
+        var exercise = makeExercise(sortOrder: 0)
+        let lastSetTime = Date().addingTimeInterval(-12.5 * 3600)
+        var committed = draft(weightKg: 60, reps: 8, serverId: "s1", isWarmup: false)
+        committed.committedAt = lastSetTime
+        exercise.sets = [committed]
+
+        struct Snapshot: Codable {
+            let workout: TrainingWorkout
+            let startedAt: Date
+            let exercises: [ActiveExercise]
+            let restEndDate: Date?
+        }
+        let snapshot = Snapshot(workout: workout, startedAt: staleStart, exercises: [exercise], restEndDate: nil)
+        defaults.set(try! JSONEncoder().encode(snapshot), forKey: key)
+
+        let session = ActiveWorkoutSession()
+        session.resumeIfNeeded()
+
+        XCTAssertFalse(session.isActive) // not silently resumed
+        let prompt = try! XCTUnwrap(session.staleWorkoutPrompt)
+        XCTAssertEqual(prompt.workoutTitle, "Old push day")
+        XCTAssertEqual(prompt.lastActivityAt.timeIntervalSince1970, lastSetTime.timeIntervalSince1970, accuracy: 0.001)
+    }
+
+    func testResumeIfNeededResumesSilentlyWhenWithin12Hours() {
+        let defaults = UserDefaults.standard
+        let key = "activeWorkoutSession.snapshot"
+        let original = defaults.data(forKey: key)
+        defer { defaults.set(original, forKey: key) }
+
+        let recentStart = Date().addingTimeInterval(-30 * 60)
+        let workout = makeTrainingWorkout(id: "w-recent", title: "Recent push day")
+        struct Snapshot: Codable {
+            let workout: TrainingWorkout
+            let startedAt: Date
+            let exercises: [ActiveExercise]
+            let restEndDate: Date?
+        }
+        let snapshot = Snapshot(workout: workout, startedAt: recentStart, exercises: [], restEndDate: nil)
+        defaults.set(try! JSONEncoder().encode(snapshot), forKey: key)
+
+        let session = ActiveWorkoutSession()
+        session.resumeIfNeeded()
+
+        XCTAssertTrue(session.isActive)
+        XCTAssertNil(session.staleWorkoutPrompt)
+        XCTAssertEqual(session.workout?.id, "w-recent")
+    }
+
     // MARK: - Write payloads always carry a non-empty id, never null (§2b)
 
     func testTrainingWorkoutPayloadAlwaysHasANonEmptyId() {
@@ -159,6 +266,10 @@ final class ActiveWorkoutSessionTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    private func makeTrainingWorkout(id: String, title: String) -> TrainingWorkout {
+        TrainingWorkout(id: id, title: title, startTime: ISO8601DateFormatter().string(from: .now), endTime: nil, createdAt: ISO8601DateFormatter().string(from: .now))
+    }
 
     private func makeExercise(sortOrder: Int) -> ActiveExercise {
         ActiveExercise(id: "block-\(sortOrder)", exerciseId: "exercise-1", name: "Bench press", weightType: "total", muscleGroup: "Chest", sortOrder: sortOrder)

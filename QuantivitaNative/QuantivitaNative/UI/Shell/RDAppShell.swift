@@ -33,11 +33,15 @@ struct RDAppShell: View {
     // Opens straight into Training if a workout was left in progress when the app last
     // quit, so RDTrainingTabs' own resumeIfNeeded() has a path to land the user back on it.
     @State private var mode: RDMode = ActiveWorkoutSession.hasPersistedSession() ? .training : .health
+    // Owned here, not inside RDTrainingTabs, so a workout started in Training mode still
+    // has a resume bar/card while the user is looking at Health mode's tabs too — Health
+    // mode has no session of its own to show one from otherwise.
+    @StateObject private var session = ActiveWorkoutSession()
 
     var body: some View {
         switch mode {
-        case .health: RDHealthTabs(mode: $mode)
-        case .training: RDTrainingTabs(mode: $mode)
+        case .health: RDHealthTabs(mode: $mode, session: session)
+        case .training: RDTrainingTabs(mode: $mode, session: session)
         }
     }
 }
@@ -49,6 +53,7 @@ struct RDAppShell: View {
 /// instead, matching the mockups (which never show the toggle or tab bar there).
 private struct RDHealthTabs: View {
     @Binding var mode: RDMode
+    @ObservedObject var session: ActiveWorkoutSession
     @State private var selection = 2
     @State private var path = NavigationPath()
     @State private var scrollOffset: CGFloat = 0
@@ -94,6 +99,13 @@ private struct RDHealthTabs: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
+            // Shown on every Health tab while a workout runs elsewhere — Health mode has
+            // no "Today" card of its own, so this is the only resume surface it gets.
+            if path.isEmpty, let summary = session.resumeSummary {
+                RDResumeBar(summary: summary) { mode = .training }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
                     .padding(.horizontal, RDSpacing.lg)
@@ -105,14 +117,15 @@ private struct RDHealthTabs: View {
     }
 }
 
-/// Training mode's 4 tabs, matching TrainingToday.dc.html's nav (no Trends). Owns the
-/// single ActiveWorkoutSession shared across Today → ActiveWorkout → AddExercise →
-/// SetEntry → FinishWorkout (reused from the existing UI — it's session/service state,
-/// not a View, so it isn't subject to the "never reuse old UI Views" rule).
+/// Training mode's 4 tabs, matching TrainingToday.dc.html's nav (no Trends). The session
+/// is owned by RDAppShell (not here) so Health mode can show a resume bar for it too; this
+/// view just reads/drives it across Today → ActiveWorkout → AddExercise → SetEntry →
+/// FinishWorkout (reused from the existing UI — it's session/service state, not a View, so
+/// it isn't subject to the "never reuse old UI Views" rule).
 private struct RDTrainingTabs: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
-    @StateObject private var session = ActiveWorkoutSession()
+    @ObservedObject var session: ActiveWorkoutSession
     @State private var selection = 0
     @State private var path = NavigationPath()
     @State private var scrollOffset: CGFloat = 0
@@ -186,6 +199,31 @@ private struct RDTrainingTabs: View {
         } message: {
             Text("\"\(session.orphanedWorkout?.title ?? "A workout")\" is still open from an earlier session.")
         }
+        .confirmationDialog(
+            "Workout still running",
+            isPresented: Binding(get: { session.staleWorkoutPrompt != nil }, set: { if !$0 { session.staleWorkoutPrompt = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let prompt = session.staleWorkoutPrompt {
+                Button("Finish at \(prompt.lastActivityAt.formatted(date: .omitted, time: .shortened))") {
+                    Task { await session.finishStaleWorkout(model: model) }
+                }
+            }
+            Button("Resume") {
+                session.resumeStaleWorkout()
+                if path.isEmpty { selection = 0; path.append(RDTrainingRoute.active) }
+            }
+            Button("Discard", role: .destructive) { Task { await session.discardStaleWorkout(model: model) } }
+        } message: {
+            Text("\"\(session.staleWorkoutPrompt?.workoutTitle ?? "A workout")\" has been running for over 12 hours.")
+        }
+        .safeAreaInset(edge: .bottom) {
+            // Not shown on Today (selection 0) — RDTrainingTodayScreen shows the full card
+            // there instead — nor while the active workout itself is on screen (path.isEmpty).
+            if path.isEmpty, selection != 0, let summary = session.resumeSummary {
+                RDResumeBar(summary: summary) { resumeFromOtherTab() }
+            }
+        }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
@@ -195,6 +233,14 @@ private struct RDTrainingTabs: View {
         }
         .background(RDColor.background)
         .onChange(of: selection) { _ in path = NavigationPath(); scrollOffset = 0 }
+    }
+
+    /// Resuming from a tab other than Today: switch to Today first (whose onChange above
+    /// resets `path` to empty) and only then push .active, on the next run-loop turn — doing
+    /// both in the same synchronous block would have the onChange's reset clobber the push.
+    private func resumeFromOtherTab() {
+        selection = 0
+        Task { @MainActor in path.append(RDTrainingRoute.active) }
     }
 
     /// Row-2 header actions for the tabs that can start a workout (Today/Plans/Log) — the

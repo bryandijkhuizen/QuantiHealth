@@ -43,6 +43,7 @@
 		E7A821232BE45AC3C2AFAC22 /* StravaTCXBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */; };
 		E888D4B2B1D57CB5A31D57F3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */; };
+		D1B954E375D74F628B2B0BEC /* ResumeWorkoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */; };
 		FDA4E71DBB4AFA261B90B808 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */; };
 		32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */; };
@@ -91,6 +92,8 @@
 		7B061BE136464F4093FA86B5 /* RDSetDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */; };
 		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
 		4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */; };
+		C519BF473D884FFAA24ECB5B /* RDResumeBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AF8FF6D40B1480FA51EABEB /* RDResumeBar.swift */; };
+		38E1B457068C49FB8C5A13AF /* RDWorkoutInProgressCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4700348A6A4421EB9AF6964 /* RDWorkoutInProgressCard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,6 +150,7 @@
 		CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressaWorkoutLinkerTests.swift; sourceTree = "<group>"; };
 		DCCF37E848E84B7B284CA291 /* QuantivitaNativeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuantivitaNativeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkedProgressaUITests.swift; sourceTree = "<group>"; };
+		DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResumeWorkoutUITests.swift; sourceTree = "<group>"; };
 		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
 		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
 		F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaTCXBuilder.swift; path = Services/StravaTCXBuilder.swift; sourceTree = "<group>"; };
@@ -196,6 +200,8 @@
 		EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetDetailSheet.swift; path = UI/Training/RDSetDetailSheet.swift; sourceTree = "<group>"; };
 		991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDExerciseEditorScreen.swift; path = UI/Training/RDExerciseEditorScreen.swift; sourceTree = "<group>"; };
 		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
+		7AF8FF6D40B1480FA51EABEB /* RDResumeBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDResumeBar.swift; path = UI/Training/RDResumeBar.swift; sourceTree = "<group>"; };
+		F4700348A6A4421EB9AF6964 /* RDWorkoutInProgressCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutInProgressCard.swift; path = UI/Training/RDWorkoutInProgressCard.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -283,6 +289,8 @@
 				EC95ED6BAE8342AA8907D20E /* RDSetDetailSheet.swift */,
 				991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */,
 				19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */,
+				7AF8FF6D40B1480FA51EABEB /* RDResumeBar.swift */,
+				F4700348A6A4421EB9AF6964 /* RDWorkoutInProgressCard.swift */,
 				4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */,
 				7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */,
 				61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */,
@@ -364,6 +372,7 @@
 			isa = PBXGroup;
 			children = (
 				DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */,
+				DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */,
 			);
 			name = QuantivitaNativeUITests;
 			path = QuantivitaNativeUITests;
@@ -571,6 +580,8 @@
 				7B061BE136464F4093FA86B5 /* RDSetDetailSheet.swift in Sources */,
 				F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */,
 				4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */,
+				C519BF473D884FFAA24ECB5B /* RDResumeBar.swift in Sources */,
+				38E1B457068C49FB8C5A13AF /* RDWorkoutInProgressCard.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,
@@ -588,6 +599,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */,
+				D1B954E375D74F628B2B0BEC /* ResumeWorkoutUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -25,6 +25,10 @@ struct ActiveSetDraft: Identifiable, Equatable, Codable {
     var side: String?
     var isWarmup = false
     var isSaving = false
+    /// When this set was actually committed to the server — nil for a draft never saved.
+    /// Used to find the workout's true "last activity" time for the 12h-stale-workout prompt,
+    /// since the workout's own startedAt only reflects when it began, not when it was last used.
+    var committedAt: Date?
 
     var input: TrainingSetInput { TrainingSetInput(weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup) }
     var isValid: Bool { reps > 0 && weightKg >= 0 }
@@ -50,14 +54,44 @@ final class ActiveWorkoutSession: ObservableObject {
     /// launch by checkForOrphanedWorkout) — surfaced so the UI can offer Resume/Finish
     /// instead of silently starting a second workout into the one-active-per-user conflict.
     @Published var orphanedWorkout: TrainingWorkout?
+    /// A persisted workout whose last activity is more than 12h old — surfaced once at
+    /// launch (instead of silently resuming) so the user can decide what to do with a
+    /// session that's probably stale rather than one still actually in progress.
+    @Published var staleWorkoutPrompt: StaleWorkoutPrompt?
+
+    struct StaleWorkoutPrompt {
+        let workoutTitle: String
+        let lastActivityAt: Date
+    }
 
     private static let snapshotKey = "activeWorkoutSession.snapshot"
+    private static let staleThreshold: TimeInterval = 12 * 3600
 
     private struct Snapshot: Codable {
         let workout: TrainingWorkout
         let startedAt: Date
         let exercises: [ActiveExercise]
         let restEndDate: Date?
+    }
+
+    /// A snapshot found stale by resumeIfNeeded(), held here until the user answers the
+    /// staleWorkoutPrompt (Resume/Finish/Discard) — resumeStaleWorkout()/finishStaleWorkout()/
+    /// discardStaleWorkout() below all act on this rather than re-reading UserDefaults.
+    private var pendingStaleSnapshot: Snapshot?
+
+    /// The most recent set commit, or the workout's start if nothing was ever logged — the
+    /// "last-set-time" the stale-workout prompt offers to finish at, since that's closer to
+    /// when the user actually stopped than "now" (which could be hours after they walked away).
+    private static func lastActivity(in snapshot: Snapshot) -> Date {
+        snapshot.exercises.flatMap(\.sets).compactMap(\.committedAt).max() ?? snapshot.startedAt
+    }
+
+    private func apply(_ snapshot: Snapshot) {
+        startedAt = snapshot.startedAt
+        restEndDate = snapshot.restEndDate
+        exercises = snapshot.exercises
+        workout = snapshot.workout
+        isActive = true
     }
 
     /// Safe reads for a captured (exerciseIndex, setIndex)/exerciseIndex pair — for SwiftUI
@@ -84,6 +118,27 @@ final class ActiveWorkoutSession: ObservableObject {
         UserDefaults.standard.data(forKey: snapshotKey) != nil
     }
 
+#if DEBUG
+    /// Seeds a persisted in-progress workout, via the exact same UserDefaults snapshot
+    /// resumeIfNeeded() reads — not a separate test-only branch — so UI tests exercise the
+    /// real resume path instead of a parallel fixture. Called from AppModel.bootstrap()'s
+    /// -uiTestingActiveWorkout branch, before RDAppShell (and its session) is ever created.
+    static func seedForUITesting(title: String, startedAt: Date, exercises: [ActiveExercise]) {
+        let iso = ISO8601DateFormatter().string(from: startedAt)
+        let workout = TrainingWorkout(id: "ui-test-workout", title: title, startTime: iso, endTime: nil, createdAt: iso)
+        let snapshot = Snapshot(workout: workout, startedAt: startedAt, exercises: exercises, restEndDate: nil)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        UserDefaults.standard.set(data, forKey: snapshotKey)
+    }
+
+    /// Undoes seedForUITesting(...) — called for every OTHER -uiTesting* launch, since the
+    /// snapshot lives in UserDefaults and would otherwise leak from one simulator run into
+    /// the next unrelated UI test (or a normal debug launch on the same simulator).
+    static func clearPersistedSessionForUITesting() {
+        UserDefaults.standard.removeObject(forKey: snapshotKey)
+    }
+#endif
+
     private func persist() {
         guard isActive, let workout else { return }
         let snapshot = Snapshot(workout: workout, startedAt: startedAt, exercises: exercises, restEndDate: restEndDate)
@@ -96,11 +151,45 @@ final class ActiveWorkoutSession: ObservableObject {
     func resumeIfNeeded() {
         guard let data = UserDefaults.standard.data(forKey: Self.snapshotKey),
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
-        startedAt = snapshot.startedAt
-        restEndDate = snapshot.restEndDate
-        exercises = snapshot.exercises
-        workout = snapshot.workout
-        isActive = true
+        let lastActivity = Self.lastActivity(in: snapshot)
+        guard Date().timeIntervalSince(lastActivity) <= Self.staleThreshold else {
+            pendingStaleSnapshot = snapshot
+            staleWorkoutPrompt = StaleWorkoutPrompt(workoutTitle: snapshot.workout.title, lastActivityAt: lastActivity)
+            return
+        }
+        apply(snapshot)
+    }
+
+    /// User chose "Resume" on the stale-workout prompt: picks the session back up exactly
+    /// as left, same as a normal resumeIfNeeded() would have below the 12h threshold.
+    func resumeStaleWorkout() {
+        guard let pendingStaleSnapshot else { return }
+        apply(pendingStaleSnapshot)
+        self.pendingStaleSnapshot = nil
+        staleWorkoutPrompt = nil
+    }
+
+    /// User chose "Finish at <lastActivityAt>": loads the session so finish() has a workout
+    /// to act on, then ends it on the server at the last-logged-set time rather than now.
+    @discardableResult
+    func finishStaleWorkout(model: AppModel) async -> Bool {
+        guard let pendingStaleSnapshot else { return false }
+        let lastActivity = Self.lastActivity(in: pendingStaleSnapshot)
+        apply(pendingStaleSnapshot)
+        self.pendingStaleSnapshot = nil
+        staleWorkoutPrompt = nil
+        return await finish(model: model, endTime: lastActivity)
+    }
+
+    /// User chose "Discard": loads the session so discard() has a workout to act on, then
+    /// deletes it exactly as a normal in-progress discard would.
+    @discardableResult
+    func discardStaleWorkout(model: AppModel) async -> Bool {
+        guard let pendingStaleSnapshot else { return false }
+        apply(pendingStaleSnapshot)
+        self.pendingStaleSnapshot = nil
+        staleWorkoutPrompt = nil
+        return await discard(model: model)
     }
 
     /// Call once at launch, after resumeIfNeeded(), only while no local session is active —
@@ -140,6 +229,38 @@ final class ActiveWorkoutSession: ObservableObject {
     }
 
     var totalSetsLogged: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.serverId != nil }.count } }
+
+    /// What the Today "workout in progress" card and the cross-tab resume bar show —
+    /// nil whenever there's no active workout to summarize.
+    struct WorkoutResumeSummary {
+        let title: String
+        let startedAt: Date
+        let exerciseCount: Int
+        let setCount: Int
+        let lastSetDescription: String?
+    }
+
+    var resumeSummary: WorkoutResumeSummary? {
+        guard isActive, let workout else { return nil }
+        let lastExercise = exercises.last { exercise in exercise.sets.contains { $0.serverId != nil } }
+        var lastSetDescription: String?
+        if let lastExercise, let lastSet = lastExercise.sets.last(where: { $0.serverId != nil }) {
+            lastSetDescription = "\(lastExercise.name) · \(Int(lastSet.weightKg)) kg × \(lastSet.reps)"
+        }
+        return WorkoutResumeSummary(
+            title: workout.title, startedAt: startedAt,
+            exerciseCount: exercises.count, setCount: totalSetsLogged,
+            lastSetDescription: lastSetDescription
+        )
+    }
+
+    /// The live elapsed time shown on the Today card and the cross-tab resume bar — always
+    /// computed from `startedAt`, never from a separately-ticking counter, so it stays
+    /// correct across app restarts and backgrounding instead of drifting or resetting.
+    static func elapsedSeconds(startedAt: Date, now: Date = .now) -> Int {
+        max(0, Int(now.timeIntervalSince(startedAt)))
+    }
+
     // Warm-up sets are deliberately excluded here (and from bestEstimated1RM below) — they
     // don't represent working effort, so counting them would inflate volume/PR tracking.
     var totalVolumeKg: Double {
@@ -302,7 +423,10 @@ final class ActiveWorkoutSession: ObservableObject {
             return
         }
         exercises[exerciseIndex].sets[setIndex].isSaving = false
-        if let saved { exercises[exerciseIndex].sets[setIndex].serverId = saved.id }
+        if let saved {
+            exercises[exerciseIndex].sets[setIndex].serverId = saved.id
+            exercises[exerciseIndex].sets[setIndex].committedAt = Date()
+        }
     }
 
     func startRest(seconds: TimeInterval = 90) {
@@ -315,13 +439,13 @@ final class ActiveWorkoutSession: ObservableObject {
     /// exactly as it was — isActive stays true, the snapshot is untouched — so nothing is
     /// lost and the caller can show `error` with a Retry that just calls this again.
     @discardableResult
-    func finish(model: AppModel) async -> Bool {
+    func finish(model: AppModel, endTime: Date = .now) async -> Bool {
         guard let workout else { return false }
         workoutSaveLog.notice("finish: starting sync for workout \(workout.id, privacy: .public)")
         error = nil
         let updated: TrainingWorkout?
         do {
-            updated = try await model.finishTrainingWorkout(workout.id)
+            updated = try await model.finishTrainingWorkout(workout.id, endTime: endTime)
         } catch {
             self.error = trainingFriendlyMessage(
                 "finish the workout", error: error,

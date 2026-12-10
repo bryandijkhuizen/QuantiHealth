@@ -8,6 +8,7 @@ struct RDTrainingTodayScreen: View {
     @Binding var path: NavigationPath
     @Binding var selection: Int
     @State private var starting = false
+    @State private var confirmingDiscard = false
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
     private var latest: Workout? { trainingWorkouts.first }
@@ -47,21 +48,38 @@ struct RDTrainingTodayScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .task { await model.refreshStravaQueue() }
+        .confirmationDialog(
+            "Discard this workout?", isPresented: $confirmingDiscard, titleVisibility: .visible
+        ) {
+            Button("Discard", role: .destructive) { Task { await session.discard(model: model) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Logged sets will be deleted.")
+        }
     }
 
-    private var startCard: some View {
-        RDCard {
-            RDButton(title: "Start workout", systemImage: "plus", style: .primary, size: .large, isLoading: starting) {
-                Task { await start(title: "Workout") }
-            }
-            HStack(spacing: RDSpacing.sm) {
-                quickAction(title: "Repeat last", value: latest.map { $0.progressaWorkoutTitle ?? $0.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
-                    guard let latest else { return }
-                    Task { await repeatLast(latest) }
+    @ViewBuilder private var startCard: some View {
+        if let summary = session.resumeSummary {
+            RDWorkoutInProgressCard(
+                summary: summary,
+                onResume: { if path.isEmpty { path.append(RDTrainingRoute.active) } },
+                onFinishNow: { if path.isEmpty { path.append(RDTrainingRoute.finish) } },
+                onDiscard: { confirmingDiscard = true }
+            )
+        } else {
+            RDCard {
+                RDButton(title: "Start workout", systemImage: "plus", style: .primary, size: .large, isLoading: starting) {
+                    Task { await start(title: "Workout") }
                 }
-                .disabled(latest == nil)
-                quickAction(title: "From sequence", value: "Not set up", detail: "Coming soon") {}
-                    .disabled(true)
+                HStack(spacing: RDSpacing.sm) {
+                    quickAction(title: "Repeat last", value: latest.map { $0.progressaWorkoutTitle ?? $0.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
+                        guard let latest else { return }
+                        Task { await repeatLast(latest) }
+                    }
+                    .disabled(latest == nil)
+                    quickAction(title: "From sequence", value: "Not set up", detail: "Coming soon") {}
+                        .disabled(true)
+                }
             }
         }
     }

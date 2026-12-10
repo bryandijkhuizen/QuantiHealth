@@ -55,6 +55,12 @@ final class AppModel: ObservableObject {
 
     func bootstrap() async {
 #if DEBUG
+        let uiTestingArgs = ProcessInfo.processInfo.arguments
+        if uiTestingArgs.contains(where: { $0.hasPrefix("-uiTesting") }), !uiTestingArgs.contains("-uiTestingActiveWorkout") {
+            // Any other UI-testing fixture run must not inherit a workout snapshot left over
+            // from a previous -uiTestingActiveWorkout run on the same simulator.
+            ActiveWorkoutSession.clearPersistedSessionForUITesting()
+        }
         if ProcessInfo.processInfo.arguments.contains("-uiTestingStravaQueue") {
             stravaConnected = true
             stravaQueue = [
@@ -62,6 +68,19 @@ final class AppModel: ObservableObject {
                 StravaQueueItem(id: "failed", title: "Morning run", startTime: "2026-12-02T10:00:00Z", state: "failed", error: "Strava rate limit reached. Try again later."),
                 StravaQueueItem(id: "ready", title: "Evening walk", startTime: "2026-12-03T10:00:00Z", state: "ready")
             ]
+            stage = .dashboard
+            return
+        }
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingActiveWorkout") {
+            ActiveWorkoutSession.seedForUITesting(
+                title: "Push day",
+                startedAt: Date().addingTimeInterval(-600),
+                exercises: [ActiveExercise(
+                    id: "ui-test-block", exerciseId: "ui-test-exercise", name: "Bench press",
+                    weightType: "total", muscleGroup: "Chest", sortOrder: 0,
+                    sets: [ActiveSetDraft(serverId: "ui-test-set", weightKg: 60, reps: 8, committedAt: Date().addingTimeInterval(-300))]
+                )]
+            )
             stage = .dashboard
             return
         }
@@ -413,9 +432,9 @@ final class AppModel: ObservableObject {
     /// showing it as in progress. Throws (doesn't catch internally) like createTrainingWorkout
     /// above, so ActiveWorkoutSession.finish() can show its own retryable message without the
     /// local "workout complete" state being shown first.
-    func finishTrainingWorkout(_ workoutId: String) async throws -> TrainingWorkout? {
+    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now) async throws -> TrainingWorkout? {
         guard let account else { return nil }
-        let workout = try await api.finishTrainingWorkout(workoutId, account: account)
+        let workout = try await api.finishTrainingWorkout(workoutId, endTime: endTime, account: account)
         await refreshTrainingWorkouts()
         return workout
     }

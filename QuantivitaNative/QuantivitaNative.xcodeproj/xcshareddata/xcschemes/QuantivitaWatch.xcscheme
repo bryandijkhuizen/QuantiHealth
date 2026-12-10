@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "1600"
+   LastUpgradeVersion = "2720"
    version = "1.3">
    <BuildAction
       parallelizeBuildables = "YES"
@@ -46,7 +46,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "72D4309F4AF041F50C1A4333"
             BuildableName = "QuantivitaWatch.app"
-            BlueprintName = "QuantivitaWatch"
             ReferencedContainer = "container:QuantivitaNative.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -63,7 +62,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "72D4309F4AF041F50C1A4333"
             BuildableName = "QuantivitaWatch.app"
-            BlueprintName = "QuantivitaWatch"
             ReferencedContainer = "container:QuantivitaNative.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

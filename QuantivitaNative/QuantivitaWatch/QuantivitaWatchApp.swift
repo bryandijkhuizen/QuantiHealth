@@ -25,6 +25,13 @@ final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
 struct QuantivitaWatchApp: App {
     @WKApplicationDelegateAdaptor(QuantivitaWatchDelegate.self) private var appDelegate
 
+    init() {
+        // Same reasoning as the iPhone side: activate WCSession as early as possible so
+        // the externalId sent by the iPhone has the best chance of already being in
+        // lastKnownContext by the time handle(_:) fires.
+        _ = WorkoutLinkMessenger.shared
+    }
+
     var body: some Scene {
         WindowGroup {
             WatchWorkoutView()

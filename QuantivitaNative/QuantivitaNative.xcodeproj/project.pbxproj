@@ -3,110 +3,103 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 46;
+	objectVersion = 54;
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03320F5D40224F919FC9A1F5 /* RDMergeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E572BC75F8B24735883138AA /* RDMergeScreen.swift */; };
 		063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */; };
 		0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */; };
+		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		1109131BAA6F4091926D6B43 /* WeightChartMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */; };
+		16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */; };
+		1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */; };
 		1E6D16375480C96469589CDB /* StravaTCXBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E96CE0FF8F77DE279B5B9B3 /* StravaTCXBuilderTests.swift */; };
 		2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FCF3C386E488A82C232D76 /* HealthKitService.swift */; };
+		27660F3E102644D4A899EC1E /* RDPlansScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */; };
 		298D18BD522CA0E72A30F750 /* WorkoutDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217EF5B9F8A299D74A545260 /* WorkoutDecodingTests.swift */; };
+		2A2DE3B17E3D69A87581CDD3 /* RDCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 344CF905DEE89EF390B585CE /* RDCard.swift */; };
+		2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
+		2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */; };
+		2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */; };
+		32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */; };
+		3BBED5F285D7493B930FE7AB /* RDActiveWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */; };
 		41B644B9E0AFCE2F2AED743D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA13D6A897E071CD35FBFCE6 /* PrivacyInfo.xcprivacy */; };
 		42427DFDA0660315A4D1C2F3 /* DashboardCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */; };
-		E29C8C1E0EEF43AC8FF8A630 /* TrainingPlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5AF1643069D43D9B0BA0B5C /* TrainingPlanModels.swift */; };
-		9C8C92CED41249A7842B30BC /* TrainingPlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */; };
 		427C12E0FF3475C29A17316F /* ProgressaWorkoutLinkerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */; };
+		4598C5E7D7D74473A3B74DCF /* RDUseAsTemplateScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */; };
+		45C8B969F6F64688819CBCD8 /* RDAddExerciseScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */; };
+		4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */; };
+		531D19EA1E5072F5B35EFEFA /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
 		5667E4105C46075D76C2DBEF /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E41970A5435ECE8CFDD589 /* AppModel.swift */; };
+		590084502EC810AF82D01D92 /* SplitRunCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */; };
+		5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */; };
+		5CE22F2B37354129BD11ECF8 /* RDHealthTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */; };
 		5D233D2459CECBE67A2AEDA1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		5DE99E1D2D4EAD16395E1D11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 17FFCDF56905A594D53D01FB /* Assets.xcassets */; };
 		65DA66D21B96402624FAE75C /* QuantivitaNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */; };
+		665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */; };
+		68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */; };
+		6B846BC81D324E5447A27DB4 /* RDWorkoutLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */; };
+		6C2E3D4E5F60718293A4B5C6 /* StravaErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */; };
 		6CF953A35A55FDDAAA3C667D /* AppearanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */; };
+		6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C857670473835FD5A3929A /* RDStatusRow.swift */; };
 		6ECD42D87FE9D93036D5EE00 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B06EABBF4BE144C49C9B0BD /* RootView.swift */; };
+		7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */; };
 		7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */; };
+		80DEA6ED59CC406FAEC8D3A3 /* RDTrainingLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */; };
+		8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */; };
+		848273034C7C4FF197818E01 /* RDPlanCalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */; };
 		8D456E1A59FE381022266D0B /* RecoveryScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521D6E97198D579137E47AE4 /* RecoveryScorer.swift */; };
 		8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */; };
+		9C8C92CED41249A7842B30BC /* TrainingPlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */; };
+		9DF35E32B2E045589F47B12D /* RDHealthProfileEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */; };
+		9E019D894B7349A3AF914101 /* RDPlannedSessionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73DB642262C14A1192FE3936 /* RDPlannedSessionScreen.swift */; };
+		A09D46711EEB4091A642E8D6 /* RDNewPlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */; };
+		A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */; };
 		A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */; };
+		A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */; };
 		AB7EF7D8C57CC6BABAB8E44C /* RecoveryScorerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */; };
-		5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */; };
-		6C2E3D4E5F60718293A4B5C6 /* StravaErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */; };
 		ACFB7CEAE580E8E8F1931DBC /* WorkoutFidelityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */; };
-		B31A65F8D92E4CA0A7F11301 /* WeightChartMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31A65F8D92E4CA0A7F11302 /* WeightChartMathTests.swift */; };
 		AE09EFE694F4CC3C4B49B963 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29878363AE5FA57EB112582 /* HealthModels.swift */; };
+		AFDFBF2A804B4EF2BB95C8F1 /* RDTrendsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */; };
+		B31A65F8D92E4CA0A7F11301 /* WeightChartMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31A65F8D92E4CA0A7F11302 /* WeightChartMathTests.swift */; };
+		B40EC6FE258542734A1ACA9E /* RDStatTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0451DB2DAE982FE48E22193E /* RDStatTile.swift */; };
+		B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */; };
+		B78FBC0F36BA362138C583D0 /* RDButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8E775F6C076E954592A90D /* RDButtons.swift */; };
+		BAFB0F8F52464B3F988BAC4B /* RDWeightHistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */; };
+		C12AE52CE07B4D75AF4E1317 /* RDYouScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392000C10B4544CFBF0471F3 /* RDYouScreen.swift */; };
 		C30E2EC3DD56E02EB128FD5D /* ScoringParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */; };
+		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
+		C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */; };
+		CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */; };
 		CC4300C994ACA973F25B4194 /* WorkoutFidelity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */; };
+		CC89E47B6521FF66E9F6BD24 /* StravaExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */; };
+		D49280564E7C45038163FB89 /* RDPlanDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132859060FA246C6A3E38191 /* RDPlanDetailScreen.swift */; };
+		DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */; };
 		DC60212A13A67F9A711C3DEE /* DashboardCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6037C3666F6534172CBFA52E /* DashboardCacheTests.swift */; };
+		E01CD04476A1804A9104A712 /* RDTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */; };
 		E052E7EC3FC27F8A98D808AF /* ScoringDomain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5789BF46119A96DC2988CBD4 /* ScoringDomain.swift */; };
 		E07D9C7EEC05F03C1795C3F5 /* StravaAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57DEE052081E7AFC073AEA89 /* StravaAuthTests.swift */; };
 		E0943A7ABEAD10DA51E449AF /* AccountMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC80093B7C5F6996DB3DB17B /* AccountMigrationTests.swift */; };
+		E29C8C1E0EEF43AC8FF8A630 /* TrainingPlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5AF1643069D43D9B0BA0B5C /* TrainingPlanModels.swift */; };
 		E7A821232BE45AC3C2AFAC22 /* StravaTCXBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */; };
 		E888D4B2B1D57CB5A31D57F3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
+		EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */; };
+		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
+		F2C279E36A84451481A06113 /* RDProgressIndexScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */; };
+		F365CEA25085499F8A4CF716 /* RDSchedulePlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */; };
+		F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */; };
+		F9C9E75CE970488C82FCA0F5 /* RDTrainingTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0705905E86D843B4AA3253E1 /* RDTrainingTodayScreen.swift */; };
 		FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */; };
+		FC2A5A47FAA140509897B220 /* ActiveWorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A109F2B7264AE9955D6A09 /* ActiveWorkoutSession.swift */; };
 		FDA4E71DBB4AFA261B90B808 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */; };
-		32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */; };
-		CC89E47B6521FF66E9F6BD24 /* StravaExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */; };
-		2A2DE3B17E3D69A87581CDD3 /* RDCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 344CF905DEE89EF390B585CE /* RDCard.swift */; };
-		B78FBC0F36BA362138C583D0 /* RDButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8E775F6C076E954592A90D /* RDButtons.swift */; };
-		B40EC6FE258542734A1ACA9E /* RDStatTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0451DB2DAE982FE48E22193E /* RDStatTile.swift */; };
-		6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C857670473835FD5A3929A /* RDStatusRow.swift */; };
-		8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */; };
-		E01CD04476A1804A9104A712 /* RDTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */; };
-		2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */; };
-		CA2FF64A0EA34B66541EC74C /* StravaExercisePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */; };
-		68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */; };
-		16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */; };
-		1D4B04DC6E0013049714A530 /* RDAppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */; };
-		590084502EC810AF82D01D92 /* SplitRunCandidate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */; };
-		6B846BC81D324E5447A27DB4 /* RDWorkoutLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */; };
-		EC22A33FDF8FE0FEA3873EC8 /* RDWorkoutDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */; };
-		B4FD7794725393D3EE17E390 /* RDUploadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */; };
-		A0AE01FA1BBF32C55F9C4948 /* RDSyncCenterScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */; };
-		03320F5D40224F919FC9A1F5 /* RDMergeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E572BC75F8B24735883138AA /* RDMergeScreen.swift */; };
-		F9C9E75CE970488C82FCA0F5 /* RDTrainingTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0705905E86D843B4AA3253E1 /* RDTrainingTodayScreen.swift */; };
-		27660F3E102644D4A899EC1E /* RDPlansScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */; };
-		D49280564E7C45038163FB89 /* RDPlanDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132859060FA246C6A3E38191 /* RDPlanDetailScreen.swift */; };
-		9E019D894B7349A3AF914101 /* RDPlannedSessionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73DB642262C14A1192FE3936 /* RDPlannedSessionScreen.swift */; };
-		848273034C7C4FF197818E01 /* RDPlanCalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */; };
 		FF137F7D7D244A7ABB29252E /* RDPlanSessionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */; };
-		F365CEA25085499F8A4CF716 /* RDSchedulePlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */; };
-		4598C5E7D7D74473A3B74DCF /* RDUseAsTemplateScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */; };
-		A09D46711EEB4091A642E8D6 /* RDNewPlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */; };
-		7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */; };
-		5CE22F2B37354129BD11ECF8 /* RDHealthTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */; };
-		AFDFBF2A804B4EF2BB95C8F1 /* RDTrendsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */; };
-		F2C279E36A84451481A06113 /* RDProgressIndexScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */; };
-		9DF35E32B2E045589F47B12D /* RDHealthProfileEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */; };
-		C12AE52CE07B4D75AF4E1317 /* RDYouScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392000C10B4544CFBF0471F3 /* RDYouScreen.swift */; };
-		FC2A5A47FAA140509897B220 /* ActiveWorkoutSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A109F2B7264AE9955D6A09 /* ActiveWorkoutSession.swift */; };
-		1109131BAA6F4091926D6B43 /* WeightChartMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */; };
-		BAFB0F8F52464B3F988BAC4B /* RDWeightHistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */; };
-		80DEA6ED59CC406FAEC8D3A3 /* RDTrainingLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */; };
-		3BBED5F285D7493B930FE7AB /* RDActiveWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */; };
-		45C8B969F6F64688819CBCD8 /* RDAddExerciseScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */; };
-		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
-		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
-		4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */; };
-		F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */; };
-		2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */; };
-		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
-		DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */; };
-		2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
-		531D19EA1E5072F5B35EFEFA /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
-		A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */; };
-		665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */; };
-		C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		3C7E5C29B57B8BA5B15651CE /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = B70C4A383415CBE3162D4DCF /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = D199538F925BDB7489D2A27F;
-			remoteInfo = QuantivitaNative;
-		};
-		778F7FE47D49C8A792AEB289 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B70C4A383415CBE3162D4DCF /* Project object */;
 			proxyType = 1;
@@ -120,8 +113,14 @@
 			remoteGlobalIDString = 72D4309F4AF041F50C1A4333;
 			remoteInfo = QuantivitaWatch;
 		};
+		778F7FE47D49C8A792AEB289 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B70C4A383415CBE3162D4DCF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D199538F925BDB7489D2A27F;
+			remoteInfo = QuantivitaNative;
+		};
 /* End PBXContainerItemProxy section */
-
 
 /* Begin PBXCopyFilesBuildPhase section */
 		E2FF9EC803AA74512750F49A /* Embed Watch Content */ = {
@@ -136,101 +135,109 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthProfileEditorScreen.swift; path = UI/Shell/RDHealthProfileEditorScreen.swift; sourceTree = "<group>"; };
+		031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWeightHistoryScreen.swift; path = UI/Shell/RDWeightHistoryScreen.swift; sourceTree = "<group>"; };
+		0451DB2DAE982FE48E22193E /* RDStatTile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatTile.swift; path = UI/Components/RDStatTile.swift; sourceTree = "<group>"; };
+		0705905E86D843B4AA3253E1 /* RDTrainingTodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingTodayScreen.swift; path = UI/Training/RDTrainingTodayScreen.swift; sourceTree = "<group>"; };
 		0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuantivitaNativeApp.swift; path = App/QuantivitaNativeApp.swift; sourceTree = "<group>"; };
 		091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DashboardCache.swift; path = Services/DashboardCache.swift; sourceTree = "<group>"; };
-		A5AF1643069D43D9B0BA0B5C /* TrainingPlanModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingPlanModels.swift; path = Models/TrainingPlanModels.swift; sourceTree = "<group>"; };
-		F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingPlanStore.swift; path = Services/TrainingPlanStore.swift; sourceTree = "<group>"; };
 		0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutFidelityTests.swift; sourceTree = "<group>"; };
 		0B06EABBF4BE144C49C9B0BD /* RootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RootView.swift; path = Views/RootView.swift; sourceTree = "<group>"; };
+		0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetEntryScreen.swift; path = UI/Training/RDSetEntryScreen.swift; sourceTree = "<group>"; };
+		0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetRow.swift; path = UI/Components/RDSetRow.swift; sourceTree = "<group>"; };
+		0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutDetailScreen.swift; path = UI/Health/RDWorkoutDetailScreen.swift; sourceTree = "<group>"; };
+		132859060FA246C6A3E38191 /* RDPlanDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanDetailScreen.swift; path = UI/Training/RDPlanDetailScreen.swift; sourceTree = "<group>"; };
+		15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSyncCenterScreen.swift; path = UI/Health/RDSyncCenterScreen.swift; sourceTree = "<group>"; };
+		17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExerciseCatalog.swift; path = UI/Support/StravaExerciseCatalog.swift; sourceTree = "<group>"; };
 		17FFCDF56905A594D53D01FB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
+		1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlansScreen.swift; path = UI/Training/RDPlansScreen.swift; sourceTree = "<group>"; };
+		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
 		217EF5B9F8A299D74A545260 /* WorkoutDecodingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutDecodingTests.swift; sourceTree = "<group>"; };
+		2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDComponentPreviewView.swift; path = UI/Preview/RDComponentPreviewView.swift; sourceTree = "<group>"; };
 		2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoringParityTests.swift; sourceTree = "<group>"; };
+		28244E912ACA3CB33C468A6A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveWorkoutLink.swift; path = Services/LiveWorkoutLink.swift; sourceTree = "<group>"; };
+		2E8E775F6C076E954592A90D /* RDButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDButtons.swift; path = UI/Components/RDButtons.swift; sourceTree = "<group>"; };
 		2E96CE0FF8F77DE279B5B9B3 /* StravaTCXBuilderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaTCXBuilderTests.swift; sourceTree = "<group>"; };
+		2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTheme.swift; path = UI/DesignSystem/RDTheme.swift; sourceTree = "<group>"; };
+		32C857670473835FD5A3929A /* RDStatusRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatusRow.swift; path = UI/Components/RDStatusRow.swift; sourceTree = "<group>"; };
+		344CF905DEE89EF390B585CE /* RDCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDCard.swift; path = UI/Components/RDCard.swift; sourceTree = "<group>"; };
+		369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutView.swift; sourceTree = "<group>"; };
 		38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecoveryScorerTests.swift; sourceTree = "<group>"; };
-		5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepSummaryTests.swift; sourceTree = "<group>"; };
-		6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaErrorTests.swift; sourceTree = "<group>"; };
+		392000C10B4544CFBF0471F3 /* RDYouScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDYouScreen.swift; path = UI/Shell/RDYouScreen.swift; sourceTree = "<group>"; };
+		3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDNewPlanScreen.swift; path = UI/Training/RDNewPlanScreen.swift; sourceTree = "<group>"; };
 		3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaAuthService.swift; path = Services/StravaAuthService.swift; sourceTree = "<group>"; };
 		3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = APIClient.swift; path = Services/APIClient.swift; sourceTree = "<group>"; };
+		4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSchedulePlanScreen.swift; path = UI/Training/RDSchedulePlanScreen.swift; sourceTree = "<group>"; };
+		4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthTodayScreen.swift; path = UI/Health/RDHealthTodayScreen.swift; sourceTree = "<group>"; };
 		521D6E97198D579137E47AE4 /* RecoveryScorer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecoveryScorer.swift; path = Scoring/RecoveryScorer.swift; sourceTree = "<group>"; };
 		537D8764E26C0E65A5AEA908 /* QuantivitaNativeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuantivitaNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5789BF46119A96DC2988CBD4 /* ScoringDomain.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScoringDomain.swift; path = Scoring/ScoringDomain.swift; sourceTree = "<group>"; };
 		57DEE052081E7AFC073AEA89 /* StravaAuthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaAuthTests.swift; sourceTree = "<group>"; };
+		5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepSummaryTests.swift; sourceTree = "<group>"; };
 		6037C3666F6534172CBFA52E /* DashboardCacheTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardCacheTests.swift; sourceTree = "<group>"; };
+		6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuantivitaWatchApp.swift; sourceTree = "<group>"; };
+		61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDProgressIndexScreen.swift; path = UI/Training/RDProgressIndexScreen.swift; sourceTree = "<group>"; };
+		63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTabBar.swift; path = UI/Components/RDTabBar.swift; sourceTree = "<group>"; };
+		651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneWorkoutMirroringService.swift; path = Services/PhoneWorkoutMirroringService.swift; sourceTree = "<group>"; };
+		6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaErrorTests.swift; sourceTree = "<group>"; };
 		6F43B7ECAF15B34336CCE875 /* QuantivitaNative.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuantivitaNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		73DB642262C14A1192FE3936 /* RDPlannedSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlannedSessionScreen.swift; path = UI/Training/RDPlannedSessionScreen.swift; sourceTree = "<group>"; };
+		7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUploadScreen.swift; path = UI/Health/RDUploadScreen.swift; sourceTree = "<group>"; };
+		7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAppShell.swift; path = UI/Shell/RDAppShell.swift; sourceTree = "<group>"; };
+		7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrendsScreen.swift; path = UI/Health/RDTrendsScreen.swift; sourceTree = "<group>"; };
+		83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuantivitaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaWorkoutLinker.swift; path = Services/ProgressaWorkoutLinker.swift; sourceTree = "<group>"; };
+		9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExercisePicker.swift; path = UI/Components/StravaExercisePicker.swift; sourceTree = "<group>"; };
 		982236CBED6419BB12B09377 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		AA13D6A897E071CD35FBFCE6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlaceholderScreen.swift; path = UI/Shell/RDPlaceholderScreen.swift; sourceTree = "<group>"; };
+		991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDExerciseEditorScreen.swift; path = UI/Training/RDExerciseEditorScreen.swift; sourceTree = "<group>"; };
+		9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDControls.swift; path = UI/Components/RDControls.swift; sourceTree = "<group>"; };
+		9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuantivitaWatch.entitlements; sourceTree = "<group>"; };
+		A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanCalendarScreen.swift; path = UI/Training/RDPlanCalendarScreen.swift; sourceTree = "<group>"; };
+		A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDEditPlanDayScreen.swift; path = UI/Training/RDEditPlanDayScreen.swift; sourceTree = "<group>"; };
+		A5AF1643069D43D9B0BA0B5C /* TrainingPlanModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingPlanModels.swift; path = Models/TrainingPlanModels.swift; sourceTree = "<group>"; };
+		AA13D6A897E071CD35FBFCE6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AC80093B7C5F6996DB3DB17B /* AccountMigrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountMigrationTests.swift; sourceTree = "<group>"; };
 		B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SecureAccountStore.swift; path = Services/SecureAccountStore.swift; sourceTree = "<group>"; };
 		B29878363AE5FA57EB112582 /* HealthModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthModels.swift; path = Models/HealthModels.swift; sourceTree = "<group>"; };
 		B31A65F8D92E4CA0A7F11302 /* WeightChartMathTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeightChartMathTests.swift; sourceTree = "<group>"; };
+		B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutManager.swift; sourceTree = "<group>"; };
 		B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkoutFidelity.swift; path = Services/WorkoutFidelity.swift; sourceTree = "<group>"; };
+		BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUseAsTemplateScreen.swift; path = UI/Training/RDUseAsTemplateScreen.swift; sourceTree = "<group>"; };
 		BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressaAuthTests.swift; sourceTree = "<group>"; };
+		C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutLogScreen.swift; path = UI/Health/RDWorkoutLogScreen.swift; sourceTree = "<group>"; };
 		C0FCF3C386E488A82C232D76 /* HealthKitService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthKitService.swift; path = Services/HealthKitService.swift; sourceTree = "<group>"; };
 		C4E41970A5435ECE8CFDD589 /* AppModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppModel.swift; path = ViewModels/AppModel.swift; sourceTree = "<group>"; };
+		C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAddExerciseScreen.swift; path = UI/Training/RDAddExerciseScreen.swift; sourceTree = "<group>"; };
+		C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanSessionScreen.swift; path = UI/Training/RDPlanSessionScreen.swift; sourceTree = "<group>"; };
 		CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressaWorkoutLinkerTests.swift; sourceTree = "<group>"; };
+		D7A109F2B7264AE9955D6A09 /* ActiveWorkoutSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ActiveWorkoutSession.swift; path = Services/ActiveWorkoutSession.swift; sourceTree = "<group>"; };
 		DCCF37E848E84B7B284CA291 /* QuantivitaNativeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuantivitaNativeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkedProgressaUITests.swift; sourceTree = "<group>"; };
-		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
-		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
-		F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaTCXBuilder.swift; path = Services/StravaTCXBuilder.swift; sourceTree = "<group>"; };
-		2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTheme.swift; path = UI/DesignSystem/RDTheme.swift; sourceTree = "<group>"; };
-		17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExerciseCatalog.swift; path = UI/Support/StravaExerciseCatalog.swift; sourceTree = "<group>"; };
-		344CF905DEE89EF390B585CE /* RDCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDCard.swift; path = UI/Components/RDCard.swift; sourceTree = "<group>"; };
-		2E8E775F6C076E954592A90D /* RDButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDButtons.swift; path = UI/Components/RDButtons.swift; sourceTree = "<group>"; };
-		0451DB2DAE982FE48E22193E /* RDStatTile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatTile.swift; path = UI/Components/RDStatTile.swift; sourceTree = "<group>"; };
-		32C857670473835FD5A3929A /* RDStatusRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatusRow.swift; path = UI/Components/RDStatusRow.swift; sourceTree = "<group>"; };
-		9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDControls.swift; path = UI/Components/RDControls.swift; sourceTree = "<group>"; };
-		63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTabBar.swift; path = UI/Components/RDTabBar.swift; sourceTree = "<group>"; };
-		0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetRow.swift; path = UI/Components/RDSetRow.swift; sourceTree = "<group>"; };
-		9364349871D49D0CDD43E357 /* StravaExercisePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExercisePicker.swift; path = UI/Components/StravaExercisePicker.swift; sourceTree = "<group>"; };
-		2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDComponentPreviewView.swift; path = UI/Preview/RDComponentPreviewView.swift; sourceTree = "<group>"; };
-		98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlaceholderScreen.swift; path = UI/Shell/RDPlaceholderScreen.swift; sourceTree = "<group>"; };
-		7C49E4D99875DA06A6B52E8D /* RDAppShell.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAppShell.swift; path = UI/Shell/RDAppShell.swift; sourceTree = "<group>"; };
-		F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SplitRunCandidate.swift; path = Services/SplitRunCandidate.swift; sourceTree = "<group>"; };
-		C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutLogScreen.swift; path = UI/Health/RDWorkoutLogScreen.swift; sourceTree = "<group>"; };
-		0EDFB3B83075DB41D0B6857E /* RDWorkoutDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutDetailScreen.swift; path = UI/Health/RDWorkoutDetailScreen.swift; sourceTree = "<group>"; };
-		7B94643938A99CA7B286DA6D /* RDUploadScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUploadScreen.swift; path = UI/Health/RDUploadScreen.swift; sourceTree = "<group>"; };
-		15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSyncCenterScreen.swift; path = UI/Health/RDSyncCenterScreen.swift; sourceTree = "<group>"; };
-		E572BC75F8B24735883138AA /* RDMergeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMergeScreen.swift; path = UI/Health/RDMergeScreen.swift; sourceTree = "<group>"; };
-		0705905E86D843B4AA3253E1 /* RDTrainingTodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingTodayScreen.swift; path = UI/Training/RDTrainingTodayScreen.swift; sourceTree = "<group>"; };
-		1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlansScreen.swift; path = UI/Training/RDPlansScreen.swift; sourceTree = "<group>"; };
-		132859060FA246C6A3E38191 /* RDPlanDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanDetailScreen.swift; path = UI/Training/RDPlanDetailScreen.swift; sourceTree = "<group>"; };
-		73DB642262C14A1192FE3936 /* RDPlannedSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlannedSessionScreen.swift; path = UI/Training/RDPlannedSessionScreen.swift; sourceTree = "<group>"; };
-		A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanCalendarScreen.swift; path = UI/Training/RDPlanCalendarScreen.swift; sourceTree = "<group>"; };
-		C95FA456E7D6491E8CCA5772 /* RDPlanSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlanSessionScreen.swift; path = UI/Training/RDPlanSessionScreen.swift; sourceTree = "<group>"; };
-		4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSchedulePlanScreen.swift; path = UI/Training/RDSchedulePlanScreen.swift; sourceTree = "<group>"; };
-		BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUseAsTemplateScreen.swift; path = UI/Training/RDUseAsTemplateScreen.swift; sourceTree = "<group>"; };
-		3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDNewPlanScreen.swift; path = UI/Training/RDNewPlanScreen.swift; sourceTree = "<group>"; };
-		A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDEditPlanDayScreen.swift; path = UI/Training/RDEditPlanDayScreen.swift; sourceTree = "<group>"; };
-		4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthTodayScreen.swift; path = UI/Health/RDHealthTodayScreen.swift; sourceTree = "<group>"; };
-		7D02D4F068E64C99A92C6C25 /* RDTrendsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrendsScreen.swift; path = UI/Health/RDTrendsScreen.swift; sourceTree = "<group>"; };
-		61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDProgressIndexScreen.swift; path = UI/Training/RDProgressIndexScreen.swift; sourceTree = "<group>"; };
-		0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthProfileEditorScreen.swift; path = UI/Shell/RDHealthProfileEditorScreen.swift; sourceTree = "<group>"; };
-		392000C10B4544CFBF0471F3 /* RDYouScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDYouScreen.swift; path = UI/Shell/RDYouScreen.swift; sourceTree = "<group>"; };
-		D7A109F2B7264AE9955D6A09 /* ActiveWorkoutSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ActiveWorkoutSession.swift; path = Services/ActiveWorkoutSession.swift; sourceTree = "<group>"; };
-		F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeightChartMath.swift; path = Models/WeightChartMath.swift; sourceTree = "<group>"; };
-		031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWeightHistoryScreen.swift; path = UI/Shell/RDWeightHistoryScreen.swift; sourceTree = "<group>"; };
-		E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingLogScreen.swift; path = UI/Training/RDTrainingLogScreen.swift; sourceTree = "<group>"; };
 		DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDActiveWorkoutScreen.swift; path = UI/Training/RDActiveWorkoutScreen.swift; sourceTree = "<group>"; };
-		C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDAddExerciseScreen.swift; path = UI/Training/RDAddExerciseScreen.swift; sourceTree = "<group>"; };
-		0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetEntryScreen.swift; path = UI/Training/RDSetEntryScreen.swift; sourceTree = "<group>"; };
-		991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDExerciseEditorScreen.swift; path = UI/Training/RDExerciseEditorScreen.swift; sourceTree = "<group>"; };
-		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
-		6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuantivitaWatchApp.swift; sourceTree = "<group>"; };
-		369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutView.swift; sourceTree = "<group>"; };
-		28244E912ACA3CB33C468A6A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuantivitaWatch.entitlements; sourceTree = "<group>"; };
-		83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuantivitaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutManager.swift; sourceTree = "<group>"; };
+		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
+		E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingLogScreen.swift; path = UI/Training/RDTrainingLogScreen.swift; sourceTree = "<group>"; };
+		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
+		E572BC75F8B24735883138AA /* RDMergeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMergeScreen.swift; path = UI/Health/RDMergeScreen.swift; sourceTree = "<group>"; };
+		F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaTCXBuilder.swift; path = Services/StravaTCXBuilder.swift; sourceTree = "<group>"; };
+		F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeightChartMath.swift; path = Models/WeightChartMath.swift; sourceTree = "<group>"; };
+		F8EC24E69D05411EC409F1F7 /* SplitRunCandidate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SplitRunCandidate.swift; path = Services/SplitRunCandidate.swift; sourceTree = "<group>"; };
+		F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingPlanStore.swift; path = Services/TrainingPlanStore.swift; sourceTree = "<group>"; };
 		FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutLinkMessenger.swift; sourceTree = "<group>"; };
-		651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneWorkoutMirroringService.swift; path = Services/PhoneWorkoutMirroringService.swift; sourceTree = "<group>"; };
-		2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveWorkoutLink.swift; path = Services/LiveWorkoutLink.swift; sourceTree = "<group>"; };
-		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0F9E8DB7F2358D02700F8659 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		2D58E606EE5C1998D1C1DAB5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -252,13 +259,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				E888D4B2B1D57CB5A31D57F3 /* Foundation.framework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		0F9E8DB7F2358D02700F8659 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -333,7 +333,6 @@
 				031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */,
 				4012498A578ADC4E760F5511 /* Resources */,
 			);
-			name = QuantivitaNative;
 			path = QuantivitaNative;
 			sourceTree = "<group>";
 		};
@@ -343,7 +342,6 @@
 				17FFCDF56905A594D53D01FB /* Assets.xcassets */,
 				AA13D6A897E071CD35FBFCE6 /* PrivacyInfo.xcprivacy */,
 			);
-			name = Resources;
 			path = Resources;
 			sourceTree = "<group>";
 		};
@@ -396,35 +394,7 @@
 				0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */,
 				B31A65F8D92E4CA0A7F11302 /* WeightChartMathTests.swift */,
 			);
-			name = QuantivitaNativeTests;
 			path = QuantivitaNativeTests;
-			sourceTree = "<group>";
-		};
-		AFFB21C273173CBAA6F28D45 /* QuantivitaNativeUITests */ = {
-			isa = PBXGroup;
-			children = (
-				DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */,
-			);
-			name = QuantivitaNativeUITests;
-			path = QuantivitaNativeUITests;
-			sourceTree = "<group>";
-		};
-		D1E4512B20419DA8EB37F346 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				4C79CDF9FE76F0B330DD6755 /* iOS */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		97CC66B54A84CD2A2006A990 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				28244E912ACA3CB33C468A6A /* Info.plist */,
-				9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */,
-			);
-			name = Resources;
-			path = Resources;
 			sourceTree = "<group>";
 		};
 		89B6D129D8BA9033B7526B4D /* QuantivitaWatch */ = {
@@ -436,13 +406,54 @@
 				FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */,
 				97CC66B54A84CD2A2006A990 /* Resources */,
 			);
-			name = QuantivitaWatch;
 			path = QuantivitaWatch;
+			sourceTree = "<group>";
+		};
+		97CC66B54A84CD2A2006A990 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				28244E912ACA3CB33C468A6A /* Info.plist */,
+				9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		AFFB21C273173CBAA6F28D45 /* QuantivitaNativeUITests */ = {
+			isa = PBXGroup;
+			children = (
+				DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */,
+			);
+			path = QuantivitaNativeUITests;
+			sourceTree = "<group>";
+		};
+		D1E4512B20419DA8EB37F346 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				4C79CDF9FE76F0B330DD6755 /* iOS */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		72D4309F4AF041F50C1A4333 /* QuantivitaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FB988287D80F654EB0291EEC /* Build configuration list for PBXNativeTarget "QuantivitaWatch" */;
+			buildPhases = (
+				911AF03248023F868A9FDB53 /* Sources */,
+				0F9E8DB7F2358D02700F8659 /* Frameworks */,
+				1E3365F28F63792DA7840416 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuantivitaWatch;
+			productName = QuantivitaWatch;
+			productReference = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		80D6316C80A5816C8782D4A4 /* QuantivitaNativeUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 75CAD011796E942172EB28B8 /* Build configuration list for PBXNativeTarget "QuantivitaNativeUITests" */;
@@ -498,31 +509,15 @@
 			productReference = 537D8764E26C0E65A5AEA908 /* QuantivitaNativeTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		72D4309F4AF041F50C1A4333 /* QuantivitaWatch */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = FB988287D80F654EB0291EEC /* Build configuration list for PBXNativeTarget "QuantivitaWatch" */;
-			buildPhases = (
-				911AF03248023F868A9FDB53 /* Sources */,
-				0F9E8DB7F2358D02700F8659 /* Frameworks */,
-				1E3365F28F63792DA7840416 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = QuantivitaWatch;
-			productName = QuantivitaWatch;
-			productReference = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */;
-			productType = "com.apple.product-type.application";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		B70C4A383415CBE3162D4DCF /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				BuildIndependentTargetsInParallel = YES;
 				LastSwiftUpdateCheck = 1600;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2720;
 			};
 			buildConfigurationList = 4A54BCA896967C7C8311E327 /* Build configuration list for PBXProject "QuantivitaNative" */;
 			compatibilityVersion = "Xcode 3.2";
@@ -533,8 +528,6 @@
 				Base,
 			);
 			mainGroup = 5D4303ED8D1E0DC1567A1EC7;
-			minimizedProjectReferenceProxies = 0;
-			preferredProjectObjectVersion = 77;
 			productRefGroup = 4A9E0C44D40D17E5B22C8476 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -548,6 +541,13 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1E3365F28F63792DA7840416 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5131838F88EBC783C573CC99 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -571,16 +571,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		1E3365F28F63792DA7840416 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		911AF03248023F868A9FDB53 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */,
+				2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */,
+				DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */,
+				2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B72AF89FE1911EA2783C38C6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -681,17 +685,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		911AF03248023F868A9FDB53 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */,
-				2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */,
-				DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */,
-				2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -701,21 +694,46 @@
 			target = D199538F925BDB7489D2A27F /* QuantivitaNative */;
 			targetProxy = 3C7E5C29B57B8BA5B15651CE /* PBXContainerItemProxy */;
 		};
-		E57119CA4C97A1F548C75C82 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = QuantivitaNative;
-			target = D199538F925BDB7489D2A27F /* QuantivitaNative */;
-			targetProxy = 778F7FE47D49C8A792AEB289 /* PBXContainerItemProxy */;
-		};
 		60C85628ABAE9BC892E798AE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = QuantivitaWatch;
 			target = 72D4309F4AF041F50C1A4333 /* QuantivitaWatch */;
 			targetProxy = 44B43C3153FF651B01F7570D /* PBXContainerItemProxy */;
 		};
+		E57119CA4C97A1F548C75C82 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = QuantivitaNative;
+			target = D199538F925BDB7489D2A27F /* QuantivitaNative */;
+			targetProxy = 778F7FE47D49C8A792AEB289 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0AD340C7E5277CF3653DB909 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 		3F045156C3E8A1CBA38895E2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -779,9 +797,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -793,6 +813,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -825,12 +846,42 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9989BD3F11009D58BE283CB6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
 			};
 			name = Debug;
 		};
@@ -859,8 +910,13 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -903,9 +959,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -924,55 +982,12 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
-		};
-		9989BD3F11009D58BE283CB6 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 85RT3VH5D8;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchsimulator watchos";
-				SWIFT_VERSION = 5.9;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Debug;
-		};
-		0AD340C7E5277CF3653DB909 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 85RT3VH5D8;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchsimulator watchos";
-				SWIFT_VERSION = 5.9;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Release;
 		};
 /* End XCBuildConfiguration section */
 

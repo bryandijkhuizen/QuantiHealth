@@ -6,6 +6,16 @@ struct QuantivitaNativeApp: App {
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("accentColor") private var accentColor = "violet"
 
+    init() {
+        // Activates WCSession and registers the mirroring start handler right at launch,
+        // not lazily on first "Start workout" tap — WCSession.isPaired/isWatchAppInstalled
+        // are unreliable until activation (asynchronous) has actually completed, so doing
+        // this lazily made the watch look unreachable and silently fall back to the
+        // iPhone-only path even with a paired, installed watch.
+        _ = WorkoutLinkMessenger.shared
+        _ = PhoneWorkoutMirroringService.shared
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

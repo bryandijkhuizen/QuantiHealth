@@ -216,6 +216,16 @@ final class APIClient {
         ) as EmptyResponse
     }
 
+    /// Sets the shared workouts row's end_time — the one-active-workout-per-user constraint
+    /// (a unique index on user_id where end_time is null) blocks the *next* Start otherwise,
+    /// regardless of how this workout actually ended (iPhone Finish button or a watch End).
+    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now, account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/finish",
+            method: "POST", token: account.syncToken, body: ["endTime": endTime.ISO8601Format()]
+        ) as TrainingWorkoutResponse
+    }
+
     func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("api/users/\(account.accountId)/training/exercises"),

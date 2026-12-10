@@ -4,7 +4,7 @@ import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.j
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
-  readSharedWorkouts, createProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
+  readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
@@ -455,7 +455,10 @@ async function requireLinkedProgressaUserId(accountId, response) {
 }
 
 function handleTrainingError(error, response) {
-  response.status(error.status || 502).json({ error: safeTrainingErrorMessage(error) });
+  const body = { error: safeTrainingErrorMessage(error) };
+  if (error.code) body.code = error.code;
+  if (error.activeWorkout) body.activeWorkout = error.activeWorkout;
+  response.status(error.status || 502).json(body);
 }
 
 function safeTrainingErrorMessage(error) {
@@ -486,6 +489,15 @@ app.delete('/api/users/:accountId/training/workouts/:workoutId', async (request,
   try {
     await deleteProgressaWorkout(progressaUserId, request.params.workoutId);
     response.json({ ok: true });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/workouts/:workoutId/finish', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await finishProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
+    response.json({ workout });
   } catch (error) { handleTrainingError(error, response); }
 });
 

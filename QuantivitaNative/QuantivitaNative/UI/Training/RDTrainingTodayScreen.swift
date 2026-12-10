@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// TrainingToday: Start workout (primary), Repeat last / From sequence, week strip +
 /// workouts/sets/volume, latest workout with status.
@@ -158,13 +159,22 @@ struct RDTrainingTodayScreen: View {
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
         return RDWorkoutStatusFooter(
             chips: [
-                RDInlineStatusChip(text: healthLinked ? "Health linked" : "No Apple Health workout", tone: healthLinked ? .success : .neutral),
+                RDInlineStatusChip(
+                    text: healthLinked ? "Saved to Apple Health" : "No Apple Health workout",
+                    tone: healthLinked ? .success : .neutral,
+                    onTap: healthLinked ? openAppleHealth : nil
+                ),
                 RDInlineStatusChip(text: isOnStrava ? "On Strava" : "Not on Strava", tone: isOnStrava ? .success : .strava, showMarker: false),
             ],
             actionTitle: isOnStrava ? nil : "Upload",
             actionStyle: .strava,
             action: isOnStrava ? nil : { Task { await model.uploadStravaWorkouts(ids: [workout.id]) } }
         )
+    }
+
+    /// "x-apple-health://" is the documented URL scheme for opening the Health app directly.
+    private func openAppleHealth() {
+        if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
     }
 
     private func start(title: String) async {

@@ -1,0 +1,248 @@
+import Foundation
+import HealthKit
+import WatchConnectivity
+
+/// Starts the watch recording a Quantivita workout and mirrors it back to the iPhone for
+/// live display and control, or falls back to a local (non-live) iPhone-only HKWorkout
+/// when no watch is reachable. This is the "live write" path (bullets 1-3 of the HealthKit
+/// live-workouts architecture) — separate from HealthKitService's exportMergedWorkout(),
+/// which stays as the retroactive merge fallback for workouts recorded before this existed.
+///
+/// Minimum iOS is 26.0 (raised from the Fase 0 assumption of 17.0): that's what
+/// `HKWorkoutSession.associatedWorkoutBuilder()` / `HKLiveWorkoutBuilder` /
+/// `HKLiveWorkoutDataSource` actually require on iOS, per the SDK headers — needed here to
+/// read live heart rate/kcal from the mirrored session's builder, not just control it.
+///
+/// NOTE: the watch-launch + mirroring handshake can only be exercised on real paired
+/// hardware — the Simulator has no heart rate and no watch mirroring transport.
+@MainActor
+final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
+    static let shared = PhoneWorkoutMirroringService()
+
+    @Published var isRecordingOnWatch = false
+    @Published var isRecordingOnPhone = false
+    @Published var heartRateBpm: Double?
+    @Published var activeEnergyKcal: Double = 0
+    @Published var lastError: String?
+    @Published var noticeText: String?
+    /// Set when the mirrored session reaches .ended without this device's own finish()
+    /// having cleared mirroredSession first — i.e. the watch's own End button ended it,
+    /// not a tap on this iPhone's Finish screen. A view observes this to auto-navigate to
+    /// Finish, since otherwise ending from the watch left the iPhone's workout screen
+    /// running forever with no idea the workout was actually over.
+    @Published var endedRemotely = false
+
+    private let store = HKHealthStore()
+    private var mirroredSession: HKWorkoutSession?
+    private var mirroredBuilder: HKLiveWorkoutBuilder?
+    private var localBuilder: HKWorkoutBuilder?
+    private var externalId: String?
+
+    private override init() {
+        super.init()
+        store.workoutSessionMirroringStartHandler = { [weak self] session in
+            Task { @MainActor in self?.attachMirrored(session) }
+        }
+    }
+
+    var isActive: Bool { isRecordingOnWatch || isRecordingOnPhone }
+
+    /// Called from ActiveWorkoutSession.start(): tries the watch first, falls back to a
+    /// local iPhone-only HKWorkout (no heart rate, but still a real Health/Fitness workout)
+    /// when no watch is reachable. Never blocks the Quantivita workout itself on failure.
+    func start(workoutId: String, activityType: HKWorkoutActivityType = .traditionalStrengthTraining) async {
+        externalId = workoutId
+        WorkoutLinkMessenger.shared.send(["externalId": workoutId])
+
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        // "Record with Apple Watch" toggle in the You tab (RDYouScreen) — same UserDefaults
+        // key as its @AppStorage, default on.
+        let watchRecordingEnabled = UserDefaults.standard.object(forKey: "recordWithAppleWatch") as? Bool ?? true
+        let watchReachable = watchRecordingEnabled
+            && WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
+        if watchReachable {
+            let configuration = HKWorkoutConfiguration()
+            configuration.activityType = activityType
+            configuration.locationType = .indoor
+            do {
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    store.startWatchApp(with: configuration) { success, error in
+                        if success { continuation.resume() }
+                        else { continuation.resume(throwing: error ?? HealthKitError.unavailable) }
+                    }
+                }
+                isRecordingOnWatch = true
+                noticeText = "Recording on Apple Watch"
+                return
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+        await startLocalFallback()
+    }
+
+    func pause() { mirroredSession?.pause() }
+    func resume() { mirroredSession?.resume() }
+
+    /// Ends whichever side is active. For the mirrored (watch) case this just relays the
+    /// end command — the watch's own WatchWorkoutManager performs the actual
+    /// endCollection/addMetadata/finishWorkout and saves the HKWorkout; this device's
+    /// mirrored builder is only ever used to read along, never to save. For the local
+    /// iPhone fallback, this device does that work itself (non-live HKWorkoutBuilder, same
+    /// pattern HealthKitService.exportMergedWorkout already uses).
+    func finish() async {
+        if let mirroredSession {
+            // Cleared before .end(): same reentrancy reasoning as WatchWorkoutManager —
+            // ending can loop back through this device's own HKWorkoutSessionDelegate
+            // callback, and clearing first makes that callback's "did the watch end this,
+            // not us" check correctly see it as self-initiated.
+            self.mirroredSession = nil
+            self.mirroredBuilder = nil
+            isRecordingOnWatch = false
+            let end = Date()
+            // Same HKWorkoutSession.h constraint as WatchWorkoutManager.finish(): end()
+            // only works from .running or .stopped, not .paused. Pausing from this iPhone
+            // screen then tapping Finish without resuming first would otherwise fail to
+            // relay the end to the watch's real session at all.
+            if mirroredSession.state == .paused {
+                mirroredSession.resume()
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            mirroredSession.stopActivity(with: end)
+            mirroredSession.end()
+            return
+        }
+        guard let localBuilder else { return }
+        let end = Date()
+        do {
+            // Same create-vs-update rule as the watch side (WatchWorkoutManager.finish): a
+            // repeated finish for this externalId replaces the earlier local-fallback
+            // workout instead of duplicating it.
+            if let externalId, let previous = await existingOwnWorkout(externalId: externalId) {
+                try? await store.delete(previous)
+            }
+            try await localBuilder.endCollection(at: end)
+            try await localBuilder.addMetadata(quantivitaMetadata())
+            _ = try await localBuilder.finishWorkout()
+        } catch {
+            lastError = error.localizedDescription
+        }
+        self.localBuilder = nil
+        isRecordingOnPhone = false
+    }
+
+    func discard() {
+        let endingSession = mirroredSession
+        mirroredSession = nil
+        mirroredBuilder = nil
+        localBuilder?.discardWorkout()
+        localBuilder = nil
+        isRecordingOnWatch = false
+        isRecordingOnPhone = false
+        endingSession?.stopActivity(with: Date())
+        endingSession?.end()
+    }
+
+    /// Mirrors HealthKitService.existingLiveWorkout — only ever matches a workout carrying
+    /// Quantivita's own brand metadata, never another app's recording.
+    private func existingOwnWorkout(externalId: String) async -> HKWorkout? {
+        await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                guard let workout = samples?.first as? HKWorkout,
+                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: workout)
+            }
+            store.execute(query)
+        }
+    }
+
+    private func quantivitaMetadata() -> [String: Any] {
+        var metadata: [String: Any] = [
+            HKMetadataKeyIndoorWorkout: true,
+            HKMetadataKeyWorkoutBrandName: "Quantivita",
+        ]
+        if let externalId { metadata[HKMetadataKeyExternalUUID] = externalId }
+        return metadata
+    }
+
+    private func attachMirrored(_ session: HKWorkoutSession) {
+        let builder = session.associatedWorkoutBuilder()
+        session.delegate = self
+        builder.delegate = self
+        mirroredSession = session
+        mirroredBuilder = builder
+        isRecordingOnWatch = true
+        isRecordingOnPhone = false
+        noticeText = "Recording on Apple Watch"
+    }
+
+    /// No watch reachable: still save a real HKWorkout (duration + whatever kcal HealthKit
+    /// can infer later), using the same non-live HKWorkoutBuilder exportMergedWorkout
+    /// already uses — no heart rate, since the iPhone has no sensor for it.
+    private func startLocalFallback() async {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .traditionalStrengthTraining
+        configuration.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
+        do {
+            try await builder.beginCollection(at: Date())
+            localBuilder = builder
+            isRecordingOnPhone = true
+            noticeText = "Apple Watch not reachable – recording on iPhone (no heart rate)"
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+}
+
+extension PhoneWorkoutMirroringService: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(
+        _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+        from fromState: HKWorkoutSessionState, date: Date
+    ) {
+        guard toState == .ended else { return }
+        Task { @MainActor in
+            // finish()/discard() on this device both clear mirroredSession *before*
+            // calling .end() (same reentrancy reasoning as the watch side), so seeing it
+            // still set here means the watch ended this on its own, not us.
+            guard self.mirroredSession != nil else { return }
+            self.mirroredSession = nil
+            self.mirroredBuilder = nil
+            self.isRecordingOnWatch = false
+            self.endedRemotely = true
+        }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in self.lastError = error.localizedDescription }
+    }
+}
+
+extension PhoneWorkoutMirroringService: HKLiveWorkoutBuilderDelegate {
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    nonisolated func workoutBuilder(
+        _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
+    ) {
+        Task { @MainActor in
+            for type in collectedTypes {
+                guard let quantityType = type as? HKQuantityType,
+                      let statistics = workoutBuilder.statistics(for: quantityType) else { continue }
+                switch quantityType.identifier {
+                case HKQuantityTypeIdentifier.heartRate.rawValue:
+                    let unit = HKUnit.count().unitDivided(by: .minute())
+                    // Average, not most-recent: this doubles as the Finish screen's "avg N bpm".
+                    self.heartRateBpm = statistics.averageQuantity()?.doubleValue(for: unit)
+                case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
+                    self.activeEnergyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                default:
+                    break
+                }
+            }
+        }
+    }
+}

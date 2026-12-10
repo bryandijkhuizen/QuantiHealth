@@ -62,6 +62,15 @@ final class ActiveWorkoutSession: ObservableObject {
         UserDefaults.standard.data(forKey: snapshotKey) != nil
     }
 
+    /// Title/start time of a workout left in progress, without instantiating a session —
+    /// lets a screen that doesn't own one (e.g. Health mode's Today, which has no
+    /// ActiveWorkoutSession of its own) show a "resume" card for it.
+    static func persistedSummary() -> (title: String, startedAt: Date)? {
+        guard let data = UserDefaults.standard.data(forKey: snapshotKey),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
+        return (snapshot.workout.title, snapshot.startedAt)
+    }
+
     private func persist() {
         guard isActive, let workout else { return }
         let snapshot = Snapshot(workout: workout, startedAt: startedAt, exercises: exercises, restEndDate: restEndDate)
@@ -101,6 +110,20 @@ final class ActiveWorkoutSession: ObservableObject {
         let created: TrainingWorkout?
         do {
             created = try await model.createTrainingWorkout(title: title)
+        } catch let apiError as APIError {
+            // The 409 case below is exactly the server-side version of the same situation
+            // the guard above handles locally: there's already an active workout, just one
+            // this device's own local state doesn't know about (a cleared/reinstalled app,
+            // or a workout finished on another device). The server already composes a clean,
+            // specific message ("You already have an active workout (...)") for this case —
+            // show it as-is rather than wrapping the constraint-violation case in "Server
+            // error 409: ...Couldn't start the workout..." noise.
+            if case .server(409, let message) = apiError {
+                self.error = message
+            } else {
+                self.error = "Couldn't start the workout. \(apiError.localizedDescription)"
+            }
+            return
         } catch {
             self.error = "Couldn't start the workout. \(error.localizedDescription)"
             return
@@ -117,6 +140,12 @@ final class ActiveWorkoutSession: ObservableObject {
         startedAt = Date()
         exercises = []
         restEndDate = nil
+        // Not awaited: starting the watch app / waiting for the mirroring handshake can take
+        // a while (or time out) if the watch is asleep or unreachable, and none of that should
+        // block the user from seeing their workout start. PhoneWorkoutMirroringService's own
+        // @Published state (read reactively by RDActiveWorkoutScreen) reflects whatever happens
+        // once this finishes, whether that's success, failure, or a silent local fallback.
+        Task { await PhoneWorkoutMirroringService.shared.start(workoutId: created.id) }
     }
 
     /// "Repeat last": starts a new workout with the same exercises as `previous` (sets

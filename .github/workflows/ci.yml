@@ -25,6 +25,22 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      # QuantivitaNative now embeds a watchOS companion target (QuantivitaWatch), so
+      # building/testing the scheme resolves a destination for that implicit dependency
+      # too — without the watchOS simulator platform installed, every destination
+      # (including every iOS simulator) comes back "ineligible". A no-op if already present.
+      # `-downloadPlatform` itself intermittently fails to reach CoreSimulatorService
+      # ("Unable to connect to simulator") on a cold runner; retry rather than fail CI
+      # on what a second attempt usually resolves.
+      - name: Ensure watchOS simulator platform is installed
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2 3; do
+            xcodebuild -downloadPlatform watchOS && exit 0
+            echo "Attempt $attempt failed; retrying…" >&2
+            sleep 15
+          done
+          exit 1
       - name: Run native unit tests
         timeout-minutes: 10
         run: bash scripts/test_quantivita_native.sh

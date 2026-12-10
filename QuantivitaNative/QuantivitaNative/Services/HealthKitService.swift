@@ -245,6 +245,32 @@ final class HealthKitService {
         }
     }
 
+    /// Finds the Quantivita-owned HKWorkout already saved for a live-recorded workout's
+    /// externalId, if any. Feeds LiveWorkoutLink's create-vs-update decision, and lets
+    /// deleting a workout in Quantivita (deleteTrainingWorkout) remove the matching
+    /// HKWorkout too — never an arbitrary one, only a workout carrying Quantivita's own
+    /// HKMetadataKeyWorkoutBrandName.
+    func existingLiveWorkout(externalId: String) async -> HKWorkout? {
+        await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                guard let workout = samples?.first as? HKWorkout,
+                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: workout)
+            }
+            store.execute(query)
+        }
+    }
+
+    /// Deletes an HKWorkout. Callers must confirm it's one of ours first (e.g. via
+    /// existingLiveWorkout) — this never touches a workout from another source.
+    func deleteLiveWorkout(_ workout: HKWorkout) async throws {
+        try await store.delete(workout)
+    }
+
     /// Backfill completed calendar days, rather than persisting a partial-day total forever.
     /// Uses the same cumulative HealthKit statistics as the current-day dashboard.
     func completedDailyEnergy(lookbackDays: Int = 30) async -> [[String: Any]] {

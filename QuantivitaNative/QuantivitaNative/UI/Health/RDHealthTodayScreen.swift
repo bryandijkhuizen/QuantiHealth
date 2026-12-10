@@ -6,6 +6,7 @@ import SwiftUI
 /// is new data, this only replaces the old TodayView's presentation.
 struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
+    @Binding var mode: RDMode
 
     var body: some View {
         ScrollView {
@@ -15,6 +16,9 @@ struct RDHealthTodayScreen: View {
                     ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up").foregroundStyle(RDColor.primary) }
                 }
                 .padding(.top, RDSpacing.xs)
+                if let resume = ActiveWorkoutSession.persistedSummary() {
+                    resumeWorkoutCard(resume)
+                }
                 bodyBatteryCard
                 RDCard {
                     RDStatGrid(tiles: [
@@ -103,6 +107,29 @@ struct RDHealthTodayScreen: View {
                 Spacer()
             }
         }
+    }
+
+    /// Training mode's workout screens are the only place this shows live (see
+    /// RDTrainingTabs.onAppear in RDAppShell), so switching away to Health mode mid-workout
+    /// otherwise left no sign of it anywhere until you thought to switch back. Reading the
+    /// persisted snapshot directly (rather than needing a live ActiveWorkoutSession, which
+    /// Health mode has no reason to own) keeps this cheap to show here too.
+    private func resumeWorkoutCard(_ resume: (title: String, startedAt: Date)) -> some View {
+        Button { mode = .training } label: {
+            RDCard {
+                HStack(spacing: RDSpacing.md) {
+                    Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Workout in progress").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                        Text("\(resume.title) · started \(resume.startedAt.formatted(date: .omitted, time: .shortened))")
+                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func latestWorkoutCard(_ workout: Workout) -> some View {

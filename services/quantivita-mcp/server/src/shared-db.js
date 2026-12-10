@@ -429,6 +429,66 @@ export async function createProgressaWorkoutWithClient(client, progressaUserId, 
     queryTimeoutMs,
     'Supabase workout insert timed out',
   );
+  if (error) {
+    // workouts_one_active_per_user (a unique index on user_id where start_time is set and
+    // end_time is null) rejects a second active row for the same user. Finishing a workout
+    // was never wired to set end_time anywhere until finishProgressaWorkout below, so this
+    // was hit by anyone's very next workout, not just stale test data — surface which
+    // workout is still open instead of a bare 500, so the client can show something
+    // actionable (or let the user delete/finish it) rather than a raw constraint message.
+    if (error.code === '23505' && /workouts_one_active_per_user/.test(error.message || '')) {
+      throw await buildActiveWorkoutConflictError(client, progressaUserId);
+    }
+    throw wrapError(error);
+  }
+  return data;
+}
+
+async function buildActiveWorkoutConflictError(client, progressaUserId) {
+  const { data } = await withTimeout(
+    client
+      .from('workouts')
+      .select('id, title, start_time')
+      .eq('user_id', progressaUserId)
+      .not('start_time', 'is', null)
+      .is('end_time', null)
+      .limit(1)
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase active workout lookup timed out',
+  );
+  const conflict = new Error(
+    data?.title
+      ? `You already have an active workout ("${data.title}") — finish or delete it before starting a new one.`
+      : 'You already have an active workout — finish or delete it before starting a new one.',
+  );
+  conflict.status = 409;
+  conflict.code = 'active_workout_exists';
+  if (data) conflict.activeWorkout = data;
+  return conflict;
+}
+
+// Sets end_time so workouts_one_active_per_user stops blocking the next Start — nothing
+// else in this file ever did. Call this whenever a workout actually finishes (not when it's
+// merely abandoned; deleteProgressaWorkout is the right call for that instead).
+export async function finishProgressaWorkout(progressaUserId, workoutId, options) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return finishProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId, options);
+}
+
+export async function finishProgressaWorkoutWithClient(client, progressaUserId, workoutId, { endTime } = {}) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { data, error } = await withTimeout(
+    client
+      .from('workouts')
+      .update({ end_time: endTime || new Date().toISOString() })
+      .eq('id', workoutId)
+      .eq('user_id', progressaUserId)
+      .select('id, user_id, title, start_time, end_time, created_at')
+      .single(),
+    queryTimeoutMs,
+    'Supabase workout finish timed out',
+  );
   if (error) throw wrapError(error);
   return data;
 }

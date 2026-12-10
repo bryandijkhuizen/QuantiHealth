@@ -87,6 +87,9 @@
 		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
 		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
 		4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */; };
+		F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */; };
+		2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */; };
+		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -104,8 +107,29 @@
 			remoteGlobalIDString = D199538F925BDB7489D2A27F;
 			remoteInfo = QuantivitaNative;
 		};
+		44B43C3153FF651B01F7570D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B70C4A383415CBE3162D4DCF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 72D4309F4AF041F50C1A4333;
+			remoteInfo = QuantivitaWatch;
+		};
 /* End PBXContainerItemProxy section */
 
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E2FF9EC803AA74512750F49A /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 /* Begin PBXFileReference section */
 		0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuantivitaNativeApp.swift; path = App/QuantivitaNativeApp.swift; sourceTree = "<group>"; };
 		091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DashboardCache.swift; path = Services/DashboardCache.swift; sourceTree = "<group>"; };
@@ -188,6 +212,11 @@
 		0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSetEntryScreen.swift; path = UI/Training/RDSetEntryScreen.swift; sourceTree = "<group>"; };
 		991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDExerciseEditorScreen.swift; path = UI/Training/RDExerciseEditorScreen.swift; sourceTree = "<group>"; };
 		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
+		6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuantivitaWatchApp.swift; sourceTree = "<group>"; };
+		369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutView.swift; sourceTree = "<group>"; };
+		28244E912ACA3CB33C468A6A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuantivitaWatch.entitlements; sourceTree = "<group>"; };
+		83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuantivitaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -212,6 +241,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				E888D4B2B1D57CB5A31D57F3 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0F9E8DB7F2358D02700F8659 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +340,7 @@
 				6F43B7ECAF15B34336CCE875 /* QuantivitaNative.app */,
 				537D8764E26C0E65A5AEA908 /* QuantivitaNativeTests.xctest */,
 				DCCF37E848E84B7B284CA291 /* QuantivitaNativeUITests.xctest */,
+				83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -324,6 +361,7 @@
 				17C2682A5ADF058B94DB344D /* QuantivitaNative */,
 				87008D41916899ED169EC1D3 /* QuantivitaNativeTests */,
 				AFFB21C273173CBAA6F28D45 /* QuantivitaNativeUITests */,
+				89B6D129D8BA9033B7526B4D /* QuantivitaWatch */,
 			);
 			sourceTree = "<group>";
 		};
@@ -365,6 +403,27 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		97CC66B54A84CD2A2006A990 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				28244E912ACA3CB33C468A6A /* Info.plist */,
+				9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		89B6D129D8BA9033B7526B4D /* QuantivitaWatch */ = {
+			isa = PBXGroup;
+			children = (
+				6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */,
+				369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */,
+				97CC66B54A84CD2A2006A990 /* Resources */,
+			);
+			name = QuantivitaWatch;
+			path = QuantivitaWatch;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -393,10 +452,12 @@
 				D1F221E0FD23BEE57BC139BD /* Sources */,
 				9FA6B175D9CEAC2325F1579F /* Frameworks */,
 				83AE5E1AC1EE80E9C20B8BE8 /* Resources */,
+				E2FF9EC803AA74512750F49A /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				60C85628ABAE9BC892E798AE /* PBXTargetDependency */,
 			);
 			name = QuantivitaNative;
 			productName = QuantivitaNative;
@@ -420,6 +481,23 @@
 			productName = QuantivitaNativeTests;
 			productReference = 537D8764E26C0E65A5AEA908 /* QuantivitaNativeTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		72D4309F4AF041F50C1A4333 /* QuantivitaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FB988287D80F654EB0291EEC /* Build configuration list for PBXNativeTarget "QuantivitaWatch" */;
+			buildPhases = (
+				911AF03248023F868A9FDB53 /* Sources */,
+				0F9E8DB7F2358D02700F8659 /* Frameworks */,
+				1E3365F28F63792DA7840416 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuantivitaWatch;
+			productName = QuantivitaWatch;
+			productReference = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */;
+			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
@@ -448,6 +526,7 @@
 				D199538F925BDB7489D2A27F /* QuantivitaNative */,
 				F4E407536FF2FEFAE00E1719 /* QuantivitaNativeTests */,
 				80D6316C80A5816C8782D4A4 /* QuantivitaNativeUITests */,
+				72D4309F4AF041F50C1A4333 /* QuantivitaWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -470,6 +549,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		FEE0B1BB9F19B545788D4549 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1E3365F28F63792DA7840416 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -575,6 +661,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		911AF03248023F868A9FDB53 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */,
+				2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -590,6 +685,12 @@
 			target = D199538F925BDB7489D2A27F /* QuantivitaNative */;
 			targetProxy = 778F7FE47D49C8A792AEB289 /* PBXContainerItemProxy */;
 		};
+		60C85628ABAE9BC892E798AE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = QuantivitaWatch;
+			target = 72D4309F4AF041F50C1A4333 /* QuantivitaWatch */;
+			targetProxy = 44B43C3153FF651B01F7570D /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -599,7 +700,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.quantivita.native-ui-tests";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -614,7 +715,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.quantivita.native-tests";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -683,7 +784,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.quantivita.native-tests";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -702,7 +803,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita;
 				SDKROOT = iphoneos;
@@ -717,7 +818,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.quantivita.native-ui-tests";
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
@@ -736,7 +837,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				INFOPLIST_FILE = QuantivitaNative/Resources/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita;
 				SDKROOT = iphoneos;
@@ -807,6 +908,50 @@
 			};
 			name = Debug;
 		};
+		9989BD3F11009D58BE283CB6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		0AD340C7E5277CF3653DB909 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuantivitaWatch/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchsimulator watchos";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -842,6 +987,15 @@
 			buildConfigurations = (
 				E3E080C9C8492A9FF55F10F4 /* Release */,
 				8845D0D1033948789FC2DFA7 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FB988287D80F654EB0291EEC /* Build configuration list for PBXNativeTarget "QuantivitaWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0AD340C7E5277CF3653DB909 /* Release */,
+				9989BD3F11009D58BE283CB6 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

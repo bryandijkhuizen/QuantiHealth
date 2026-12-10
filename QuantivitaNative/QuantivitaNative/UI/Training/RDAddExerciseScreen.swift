@@ -15,6 +15,7 @@ struct RDAddExerciseScreen: View {
     @State private var selected: [TrainingExerciseOption] = []
     @State private var pushSetEntry = false
     @State private var startIndex = 0
+    @State private var addedCount = 0
 
     private var muscles: [String] { Array(Set(catalog.compactMap(\.primaryMuscleName))).sorted() }
     private var recent: [TrainingExerciseOption] {
@@ -62,6 +63,9 @@ struct RDAddExerciseScreen: View {
                     if model.exerciseSearchUnavailable {
                         RDUnavailableNotice(text: "Exercise search is temporarily unavailable")
                     }
+                    if let error = session.error {
+                        RDUnavailableNotice(text: error)
+                    }
                     if query.isEmpty, muscleFilter == nil, !recent.isEmpty {
                         RDSectionHeader(title: "Recent")
                         RDListCard { ForEach(Array(recent.enumerated()), id: \.element.id) { index, option in
@@ -100,7 +104,7 @@ struct RDAddExerciseScreen: View {
                 }
             }
             .navigationDestination(isPresented: $pushSetEntry) {
-                RDSetEntryScreen(session: session, index: startIndex, total: selected.count) { dismiss() }
+                RDSetEntryScreen(session: session, index: startIndex, total: addedCount) { dismiss() }
             }
             .task { catalog = await model.searchTrainingExercises("") }
         }
@@ -140,6 +144,12 @@ struct RDAddExerciseScreen: View {
     private func addSelected() async {
         startIndex = session.exercises.count
         for option in selected { await session.addExercise(option, model: model, history: model.displayWorkouts) }
+        addedCount = session.exercises.count - startIndex
+        // If every add failed (session.error is already set to say why), there's nothing at
+        // startIndex to push to: RDSetEntryScreen indexes session.exercises[index] unchecked,
+        // so pushing with an empty range here would be an out-of-bounds crash instead of the
+        // error banner above actually being seen.
+        guard addedCount > 0 else { return }
         pushSetEntry = true
     }
 }

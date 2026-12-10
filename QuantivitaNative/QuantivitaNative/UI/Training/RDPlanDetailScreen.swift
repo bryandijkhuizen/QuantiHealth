@@ -24,7 +24,7 @@ struct RDPlanDetailScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear { expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
         .onChange(of: selectedWeek) { _ in expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
     }

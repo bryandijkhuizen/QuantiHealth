@@ -40,6 +40,15 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
         XCTAssertNil(result[0].progressaDetails)
     }
 
+    func testUnlinkedWorkoutIsShownStandaloneWhenKeepingUnmatched() {
+        let unlinked = progressaWorkout(id: "progressa-2", linked: false)
+
+        let result = ProgressaWorkoutLinker.attach([unlinked], to: [], keepUnmatched: true)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].externalWorkoutId, "progressa-2")
+    }
+
     func testDuplicateLinksCannotCreateStandaloneOrDuplicateHealthRows() {
         let links = [
             progressaWorkout(id: "z-workout", linked: true),

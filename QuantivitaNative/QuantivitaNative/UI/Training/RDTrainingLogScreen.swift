@@ -7,7 +7,6 @@ struct RDTrainingLogScreen: View {
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var tab = Tab.workouts
-    @State private var starting = false
     private enum Tab: Hashable { case workouts, exercises }
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
@@ -25,32 +24,16 @@ struct RDTrainingLogScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
-                HStack {
-                    Text("Training log").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
-                    Spacer()
-                    Button {
-                        Task {
-                            starting = true; defer { starting = false }
-                            await session.start(title: "Workout", model: model)
-                            if session.isActive { path.append(RDTrainingRoute.active) }
-                        }
-                    } label: {
-                        ZStack {
-                            Circle().fill(RDColor.primary)
-                            if starting { ProgressView().tint(.white) } else { Image(systemName: "plus").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) }
-                        }
-                        .frame(width: 44, height: 44)
-                    }
-                    .disabled(starting)
-                    .accessibilityLabel("Log workout")
-                }
-                .padding(.top, RDSpacing.xs)
-
                 RDSegmentedControl(options: [(value: Tab.workouts, title: "Workouts"), (value: Tab.exercises, title: "Exercises")], selection: $tab)
+                    .padding(.top, RDSpacing.xs)
 
+                // Logging is local-first: it writes straight to the homeserver regardless of
+                // Progressa, so linking it is an optional add-on shown alongside the list,
+                // never a gate in front of it.
                 if !model.progressaConnected {
                     RDProgressaLinkCard()
-                } else if tab == .workouts {
+                }
+                if tab == .workouts {
                     if trainingWorkouts.isEmpty {
                         RDCard { Text("No workouts yet.").font(RDFont.body()).foregroundStyle(RDColor.muted) }
                     } else {
@@ -67,9 +50,10 @@ struct RDTrainingLogScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationBarHidden(true)
     }
 
     private func logCard(_ workout: Workout) -> some View {

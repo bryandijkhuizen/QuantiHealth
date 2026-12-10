@@ -65,7 +65,7 @@ private struct RDHealthTabs: View {
         NavigationStack(path: $path) {
             Group {
                 switch selection {
-                case 0: RDHealthTodayScreen()
+                case 0: RDHealthTodayScreen(mode: $mode)
                 case 1: RDTrendsScreen()
                 case 2: RDWorkoutLogScreen()
                 case 3: RDProgressIndexScreen()

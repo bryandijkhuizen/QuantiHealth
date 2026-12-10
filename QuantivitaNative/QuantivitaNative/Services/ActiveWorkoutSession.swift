@@ -62,6 +62,15 @@ final class ActiveWorkoutSession: ObservableObject {
         UserDefaults.standard.data(forKey: snapshotKey) != nil
     }
 
+    /// Title/start time of a workout left in progress, without instantiating a session —
+    /// lets a screen that doesn't own one (e.g. Health mode's Today, which has no
+    /// ActiveWorkoutSession of its own) show a "resume" card for it.
+    static func persistedSummary() -> (title: String, startedAt: Date)? {
+        guard let data = UserDefaults.standard.data(forKey: snapshotKey),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
+        return (snapshot.workout.title, snapshot.startedAt)
+    }
+
     private func persist() {
         guard isActive, let workout else { return }
         let snapshot = Snapshot(workout: workout, startedAt: startedAt, exercises: exercises, restEndDate: restEndDate)

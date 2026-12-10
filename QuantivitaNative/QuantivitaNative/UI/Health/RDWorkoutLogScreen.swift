@@ -29,6 +29,7 @@ struct RDWorkoutLogScreen: View {
                     NavigationLink(value: RDHealthRoute.syncCenter) {
                         Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
                     }
+                    .accessibilityLabel("Strava sync center")
                 }
                 .padding(.top, RDSpacing.xs)
                 stravaSummaryCard

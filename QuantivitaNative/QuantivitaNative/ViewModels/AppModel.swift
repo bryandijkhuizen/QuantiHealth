@@ -104,6 +104,35 @@ final class AppModel: ObservableObject {
             stage = .dashboard
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingMergeFlow") {
+            // Two scenarios in one fixture: A/B (same type/device, 90 min apart — too far
+            // apart to also trigger the strong-match banner, so it can't interfere with the
+            // add/remove UI test) for the live add/remove/merge-button flow, and C/D already
+            // merged into E for the "shows once, not duplicated" display check — a real
+            // merge call needs a signed-in account, which no UI-testing fixture has, so this
+            // scenario is seeded as its already-merged end state rather than faked live.
+            let today = Calendar.current.startOfDay(for: .now)
+            func runWorkout(id: String, title: String, hour: Int) -> Workout {
+                Workout(
+                    id: id, title: title, startTime: today.addingTimeInterval(Double(hour) * 3600),
+                    durationMinutes: 30, energyKcal: 220, typeCode: 1,
+                    sourceName: "Apple Watch", sourceBundleIdentifier: "com.apple.health"
+                )
+            }
+            let a = runWorkout(id: "merge-flow-a", title: "Morning Run A", hour: 7)
+            let b = runWorkout(id: "merge-flow-b", title: "Morning Run B", hour: 9)
+            let c = runWorkout(id: "merge-flow-c", title: "Evening Run C", hour: 18)
+            let d = runWorkout(id: "merge-flow-d", title: "Evening Run D", hour: 20)
+            var merged = runWorkout(id: "merge-flow-e", title: "Evening Run C", hour: 18)
+            merged.merge = WorkoutMerge(
+                id: "merge-flow-merge-1", sourceWorkoutIds: [c.id, d.id], strategy: "concatenate",
+                createdAt: "2026-12-10T20:00:00Z", createdBy: "ui-test", sources: [], warnings: []
+            )
+            workouts = [a, b, c, d]
+            mergeState = WorkoutMergeState(workouts: [merged], hiddenWorkoutIds: [c.id, d.id])
+            stage = .dashboard
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("-uiTestingActiveWorkout") {
             ActiveWorkoutSession.seedForUITesting(
                 title: "Push day",

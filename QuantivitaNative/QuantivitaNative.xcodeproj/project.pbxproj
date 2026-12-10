@@ -48,6 +48,7 @@
 		E888D4B2B1D57CB5A31D57F3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */; };
 		D1B954E375D74F628B2B0BEC /* ResumeWorkoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */; };
+		5C604D1DCA0F48229A612CCF /* RDMergeFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FE21B91CF8943C8A968E2E6 /* RDMergeFlowUITests.swift */; };
 		FDA4E71DBB4AFA261B90B808 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		FE96418FCEFD507C35A4EFB6 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */; };
 		32B00CD55016F43782BC7686 /* RDTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */; };
@@ -160,6 +161,7 @@
 		DCCF37E848E84B7B284CA291 /* QuantivitaNativeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuantivitaNativeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkedProgressaUITests.swift; sourceTree = "<group>"; };
 		DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ResumeWorkoutUITests.swift; sourceTree = "<group>"; };
+		9FE21B91CF8943C8A968E2E6 /* RDMergeFlowUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RDMergeFlowUITests.swift; sourceTree = "<group>"; };
 		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
 		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
 		F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaTCXBuilder.swift; path = Services/StravaTCXBuilder.swift; sourceTree = "<group>"; };
@@ -388,6 +390,7 @@
 			children = (
 				DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */,
 				DBD742061BE94EFCA049ABCF /* ResumeWorkoutUITests.swift */,
+				9FE21B91CF8943C8A968E2E6 /* RDMergeFlowUITests.swift */,
 			);
 			name = QuantivitaNativeUITests;
 			path = QuantivitaNativeUITests;
@@ -620,6 +623,7 @@
 			files = (
 				FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */,
 				D1B954E375D74F628B2B0BEC /* ResumeWorkoutUITests.swift in Sources */,
+				5C604D1DCA0F48229A612CCF /* RDMergeFlowUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

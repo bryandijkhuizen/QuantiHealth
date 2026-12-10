@@ -422,6 +422,17 @@ final class AppModel: ObservableObject {
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }
 
+    /// Marks the shared workouts row ended — without this, the next Start hits the
+    /// one-active-workout-per-user constraint regardless of how this one actually ended.
+    /// Best-effort: a failure here shouldn't block the user from leaving the Finish screen,
+    /// since the workout itself is already saved by this point.
+    func finishTrainingWorkout(_ workoutId: String) async {
+        guard let account else { return }
+        do {
+            try await api.finishTrainingWorkout(workoutId, account: account)
+        } catch {}
+    }
+
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
         guard let account else { return [] }
         do {

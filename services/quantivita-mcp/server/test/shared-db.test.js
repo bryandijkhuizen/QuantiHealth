@@ -17,6 +17,7 @@ import {
   deleteIntegrationTokensWithClient,
   buildProgressaWorkoutRow,
   createProgressaWorkoutWithClient,
+  finishProgressaWorkoutWithClient,
   deleteProgressaWorkoutWithClient,
   searchProgressaExercisesWithClient,
   buildProgressaCustomExerciseRow,
@@ -42,6 +43,8 @@ function createFakeClient(responder) {
       gte(col, val) { state.ops.push(['gte', col, val]); return builder; },
       lte(col, val) { state.ops.push(['lte', col, val]); return builder; },
       ilike(col, val) { state.ops.push(['ilike', col, val]); return builder; },
+      not(col, op, val) { state.ops.push(['not', col, op, val]); return builder; },
+      is(col, val) { state.ops.push(['is', col, val]); return builder; },
       or(expr) { state.ops.push(['or', expr]); return builder; },
       order(col, opt) { state.ops.push(['order', col, opt]); return builder; },
       limit(n) { state.ops.push(['limit', n]); return builder; },
@@ -374,6 +377,57 @@ test('createProgressaWorkoutWithClient inserts into workouts scoped to the Progr
   assert.equal(workout.id, 'w1');
   assert.equal(workout.user_id, 'prog-user');
   assert.equal(workout.title, 'Push day');
+});
+
+test('createProgressaWorkoutWithClient surfaces a clean 409 with the stuck workout, not the raw constraint error', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'insert')) {
+      return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "workouts_one_active_per_user"' } };
+    }
+    if (state.ops.some((op) => op[0] === 'select')) {
+      return { data: { id: 'stuck-1', title: 'Push day', start_time: '2026-12-01T10:00:00Z' }, error: null };
+    }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  await assert.rejects(
+    () => createProgressaWorkoutWithClient(client, 'prog-user', { title: 'Leg day' }),
+    (error) => {
+      assert.equal(error.status, 409);
+      assert.equal(error.code, 'active_workout_exists');
+      assert.equal(error.activeWorkout.id, 'stuck-1');
+      assert.match(error.message, /Push day/);
+      return true;
+    },
+  );
+});
+
+test('finishProgressaWorkoutWithClient sets end_time, scoped to id + user_id', async () => {
+  const client = createFakeClient((state) => {
+    // Order matters: the update call also chains .select(...).single() to return the
+    // updated row, so it must be checked before the plain ownership-check select.
+    if (state.ops.some((op) => op[0] === 'update')) {
+      const update = state.ops.find((op) => op[0] === 'update')[1];
+      return { data: { id: 'w1', user_id: 'prog-user', end_time: update.end_time }, error: null };
+    }
+    if (state.ops.some((op) => op[0] === 'select')) return { data: { id: 'w1' }, error: null };
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const finished = await finishProgressaWorkoutWithClient(client, 'prog-user', 'w1', { endTime: '2026-12-10T18:00:00Z' });
+  assert.equal(finished.end_time, '2026-12-10T18:00:00Z');
+  const updateCall = client.calls.find((c) => c.ops.some((op) => op[0] === 'update'));
+  assert.ok(updateCall.ops.some((op) => op[0] === 'eq' && op[1] === 'id' && op[2] === 'w1'));
+  assert.ok(updateCall.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+});
+
+test('finishProgressaWorkoutWithClient rejects a workout that is not the caller\'s', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'select')) return { data: null, error: null };
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  await assert.rejects(
+    () => finishProgressaWorkoutWithClient(client, 'prog-user', 'not-mine', {}),
+    (error) => { assert.equal(error.status, 404); return true; },
+  );
 });
 
 test('deleteProgressaWorkoutWithClient scopes the delete to id + user_id', async () => {

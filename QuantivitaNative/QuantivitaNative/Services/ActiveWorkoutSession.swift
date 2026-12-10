@@ -101,6 +101,20 @@ final class ActiveWorkoutSession: ObservableObject {
         let created: TrainingWorkout?
         do {
             created = try await model.createTrainingWorkout(title: title)
+        } catch let apiError as APIError {
+            // The 409 case below is exactly the server-side version of the same situation
+            // the guard above handles locally: there's already an active workout, just one
+            // this device's own local state doesn't know about (a cleared/reinstalled app,
+            // or a workout finished on another device). The server already composes a clean,
+            // specific message ("You already have an active workout (...)") for this case —
+            // show it as-is rather than wrapping the constraint-violation case in "Server
+            // error 409: ...Couldn't start the workout..." noise.
+            if case .server(409, let message) = apiError {
+                self.error = message
+            } else {
+                self.error = "Couldn't start the workout. \(apiError.localizedDescription)"
+            }
+            return
         } catch {
             self.error = "Couldn't start the workout. \(error.localizedDescription)"
             return

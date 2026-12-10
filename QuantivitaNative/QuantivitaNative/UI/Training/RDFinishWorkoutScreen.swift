@@ -124,6 +124,12 @@ struct RDFinishWorkoutScreen: View {
     private func save(uploadToStrava: Bool) async {
         saving = true; defer { saving = false }
         await PhoneWorkoutMirroringService.shared.finish()
+        // Unconditional, regardless of how this screen was reached (Finish button or the
+        // watch-End auto-navigation): without this, the next Start hits the server's
+        // one-active-workout-per-user constraint, since nothing else ever sets end_time.
+        if let workoutId = session.workout?.id {
+            await model.finishTrainingWorkout(workoutId)
+        }
         await model.refreshTrainingWorkouts()
         await refreshHealthUntilLinked()
         if uploadToStrava, let workout = session.workout {

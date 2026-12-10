@@ -401,6 +401,11 @@ final class AppModel: ObservableObject {
         guard let account else { return }
         do {
             try await api.deleteTrainingWorkout(workoutId, account: account)
+            // Only ever removes an HKWorkout Quantivita itself wrote (existingLiveWorkout
+            // checks the brand metadata) — never an Apple Workout app recording.
+            if let hkWorkout = await health.existingLiveWorkout(externalId: workoutId) {
+                try? await health.deleteLiveWorkout(hkWorkout)
+            }
             await syncProgressa()
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }

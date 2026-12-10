@@ -93,6 +93,12 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         guard let localBuilder else { return }
         let end = Date()
         do {
+            // Same create-vs-update rule as the watch side (WatchWorkoutManager.finish): a
+            // repeated finish for this externalId replaces the earlier local-fallback
+            // workout instead of duplicating it.
+            if let externalId, let previous = await existingOwnWorkout(externalId: externalId) {
+                try? await store.delete(previous)
+            }
             try await localBuilder.endCollection(at: end)
             try await localBuilder.addMetadata(quantivitaMetadata())
             _ = try await localBuilder.finishWorkout()
@@ -112,6 +118,23 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         localBuilder = nil
         isRecordingOnWatch = false
         isRecordingOnPhone = false
+    }
+
+    /// Mirrors HealthKitService.existingLiveWorkout — only ever matches a workout carrying
+    /// Quantivita's own brand metadata, never another app's recording.
+    private func existingOwnWorkout(externalId: String) async -> HKWorkout? {
+        await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                guard let workout = samples?.first as? HKWorkout,
+                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: workout)
+            }
+            store.execute(query)
+        }
     }
 
     private func quantivitaMetadata() -> [String: Any] {

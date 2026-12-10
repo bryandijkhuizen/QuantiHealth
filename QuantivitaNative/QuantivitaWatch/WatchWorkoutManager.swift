@@ -95,6 +95,13 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         session.stopActivity(with: end)
         session.end()
         do {
+            // HealthKit can't update a saved HKWorkout in place, so a repeated finish for
+            // the same externalId (e.g. after an app-kill-and-recover) deletes the earlier
+            // one first — LiveWorkoutLink.resolution() is the matching decision logic,
+            // tested on the iOS side where it's unit testable without a real HealthKit store.
+            if let externalId, let previous = await existingOwnWorkout(externalId: externalId) {
+                try? await store.delete(previous)
+            }
             try await builder.endCollection(at: end)
             try await builder.addMetadata(metadata)
             let saved = try await builder.finishWorkout()
@@ -120,6 +127,23 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         stopTimer()
         session = nil
         builder = nil
+    }
+
+    /// Mirrors HealthKitService.existingLiveWorkout on the iOS side — only ever matches a
+    /// workout carrying Quantivita's own brand metadata, never another app's recording.
+    private func existingOwnWorkout(externalId: String) async -> HKWorkout? {
+        await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                guard let workout = samples?.first as? HKWorkout,
+                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: workout)
+            }
+            store.execute(query)
+        }
     }
 
     private func startTimer() {

@@ -7,6 +7,8 @@ struct RDFinishWorkoutScreen: View {
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var saving = false
+    @State private var confirmEmptyFinish = false
+    @State private var pendingUpload = false
 
     var body: some View {
         ScrollView {
@@ -58,6 +60,9 @@ struct RDFinishWorkoutScreen: View {
                         .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
                 }
 
+                if session.totalSetsLogged == 0 {
+                    RDUnavailableNotice(text: "No sets logged yet — finishing now saves an empty workout.")
+                }
                 if let error = session.error { Text(error).font(RDFont.caption()).foregroundStyle(RDColor.destructive) }
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -72,13 +77,26 @@ struct RDFinishWorkoutScreen: View {
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
                 RDButton(title: "Save & upload to Strava", systemImage: "arrow.up", style: .strava, size: .large, isLoading: saving) {
-                    Task { await save(uploadToStrava: true) }
+                    confirmOrSave(uploadToStrava: true)
                 }
                 RDButton(title: "Save without uploading", style: .outline, size: .medium) {
-                    Task { await save(uploadToStrava: false) }
+                    confirmOrSave(uploadToStrava: false)
                 }
             }
         }
+        .confirmationDialog("Finish with no sets logged?", isPresented: $confirmEmptyFinish, titleVisibility: .visible) {
+            Button("Finish anyway") { Task { await save(uploadToStrava: pendingUpload) } }
+            Button("Keep training", role: .cancel) {}
+        }
+    }
+
+    private func confirmOrSave(uploadToStrava: Bool) {
+        guard session.totalSetsLogged == 0 else {
+            Task { await save(uploadToStrava: uploadToStrava) }
+            return
+        }
+        pendingUpload = uploadToStrava
+        confirmEmptyFinish = true
     }
 
     private var elapsedMinutes: Int { max(0, Int(Date().timeIntervalSince(session.startedAt) / 60)) }
@@ -106,6 +124,7 @@ struct RDFinishWorkoutScreen: View {
     private func save(uploadToStrava: Bool) async {
         saving = true; defer { saving = false }
         await PhoneWorkoutMirroringService.shared.finish()
+        await model.refreshTrainingWorkouts()
         await refreshHealthUntilLinked()
         if uploadToStrava, let workout = session.workout {
             await model.refreshStravaQueue()

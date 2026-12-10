@@ -19,6 +19,13 @@ struct RDWorkoutLogScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
+                HStack {
+                    Spacer()
+                    NavigationLink(value: RDHealthRoute.syncCenter) {
+                        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
+                    }
+                }
+                .padding(.top, RDSpacing.xs)
                 stravaSummaryCard
                 if let candidate = splitRunCandidates.first { splitRunBanner(candidate) }
                 RDSectionHeader(title: "This week").padding(.top, RDSpacing.xs)
@@ -27,17 +34,10 @@ struct RDWorkoutLogScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationTitle("Workout log")
-        .navigationBarTitleDisplayMode(.large)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: RDHealthRoute.syncCenter) {
-                    Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
-                }
-            }
-        }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
         .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
         .task { await model.refreshStravaQueue() }

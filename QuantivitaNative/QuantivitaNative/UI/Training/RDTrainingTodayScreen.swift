@@ -20,32 +20,33 @@ struct RDTrainingTodayScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide))).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                    Text("Training").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
-                }
-                .padding(.top, RDSpacing.xs)
+                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    .padding(.top, RDSpacing.xs)
 
+                // Logging is local-first: it writes straight to the homeserver regardless of
+                // Progressa, so linking it is an optional add-on shown alongside the flow,
+                // never a gate in front of it.
                 if !model.progressaConnected {
                     RDProgressaLinkCard()
-                } else {
-                    startCard
-                    if let error = session.error {
-                        RDUnavailableNotice(text: error)
-                    }
-                    weekSummaryCard
-                    if let latest {
-                        RDSectionHeader(title: "Latest workout")
-                        RDCard { latestWorkoutContent(latest) }
-                    }
+                }
+                startCard
+                if let error = session.error {
+                    RDUnavailableNotice(text: error)
+                }
+                weekSummaryCard
+                if let latest {
+                    RDSectionHeader(title: "Latest workout")
+                    RDCard { latestWorkoutContent(latest) }
                 }
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .toolbar(.hidden, for: .navigationBar)
         .task { await model.refreshStravaQueue() }
     }
 

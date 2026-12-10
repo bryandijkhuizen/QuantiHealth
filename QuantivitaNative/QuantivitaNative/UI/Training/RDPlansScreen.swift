@@ -15,7 +15,9 @@ struct RDPlansScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
-                header
+                Text("Schedules you plan ahead. Nothing here is logged until you start a workout from it.")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    .padding(.top, RDSpacing.xs)
 
                 if let nextSession {
                     RDSectionHeader(title: "Coming up")
@@ -38,30 +40,10 @@ struct RDPlansScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Plans").font(RDFont.largeTitle()).foregroundStyle(RDColor.ink).rdTightTracking()
-                Text("Schedules you plan ahead. Nothing here is logged until you start a workout from it.")
-                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
-            }
-            Spacer()
-            Button {
-                path.append(RDTrainingRoute.planCalendar)
-            } label: {
-                Image(systemName: "calendar")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(RDColor.primary)
-                    .frame(width: 44, height: 44)
-                    .background(RDColor.surface, in: Circle())
-            }
-        }
-        .padding(.top, RDSpacing.xs)
     }
 
     private func comingUpCard(_ session: ScheduledSession) -> some View {

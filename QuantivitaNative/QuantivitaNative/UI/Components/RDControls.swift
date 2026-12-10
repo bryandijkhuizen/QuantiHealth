@@ -123,3 +123,76 @@ struct RDFilterChip: View {
         .buttonStyle(.plain)
     }
 }
+
+/// The sticky header pinned above every top-level tab's content via
+/// `.safeAreaInset(edge: .top, spacing: 0)` on the mode's NavigationStack — never inside
+/// scrollable content, so unlike the old per-screen custom titles it can't end up rendered
+/// behind the mode toggle or scrolled out of view. Row 1 is the shared Health/Training
+/// toggle; row 2 is the current tab's title plus up to two 44×44pt action buttons.
+struct RDAppHeader<Actions: View>: View {
+    @Binding var mode: RDMode
+    let title: String
+    var showDivider = false
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            RDModeToggle(mode: $mode)
+                .padding(.top, RDSpacing.xs)
+                .padding(.bottom, RDSpacing.sm)
+                .frame(maxWidth: .infinity)
+            HStack(spacing: RDSpacing.sm) {
+                Text(title).font(.system(size: 22, weight: .bold)).foregroundStyle(RDColor.ink)
+                Spacer()
+                actions()
+            }
+            .padding(.horizontal, RDSpacing.lg)
+            .padding(.bottom, RDSpacing.sm)
+        }
+        .background(.bar)
+        .overlay(alignment: .bottom) {
+            Divider().opacity(showDivider ? 1 : 0)
+        }
+    }
+}
+
+/// A round 44×44pt header action button — e.g. the "Log workout" + button on Training's
+/// Today/Plans/Log headers.
+struct RDHeaderActionButton: View {
+    let systemImage: String
+    let accessibilityLabel: String
+    var isLoading = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(RDColor.primary)
+                if isLoading {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: systemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                }
+            }
+            .frame(width: 44, height: 44)
+        }
+        .disabled(isLoading)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+/// Reports how far a ScrollView's content has scrolled, so an ancestor (the tabs container)
+/// can show the sticky header's bottom hairline only once the user has actually scrolled —
+/// pair with `.coordinateSpace(name: "rdScroll")` on the enclosing ScrollView.
+struct RDScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
+}
+
+extension View {
+    func rdReportScrollOffset() -> some View {
+        background(GeometryReader { geo in
+            Color.clear.preference(key: RDScrollOffsetKey.self, value: geo.frame(in: .named("rdScroll")).minY)
+        })
+    }
+}

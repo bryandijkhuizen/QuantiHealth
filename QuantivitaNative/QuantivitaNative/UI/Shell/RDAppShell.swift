@@ -30,7 +30,9 @@ enum RDTrainingRoute: Hashable {
 /// useRedesignUI flag. Pinned Health/Training toggle above a floating tab bar per mode,
 /// matching Main.dc.html and TrainingToday.dc.html.
 struct RDAppShell: View {
-    @State private var mode: RDMode = .health
+    // Opens straight into Training if a workout was left in progress when the app last
+    // quit, so RDTrainingTabs' own resumeIfNeeded() has a path to land the user back on it.
+    @State private var mode: RDMode = ActiveWorkoutSession.hasPersistedSession() ? .training : .health
 
     var body: some View {
         switch mode {
@@ -49,6 +51,7 @@ private struct RDHealthTabs: View {
     @Binding var mode: RDMode
     @State private var selection = 2
     @State private var path = NavigationPath()
+    @State private var scrollOffset: CGFloat = 0
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "sun.max.fill"),
@@ -69,22 +72,20 @@ private struct RDHealthTabs: View {
                 default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
                 }
             }
-            // Attached here, inside the NavigationStack's own root content, not chained onto
-            // the NavigationStack from outside: outside, the inset is applied through the
-            // hosting UINavigationController's own layout pass, which can momentarily use a
-            // stale (zero) top inset on the first frame after a conditional branch swap above
-            // (e.g. loading -> error), letting that screen's content render one row too high,
-            // hidden under the toggle pill for that frame. Inside, it's plain SwiftUI safe-area
-            // propagation, which doesn't have that timing gap.
-            .safeAreaInset(edge: .top) {
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // Attached here, inside the NavigationStack's own root content, not chained
+                // onto the NavigationStack from outside: outside, the inset is applied through
+                // the hosting UINavigationController's layout pass, which can momentarily use a
+                // stale (zero) top inset on the first frame after a conditional branch swap
+                // below (e.g. loading -> error), letting that screen's content render one row
+                // too high, hidden under the header for that frame. Inside, it's plain SwiftUI
+                // safe-area propagation to the ScrollView, which doesn't have that timing gap.
                 if path.isEmpty {
-                    RDModeToggle(mode: $mode)
-                        .padding(.top, RDSpacing.xs)
-                        .padding(.bottom, RDSpacing.md)
-                        .frame(maxWidth: .infinity)
-                        .background(.bar)
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) { EmptyView() }
                 }
             }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
@@ -100,7 +101,7 @@ private struct RDHealthTabs: View {
             }
         }
         .background(RDColor.background)
-        .onChange(of: selection) { _ in path = NavigationPath() }
+        .onChange(of: selection) { _ in path = NavigationPath(); scrollOffset = 0 }
     }
 }
 
@@ -109,17 +110,13 @@ private struct RDHealthTabs: View {
 /// SetEntry → FinishWorkout (reused from the existing UI — it's session/service state,
 /// not a View, so it isn't subject to the "never reuse old UI Views" rule).
 private struct RDTrainingTabs: View {
+    @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @StateObject private var session = ActiveWorkoutSession()
     @State private var selection = 0
     @State private var path = NavigationPath()
-    // Measured RDModeToggle height, applied as explicit top padding to the tab content below.
-    // NavigationStack's `.safeAreaInset(edge: .top)` does not reliably reserve this space on a
-    // freshly-mounted root (reproduces every time right after switching Health -> Training: the
-    // custom title text renders partly behind the toggle pill) — unlike Health's tabs, which use
-    // native `.navigationTitle` and are unaffected. Measuring and padding explicitly sidesteps
-    // that NavigationStack/safeAreaInset interaction entirely instead of depending on it.
-    @State private var toggleHeight: CGFloat = 0
+    @State private var scrollOffset: CGFloat = 0
+    @State private var loggingWorkout = false
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
@@ -140,22 +137,17 @@ private struct RDTrainingTabs: View {
                 default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
                 }
             }
-            .padding(.top, path.isEmpty ? toggleHeight : 0)
-            // See RDHealthTabs for why this is attached inside the NavigationStack's root
-            // content rather than chained onto the NavigationStack from outside.
-            .safeAreaInset(edge: .top) {
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // See RDHealthTabs for why this is attached inside the NavigationStack's root
+                // content rather than chained onto the NavigationStack from outside.
                 if path.isEmpty {
-                    RDModeToggle(mode: $mode)
-                        .padding(.top, RDSpacing.xs)
-                        .padding(.bottom, RDSpacing.md)
-                        .frame(maxWidth: .infinity)
-                        .background(.bar)
-                        .background(GeometryReader { geo in
-                            Color.clear.preference(key: RDModeToggleHeightKey.self, value: geo.size.height)
-                        })
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) {
+                        headerActions
+                    }
                 }
             }
-            .onPreferenceChange(RDModeToggleHeightKey.self) { toggleHeight = $0 }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDTrainingRoute.self) { route in
                 switch route {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
@@ -172,6 +164,14 @@ private struct RDTrainingTabs: View {
                 }
             }
         }
+        .onAppear {
+            // Resumes a workout left in progress — whether the app was quit mid-workout, or
+            // the user just switched to Health and back (RDTrainingTabs, and its session with
+            // it, is recreated each time mode changes, so without this the in-memory state
+            // would otherwise be lost even within the same app run).
+            session.resumeIfNeeded()
+            if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+        }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
                 RDTabBar(items: items, selection: $selection)
@@ -180,13 +180,32 @@ private struct RDTrainingTabs: View {
             }
         }
         .background(RDColor.background)
-        .onChange(of: selection) { _ in path = NavigationPath() }
+        .onChange(of: selection) { _ in path = NavigationPath(); scrollOffset = 0 }
     }
-}
 
-private struct RDModeToggleHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    /// Row-2 header actions for the tabs that can start a workout (Today/Plans/Log) — the
+    /// log-workout "+" is always the same shared action regardless of which of those three
+    /// is active, so a workout can always be started no matter which one the user is on.
+    @ViewBuilder private var headerActions: some View {
+        if selection == 0 || selection == 1 || selection == 2 {
+            if selection == 1 {
+                Button { path.append(RDTrainingRoute.planCalendar) } label: {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(RDColor.primary)
+                        .frame(width: 44, height: 44)
+                        .background(RDColor.surface, in: Circle())
+                }
+            }
+            RDHeaderActionButton(systemImage: "plus", accessibilityLabel: "Log workout", isLoading: loggingWorkout) {
+                Task {
+                    loggingWorkout = true; defer { loggingWorkout = false }
+                    await session.start(title: "Workout", model: model)
+                    if session.isActive { path.append(RDTrainingRoute.active) }
+                }
+            }
+        }
+    }
 }
 
 #Preview { RDAppShell() }

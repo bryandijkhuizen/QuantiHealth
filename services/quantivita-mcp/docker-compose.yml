@@ -13,6 +13,12 @@ services:
       QUANTIVITA_SESSION_SECRET: ${QUANTIVITA_SESSION_SECRET:-dev-change-me}
       APPLE_WEB_CLIENT_ID: ${APPLE_WEB_CLIENT_ID:-}
       PROGRESSA_API_BASE_URL: ${PROGRESSA_API_BASE_URL:-https://api.progressa.bryandijkh.com}
+      # Same Supabase project Progressa's own API uses (see shared-db.js): Training-tab
+      # write parity reads/writes Progressa's shared tables directly, so it needs the same
+      # project's URL and service-role key, set in this stack's own .env on the host.
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
       STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
       STRAVA_REDIRECT_URI: ${STRAVA_REDIRECT_URI:-quantivita://quantivita.app/strava-auth}

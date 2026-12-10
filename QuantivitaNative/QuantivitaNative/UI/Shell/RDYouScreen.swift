@@ -43,10 +43,10 @@ struct RDYouScreen: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
             .padding(.bottom, 110)
+            .rdReportScrollOffset()
         }
+        .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .navigationTitle("You")
-        .navigationBarTitleDisplayMode(.large)
         .sheet(isPresented: $editingProfile) { RDHealthProfileEditorScreen() }
         .confirmationDialog("Reset cached data?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { Task { await model.resetLocalData() } }

@@ -194,7 +194,11 @@ final class APIClient {
     // so a workout logged here is genuine Progressa data, not a synced copy.
 
     func fetchTrainingWorkouts(account: QuantivitaAccount) async throws -> [Workout] {
-        try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
+        // Server wraps this as { workouts: [...] } (server.js's training/workouts GET route),
+        // same as fetchProgressaWorkouts above — decoding straight to [Workout] here always
+        // failed with a top-level type-mismatch ("isn't in the correct format").
+        let response: WorkoutResponse = try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
+        return response.workouts
     }
 
     func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {

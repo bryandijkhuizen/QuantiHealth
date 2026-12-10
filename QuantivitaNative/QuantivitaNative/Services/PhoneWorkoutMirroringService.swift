@@ -100,6 +100,14 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
             self.mirroredBuilder = nil
             isRecordingOnWatch = false
             let end = Date()
+            // Same HKWorkoutSession.h constraint as WatchWorkoutManager.finish(): end()
+            // only works from .running or .stopped, not .paused. Pausing from this iPhone
+            // screen then tapping Finish without resuming first would otherwise fail to
+            // relay the end to the watch's real session at all.
+            if mirroredSession.state == .paused {
+                mirroredSession.resume()
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
             mirroredSession.stopActivity(with: end)
             mirroredSession.end()
             return

@@ -8,6 +8,7 @@ import HealthKit
 /// into the same manager before this view ever appears idle.
 struct WatchWorkoutView: View {
     @EnvironmentObject private var manager: WatchWorkoutManager
+    @State private var ending = false
 
     private var timeText: String {
         let total = Int(manager.elapsedSeconds)
@@ -47,9 +48,15 @@ struct WatchWorkoutView: View {
                         manager.runningState == .paused ? manager.resume() : manager.pause()
                     }
                     Button("End") {
-                        Task { await manager.finish(metadata: manager.defaultMetadata()) }
+                        guard !ending else { return }
+                        ending = true
+                        Task {
+                            await manager.finish(metadata: manager.defaultMetadata())
+                            ending = false
+                        }
                     }
                     .tint(.red)
+                    .disabled(ending)
                 }
             } else {
                 Button("Start") {

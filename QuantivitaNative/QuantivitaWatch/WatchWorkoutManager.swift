@@ -106,6 +106,17 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         self.session = nil
         self.builder = nil
         let end = Date()
+        // Per HKWorkoutSession.h: stopActivity only takes effect "if it is currently
+        // running", and end() only ends a session "if it is currently running or
+        // stopped" — neither lists .paused. Ending straight from a paused workout (Pause,
+        // then End, without Resume first) left the session stuck in .paused, and end()
+        // failed with "Unable to perform end for workout session", so the workout was
+        // never actually saved. Resuming first (then giving HealthKit a moment to apply
+        // it) makes the same stop+end sequence valid regardless of which state we're in.
+        if session.state == .paused {
+            session.resume()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
         session.stopActivity(with: end)
         session.end()
         do {

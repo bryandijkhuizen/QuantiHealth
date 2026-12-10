@@ -1,0 +1,176 @@
+import Foundation
+import HealthKit
+
+/// Owns the live HKWorkoutSession/HKLiveWorkoutBuilder on the watch and is the single
+/// source of truth for the HKWorkout that gets saved to Apple Health. The iPhone only
+/// ever drives this through a *mirrored* HKWorkoutSession (see PhoneWorkoutMirroringService
+/// in the iOS app) — pause/resume/end issued there arrive here via the session delegate
+/// and are handled the same way a tap on the watch itself would be.
+@MainActor
+final class WatchWorkoutManager: NSObject, ObservableObject {
+    @Published var heartRateBpm: Double?
+    @Published var activeEnergyKcal: Double = 0
+    @Published var elapsedSeconds: TimeInterval = 0
+    @Published var runningState: HKWorkoutSessionState = .notStarted
+    @Published var lastError: String?
+
+    private let store = HKHealthStore()
+    private var session: HKWorkoutSession?
+    private var builder: HKLiveWorkoutBuilder?
+    private var externalId: String?
+    private var startDate: Date?
+    private var timer: Timer?
+
+    var isActive: Bool { runningState == .running || runningState == .paused }
+
+    /// Starts a brand-new session for `externalId` (the Quantivita workout id) — called
+    /// either from a watch-local "Start" action or right after `startWatchApp` wakes this
+    /// app from the iPhone.
+    func start(activityType: HKWorkoutActivityType, externalId: String) {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = activityType
+        configuration.locationType = .indoor
+        do {
+            let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
+            let builder = session.associatedWorkoutBuilder()
+            builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+            session.delegate = self
+            builder.delegate = self
+            self.session = session
+            self.builder = builder
+            self.externalId = externalId
+            let now = Date()
+            self.startDate = now
+            session.startActivity(with: now)
+            Task {
+                try? await builder.beginCollection(at: now)
+                try? await session.startMirroringToCompanionDevice()
+            }
+            startTimer()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    /// Re-attaches to a session HealthKit kept running after the app was killed/relaunched.
+    func recoverIfNeeded() {
+        guard session == nil else { return }
+        store.recoverActiveWorkoutSession { [weak self] recovered, error in
+            guard let self, let recovered else { return }
+            Task { @MainActor in
+                let builder = recovered.associatedWorkoutBuilder()
+                recovered.delegate = self
+                builder.delegate = self
+                self.session = recovered
+                self.builder = builder
+                self.runningState = recovered.state
+                self.startTimer()
+            }
+        }
+    }
+
+    func pause() { session?.pause() }
+    func resume() { session?.resume() }
+
+    /// Standard Quantivita metadata for the HKWorkout being finished — brand/source so
+    /// Fitness shows "Quantivita", plus the externalId so the iPhone side (and a future
+    /// launch of this same session) can recognize this workout unambiguously.
+    func defaultMetadata() -> [String: Any] {
+        var metadata: [String: Any] = [
+            HKMetadataKeyIndoorWorkout: true,
+            HKMetadataKeyWorkoutBrandName: "Quantivita",
+        ]
+        if let externalId {
+            metadata[HKMetadataKeyExternalUUID] = externalId
+        }
+        return metadata
+    }
+
+    /// Ends collection, stamps Quantivita's metadata and saves the HKWorkout. `metadata`
+    /// should at minimum carry HKMetadataKeyWorkoutBrandName / HKMetadataKeyExternalUUID —
+    /// see PhoneWorkoutMirroringService.quantivitaMetadata(for:).
+    func finish(metadata: [String: Any]) async {
+        guard let session, let builder else { return }
+        let end = Date()
+        session.stopActivity(with: end)
+        session.end()
+        do {
+            try await builder.endCollection(at: end)
+            try await builder.addMetadata(metadata)
+            let saved = try await builder.finishWorkout()
+            if let saved, let externalId {
+                WorkoutLinkMessenger.shared.send([
+                    "externalId": externalId,
+                    "hkWorkoutUUID": saved.uuid.uuidString,
+                ])
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+        stopTimer()
+        self.session = nil
+        self.builder = nil
+    }
+
+    func discard() {
+        let end = Date()
+        session?.stopActivity(with: end)
+        session?.end()
+        builder?.discardWorkout()
+        stopTimer()
+        session = nil
+        builder = nil
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let start = self.startDate else { return }
+                self.elapsedSeconds = Date().timeIntervalSince(start)
+            }
+        }
+    }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+}
+
+extension WatchWorkoutManager: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(
+        _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+        from fromState: HKWorkoutSessionState, date: Date
+    ) {
+        Task { @MainActor in self.runningState = toState }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in self.lastError = error.localizedDescription }
+    }
+}
+
+extension WatchWorkoutManager: HKLiveWorkoutBuilderDelegate {
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    nonisolated func workoutBuilder(
+        _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
+    ) {
+        Task { @MainActor in
+            for type in collectedTypes {
+                guard let quantityType = type as? HKQuantityType,
+                      let statistics = workoutBuilder.statistics(for: quantityType) else { continue }
+                switch quantityType.identifier {
+                case HKQuantityTypeIdentifier.heartRate.rawValue:
+                    let unit = HKUnit.count().unitDivided(by: .minute())
+                    self.heartRateBpm = statistics.mostRecentQuantity()?.doubleValue(for: unit)
+                case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
+                    self.activeEnergyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                default:
+                    break
+                }
+            }
+        }
+    }
+}

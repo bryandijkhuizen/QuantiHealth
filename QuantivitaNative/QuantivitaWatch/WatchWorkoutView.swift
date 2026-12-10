@@ -1,33 +1,55 @@
 import SwiftUI
+import HealthKit
 
-/// Placeholder screen for the watch companion app, scaffolded in Fase 1 of the
-/// HealthKit live-workout feature. The real HKWorkoutSession/HKLiveWorkoutBuilder
-/// wiring (start from iPhone, live heart rate/kcal, pause/resume/end) lands in Fase 2.
+/// The watch's only screen: live timer/heart rate/kcal plus Pause/End, driven entirely by
+/// WatchWorkoutManager. The session itself is started either locally (Start button, for
+/// standalone watch testing) or remotely when the iPhone calls startWatchApp(with:) — in
+/// that case WatchWorkoutManagerLaunchHandler.start(with:) (QuantivitaWatchApp.swift) calls
+/// into the same manager before this view ever appears idle.
 struct WatchWorkoutView: View {
+    @EnvironmentObject private var manager: WatchWorkoutManager
+
+    private var timeText: String {
+        let total = Int(manager.elapsedSeconds)
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
     var body: some View {
         VStack(spacing: 8) {
-            Text("00:00")
+            Text(timeText)
                 .font(.system(size: 34, weight: .semibold, design: .rounded))
                 .monospacedDigit()
             HStack(spacing: 16) {
-                Label("-- bpm", systemImage: "heart.fill")
-                Label("-- kcal", systemImage: "flame.fill")
+                Label(manager.heartRateBpm.map { "\(Int($0)) bpm" } ?? "-- bpm", systemImage: "heart.fill")
+                Label("\(Int(manager.activeEnergyKcal)) kcal", systemImage: "flame.fill")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
+            if let error = manager.lastError {
+                Text(error).font(.caption2).foregroundStyle(.red)
+            }
             Spacer()
-            HStack(spacing: 12) {
-                Button("Pause") {}
-                    .disabled(true)
-                Button("End") {}
-                    .disabled(true)
+            if manager.isActive {
+                HStack(spacing: 12) {
+                    Button(manager.runningState == .paused ? "Resume" : "Pause") {
+                        manager.runningState == .paused ? manager.resume() : manager.pause()
+                    }
+                    Button("End") {
+                        Task { await manager.finish(metadata: manager.defaultMetadata()) }
+                    }
                     .tint(.red)
+                }
+            } else {
+                Button("Start") {
+                    manager.start(activityType: .traditionalStrengthTraining, externalId: UUID().uuidString)
+                }
             }
         }
         .padding()
+        .onAppear { manager.recoverIfNeeded() }
     }
 }
 
 #Preview {
-    WatchWorkoutView()
+    WatchWorkoutView().environmentObject(WatchWorkoutManager())
 }

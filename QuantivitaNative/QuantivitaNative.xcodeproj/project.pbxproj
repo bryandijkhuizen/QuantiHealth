@@ -90,6 +90,10 @@
 		F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */; };
 		2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */; };
 		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */; };
+		2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
+		531D19EA1E5072F5B35EFEFA /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
+		A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -217,6 +221,9 @@
 		28244E912ACA3CB33C468A6A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuantivitaWatch.entitlements; sourceTree = "<group>"; };
 		83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuantivitaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutManager.swift; sourceTree = "<group>"; };
+		FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutLinkMessenger.swift; sourceTree = "<group>"; };
+		651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneWorkoutMirroringService.swift; path = Services/PhoneWorkoutMirroringService.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -267,6 +274,7 @@
 				091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */,
 				F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */,
 				C0FCF3C386E488A82C232D76 /* HealthKitService.swift */,
+				651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */,
 				E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */,
 				8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */,
 				B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */,
@@ -418,6 +426,8 @@
 			children = (
 				6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */,
 				369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */,
+				B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */,
+				FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */,
 				97CC66B54A84CD2A2006A990 /* Resources */,
 			);
 			name = QuantivitaWatch;
@@ -642,6 +652,7 @@
 				F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */,
 				4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
+				A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,
 				A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */,
@@ -650,6 +661,7 @@
 				CC4300C994ACA973F25B4194 /* WorkoutFidelity.swift in Sources */,
 				5667E4105C46075D76C2DBEF /* AppModel.swift in Sources */,
 				6ECD42D87FE9D93036D5EE00 /* RootView.swift in Sources */,
+				531D19EA1E5072F5B35EFEFA /* WorkoutLinkMessenger.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -667,6 +679,8 @@
 			files = (
 				F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */,
 				2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */,
+				DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */,
+				2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

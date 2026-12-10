@@ -34,15 +34,28 @@ struct RDLinkStatusRow: View {
 }
 
 /// Compact inline chip: a colored dot (or checkmark) plus label, used in a workout card's
-/// status footer ("Not on Strava", "On Strava", "Health linked").
+/// status footer ("Not on Strava", "On Strava", "Saved to Apple Health").
 struct RDInlineStatusChip: View {
     enum Tone { case strava, success, neutral }
 
     let text: String
     var tone: Tone = .neutral
     var showMarker: Bool = true
+    /// Set to make the chip tappable (e.g. the Apple Health chip opening the Health app)
+    /// without changing how it looks.
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
+        Group {
+            if let onTap {
+                Button(action: onTap) { content }
+            } else {
+                content
+            }
+        }
+    }
+
+    private var content: some View {
         HStack(spacing: 6) {
             if showMarker {
                 if tone == .success {

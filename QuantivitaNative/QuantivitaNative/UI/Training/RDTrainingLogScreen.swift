@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// TrainingLog: segmented Workouts | Exercises, grouped by week with totals, cards with
 /// top sets and status row.
@@ -106,6 +107,11 @@ struct RDTrainingLogScreen: View {
         }
     }
 
+    /// "x-apple-health://" is the documented URL scheme for opening the Health app directly.
+    private func openAppleHealth() {
+        if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+    }
+
     private func exerciseChip(_ text: String) -> some View {
         Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
             .padding(.horizontal, 9).padding(.vertical, 5)
@@ -118,7 +124,11 @@ struct RDTrainingLogScreen: View {
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
         return RDWorkoutStatusFooter(
             chips: [
-                RDInlineStatusChip(text: healthLinked ? "Health linked" : "No Apple Health workout", tone: healthLinked ? .success : .neutral),
+                RDInlineStatusChip(
+                    text: healthLinked ? "Saved to Apple Health" : "No Apple Health workout",
+                    tone: healthLinked ? .success : .neutral,
+                    onTap: healthLinked ? openAppleHealth : nil
+                ),
                 RDInlineStatusChip(text: isOnStrava ? "On Strava" : "Not on Strava", tone: isOnStrava ? .success : .strava, showMarker: false),
             ],
             actionTitle: isOnStrava ? nil : "Upload",

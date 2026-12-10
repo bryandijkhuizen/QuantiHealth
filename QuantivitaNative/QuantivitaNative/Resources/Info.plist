@@ -14,7 +14,7 @@
     <key>LSApplicationQueriesSchemes</key><array><string>progressa</string></array>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads selected Apple Health data to calculate recovery, sleep and workout insights.</string>
-    <key>NSHealthUpdateUsageDescription</key><string>Quantivita writes a workout only when you explicitly choose to export it.</string>
+    <key>NSHealthUpdateUsageDescription</key><string>So your Quantivita workouts show up in Apple Fitness and count towards your rings.</string>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
     <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

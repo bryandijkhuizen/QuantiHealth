@@ -120,6 +120,17 @@ struct Workout: Codable, Identifiable, Hashable {
 
 
     var isProgressa: Bool { source == "progressa" }
+    /// Human-readable activity kind, shared by every screen that groups or labels workouts by
+    /// type (Workout log, Sync center, the Merge "+Add activity" sheet) instead of each
+    /// re-deriving its own typeCode switch.
+    var kindLabel: String {
+        switch typeCode {
+        case 1, 2, 8: return "Running"
+        case 3: return "Cycling"
+        case 4: return "Swimming"
+        default: return title
+        }
+    }
     var effectiveDurationMinutes: Double {
         guard durationMinutes <= 0, let details = progressaDetails else { return durationMinutes }
         return min(180, Double(details.totalSets) * 2.5 + Double(details.exerciseCount) * 4)

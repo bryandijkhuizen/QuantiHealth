@@ -23,6 +23,21 @@ final class AppModel: ObservableObject {
     @Published var stravaConnected = false
     @Published var stravaQueue: [StravaQueueItem] = []
     @Published var stravaQueueError: String?
+    /// You › Strava's "Suggest merges" toggle — turns the split-run banner/row and its
+    /// Sync center counterpart off entirely, not just this one suggestion.
+    @Published var suggestMergesEnabled: Bool = UserDefaults.standard.object(forKey: "suggestMergesEnabled") == nil
+        ? true : UserDefaults.standard.bool(forKey: "suggestMergesEnabled") {
+        didSet { UserDefaults.standard.set(suggestMergesEnabled, forKey: "suggestMergesEnabled") }
+    }
+    /// Split-run suggestions the user dismissed with "Not now" — keyed by the candidate's id
+    /// (the first workout's id), so the same pair doesn't keep reappearing.
+    @Published private(set) var dismissedSplitRunSuggestionIds: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: "dismissedSplitRunSuggestionIds") ?? [])
+
+    func dismissSplitRunSuggestion(_ id: String) {
+        dismissedSplitRunSuggestionIds.insert(id)
+        UserDefaults.standard.set(Array(dismissedSplitRunSuggestionIds), forKey: "dismissedSplitRunSuggestionIds")
+    }
     @Published var isLoadingStravaQueue = false
     var pendingStravaCount: Int { stravaQueue.filter(\.isPending).count }
 

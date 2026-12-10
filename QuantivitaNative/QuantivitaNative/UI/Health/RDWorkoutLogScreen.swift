@@ -9,7 +9,11 @@ struct RDWorkoutLogScreen: View {
     @State private var uploadTarget: Workout?
     @State private var mergeCandidate: SplitRunCandidate?
 
-    private var splitRunCandidates: [SplitRunCandidate] { SplitRunCandidate.detect(in: model.displayWorkouts) }
+    private var splitRunCandidates: [SplitRunCandidate] {
+        guard model.suggestMergesEnabled else { return [] }
+        return SplitRunCandidate.detect(in: model.displayWorkouts, stravaQueue: model.stravaQueue)
+            .filter { !model.dismissedSplitRunSuggestionIds.contains($0.id) }
+    }
     private var hiddenIds: Set<String> { Set(splitRunCandidates.flatMap { [$0.first.id, $0.second.id] }) }
     private var toUploadCount: Int { model.stravaQueue.filter(\.canUpload).count }
     private var firstUploadWorkout: Workout? {
@@ -40,7 +44,7 @@ struct RDWorkoutLogScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
+        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(initial: [candidate.first, candidate.second]) }
         .task { await model.refreshStravaQueue() }
     }
 
@@ -107,7 +111,12 @@ struct RDWorkoutLogScreen: View {
                         .font(RDFont.caption()).foregroundStyle(RDColor.primaryTintText)
                 }
             }
-            RDButton(title: "Merge activities", style: .primary, size: .medium) { mergeCandidate = candidate }
+            HStack(spacing: RDSpacing.sm) {
+                RDButton(title: "Merge activities", style: .primary, size: .medium) { mergeCandidate = candidate }
+                RDButton(title: "Not now", style: .tint, size: .medium, fillWidth: false) {
+                    model.dismissSplitRunSuggestion(candidate.id)
+                }
+            }
         }
     }
 
@@ -249,7 +258,7 @@ struct RDWorkoutLogScreen: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(dateLabel(workout)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                Text("\(workoutKindLabel(workout)) · \(label)").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                Text("\(workout.kindLabel) · \(label)").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -260,14 +269,5 @@ struct RDWorkoutLogScreen: View {
             }
         }
         .padding(RDSpacing.lg)
-    }
-
-    private func workoutKindLabel(_ workout: Workout) -> String {
-        switch workout.typeCode {
-        case 1, 2, 8: return "Running"
-        case 3: return "Cycling"
-        case 4: return "Swimming"
-        default: return workout.title
-        }
     }
 }

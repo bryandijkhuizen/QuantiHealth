@@ -7,9 +7,14 @@ struct RDSyncCenterScreen: View {
     @State private var uploadTarget: Workout?
     @State private var mergeCandidate: SplitRunCandidate?
     @State private var showExerciseMatches = false
+    @State private var showEmptyMerge = false
     @State private var uploadingAll = false
 
-    private var splitRunCandidates: [SplitRunCandidate] { SplitRunCandidate.detect(in: model.displayWorkouts) }
+    private var splitRunCandidates: [SplitRunCandidate] {
+        guard model.suggestMergesEnabled else { return [] }
+        return SplitRunCandidate.detect(in: model.displayWorkouts, stravaQueue: model.stravaQueue)
+            .filter { !model.dismissedSplitRunSuggestionIds.contains($0.id) }
+    }
     private var needsUpload: [StravaQueueItem] { model.stravaQueue.filter(\.canUpload) }
     private var onStravaCount: Int { model.displayWorkouts.count - needsUpload.count - splitRunCandidates.count * 2 }
 
@@ -38,7 +43,7 @@ struct RDSyncCenterScreen: View {
                         ForEach(splitRunCandidates) { candidate in
                             if !needsUpload.isEmpty || candidate.id != splitRunCandidates.first?.id { RDRowDivider() }
                             needsActionRow(
-                                title: "\(workoutKindLabel(candidate.first)) · 2 parts",
+                                title: "\(candidate.first.kindLabel) · 2 parts",
                                 subtitle: "\(candidate.first.startTime.formatted(.dateTime.day().month(.abbreviated))) · \(candidate.gapMinutes) min gap",
                                 actionTitle: "Merge", actionStyle: .primary
                             ) { mergeCandidate = candidate }
@@ -68,11 +73,22 @@ struct RDSyncCenterScreen: View {
                 }
 
                 RDListCard {
+                    Button { showEmptyMerge = true } label: {
+                        settingsRow(title: "Merge activities", trailing: "›")
+                    }
+                    RDRowDivider()
                     Button { showExerciseMatches = true } label: {
                         settingsRow(title: "Exercise name matches", trailing: "›")
                     }
                     RDRowDivider()
                     settingsRow(title: "Auto-upload new workouts", trailing: "Off ›")
+                    RDRowDivider()
+                    Toggle(isOn: $model.suggestMergesEnabled) {
+                        settingsRowLabel(title: "Suggest merges")
+                    }
+                    .tint(RDColor.primary)
+                    .padding(.horizontal, RDSpacing.lg)
+                    .frame(minHeight: 52)
                 }
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -94,7 +110,8 @@ struct RDSyncCenterScreen: View {
             }
         }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
+        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(initial: [candidate.first, candidate.second]) }
+        .sheet(isPresented: $showEmptyMerge) { RDMergeScreen() }
         .sheet(isPresented: $showExerciseMatches) { RDPlaceholderScreen(title: "Exercise name matches", message: "Saved Strava matches, built alongside Fase 5's exercise editor.") }
         .task { await model.refreshStravaQueue() }
     }
@@ -128,6 +145,10 @@ struct RDSyncCenterScreen: View {
         .padding(.vertical, RDSpacing.xs)
     }
 
+    private func settingsRowLabel(title: String) -> some View {
+        Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+    }
+
     private func settingsRow(title: String, trailing: String) -> some View {
         HStack {
             Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
@@ -154,12 +175,4 @@ struct RDSyncCenterScreen: View {
         return workout.source == "strava" ? "\(day) \(time) · from Strava" : "\(day) \(time) · uploaded"
     }
 
-    private func workoutKindLabel(_ workout: Workout) -> String {
-        switch workout.typeCode {
-        case 1, 2, 8: return "Running"
-        case 3: return "Cycling"
-        case 4: return "Swimming"
-        default: return workout.title
-        }
-    }
 }

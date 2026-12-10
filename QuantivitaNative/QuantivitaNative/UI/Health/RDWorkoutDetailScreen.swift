@@ -18,13 +18,6 @@ struct RDWorkoutDetailScreen: View {
     @State private var showMerge = false
     @State private var unmappedExerciseNames: [String] = []
 
-    /// This workout's split-run partner, if the log's gap heuristic found one — so the
-    /// generic "Merge with previous or next" button starts pre-filled instead of empty.
-    private var splitRunPartner: Workout? {
-        let candidate = SplitRunCandidate.detect(in: model.displayWorkouts).first { $0.first.id == workout.id || $0.second.id == workout.id }
-        return candidate.map { $0.first.id == workout.id ? $0.second : $0.first }
-    }
-
     private var stravaStatus: StravaUploadService.Status { StravaUploadService.status(forWorkoutId: workout.id, in: model.stravaQueue) }
 
     var body: some View {
@@ -71,7 +64,7 @@ struct RDWorkoutDetailScreen: View {
             }
         }
         .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
-        .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
+        .sheet(isPresented: $showMerge) { RDMergeScreen(initial: [workout]) }
         .task {
             await model.refreshStravaQueue()
             let names = workout.progressaDetails?.exercises.map(\.name) ?? []

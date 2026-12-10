@@ -74,3 +74,39 @@ final class ResumeWorkoutUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Resume workout"].exists)
     }
 }
+
+/// Covers the Strava-upload consolidation (docs/design/resume/PROMPT.md): the same workout
+/// must show the same status everywhere, and every per-workout button opens the same Upload
+/// screen rather than each screen rolling its own wording. Seeded via
+/// -uiTestingStravaStatusConsistency, which was the real bug this fixes — Detail used to say
+/// "Not uploaded" while every other screen said "Not on Strava" for the identical workout.
+final class StravaStatusConsistencyUITests: XCTestCase {
+    func testUploadFromLogCardShowsTheSameStatusOnDetailAndTrainingLog() {
+        let app = XCUIApplication()
+        app.launchArguments.append("-uiTestingStravaStatusConsistency")
+        app.launch()
+
+        // Health > Log: the card shows "Not on Strava" with an Upload button.
+        app.buttons["Log"].tap()
+        XCTAssertTrue(app.staticTexts["Not on Strava"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Upload"].exists)
+
+        app.buttons["Upload"].tap()
+        XCTAssertTrue(app.navigationBars["Upload to Strava"].waitForExistence(timeout: 3))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Upload to Strava screen from log card"; screenshot.lifetime = .keepAlways; add(screenshot)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Detail: same wording ("Not on Strava"), not the old screen-specific "Not uploaded".
+        app.staticTexts["Push day"].tap()
+        XCTAssertTrue(app.staticTexts["Not on Strava"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Not uploaded"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Training > Log: same workout, same status text again.
+        app.buttons["Health"].tap()
+        app.buttons["Training"].tap()
+        app.buttons["Log"].tap()
+        XCTAssertTrue(app.staticTexts["Not on Strava"].waitForExistence(timeout: 3))
+    }
+}

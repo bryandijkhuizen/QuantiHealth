@@ -27,7 +27,11 @@ struct RDSyncCenterScreen: View {
                     RDListCard {
                         ForEach(Array(needsUpload.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { RDRowDivider() }
-                            needsActionRow(title: item.title, subtitle: subtitleText(item), actionTitle: "Upload", actionStyle: .strava) {
+                            // Same action titles as every other screen's status row
+                            // (StravaUploadService.status) — "Retry" for a failed upload,
+                            // "Upload" otherwise, instead of always saying "Upload".
+                            let actionTitle = item.state == "failed" ? "Retry" : "Upload"
+                            needsActionRow(title: item.title, subtitle: subtitleText(item), actionTitle: actionTitle, actionStyle: .strava) {
                                 if let workout = model.displayWorkouts.first(where: { $0.id == item.id }) { uploadTarget = workout }
                             }
                         }
@@ -138,6 +142,9 @@ struct RDSyncCenterScreen: View {
         let day = (item.startDate.map { Calendar.current.isDateInToday($0) ? "Today" : $0.formatted(.dateTime.day().month(.abbreviated)) }) ?? ""
         let time = item.startDate.map { $0.formatted(date: .omitted, time: .shortened) } ?? ""
         let unmapped = item.unmappedExercises?.count ?? 0
+        if item.state == "failed", let error = item.error, !error.isEmpty {
+            return "\(day) \(time) · \(error)"
+        }
         return unmapped > 0 ? "\(day) \(time) · \(unmapped) exercise\(unmapped == 1 ? "" : "s") to match" : "\(day) \(time)"
     }
 

@@ -5,6 +5,7 @@ import SwiftUI
 /// so Detail/SyncCenter get real push navigation for free — a chrome choice, not a data one.
 struct RDWorkoutLogScreen: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.openURL) private var openURL
     @State private var uploadTarget: Workout?
     @State private var mergeCandidate: SplitRunCandidate?
 
@@ -197,24 +198,20 @@ struct RDWorkoutLogScreen: View {
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
-        let item = model.stravaQueue.first { $0.id == workout.id }
-        let (text, tone): (String, RDInlineStatusChip.Tone) = {
-            switch item?.state {
-            case "ready", "existing": return ("On Strava", .success)
-            case "failed": return ("Upload failed", .strava)
-            case "processing", "uncertain": return ("Checking Strava…", .neutral)
-            case "blocked": return (item?.error ?? "Needs review", .neutral)
-            default: return ("Not on Strava", .strava)
-            }
-        }()
-        let actionable = item == nil || item?.canUpload == true || item?.canCheck == true
-        let actionTitle = item?.canCheck == true ? "Check" : (item?.state == "failed" ? "Retry" : "Upload")
-        return RDWorkoutStatusFooter(
-            chips: [RDInlineStatusChip(text: text, tone: tone)],
-            actionTitle: actionable ? actionTitle : nil,
+        let status = StravaUploadService.status(forWorkoutId: workout.id, in: model.stravaQueue)
+        let footer = RDWorkoutStatusFooter(
+            chips: [RDInlineStatusChip(text: status.chipText, tone: status.chipTone)],
+            actionTitle: status.actionTitle,
             actionStyle: .strava,
-            action: actionable ? { uploadTarget = workout } : nil
+            action: status.actionTitle != nil ? { uploadTarget = workout } : nil
         )
+        return Group {
+            if let activityURL = status.activityURL {
+                Button { openURL(activityURL) } label: { footer }.buttonStyle(.plain)
+            } else {
+                footer
+            }
+        }
     }
 
     private func splitRunRow(_ candidate: SplitRunCandidate) -> some View {

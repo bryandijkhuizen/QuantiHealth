@@ -7,6 +7,8 @@ struct RDTrainingLogScreen: View {
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var tab = Tab.workouts
+    @State private var uploadTarget: Workout?
+    @Environment(\.openURL) private var openURL
     private enum Tab: Hashable { case workouts, exercises }
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
@@ -54,6 +56,7 @@ struct RDTrainingLogScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
     }
 
     private func logCard(_ workout: Workout) -> some View {
@@ -97,18 +100,24 @@ struct RDTrainingLogScreen: View {
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
-        let item = model.stravaQueue.first { $0.id == workout.id }
-        let isOnStrava = item?.state == "ready" || item?.state == "existing"
+        let status = StravaUploadService.status(forWorkoutId: workout.id, in: model.stravaQueue)
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
-        return RDWorkoutStatusFooter(
+        let footer = RDWorkoutStatusFooter(
             chips: [
                 RDInlineStatusChip(text: healthLinked ? "Health linked" : "No Apple Health workout", tone: healthLinked ? .success : .neutral),
-                RDInlineStatusChip(text: isOnStrava ? "On Strava" : "Not on Strava", tone: isOnStrava ? .success : .strava, showMarker: false),
+                RDInlineStatusChip(text: status.chipText, tone: status.chipTone, showMarker: false),
             ],
-            actionTitle: isOnStrava ? nil : "Upload",
+            actionTitle: status.actionTitle,
             actionStyle: .strava,
-            action: isOnStrava ? nil : { Task { await model.uploadStravaWorkouts(ids: [workout.id]) } }
+            action: status.actionTitle != nil ? { uploadTarget = workout } : nil
         )
+        return Group {
+            if let activityURL = status.activityURL {
+                Button { openURL(activityURL) } label: { footer }.buttonStyle(.plain)
+            } else {
+                footer
+            }
+        }
     }
 }
 

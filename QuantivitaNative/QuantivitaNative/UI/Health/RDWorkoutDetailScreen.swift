@@ -10,6 +10,7 @@ import SwiftUI
 struct RDWorkoutDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let workout: Workout
 
     @State private var showAllExercises = false
@@ -24,7 +25,7 @@ struct RDWorkoutDetailScreen: View {
         return candidate.map { $0.first.id == workout.id ? $0.second : $0.first }
     }
 
-    private var queueItem: StravaQueueItem? { model.stravaQueue.first { $0.id == workout.id } }
+    private var stravaStatus: StravaUploadService.Status { StravaUploadService.status(forWorkoutId: workout.id, in: model.stravaQueue) }
 
     var body: some View {
         ScrollView {
@@ -55,8 +56,14 @@ struct RDWorkoutDetailScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
-                RDButton(title: "Upload to Strava", systemImage: "arrow.up", style: .strava, size: .large) {
-                    uploadTarget = workout
+                if let actionTitle = stravaStatus.actionTitle {
+                    RDButton(title: actionTitle, systemImage: "arrow.up", style: .strava, size: .large) {
+                        uploadTarget = workout
+                    }
+                } else if let activityURL = stravaStatus.activityURL {
+                    RDButton(title: "View on Strava", systemImage: "arrow.up.right", style: .strava, size: .large) {
+                        openURL(activityURL)
+                    }
                 }
                 RDButton(title: "Merge with previous or next activity", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {
                     showMerge = true
@@ -96,7 +103,14 @@ struct RDWorkoutDetailScreen: View {
             if let details = workout.progressaDetails {
                 RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · \(details.exerciseCount) exercises", statusColor: RDColor.success)
             }
-            RDLinkStatusRow(kind: .strava, title: "Strava", status: stravaStatusText, statusColor: stravaStatusColor)
+            if let activityURL = stravaStatus.activityURL {
+                Button { openURL(activityURL) } label: {
+                    RDLinkStatusRow(kind: .strava, title: "Strava", status: stravaStatus.chipText, statusColor: RDColor.success)
+                }
+                .buttonStyle(.plain)
+            } else {
+                RDLinkStatusRow(kind: .strava, title: "Strava", status: stravaStatus.chipText, statusColor: RDColor.stravaTintText)
+            }
             if !unmappedExerciseNames.isEmpty {
                 Text("\(unmappedExerciseNames.count) exercise\(unmappedExerciseNames.count == 1 ? "" : "s") need\(unmappedExerciseNames.count == 1 ? "s" : "") a Strava name before sets can be included. You can fix it in the upload screen.")
                     .font(RDFont.caption()).foregroundStyle(RDColor.warningText)
@@ -106,19 +120,6 @@ struct RDWorkoutDetailScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: RDRadius.row, style: .continuous))
             }
         }
-    }
-
-    private var stravaStatusText: String {
-        switch queueItem?.state {
-        case "ready", "existing": return "On Strava"
-        case "failed": return "Upload failed"
-        case "processing", "uncertain": return "Checking Strava…"
-        case "blocked": return "Needs review"
-        default: return "Not uploaded"
-        }
-    }
-    private var stravaStatusColor: Color {
-        queueItem?.state == "ready" || queueItem?.state == "existing" ? RDColor.success : RDColor.stravaTintText
     }
 
     private var exercisesCard: some View {

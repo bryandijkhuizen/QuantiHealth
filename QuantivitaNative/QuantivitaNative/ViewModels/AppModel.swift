@@ -71,6 +71,24 @@ final class AppModel: ObservableObject {
             stage = .dashboard
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingStravaStatusConsistency") {
+            stravaConnected = true
+            workouts = [Workout(
+                id: "strava-status-w1", title: "Push day", startTime: Date().addingTimeInterval(-3600),
+                durationMinutes: 45, energyKcal: 300, typeCode: 3,
+                progressaWorkoutTitle: "Push day",
+                progressaDetails: ProgressaDetails(
+                    exerciseCount: 1, totalSets: 1, totalVolumeKg: 480, hasVolumeData: true,
+                    exercises: [ProgressaExercise(
+                        id: "bench", name: "Bench Press", muscleGroup: "Chest",
+                        sets: [ProgressaSet(weightKg: 60, reps: 8, rir: 2, side: nil, isWarmup: false, createdAt: nil)]
+                    )]
+                )
+            )]
+            stravaQueue = [StravaQueueItem(id: "strava-status-w1", title: "Push day", startTime: "2026-12-09T10:00:00Z", state: "pending")]
+            stage = .dashboard
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("-uiTestingActiveWorkout") {
             ActiveWorkoutSession.seedForUITesting(
                 title: "Push day",

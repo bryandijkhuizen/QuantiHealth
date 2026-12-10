@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */; };
+		6CB38CE12ECF43A38E77D3EE /* StravaUploadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2477EAE9B5894B939B77E7F8 /* StravaUploadService.swift */; };
 		0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */; };
 		1E6D16375480C96469589CDB /* StravaTCXBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E96CE0FF8F77DE279B5B9B3 /* StravaTCXBuilderTests.swift */; };
 		2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FCF3C386E488A82C232D76 /* HealthKitService.swift */; };
@@ -31,6 +32,7 @@
 		AB7EF7D8C57CC6BABAB8E44C /* RecoveryScorerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */; };
 		5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */; };
 		6C2E3D4E5F60718293A4B5C6 /* StravaErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */; };
+		55DB68CE620D43C48B9AF485 /* StravaUploadServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15BAE683CF0A48D7AACA2709 /* StravaUploadServiceTests.swift */; };
 		ACFB7CEAE580E8E8F1931DBC /* WorkoutFidelityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */; };
 		B31A65F8D92E4CA0A7F11301 /* WeightChartMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31A65F8D92E4CA0A7F11302 /* WeightChartMathTests.swift */; };
 		AE09EFE694F4CC3C4B49B963 /* HealthModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29878363AE5FA57EB112582 /* HealthModels.swift */; };
@@ -128,7 +130,9 @@
 		38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecoveryScorerTests.swift; sourceTree = "<group>"; };
 		5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SleepSummaryTests.swift; sourceTree = "<group>"; };
 		6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaErrorTests.swift; sourceTree = "<group>"; };
+		15BAE683CF0A48D7AACA2709 /* StravaUploadServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaUploadServiceTests.swift; sourceTree = "<group>"; };
 		3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaAuthService.swift; path = Services/StravaAuthService.swift; sourceTree = "<group>"; };
+		2477EAE9B5894B939B77E7F8 /* StravaUploadService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaUploadService.swift; path = Services/StravaUploadService.swift; sourceTree = "<group>"; };
 		3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = APIClient.swift; path = Services/APIClient.swift; sourceTree = "<group>"; };
 		521D6E97198D579137E47AE4 /* RecoveryScorer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecoveryScorer.swift; path = Scoring/RecoveryScorer.swift; sourceTree = "<group>"; };
 		537D8764E26C0E65A5AEA908 /* QuantivitaNativeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuantivitaNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -249,6 +253,7 @@
 				8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */,
 				B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */,
 				3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */,
+				2477EAE9B5894B939B77E7F8 /* StravaUploadService.swift */,
 				F25321C5BDAB477E7198BF77 /* StravaTCXBuilder.swift */,
 				B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */,
 				C4E41970A5435ECE8CFDD589 /* AppModel.swift */,
@@ -356,6 +361,7 @@
 				38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */,
 				5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */,
 				6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */,
+				15BAE683CF0A48D7AACA2709 /* StravaUploadServiceTests.swift */,
 				2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */,
 				57DEE052081E7AFC073AEA89 /* StravaAuthTests.swift */,
 				2E96CE0FF8F77DE279B5B9B3 /* StravaTCXBuilderTests.swift */,
@@ -511,6 +517,7 @@
 				AB7EF7D8C57CC6BABAB8E44C /* RecoveryScorerTests.swift in Sources */,
 				5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */,
 				6C2E3D4E5F60718293A4B5C6 /* StravaErrorTests.swift in Sources */,
+				55DB68CE620D43C48B9AF485 /* StravaUploadServiceTests.swift in Sources */,
 				C30E2EC3DD56E02EB128FD5D /* ScoringParityTests.swift in Sources */,
 				E07D9C7EEC05F03C1795C3F5 /* StravaAuthTests.swift in Sources */,
 				1E6D16375480C96469589CDB /* StravaTCXBuilderTests.swift in Sources */,
@@ -587,6 +594,7 @@
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,
 				A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */,
 				063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */,
+				6CB38CE12ECF43A38E77D3EE /* StravaUploadService.swift in Sources */,
 				E7A821232BE45AC3C2AFAC22 /* StravaTCXBuilder.swift in Sources */,
 				CC4300C994ACA973F25B4194 /* WorkoutFidelity.swift in Sources */,
 				5667E4105C46075D76C2DBEF /* AppModel.swift in Sources */,

@@ -167,7 +167,17 @@ extension WatchWorkoutManager: HKWorkoutSessionDelegate {
         _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
         from fromState: HKWorkoutSessionState, date: Date
     ) {
-        Task { @MainActor in self.runningState = toState }
+        Task { @MainActor in
+            self.runningState = toState
+            // The iPhone's "Save"/"Discard" only call .end() on its *mirrored* session,
+            // which ends this real session remotely — it never calls finish(metadata:)
+            // itself (that's watch-only code). Without this, ending from the iPhone left
+            // the workout "running" forever on the watch (and in Health), only the local
+            // watch UI's own "End" button actually saved it. finish(metadata:) already
+            // guards on session/builder being non-nil, so this is a no-op if the watch's
+            // own End button already finished it moments earlier.
+            if toState == .ended { await self.finish(metadata: self.defaultMetadata()) }
+        }
     }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {

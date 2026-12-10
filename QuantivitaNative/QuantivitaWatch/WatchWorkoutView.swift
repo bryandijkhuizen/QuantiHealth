@@ -27,40 +27,45 @@ struct WatchWorkoutView: View {
         .onAppear { manager.recoverIfNeeded() }
     }
 
+    // Not a ScrollView before: on the watch's small screen, a long lastError (a raw
+    // HealthKit NSError message, arbitrary length) wrapped past what fit in this fixed
+    // VStack and got clipped — "unable to perform end..." was genuinely all that was ever
+    // visible, not a display artifact. Scrollable now so the whole message can be read.
     private var liveOrIdle: some View {
-        VStack(spacing: 8) {
-            Text(timeText)
-                .font(.system(size: 34, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-            HStack(spacing: 16) {
-                Label(manager.heartRateBpm.map { "\(Int($0)) bpm" } ?? "-- bpm", systemImage: "heart.fill")
-                Label("\(Int(manager.activeEnergyKcal)) kcal", systemImage: "flame.fill")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            if let error = manager.lastError {
-                Text(error).font(.caption2).foregroundStyle(.red)
-            }
-            Spacer()
-            if manager.isActive {
-                HStack(spacing: 12) {
-                    Button(manager.runningState == .paused ? "Resume" : "Pause") {
-                        manager.runningState == .paused ? manager.resume() : manager.pause()
-                    }
-                    Button("End") {
-                        guard !ending else { return }
-                        ending = true
-                        Task {
-                            await manager.finish(metadata: manager.defaultMetadata())
-                            ending = false
-                        }
-                    }
-                    .tint(.red)
-                    .disabled(ending)
+        ScrollView {
+            VStack(spacing: 8) {
+                Text(timeText)
+                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                HStack(spacing: 16) {
+                    Label(manager.heartRateBpm.map { "\(Int($0)) bpm" } ?? "-- bpm", systemImage: "heart.fill")
+                    Label("\(Int(manager.activeEnergyKcal)) kcal", systemImage: "flame.fill")
                 }
-            } else {
-                Button("Start") {
-                    manager.start(activityType: .traditionalStrengthTraining, externalId: UUID().uuidString)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                if let error = manager.lastError {
+                    Text(error).font(.caption2).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
+                if manager.isActive {
+                    HStack(spacing: 12) {
+                        Button(manager.runningState == .paused ? "Resume" : "Pause") {
+                            manager.runningState == .paused ? manager.resume() : manager.pause()
+                        }
+                        Button("End") {
+                            guard !ending else { return }
+                            ending = true
+                            Task {
+                                await manager.finish(metadata: manager.defaultMetadata())
+                                ending = false
+                            }
+                        }
+                        .tint(.red)
+                        .disabled(ending)
+                    }
+                } else {
+                    Button("Start") {
+                        manager.start(activityType: .traditionalStrengthTraining, externalId: UUID().uuidString)
+                    }
                 }
             }
         }

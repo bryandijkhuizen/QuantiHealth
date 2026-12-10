@@ -37,6 +37,7 @@
 		5CE22F2B37354129BD11ECF8 /* RDHealthTodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FACC95ADF79445AA9CAEAFC /* RDHealthTodayScreen.swift */; };
 		5D233D2459CECBE67A2AEDA1 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 982236CBED6419BB12B09377 /* Foundation.framework */; };
 		5DE99E1D2D4EAD16395E1D11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 17FFCDF56905A594D53D01FB /* Assets.xcassets */; };
+		F81D8E31C38B78DBC4683900 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F3DA4292FB91043E199FB0A9 /* Assets.xcassets */; };
 		65DA66D21B96402624FAE75C /* QuantivitaNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */; };
 		665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */; };
 		68738FC00E9E3A076D129006 /* RDComponentPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */; };
@@ -152,6 +153,7 @@
 		15EC2B7205D9A852476A8B15 /* RDSyncCenterScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSyncCenterScreen.swift; path = UI/Health/RDSyncCenterScreen.swift; sourceTree = "<group>"; };
 		17C877B8D5FFAE2AD362C72A /* StravaExerciseCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaExerciseCatalog.swift; path = UI/Support/StravaExerciseCatalog.swift; sourceTree = "<group>"; };
 		17FFCDF56905A594D53D01FB /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F3DA4292FB91043E199FB0A9 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
 		1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlansScreen.swift; path = UI/Training/RDPlansScreen.swift; sourceTree = "<group>"; };
 		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
@@ -414,6 +416,7 @@
 			children = (
 				28244E912ACA3CB33C468A6A /* Info.plist */,
 				9F68F67A6CE6B34737CD5B83 /* QuantivitaWatch.entitlements */,
+				F3DA4292FB91043E199FB0A9 /* Assets.xcassets */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -545,6 +548,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F81D8E31C38B78DBC4683900 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -714,6 +718,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
@@ -865,6 +870,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = QuantivitaWatch/Resources/QuantivitaWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 85RT3VH5D8;

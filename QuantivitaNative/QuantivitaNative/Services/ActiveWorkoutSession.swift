@@ -62,7 +62,12 @@ final class ActiveWorkoutSession: ObservableObject {
         exercises = []
         restEndDate = nil
         isActive = true
-        await PhoneWorkoutMirroringService.shared.start(workoutId: created.id)
+        // Not awaited: starting the watch app / waiting for the mirroring handshake can take
+        // a while (or time out) if the watch is asleep or unreachable, and none of that should
+        // block the user from seeing their workout start. PhoneWorkoutMirroringService's own
+        // @Published state (read reactively by RDActiveWorkoutScreen) reflects whatever happens
+        // once this finishes, whether that's success, failure, or a silent local fallback.
+        Task { await PhoneWorkoutMirroringService.shared.start(workoutId: created.id) }
     }
 
     /// "Repeat last": starts a new workout with the same exercises as `previous` (sets

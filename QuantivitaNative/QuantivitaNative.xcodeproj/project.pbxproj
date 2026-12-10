@@ -94,6 +94,8 @@
 		2C9E00245BC970C5898436CB /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
 		531D19EA1E5072F5B35EFEFA /* WorkoutLinkMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */; };
 		A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */; };
+		665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */; };
+		C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -224,6 +226,8 @@
 		B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutManager.swift; sourceTree = "<group>"; };
 		FD9821EDD035DA16269F22B6 /* WorkoutLinkMessenger.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutLinkMessenger.swift; sourceTree = "<group>"; };
 		651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneWorkoutMirroringService.swift; path = Services/PhoneWorkoutMirroringService.swift; sourceTree = "<group>"; };
+		2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveWorkoutLink.swift; path = Services/LiveWorkoutLink.swift; sourceTree = "<group>"; };
+		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -275,6 +279,7 @@
 				F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */,
 				C0FCF3C386E488A82C232D76 /* HealthKitService.swift */,
 				651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */,
+				2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */,
 				E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */,
 				8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */,
 				B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */,
@@ -380,6 +385,7 @@
 				6037C3666F6534172CBFA52E /* DashboardCacheTests.swift */,
 				BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */,
 				CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */,
+				1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */,
 				38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */,
 				5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */,
 				6F2F203A0B0C0D0E0F101213 /* StravaErrorTests.swift */,
@@ -583,6 +589,7 @@
 				DC60212A13A67F9A711C3DEE /* DashboardCacheTests.swift in Sources */,
 				8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */,
 				427C12E0FF3475C29A17316F /* ProgressaWorkoutLinkerTests.swift in Sources */,
+				C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */,
 				AB7EF7D8C57CC6BABAB8E44C /* RecoveryScorerTests.swift in Sources */,
 				5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */,
 				6C2E3D4E5F60718293A4B5C6 /* StravaErrorTests.swift in Sources */,
@@ -653,6 +660,7 @@
 				4FF0201666974DA1BA531EC4 /* RDFinishWorkoutScreen.swift in Sources */,
 				2750B5C6BCCB3471EF1249FD /* HealthKitService.swift in Sources */,
 				A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */,
+				665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,
 				A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */,

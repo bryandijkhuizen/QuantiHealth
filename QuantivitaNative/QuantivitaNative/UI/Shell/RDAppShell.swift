@@ -6,7 +6,6 @@ import SwiftUI
 /// SwiftUI logs "misplaced... It will be ignored" and every push silently no-ops.
 enum RDHealthRoute: Hashable {
     case workoutDetail(Workout)
-    case syncCenter
 }
 
 /// Training mode's push destinations, same `.navigationDestination` placement rule as
@@ -16,7 +15,6 @@ enum RDTrainingRoute: Hashable {
     case active
     case finish
     case workoutDetail(Workout)
-    case syncCenter
     case planDetail(planId: String)
     case plannedSession(sessionId: String)
     case planCalendar
@@ -45,8 +43,8 @@ struct RDAppShell: View {
 /// Health mode's 5 tabs, matching Main.dc.html's nav.
 ///
 /// One NavigationStack per mode, with the mode toggle and tab bar shown only while its path
-/// is empty — pushed screens like Detail/Upload/SyncCenter get their own full-screen chrome
-/// instead, matching the mockups (which never show the toggle or tab bar there).
+/// is empty — pushed screens like Detail get their own full-screen chrome instead, matching
+/// the mockups (which never show the toggle or tab bar there).
 private struct RDHealthTabs: View {
     @Binding var mode: RDMode
     @State private var selection = 2
@@ -69,7 +67,7 @@ private struct RDHealthTabs: View {
                 case 1: RDTrendsScreen()
                 case 2: RDWorkoutLogScreen()
                 case 3: RDProgressIndexScreen()
-                default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
+                default: RDYouScreen()
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -89,7 +87,6 @@ private struct RDHealthTabs: View {
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
-                case .syncCenter: RDSyncCenterScreen()
                 }
             }
         }
@@ -134,7 +131,7 @@ private struct RDTrainingTabs: View {
                 case 1: RDPlansScreen(path: $path)
                 case 2: RDTrainingLogScreen(session: session, path: $path)
                 case 3: RDProgressIndexScreen()
-                default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
+                default: RDYouScreen()
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -153,7 +150,6 @@ private struct RDTrainingTabs: View {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
-                case .syncCenter: RDSyncCenterScreen()
                 case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
                 case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
                 case .planCalendar: RDPlanCalendarScreen(path: $path)

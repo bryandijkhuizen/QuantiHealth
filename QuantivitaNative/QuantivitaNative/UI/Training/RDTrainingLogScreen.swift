@@ -103,8 +103,6 @@ struct RDTrainingLogScreen: View {
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
-        let item = model.stravaQueue.first { $0.id == workout.id }
-        let isOnStrava = item?.state == "ready" || item?.state == "existing"
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
         return RDWorkoutStatusFooter(
             chips: [
@@ -113,11 +111,7 @@ struct RDTrainingLogScreen: View {
                     tone: healthLinked ? .success : .neutral,
                     onTap: healthLinked ? openAppleHealth : nil
                 ),
-                RDInlineStatusChip(text: isOnStrava ? "On Strava" : "Not on Strava", tone: isOnStrava ? .success : .strava, showMarker: false),
-            ],
-            actionTitle: isOnStrava ? nil : "Upload",
-            actionStyle: .strava,
-            action: isOnStrava ? nil : { Task { await model.uploadStravaWorkouts(ids: [workout.id]) } }
+            ]
         )
     }
 }

@@ -17,7 +17,6 @@ struct RDYouScreen: View {
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
-    var onOpenSyncCenter: () -> Void
 
     var body: some View {
         ScrollView {
@@ -109,13 +108,20 @@ struct RDYouScreen: View {
                 .font(RDFont.caption()).padding(.trailing, RDSpacing.lg)
             }
             RDRowDivider()
-            Button(action: onOpenSyncCenter) {
+            HStack {
                 connectionRow(
                     title: "Strava", icon: "figure.run", tint: RDColor.strava, tintBackground: RDColor.stravaTint,
-                    status: model.stravaConnected ? (model.pendingStravaCount > 0 ? "Connected · \(model.pendingStravaCount) to upload" : "Connected") : "Not connected",
-                    statusColor: model.stravaConnected ? RDColor.success : RDColor.muted, chevron: true
+                    status: model.stravaConnected ? "Connected" : "Not connected", statusColor: model.stravaConnected ? RDColor.success : RDColor.muted
                 ) {}
-            }.buttonStyle(.plain)
+                Button(model.stravaConnected ? "Disconnect" : "Connect") {
+                    Task { if model.stravaConnected { await model.disconnectStrava() } else { await model.connectStrava() } }
+                }
+                .font(RDFont.caption()).padding(.trailing, RDSpacing.lg)
+            }
+            RDRowDivider()
+            Text("Want your workouts on Strava? Turn on Apple Health in the Strava app – your Quantivita workouts sync from there.")
+                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
         }
     }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Detail: stats grid, "Where this workout lives", full per-exercise set breakdown (weight ×
 /// reps × RIR, BEST/PR badges, volume, estimated 1RM via Epley — docs/design/plans/screens/
-/// Detail.dc.html), sticky upload/merge bar. Entirely computed from this workout's own logged
+/// Detail.dc.html), sticky merge bar. Entirely computed from this workout's own logged
 /// sets plus `model.displayWorkouts` history; adds no new storage. Design deviation: the mock
 /// shows a dumbbell exercise's footer as "Weight per dumbbell" instead of an Est. 1RM, and omits
 /// its BEST badge — that needs an equipment-type flag the logged data doesn't carry, so every
@@ -13,9 +13,7 @@ struct RDWorkoutDetailScreen: View {
     let workout: Workout
 
     @State private var showAllExercises = false
-    @State private var uploadTarget: Workout?
     @State private var showMerge = false
-    @State private var unmappedExerciseNames: [String] = []
 
     /// This workout's split-run partner, if the log's gap heuristic found one — so the
     /// generic "Merge with previous or next" button starts pre-filled instead of empty.
@@ -23,8 +21,6 @@ struct RDWorkoutDetailScreen: View {
         let candidate = SplitRunCandidate.detect(in: model.displayWorkouts).first { $0.first.id == workout.id || $0.second.id == workout.id }
         return candidate.map { $0.first.id == workout.id ? $0.second : $0.first }
     }
-
-    private var queueItem: StravaQueueItem? { model.stravaQueue.first { $0.id == workout.id } }
 
     var body: some View {
         ScrollView {
@@ -55,22 +51,12 @@ struct RDWorkoutDetailScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
-                RDButton(title: "Upload to Strava", systemImage: "arrow.up", style: .strava, size: .large) {
-                    uploadTarget = workout
-                }
                 RDButton(title: "Merge with previous or next activity", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {
                     showMerge = true
                 }
             }
         }
-        .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
         .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
-        .task {
-            await model.refreshStravaQueue()
-            let names = workout.progressaDetails?.exercises.map(\.name) ?? []
-            let resolved = await model.checkStravaExerciseMappings(names: names)
-            unmappedExerciseNames = names.filter { resolved[$0] == nil }
-        }
     }
 
     private var dateLabel: String {
@@ -96,29 +82,7 @@ struct RDWorkoutDetailScreen: View {
             if let details = workout.progressaDetails {
                 RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · \(details.exerciseCount) exercises", statusColor: RDColor.success)
             }
-            RDLinkStatusRow(kind: .strava, title: "Strava", status: stravaStatusText, statusColor: stravaStatusColor)
-            if !unmappedExerciseNames.isEmpty {
-                Text("\(unmappedExerciseNames.count) exercise\(unmappedExerciseNames.count == 1 ? "" : "s") need\(unmappedExerciseNames.count == 1 ? "s" : "") a Strava name before sets can be included. You can fix it in the upload screen.")
-                    .font(RDFont.caption()).foregroundStyle(RDColor.warningText)
-                    .padding(RDSpacing.md)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RDColor.warningTint)
-                    .clipShape(RoundedRectangle(cornerRadius: RDRadius.row, style: .continuous))
-            }
         }
-    }
-
-    private var stravaStatusText: String {
-        switch queueItem?.state {
-        case "ready", "existing": return "On Strava"
-        case "failed": return "Upload failed"
-        case "processing", "uncertain": return "Checking Strava…"
-        case "blocked": return "Needs review"
-        default: return "Not uploaded"
-        }
-    }
-    private var stravaStatusColor: Color {
-        queueItem?.state == "ready" || queueItem?.state == "existing" ? RDColor.success : RDColor.stravaTintText
     }
 
     private var exercisesCard: some View {

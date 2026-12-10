@@ -80,6 +80,14 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # QuantivitaNative embeds a watchOS companion target, so resolving a destination for
+      # it (an implicit dependency of the scheme) needs the watchOS simulator platform
+      # installed — a no-op if it already is.
+      - name: Ensure watchOS simulator platform is installed
+        if: matrix.app.id == 'quantivita-native'
+        timeout-minutes: 15
+        run: xcodebuild -downloadPlatform watchOS
+
       - name: Test Quantivita before distribution
         # Cold simulator startup and installation can exceed ten minutes on hosted Macs.
         timeout-minutes: 20

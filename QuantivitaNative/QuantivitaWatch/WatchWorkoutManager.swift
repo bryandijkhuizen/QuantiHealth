@@ -91,6 +91,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// see PhoneWorkoutMirroringService.quantivitaMetadata(for:).
     func finish(metadata: [String: Any]) async {
         guard let session, let builder else { return }
+        // Cleared *before* any await: session.end() below can itself trigger the
+        // HKWorkoutSessionDelegate callback (didChangeTo .ended), which also calls
+        // finish(metadata:) — since this type is @MainActor, that re-entrant call only
+        // runs once this function first suspends, so clearing state now (synchronously)
+        // makes its guard fail instead of racing this call to double-call
+        // endCollection/finishWorkout on the same builder.
+        self.session = nil
+        self.builder = nil
         let end = Date()
         session.stopActivity(with: end)
         session.end()
@@ -115,18 +123,24 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             lastError = error.localizedDescription
         }
         stopTimer()
-        self.session = nil
-        self.builder = nil
     }
 
     func discard() {
-        let end = Date()
-        session?.stopActivity(with: end)
-        session?.end()
-        builder?.discardWorkout()
-        stopTimer()
+        // Cleared before session?.end(): that call can trigger the same didChangeTo
+        // .ended delegate callback that drives the auto-finish in finish()'s own state
+        // transition — nilling these first makes that callback's guard fail, so a
+        // discard is never turned into a save. (This function has no await, so it runs
+        // to completion before that callback's queued Task gets a turn either way, but
+        // keep the order defensive in case that stops being true.)
+        let endingSession = session
+        let endingBuilder = builder
         session = nil
         builder = nil
+        let end = Date()
+        endingSession?.stopActivity(with: end)
+        endingSession?.end()
+        endingBuilder?.discardWorkout()
+        stopTimer()
     }
 
     /// Mirrors HealthKitService.existingLiveWorkout on the iOS side — only ever matches a

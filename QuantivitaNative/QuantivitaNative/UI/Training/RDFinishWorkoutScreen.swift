@@ -41,7 +41,7 @@ struct RDFinishWorkoutScreen: View {
                 RDCard {
                     HStack(spacing: RDSpacing.md) {
                         Image(systemName: "heart.fill").foregroundStyle(RDColor.health)
-                        Text("Linked to Apple Health").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                        Text(healthTitle).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                     }
                     Text("\(session.workout?.title ?? "Workout") \(session.startedAt.formatted(date: .omitted, time: .shortened))–\(Date().formatted(date: .omitted, time: .shortened))")
@@ -83,6 +83,18 @@ struct RDFinishWorkoutScreen: View {
 
     private var elapsedMinutes: Int { max(0, Int(Date().timeIntervalSince(session.startedAt) / 60)) }
 
+    /// "Saved to Apple Health · avg 109 bpm · 205 kcal" once the live workout recorded
+    /// data (watch or iPhone fallback); otherwise the plain "Linked to Apple Health" text
+    /// this screen always showed before the HealthKit live-workouts feature.
+    private var healthTitle: String {
+        let mirroring = PhoneWorkoutMirroringService.shared
+        guard mirroring.isRecordingOnWatch || mirroring.isRecordingOnPhone else { return "Linked to Apple Health" }
+        var parts = ["Saved to Apple Health"]
+        if let bpm = mirroring.heartRateBpm { parts.append("avg \(Int(bpm)) bpm") }
+        if mirroring.activeEnergyKcal > 0 { parts.append("\(Int(mirroring.activeEnergyKcal)) kcal") }
+        return parts.joined(separator: " · ")
+    }
+
     private struct PersonalBest { let name: String; let detail: String }
     private var personalBests: [PersonalBest] {
         session.exercises.compactMap { exercise in
@@ -93,6 +105,7 @@ struct RDFinishWorkoutScreen: View {
 
     private func save(uploadToStrava: Bool) async {
         saving = true; defer { saving = false }
+        await PhoneWorkoutMirroringService.shared.finish()
         await model.syncProgressa()
         if uploadToStrava, let workout = session.workout {
             await model.refreshStravaQueue()

@@ -98,10 +98,25 @@ struct RDActiveWorkoutScreen: View {
     private var appleWatchNotice: some View {
         HStack(spacing: RDSpacing.md) {
             Image(systemName: "heart.fill").foregroundStyle(RDColor.health)
-            Text("Apple Watch is recording · links automatically when you finish").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+            Text(recordingNoticeText).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
         }
         .padding(.horizontal, RDSpacing.md).padding(.vertical, RDSpacing.sm)
         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.row, style: .continuous))
+    }
+
+    /// "Recording on Apple Watch · ♥ 112 bpm · 140 kcal" (live) while a watch is mirroring,
+    /// "Recording on iPhone" for the no-watch fallback, or the original static copy before
+    /// either has started (e.g. the very first instant after Start, before the handshake).
+    private var recordingNoticeText: String {
+        let mirroring = PhoneWorkoutMirroringService.shared
+        if mirroring.isRecordingOnWatch {
+            var parts = ["Recording on Apple Watch"]
+            if let bpm = mirroring.heartRateBpm { parts.append("♥ \(Int(bpm)) bpm") }
+            if mirroring.activeEnergyKcal > 0 { parts.append("\(Int(mirroring.activeEnergyKcal)) kcal") }
+            return parts.joined(separator: " · ")
+        }
+        if mirroring.isRecordingOnPhone { return "Recording on iPhone" }
+        return "Apple Watch is recording · links automatically when you finish"
     }
 
     private func upcomingRow(_ exercise: ActiveExercise) -> some View {

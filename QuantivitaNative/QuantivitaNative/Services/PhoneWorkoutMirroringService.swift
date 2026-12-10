@@ -2,21 +2,17 @@ import Foundation
 import HealthKit
 import WatchConnectivity
 
-/// Starts the watch recording a Quantivita workout and mirrors session control back to the
-/// iPhone, or falls back to a local (non-live) iPhone-only HKWorkout when no watch is
-/// available. This is the "live write" path (bullets 1-3 of the HealthKit live-workouts
-/// architecture) — separate from HealthKitService's exportMergedWorkout(), which stays as
-/// the retroactive merge fallback for workouts recorded before this existed.
+/// Starts the watch recording a Quantivita workout and mirrors it back to the iPhone for
+/// live display and control, or falls back to a local (non-live) iPhone-only HKWorkout
+/// when no watch is reachable. This is the "live write" path (bullets 1-3 of the HealthKit
+/// live-workouts architecture) — separate from HealthKitService's exportMergedWorkout(),
+/// which stays as the retroactive merge fallback for workouts recorded before this existed.
 ///
-/// IMPORTANT iOS SDK finding (discovered while building this file, not assumed in Fase 0):
-/// `HKWorkoutSession.associatedWorkoutBuilder()`, `HKLiveWorkoutBuilder` and
-/// `HKLiveWorkoutDataSource` are gated `API_AVAILABLE(ios(26.0))` on iOS — NOT iOS 17 as
-/// Fase 0 assumed. Session-level control (pause/resume/end/delegate state) IS iOS 17, so
-/// mirroring the watch's session to control it from the phone still works at iOS 17 — but
-/// reading LIVE heart rate/kcal numbers via HealthKit's live builder *on the phone* does
-/// not, below iOS 26. This file deliberately does not read live stats from a builder on
-/// iOS; see the Fase 2 report for the options this leaves (iOS 26 minimum, vs. relaying the
-/// watch's own live numbers over WatchConnectivity, vs. no live number on the phone screen).
+/// Minimum iOS is 26.0 (raised from the Fase 0 assumption of 17.0): that's what
+/// `HKWorkoutSession.associatedWorkoutBuilder()` / `HKLiveWorkoutBuilder` /
+/// `HKLiveWorkoutDataSource` actually require on iOS, per the SDK headers — needed here to
+/// read live heart rate/kcal from the mirrored session's builder, not just control it.
+///
 /// NOTE: the watch-launch + mirroring handshake can only be exercised on real paired
 /// hardware — the Simulator has no heart rate and no watch mirroring transport.
 @MainActor
@@ -32,22 +28,14 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
 
     private let store = HKHealthStore()
     private var mirroredSession: HKWorkoutSession?
+    private var mirroredBuilder: HKLiveWorkoutBuilder?
     private var localBuilder: HKWorkoutBuilder?
     private var externalId: String?
 
     private override init() {
         super.init()
-        if #available(iOS 17.0, *) {
-            store.workoutSessionMirroringStartHandler = { [weak self] session in
-                Task { @MainActor in self?.attachMirrored(session) }
-            }
-        }
-        WorkoutLinkMessenger.shared.onContextChanged = { [weak self] context in
-            guard let self, let bpm = context["heartRateBpm"] as? Double else { return }
-            Task { @MainActor in
-                self.heartRateBpm = bpm
-                self.activeEnergyKcal = (context["activeEnergyKcal"] as? Double) ?? self.activeEnergyKcal
-            }
+        store.workoutSessionMirroringStartHandler = { [weak self] session in
+            Task { @MainActor in self?.attachMirrored(session) }
         }
     }
 
@@ -88,15 +76,17 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
 
     /// Ends whichever side is active. For the mirrored (watch) case this just relays the
     /// end command — the watch's own WatchWorkoutManager performs the actual
-    /// endCollection/addMetadata/finishWorkout and saves the HKWorkout. For the local iPhone
-    /// fallback, this device does that work itself (non-live HKWorkoutBuilder, same pattern
-    /// HealthKitService.exportMergedWorkout already uses).
+    /// endCollection/addMetadata/finishWorkout and saves the HKWorkout; this device's
+    /// mirrored builder is only ever used to read along, never to save. For the local
+    /// iPhone fallback, this device does that work itself (non-live HKWorkoutBuilder, same
+    /// pattern HealthKitService.exportMergedWorkout already uses).
     func finish() async {
         if let mirroredSession {
             let end = Date()
             mirroredSession.stopActivity(with: end)
             mirroredSession.end()
             self.mirroredSession = nil
+            self.mirroredBuilder = nil
             isRecordingOnWatch = false
             return
         }
@@ -118,6 +108,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         mirroredSession?.end()
         localBuilder?.discardWorkout()
         mirroredSession = nil
+        mirroredBuilder = nil
         localBuilder = nil
         isRecordingOnWatch = false
         isRecordingOnPhone = false
@@ -132,10 +123,12 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         return metadata
     }
 
-    @available(iOS 17.0, *)
     private func attachMirrored(_ session: HKWorkoutSession) {
+        let builder = session.associatedWorkoutBuilder()
         session.delegate = self
+        builder.delegate = self
         mirroredSession = session
+        mirroredBuilder = builder
         isRecordingOnWatch = true
         isRecordingOnPhone = false
         noticeText = "Recording on Apple Watch"
@@ -168,5 +161,30 @@ extension PhoneWorkoutMirroringService: HKWorkoutSessionDelegate {
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Task { @MainActor in self.lastError = error.localizedDescription }
+    }
+}
+
+extension PhoneWorkoutMirroringService: HKLiveWorkoutBuilderDelegate {
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    nonisolated func workoutBuilder(
+        _ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>
+    ) {
+        Task { @MainActor in
+            for type in collectedTypes {
+                guard let quantityType = type as? HKQuantityType,
+                      let statistics = workoutBuilder.statistics(for: quantityType) else { continue }
+                switch quantityType.identifier {
+                case HKQuantityTypeIdentifier.heartRate.rawValue:
+                    let unit = HKUnit.count().unitDivided(by: .minute())
+                    // Average, not most-recent: this doubles as the Finish screen's "avg N bpm".
+                    self.heartRateBpm = statistics.averageQuantity()?.doubleValue(for: unit)
+                case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
+                    self.activeEnergyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                default:
+                    break
+                }
+            }
+        }
     }
 }

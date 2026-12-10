@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// FinishWorkout: summary stats, personal bests, linked Apple Health workout, "Ready for
-/// Strava" preview. Buttons: Save & upload to Strava (orange) / Save without uploading.
+/// FinishWorkout: summary stats, personal bests, linked Apple Health workout. One Save
+/// action — no confirmation step, no Strava option here, no way back to the workout; per
+/// Bryan, reaching this screen is already the decision to finish.
 struct RDFinishWorkoutScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var saving = false
-    @State private var confirmEmptyFinish = false
-    @State private var pendingUpload = false
 
     var body: some View {
         ScrollView {
@@ -50,16 +49,6 @@ struct RDFinishWorkoutScreen: View {
                         .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
                 }
 
-                RDCard(background: RDColor.stravaTint) {
-                    HStack(spacing: RDSpacing.md) {
-                        Image(systemName: "arrow.up").foregroundStyle(RDColor.strava)
-                        Text("Ready for Strava").font(RDFont.headline()).foregroundStyle(RDColor.ink)
-                        Spacer()
-                    }
-                    Text("“\(session.workout?.title ?? "Workout")” · \(session.exercises.count) exercises · \(session.totalSetsLogged) sets included")
-                        .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
-                }
-
                 if session.totalSetsLogged == 0 {
                     RDUnavailableNotice(text: "No sets logged yet — finishing now saves an empty workout.")
                 }
@@ -71,32 +60,13 @@ struct RDFinishWorkoutScreen: View {
         }
         .background(RDColor.background)
         .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Keep training") { path.removeLast() } }
-        }
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
-                RDButton(title: "Save & upload to Strava", systemImage: "arrow.up", style: .strava, size: .large, isLoading: saving) {
-                    confirmOrSave(uploadToStrava: true)
-                }
-                RDButton(title: "Save without uploading", style: .outline, size: .medium) {
-                    confirmOrSave(uploadToStrava: false)
+                RDButton(title: "Save", style: .outline, size: .large, isLoading: saving) {
+                    Task { await save() }
                 }
             }
         }
-        .confirmationDialog("Finish with no sets logged?", isPresented: $confirmEmptyFinish, titleVisibility: .visible) {
-            Button("Finish anyway") { Task { await save(uploadToStrava: pendingUpload) } }
-            Button("Keep training", role: .cancel) {}
-        }
-    }
-
-    private func confirmOrSave(uploadToStrava: Bool) {
-        guard session.totalSetsLogged == 0 else {
-            Task { await save(uploadToStrava: uploadToStrava) }
-            return
-        }
-        pendingUpload = uploadToStrava
-        confirmEmptyFinish = true
     }
 
     private var elapsedMinutes: Int { max(0, Int(Date().timeIntervalSince(session.startedAt) / 60)) }
@@ -121,25 +91,25 @@ struct RDFinishWorkoutScreen: View {
         }
     }
 
-    private func save(uploadToStrava: Bool) async {
+    private func save() async {
         saving = true; defer { saving = false }
         await PhoneWorkoutMirroringService.shared.finish()
-        // Unconditional, regardless of how this screen was reached (Finish button or the
+        let workoutId = session.workout?.id
+        // Unconditional, regardless of how this screen was reached (Save button or the
         // watch-End auto-navigation): without this, the next Start hits the server's
         // one-active-workout-per-user constraint, since nothing else ever sets end_time.
-        if let workoutId = session.workout?.id {
+        if let workoutId {
             await model.finishTrainingWorkout(workoutId)
         }
         await model.refreshTrainingWorkouts()
-        await refreshHealthUntilLinked()
-        if uploadToStrava, let workout = session.workout {
-            await model.refreshStravaQueue()
-            if let matched = model.displayWorkouts.first(where: { $0.externalWorkoutId == workout.id || $0.progressaWorkoutTitle == workout.title }) {
-                await model.uploadStravaWorkouts(ids: [matched.id])
-            }
-        }
         session.reset()
         path.removeLast(path.count)
+        // Not awaited: the watch's just-saved HealthKit sample can take a few seconds to
+        // cross-device-sync to this iPhone, and nothing on this screen needs to wait for
+        // that anymore now there's no Strava-upload matching step here. Finishing the
+        // screen immediately is what "Save" slow turned out to mean — this loop blocking
+        // the whole save() call, not the network requests above it.
+        Task { await Self.refreshHealthUntilLinked(workoutId: workoutId, model: model) }
     }
 
     /// syncProgressa() alone only re-fetches Progressa's own workout list and re-ingests
@@ -149,9 +119,10 @@ struct RDFinishWorkoutScreen: View {
     /// refreshHealth() re-queries HealthKit first, which is what actually picks up the new
     /// workout — but the watch's just-saved sample still has to cross-device-sync to this
     /// iPhone's own HealthKit store first, which isn't instant. Retries briefly rather than
-    /// giving up after one query that's likely too early.
-    private func refreshHealthUntilLinked() async {
-        guard let workoutId = session.workout?.id else {
+    /// giving up after one query that's likely too early. Runs detached from this screen
+    /// (static, no `self`) since the screen itself is already gone by the time this fires.
+    private static func refreshHealthUntilLinked(workoutId: String?, model: AppModel) async {
+        guard let workoutId else {
             await model.refreshHealth()
             return
         }

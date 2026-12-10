@@ -106,7 +106,7 @@ struct RDFinishWorkoutScreen: View {
     private func save(uploadToStrava: Bool) async {
         saving = true; defer { saving = false }
         await PhoneWorkoutMirroringService.shared.finish()
-        await model.syncProgressa()
+        await refreshHealthUntilLinked()
         if uploadToStrava, let workout = session.workout {
             await model.refreshStravaQueue()
             if let matched = model.displayWorkouts.first(where: { $0.externalWorkoutId == workout.id || $0.progressaWorkoutTitle == workout.title }) {
@@ -115,5 +115,26 @@ struct RDFinishWorkoutScreen: View {
         }
         session.reset()
         path.removeLast(path.count)
+    }
+
+    /// syncProgressa() alone only re-fetches Progressa's own workout list and re-ingests
+    /// whatever was already in `workouts` — it never re-queries HealthKit, so the HKWorkout
+    /// finish() just saved (on the watch, for the mirrored case) was never in `workouts` to
+    /// begin with, and never reached Progressa/the homeserver no matter how long you waited.
+    /// refreshHealth() re-queries HealthKit first, which is what actually picks up the new
+    /// workout — but the watch's just-saved sample still has to cross-device-sync to this
+    /// iPhone's own HealthKit store first, which isn't instant. Retries briefly rather than
+    /// giving up after one query that's likely too early.
+    private func refreshHealthUntilLinked() async {
+        guard let workoutId = session.workout?.id else {
+            await model.refreshHealth()
+            return
+        }
+        for attempt in 0..<4 {
+            await model.refreshHealth()
+            let linked = model.displayWorkouts.first { $0.externalWorkoutId == workoutId }?.healthActivityLink != nil
+            if linked || attempt == 3 { return }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+        }
     }
 }

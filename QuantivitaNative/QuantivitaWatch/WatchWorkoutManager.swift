@@ -13,6 +13,12 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     @Published var elapsedSeconds: TimeInterval = 0
     @Published var runningState: HKWorkoutSessionState = .notStarted
     @Published var lastError: String?
+    /// Set once a finish() actually saves an HKWorkout — WatchWorkoutView shows a brief
+    /// summary of it (using the same heartRateBpm/activeEnergyKcal/elapsedSeconds this
+    /// already tracks) instead of dropping straight back to a bare Start button with no
+    /// indication the workout was saved. Cleared by dismissSummary(), which is also what
+    /// resets the stats back to zero for the next workout.
+    @Published var justFinished = false
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -119,10 +125,21 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
                     "hkWorkoutUUID": saved.uuid.uuidString,
                 ])
             }
+            if saved != nil { justFinished = true }
         } catch {
             lastError = error.localizedDescription
         }
         stopTimer()
+    }
+
+    /// Dismisses the just-finished summary and resets the stats it showed, so the next
+    /// Start begins from a clean idle screen instead of carrying over the last workout's
+    /// numbers.
+    func dismissSummary() {
+        justFinished = false
+        heartRateBpm = nil
+        activeEnergyKcal = 0
+        elapsedSeconds = 0
     }
 
     func discard() {

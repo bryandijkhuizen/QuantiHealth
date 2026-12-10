@@ -15,6 +15,18 @@ struct WatchWorkoutView: View {
     }
 
     var body: some View {
+        Group {
+            if manager.justFinished {
+                finishedSummary
+            } else {
+                liveOrIdle
+            }
+        }
+        .padding()
+        .onAppear { manager.recoverIfNeeded() }
+    }
+
+    private var liveOrIdle: some View {
         VStack(spacing: 8) {
             Text(timeText)
                 .font(.system(size: 34, weight: .semibold, design: .rounded))
@@ -45,8 +57,33 @@ struct WatchWorkoutView: View {
                 }
             }
         }
-        .padding()
-        .onAppear { manager.recoverIfNeeded() }
+    }
+
+    /// Shown right after a workout saves — a minimal "it's done, here's what got recorded"
+    /// screen (reusing the same stats liveOrIdle already tracked) instead of dropping
+    /// straight back to a bare Start button with no acknowledgement. Not a recovery-score
+    /// view: that's computed on the iPhone from a much wider slice of Health data than this
+    /// companion app has any access to.
+    private var finishedSummary: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 32))
+                .foregroundStyle(.green)
+            Text("Workout saved")
+                .font(.headline)
+            Text(timeText)
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            HStack(spacing: 16) {
+                Label(manager.heartRateBpm.map { "\(Int($0)) bpm" } ?? "-- bpm", systemImage: "heart.fill")
+                Label("\(Int(manager.activeEnergyKcal)) kcal", systemImage: "flame.fill")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            Spacer()
+            Button("Done") { manager.dismissSummary() }
+        }
     }
 }
 

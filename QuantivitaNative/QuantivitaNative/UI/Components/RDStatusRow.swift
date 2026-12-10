@@ -8,6 +8,7 @@ struct RDLinkStatusRow: View {
     let title: String
     let status: String
     var statusColor: Color? = nil
+    var onTap: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: RDSpacing.md) {
@@ -20,6 +21,8 @@ struct RDLinkStatusRow: View {
             Spacer()
             Text(status).font(RDFont.captionBold()).foregroundStyle(statusColor ?? RDColor.success)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { onTap?() }
     }
 
     private var tint: Color {

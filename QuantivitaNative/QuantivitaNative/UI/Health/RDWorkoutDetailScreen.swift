@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Detail: stats grid, "Where this workout lives", full per-exercise set breakdown (weight ×
 /// reps × RIR, BEST/PR badges, volume, estimated 1RM via Epley — docs/design/plans/screens/
@@ -59,6 +60,12 @@ struct RDWorkoutDetailScreen: View {
         .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
     }
 
+    /// "x-apple-health://" is the documented URL scheme for opening the Health app directly
+    /// — same pattern as RDTrainingLogScreen.openAppleHealth().
+    private func openAppleHealth() {
+        if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+    }
+
     private var dateLabel: String {
         let day = Calendar.current.isDateInToday(workout.startTime) ? "Today, " + workout.startTime.formatted(.dateTime.day().month(.wide)) : workout.startTime.formatted(.dateTime.day().month(.wide))
         let time = workout.startTime.formatted(date: .omitted, time: .shortened)
@@ -78,7 +85,7 @@ struct RDWorkoutDetailScreen: View {
     private var whereThisLivesCard: some View {
         RDCard {
             RDSectionHeader(title: "Where this workout lives").padding(.horizontal, 0)
-            RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success)
+            RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success, onTap: openAppleHealth)
             if let details = workout.progressaDetails {
                 RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · \(details.exerciseCount) exercises", statusColor: RDColor.success)
             }

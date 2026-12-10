@@ -17,6 +17,7 @@ struct RDYouScreen: View {
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
+    @State private var showWatchRecordingExplainer = false
 
     var body: some View {
         ScrollView {
@@ -55,6 +56,10 @@ struct RDYouScreen: View {
             Button("Delete account", role: .destructive) { Task { await model.deleteAccount() } }
             Button("Cancel", role: .cancel) {}
         } message: { Text("This permanently deletes your Quantivita account and all data on the server and this device. This cannot be undone.") }
+        .alert("Apple Watch recording", isPresented: $showWatchRecordingExplainer) {
+            Button("Continue") { Task { await model.authorizeHealth() } }
+            Button("Not now", role: .cancel) { recordWithAppleWatch = false }
+        } message: { Text("So your Quantivita workouts show up in Apple Fitness and count towards your rings.") }
     }
 
     private var profileCard: some View {
@@ -96,6 +101,14 @@ struct RDYouScreen: View {
             }
             .tint(RDColor.health)
             .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
+            // Just-in-time permission ask (Deel B Randgevallen): only needed the first time
+            // this is turned on before Health access has ever been granted — once it has
+            // (healthConnectionLabel is no longer "Not connected"), flipping this is a no-op
+            // for permissions, so no explainer is shown.
+            .onChange(of: recordWithAppleWatch) { _, isOn in
+                guard isOn, model.healthConnectionLabel == "Not connected" else { return }
+                showWatchRecordingExplainer = true
+            }
             RDRowDivider()
             HStack {
                 connectionRow(

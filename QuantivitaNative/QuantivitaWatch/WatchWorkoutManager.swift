@@ -80,7 +80,9 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
 
     /// Standard Quantivita metadata for the HKWorkout being finished — brand/source so
     /// Fitness shows "Quantivita", plus the externalId so the iPhone side (and a future
-    /// launch of this same session) can recognize this workout unambiguously.
+    /// launch of this same session) can recognize this workout unambiguously. Also merges
+    /// in the Deel B §6 custom metadata (name/exercises/sets/volume) if the iPhone managed
+    /// to relay it before this was called — see PhoneWorkoutMirroringService.finish().
     func defaultMetadata() -> [String: Any] {
         var metadata: [String: Any] = [
             HKMetadataKeyIndoorWorkout: true,
@@ -88,6 +90,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         ]
         if let externalId {
             metadata[HKMetadataKeyExternalUUID] = externalId
+        }
+        // Only merged in when it's tagged for *this* workout — otherwise a workout ended
+        // straight from the watch, with no iPhone Finish screen involved, could pick up a
+        // stale summary left over from a previous one (see finish(extraMetadata:) above).
+        let context = WorkoutLinkMessenger.shared.lastKnownContext
+        if let summary = context["summaryMetadata"] as? [String: Any],
+           context["summaryExternalId"] as? String == externalId {
+            metadata.merge(summary) { _, new in new }
         }
         return metadata
     }

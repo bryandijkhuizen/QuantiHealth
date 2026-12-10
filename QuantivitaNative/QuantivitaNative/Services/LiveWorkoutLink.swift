@@ -27,4 +27,25 @@ enum LiveWorkoutLink {
         }
         return .update(hkWorkoutUUID: match.hkWorkoutUUID)
     }
+
+    static let workoutNameMetadataKey = "com.quantivita.workoutName"
+    static let exerciseNamesMetadataKey = "com.quantivita.exerciseNames"
+    static let totalSetsMetadataKey = "com.quantivita.totalSets"
+    static let totalVolumeKgMetadataKey = "com.quantivita.totalVolumeKg"
+
+    /// Quantivita's own custom HKWorkout metadata (Deel B §6: "eigen keys voor naam,
+    /// oefeningen, sets, volume") — on top of the brand/externalId metadata every live
+    /// recording already carries. Kept pure/HealthKit-free so it's unit testable; the caller
+    /// merges this into whatever `defaultMetadata()`/`quantivitaMetadata()` already builds.
+    static func sessionMetadata(name: String, exerciseNames: [String], totalSets: Int, totalVolumeKg: Double) -> [String: Any] {
+        var metadata: [String: Any] = [
+            workoutNameMetadataKey: name,
+            totalSetsMetadataKey: totalSets,
+            totalVolumeKgMetadataKey: totalVolumeKg,
+        ]
+        if !exerciseNames.isEmpty {
+            metadata[exerciseNamesMetadataKey] = exerciseNames.joined(separator: ", ")
+        }
+        return metadata
+    }
 }

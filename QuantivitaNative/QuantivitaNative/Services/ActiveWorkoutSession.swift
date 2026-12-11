@@ -29,6 +29,57 @@ struct ActiveSetDraft: Identifiable, Equatable, Codable {
     var isValid: Bool { reps > 0 && weightKg >= 0 }
 }
 
+/// Validation for the inline kg/reps/RIR fields on RDActiveWorkoutScreen (Deel C "Sets
+/// invullen op de iPhone") — kept free of SwiftUI so it's unit testable. Per spec: kg
+/// 0–500, reps 0–100 whole numbers, RIR 0–10 in steps of 0.5; invalid input is reported,
+/// never silently clamped or discarded. Accepts both "," and "." as the decimal separator.
+enum ActiveSetFieldValidation {
+    /// A plain-String-failure Result lookalike — Swift's own Result requires Failure: Error,
+    /// which a bare validation message has no reason to conform to.
+    enum Outcome<Success> {
+        case success(Success)
+        case failure(String)
+
+        var value: Success? {
+            if case .success(let value) = self { return value }
+            return nil
+        }
+    }
+
+    static func parseDecimal(_ raw: String) -> Double? {
+        Double(raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    static func format(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0
+            ? "\(Int(value))"
+            : value.formatted(.number.precision(.fractionLength(0...1)))
+    }
+
+    static func validatedKg(_ raw: String) -> Outcome<Double> {
+        guard let value = parseDecimal(raw) else { return .failure("Enter a number") }
+        guard (0...500).contains(value) else { return .failure("0–500 kg") }
+        return .success(value)
+    }
+
+    static func validatedReps(_ raw: String) -> Outcome<Int> {
+        guard let value = parseDecimal(raw) else { return .failure("Whole number") }
+        guard value == value.rounded() else { return .failure("Whole numbers only") }
+        guard (0...100).contains(value) else { return .failure("0–100 reps") }
+        return .success(Int(value))
+    }
+
+    /// RIR is optional — an empty field clears it rather than failing validation.
+    static func validatedRir(_ raw: String) -> Outcome<Double?> {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return .success(nil) }
+        guard let value = parseDecimal(trimmed) else { return .failure("Enter a number") }
+        guard (0...10).contains(value) else { return .failure("0–10 RIR") }
+        guard (value * 2).rounded() == value * 2 else { return .failure("Steps of 0.5") }
+        return .success(value)
+    }
+}
+
 /// The single in-progress workout, shared across TrainingToday → ActiveWorkout →
 /// AddExercise → SetEntry → FinishWorkout via @EnvironmentObject so the state survives
 /// pushing between those screens. Owns both the local draft state and the calls into
@@ -38,15 +89,33 @@ struct ActiveSetDraft: Identifiable, Equatable, Codable {
 @MainActor
 final class ActiveWorkoutSession: ObservableObject {
     @Published var isActive = false
-    @Published var workout: TrainingWorkout? { didSet { persist() } }
+    @Published var workout: TrainingWorkout? { didSet { persist(); pushWatchSnapshot() } }
     @Published var startedAt = Date()
     // didSet fires for in-place mutations too (`exercises[i].sets[j] = ...`), not just whole
     // reassignment, so every set/exercise edit anywhere in the flow gets persisted for free.
-    @Published var exercises: [ActiveExercise] = [] { didSet { persist() } }
+    @Published var exercises: [ActiveExercise] = [] { didSet { persist(); pushWatchSnapshot() } }
     @Published var restEndDate: Date?
     @Published var error: String?
 
+    // Set once a workout actually starts (see `start`), so a watch-originated event that
+    // arrives later — possibly while this screen isn't even on screen — still has a model to
+    // write the set through. Weak: this session never needs to keep AppModel alive.
+    private weak var model: AppModel?
+
     private static let snapshotKey = "activeWorkoutSession.snapshot"
+
+    init() {
+        // Registering here (rather than only while RDActiveWorkoutScreen is visible) means a
+        // set logged on the watch is applied as soon as it arrives, not only while the user
+        // happens to be looking at Workout in progress on the iPhone too.
+        WorkoutLinkMessenger.shared.onEventReceived = { [weak self] event in
+            if let loggedSet = WatchLoggedSetEvent.decode(from: event) {
+                Task { @MainActor in self?.applyWatchLoggedSet(loggedSet) }
+            } else if let nextExercise = WatchNextExerciseEvent.decode(from: event) {
+                Task { @MainActor in self?.applyWatchNextExercise(nextExercise) }
+            }
+        }
+    }
 
     private struct Snapshot: Codable {
         let workout: TrainingWorkout
@@ -106,6 +175,7 @@ final class ActiveWorkoutSession: ObservableObject {
         // later screen since nothing else clears it. Already-active callers just want back
         // in, not a new workout.
         guard !isActive else { return }
+        self.model = model
         error = nil
         let created: TrainingWorkout?
         do {
@@ -253,6 +323,51 @@ final class ActiveWorkoutSession: ObservableObject {
         exercises = []
         restEndDate = nil
         error = nil
+        model = nil
+        WorkoutLinkMessenger.shared.updateSessionSnapshot { snapshot in
+            snapshot.workoutTitle = nil; snapshot.exerciseId = nil; snapshot.exerciseName = nil
+            snapshot.setNumber = nil; snapshot.setTotal = nil; snapshot.lastSetLabel = nil
+        }
+    }
+
+    /// Deel C "Sync iPhone ↔ watch": whenever the active workout's first (current) exercise
+    /// or its set count changes, relay what the watch's Active/Log set screens show —
+    /// exercise name, "Set N of M", and the last-time text for the set about to be logged.
+    /// "M" has no fixed meaning here since Quantivita sets aren't capped upfront: this uses
+    /// the count of sets logged last time as the natural reference, falling back to just the
+    /// set being entered now if there's no history for this exercise yet.
+    private func pushWatchSnapshot() {
+        guard isActive, let workout, let active = exercises.first else { return }
+        let loggedCount = active.sets.filter { $0.serverId != nil }.count
+        WorkoutLinkMessenger.shared.updateSessionSnapshot { snapshot in
+            snapshot.workoutTitle = workout.title
+            snapshot.exerciseId = active.exerciseId
+            snapshot.exerciseName = active.name
+            snapshot.setNumber = loggedCount + 1
+            snapshot.setTotal = max(active.previousSets.count, loggedCount + 1)
+            snapshot.lastSetLabel = active.previousSets.indices.contains(loggedCount) ? active.previousSets[loggedCount] : active.previousSets.last
+        }
+    }
+
+    /// Applies a set logged on the watch's Log Set screen (Deel C screen 31) to the matching
+    /// exercise here, then commits it through the same AppModel write path as a set entered
+    /// on the iPhone. `clientId` dedup (see WatchLoggedSetEvent) means a retried delivery of
+    /// the same event is a no-op rather than a second set.
+    private func applyWatchLoggedSet(_ event: WatchLoggedSetEvent) {
+        guard let workout, workout.id == event.workoutId, let model else { return }
+        guard let exerciseIndex = exercises.firstIndex(where: { $0.exerciseId == event.exerciseId }) else { return }
+        guard !exercises[exerciseIndex].sets.contains(where: { $0.id == event.clientId }) else { return }
+        exercises[exerciseIndex].sets.append(ActiveSetDraft(id: event.clientId, weightKg: event.weightKg, reps: event.reps, rir: event.rir))
+        let setIndex = exercises[exerciseIndex].sets.count - 1
+        Task { await commitSet(exerciseIndex: exerciseIndex, setIndex: setIndex, model: model) }
+    }
+
+    /// "Next exercise" tapped on the watch's Pause/End screen — rotates the current
+    /// (first) exercise to the back, promoting whichever was next. No-op with fewer than
+    /// two exercises; there's nothing to rotate to.
+    private func applyWatchNextExercise(_ event: WatchNextExerciseEvent) {
+        guard let workout, workout.id == event.workoutId, exercises.count > 1 else { return }
+        exercises.append(exercises.removeFirst())
     }
 
     /// Reads "last time" set values for an exercise name out of cached training history —

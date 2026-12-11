@@ -8,13 +8,106 @@ import WatchConnectivity
 /// HealthKit mirroring session itself. Compiled into both the iOS app and the watch app
 /// (see both targets' Sources build phase); only the methods common to WCSession on both
 /// platforms are used here.
+/// What the watch's idle (Home) and in-workout (Active/Log set) screens show, sent from the
+/// iPhone whenever it changes — Deel C screens 28/30. The watch has no HealthKit/scoring
+/// access of its own for Body Battery/recovery/sleep (that's computed from a much wider
+/// slice of Health data than a watch app can read), and no account/API access to know which
+/// exercise or set is current, so all of it is relayed rather than recomputed here.
+struct WatchSessionSnapshot: Codable {
+    var bodyBatteryPercent: Int?
+    var recoveryPercent: Int?
+    var sleepLabel: String?
+    var workoutTitle: String?
+    var exerciseId: String?
+    var exerciseName: String?
+    var setNumber: Int?
+    var setTotal: Int?
+    var lastSetLabel: String?
+
+    static let contextKey = "sessionSnapshot"
+
+    var asContextValue: [String: Any] {
+        guard let data = try? JSONEncoder().encode(self), let json = try? JSONSerialization.jsonObject(with: data) else { return [:] }
+        return [Self.contextKey: json]
+    }
+
+    static func decode(from context: [String: Any]) -> WatchSessionSnapshot? {
+        guard let json = context[contextKey], let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+        return try? JSONDecoder().decode(WatchSessionSnapshot.self, from: data)
+    }
+}
+
+/// A set logged on the watch's Log Set screen (Deel C screen 31), relayed to the iPhone to
+/// commit into ActiveWorkoutSession. `clientId` becomes the set's own ActiveSetDraft.id on
+/// both sides, so a retried/duplicate delivery of the same event (transferUserInfo is
+/// at-least-once) is recognized as the same set rather than logged twice — "Geen dubbele
+/// sets bij gelijktijdige invoer (client-id per set)".
+struct WatchLoggedSetEvent: Codable {
+    static let kind = "setLogged"
+    var clientId: UUID
+    var workoutId: String
+    var exerciseId: String
+    var weightKg: Double
+    var reps: Int
+    var rir: Double?
+
+    var asEventPayload: [String: Any] {
+        guard let data = try? JSONEncoder().encode(self),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return ["kind": Self.kind, "payload": json]
+    }
+
+    static func decode(from event: [String: Any]) -> WatchLoggedSetEvent? {
+        guard event["kind"] as? String == kind,
+              let payload = event["payload"],
+              let data = try? JSONSerialization.data(withJSONObject: payload) else { return nil }
+        return try? JSONDecoder().decode(WatchLoggedSetEvent.self, from: data)
+    }
+}
+
+/// "Next exercise" tapped on the watch's Pause/End screen (Deel C screen 32) — the watch has
+/// no server/account access of its own to decide exercise order, so this just asks the
+/// iPhone's ActiveWorkoutSession (the real source of truth for "which exercise is current")
+/// to rotate its own exercise list.
+struct WatchNextExerciseEvent: Codable {
+    static let kind = "nextExercise"
+    var workoutId: String
+
+    var asEventPayload: [String: Any] { ["kind": Self.kind, "payload": ["workoutId": workoutId]] }
+
+    static func decode(from event: [String: Any]) -> WatchNextExerciseEvent? {
+        guard event["kind"] as? String == kind,
+              let payload = event["payload"] as? [String: Any],
+              let workoutId = payload["workoutId"] as? String else { return nil }
+        return WatchNextExerciseEvent(workoutId: workoutId)
+    }
+}
+
 final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     static let shared = WorkoutLinkMessenger()
 
     /// externalId -> (most recently known) finished HKWorkout UUID, filled in by the watch
-    /// once it saves the workout, read by the iPhone side after Finish.
+    /// once it saves the workout, read by the iPhone side after Finish. Also carries the
+    /// latest "what's on screen right now" snapshot (current exercise/set, Body Battery for
+    /// the watch's idle screens) — context is the right transport for all of that because
+    /// only the newest value ever matters; an earlier one being superseded before delivery
+    /// is fine.
     private(set) var lastKnownContext: [String: Any] = [:]
     var onContextChanged: (([String: Any]) -> Void)?
+
+    /// Discrete actions — "a set was logged", "the active exercise changed" — where losing
+    /// one to a later update winning (as context would) is wrong: each needs to arrive and
+    /// be applied once. transferUserInfo queues them in order and keeps retrying until
+    /// delivered, even across an app relaunch, unlike sendMessage which needs the
+    /// counterpart reachable right now.
+    var onEventReceived: (([String: Any]) -> Void)?
+
+    /// updateApplicationContext replaces the whole context in one call, but several
+    /// independent features (externalId at start, the finish-time summary metadata, the
+    /// idle/active session snapshot) each call `send` with only the keys they own — merging
+    /// onto what was last SENT (not received) keeps one feature's send from wiping another's
+    /// keys it never touched.
+    private var lastSentContext: [String: Any] = [:]
 
     private override init() {
         super.init()
@@ -24,10 +117,33 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     }
 
     /// Fire-and-forget — delivered even if the counterpart app isn't currently reachable,
-    /// which matters here since the watch may still be launching when this is sent.
+    /// which matters here since the watch may still be launching when this is sent. Merges
+    /// onto the previously sent keys rather than replacing them outright (see
+    /// `lastSentContext`); only the latest value for any given key is ever delivered — see
+    /// `sendEvent` for anything where an earlier call must not be dropped.
     func send(_ context: [String: Any]) {
         guard WCSession.isSupported() else { return }
-        try? WCSession.default.updateApplicationContext(context)
+        lastSentContext.merge(context) { _, new in new }
+        try? WCSession.default.updateApplicationContext(lastSentContext)
+    }
+
+    /// Reads whatever was last sent, applies `mutate` to just the fields the caller owns,
+    /// and sends the merged snapshot back — so AppModel's idle Body Battery/recovery/sleep
+    /// and ActiveWorkoutSession's current exercise/set never stomp on each other's half of
+    /// the same struct (it's encoded as one JSON blob under one context key, so the
+    /// top-level merge in `send` can't merge their individual fields on its own).
+    func updateSessionSnapshot(_ mutate: (inout WatchSessionSnapshot) -> Void) {
+        var snapshot = WatchSessionSnapshot.decode(from: lastSentContext) ?? WatchSessionSnapshot()
+        mutate(&snapshot)
+        send(snapshot.asContextValue)
+    }
+
+    /// Queued, ordered, retried-until-delivered — for one-shot actions a later update must
+    /// never silently replace (set logged, exercise switched). See `send` for continuously
+    /// superseded state instead.
+    func sendEvent(_ event: [String: Any]) {
+        guard WCSession.isSupported() else { return }
+        WCSession.default.transferUserInfo(event)
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}
@@ -35,6 +151,10 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         lastKnownContext = applicationContext
         onContextChanged?(applicationContext)
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        onEventReceived?(userInfo)
     }
 
     #if os(iOS)

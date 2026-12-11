@@ -19,6 +19,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// indication the workout was saved. Cleared by dismissSummary(), which is also what
     /// resets the stats back to zero for the next workout.
     @Published var justFinished = false
+    /// What the Active/Log set/Summary screens show — relayed from the iPhone (Deel C
+    /// screens 28/30), see WatchSessionSnapshot. Updated live as WorkoutLinkMessenger's
+    /// context changes.
+    @Published var snapshot = WatchSessionSnapshot()
+    /// Incremented by the Log Set screen on every "Save set" tap, regardless of which
+    /// exercise — the snapshot's own setNumber only counts sets for the single current
+    /// exercise, so this is the one accurate "how many sets this workout" the watch has.
+    @Published var setsLoggedThisWorkout = 0
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -28,6 +36,17 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     private var timer: Timer?
 
     var isActive: Bool { runningState == .running || runningState == .paused }
+    /// The Quantivita workout id this session is recording against — needed by the Log Set
+    /// screen to tag a logged set with the workout it belongs to.
+    var currentWorkoutId: String? { externalId }
+
+    override init() {
+        super.init()
+        WorkoutLinkMessenger.shared.onContextChanged = { [weak self] context in
+            guard let decoded = WatchSessionSnapshot.decode(from: context) else { return }
+            Task { @MainActor in self?.snapshot = decoded }
+        }
+    }
 
     /// Starts a brand-new session for `externalId` (the Quantivita workout id) — called
     /// either from a watch-local "Start" action or right after `startWatchApp` wakes this
@@ -45,6 +64,12 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             self.session = session
             self.builder = builder
             self.externalId = externalId
+            self.setsLoggedThisWorkout = 0
+            // Clears out whatever exercise/set text a *previous* workout's snapshot left
+            // behind — a watch-started session (no linked iPhone ActiveWorkoutSession, see
+            // start screen) never gets a fresh push of its own to overwrite it otherwise.
+            self.snapshot.exerciseId = nil; self.snapshot.exerciseName = nil
+            self.snapshot.setNumber = nil; self.snapshot.setTotal = nil; self.snapshot.lastSetLabel = nil
             let now = Date()
             self.startDate = now
             session.startActivity(with: now)
@@ -161,6 +186,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         heartRateBpm = nil
         activeEnergyKcal = 0
         elapsedSeconds = 0
+        setsLoggedThisWorkout = 0
     }
 
     func discard() {

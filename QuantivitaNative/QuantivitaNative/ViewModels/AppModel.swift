@@ -15,7 +15,10 @@ final class AppModel: ObservableObject {
     @Published var hrvHistory: [BiomarkerSample] = []
     @Published var restingHeartHistory: [BiomarkerSample] = []
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
-    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: [])
+    // Deel C watch Home screen (screen 28): Body Battery ring, recovery %, sleep duration.
+    // The watch has no HealthKit/scoring access of its own for this, so it's relayed
+    // whenever it changes here, same pattern as ActiveWorkoutSession's exercise/set push.
+    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: []) { didSet { pushWatchHomeSnapshot() } }
     @Published var isLoading = false
     @Published var isSyncingProgressa = false
     @Published var isLoadingMoreWorkouts = false
@@ -662,5 +665,21 @@ final class AppModel: ObservableObject {
         var indexed = Dictionary(uniqueKeysWithValues: first.map { ($0.id, $0) })
         for workout in second { indexed[workout.id] = workout }
         return indexed.values.sorted { $0.startTime > $1.startTime }
+    }
+
+    /// Deel C watch Home (screen 28): Body Battery %, recovery %, "7h19"-style sleep label.
+    /// Only sent while no workout is active — once one starts, ActiveWorkoutSession's own
+    /// snapshot push takes over the same keys with the Active screen's exercise/set fields,
+    /// and this would otherwise immediately overwrite them back to idle data on every
+    /// dailyScores recompute during the workout.
+    private func pushWatchHomeSnapshot() {
+        guard !ActiveWorkoutSession.hasPersistedSession() else { return }
+        let minutes = Int(summary.sleepMinutes.rounded())
+        let sleepLabel = "\(minutes / 60)h\(String(format: "%02d", minutes % 60))"
+        WorkoutLinkMessenger.shared.updateSessionSnapshot { snapshot in
+            snapshot.bodyBatteryPercent = dailyScores.bodyBattery.score
+            snapshot.recoveryPercent = dailyScores.recovery.score
+            snapshot.sleepLabel = sleepLabel
+        }
     }
 }

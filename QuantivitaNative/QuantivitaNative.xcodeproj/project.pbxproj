@@ -69,6 +69,7 @@
 		C30E2EC3DD56E02EB128FD5D /* ScoringParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */; };
 		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
 		C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */; };
+		BD9472DCAF65CE4BC81D031E /* ActiveSetFieldValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02E3D2D817E08F5A26C02D12 /* ActiveSetFieldValidationTests.swift */; };
 		CC4300C994ACA973F25B4194 /* WorkoutFidelity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */; };
 		D49280564E7C45038163FB89 /* RDPlanDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132859060FA246C6A3E38191 /* RDPlanDetailScreen.swift */; };
 		DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */; };
@@ -148,6 +149,7 @@
 		19E06BEB4DDC447594900F1E /* RDFinishWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDFinishWorkoutScreen.swift; path = UI/Training/RDFinishWorkoutScreen.swift; sourceTree = "<group>"; };
 		1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlansScreen.swift; path = UI/Training/RDPlansScreen.swift; sourceTree = "<group>"; };
 		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
+		02E3D2D817E08F5A26C02D12 /* ActiveSetFieldValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActiveSetFieldValidationTests.swift; sourceTree = "<group>"; };
 		217EF5B9F8A299D74A545260 /* WorkoutDecodingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutDecodingTests.swift; sourceTree = "<group>"; };
 		2221DD2FC1C5713A2FA75526 /* RDComponentPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDComponentPreviewView.swift; path = UI/Preview/RDComponentPreviewView.swift; sourceTree = "<group>"; };
 		2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScoringParityTests.swift; sourceTree = "<group>"; };
@@ -367,6 +369,7 @@
 				BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */,
 				CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */,
 				1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */,
+				02E3D2D817E08F5A26C02D12 /* ActiveSetFieldValidationTests.swift */,
 				38670637FB691A0E6C89D2F6 /* RecoveryScorerTests.swift */,
 				5E1E1F0A0B0C0D0E0F101112 /* SleepSummaryTests.swift */,
 				2226C7BC89E02EDC97489AAD /* ScoringParityTests.swift */,
@@ -577,6 +580,7 @@
 				8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */,
 				427C12E0FF3475C29A17316F /* ProgressaWorkoutLinkerTests.swift in Sources */,
 				C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */,
+				BD9472DCAF65CE4BC81D031E /* ActiveSetFieldValidationTests.swift in Sources */,
 				AB7EF7D8C57CC6BABAB8E44C /* RecoveryScorerTests.swift in Sources */,
 				5B1D2C3D4E5F60718293A4B5 /* SleepSummaryTests.swift in Sources */,
 				C30E2EC3DD56E02EB128FD5D /* ScoringParityTests.swift in Sources */,

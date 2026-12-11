@@ -30,7 +30,11 @@ struct RDTrainingTodayScreen: View {
                 if !model.progressaConnected {
                     RDProgressaLinkCard()
                 }
-                startCard
+                if session.isActive {
+                    RDResumeWorkoutCard(session: session, path: $path)
+                } else {
+                    startCard
+                }
                 if let error = session.error {
                     RDUnavailableNotice(text: error)
                 }
@@ -47,6 +51,7 @@ struct RDTrainingTodayScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .activeWorkoutConflictSheet(session: session, path: $path)
     }
 
     private var startCard: some View {

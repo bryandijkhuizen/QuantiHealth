@@ -36,6 +36,15 @@ struct WatchWorkoutView: View {
         .onChange(of: manager.justFinished) { _, justFinished in
             if justFinished { screen = .summary }
         }
+        // Deel C "On iPhone" (screen 32): publishes Handoff while a workout is running, so
+        // the iPhone's own Handoff banner/app-switcher icon can bring the user to it there.
+        // There's no way for the watch to force the iPhone to the foreground itself — that
+        // banner is the real mechanism; the Controls screen's "On iPhone" button is an
+        // inert, honestly-labeled hint rather than something that triggers this directly.
+        .userActivity("com.quantivita.activeWorkout", isActive: manager.isActive) { activity in
+            activity.title = manager.snapshot.workoutTitle ?? "Quantivita Workout"
+            activity.isEligibleForHandoff = true
+        }
     }
 }
 
@@ -125,8 +134,35 @@ private struct WatchHomeScreen: View {
 private struct WatchStartScreen: View {
     @EnvironmentObject private var manager: WatchWorkoutManager
     @Binding var screen: WatchScreen
+    // Set while waiting for the iPhone to create the linked Progressa workout (see
+    // WatchStartWorkoutRequest) — nil once the manager actually goes active (either from
+    // that reply's remote wake, or this screen's own timeout fallback below).
+    @State private var pendingActivity: HKWorkoutActivityType?
 
     var body: some View {
+        Group {
+            if let pendingActivity {
+                waiting
+                    .task(id: pendingActivity) { await fallBackIfUnanswered(pendingActivity) }
+            } else {
+                options
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black)
+        .onChange(of: manager.isActive) { _, isActive in
+            if isActive { pendingActivity = nil }
+        }
+    }
+
+    private var waiting: some View {
+        VStack(spacing: 8) {
+            ProgressView().tint(.white)
+            Text("Starting on iPhone…").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+        }
+    }
+
+    private var options: some View {
         VStack(spacing: 6) {
             Button { screen = .home } label: {
                 HStack(spacing: 4) {
@@ -143,16 +179,14 @@ private struct WatchStartScreen: View {
             // Today's own "From sequence" quick action is still disabled, "Coming soon". So
             // this only offers the two options that map to something that already exists.
             startOption(title: "Strength", subtitle: "Empty workout", tint: Color(hex: "8B95FF"), systemImage: "dumbbell.fill") {
-                manager.start(activityType: .traditionalStrengthTraining, externalId: UUID().uuidString)
+                requestStart(title: "Strength", activityType: .traditionalStrengthTraining)
             }
             startOption(title: "Run", subtitle: "Outdoor", tint: Color(hex: "4FD1C5"), systemImage: "figure.run") {
-                manager.start(activityType: .running, externalId: UUID().uuidString)
+                requestStart(title: "Run", activityType: .running)
             }
             Spacer(minLength: 0)
         }
         .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
     }
 
     private func startOption(title: String, subtitle: String, tint: Color, systemImage: String, action: @escaping () -> Void) -> some View {
@@ -170,6 +204,27 @@ private struct WatchStartScreen: View {
         }
         .buttonStyle(.plain)
         .background(Color(hex: "1C1C1E"), in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    /// Asks the iPhone to create a real Quantivita workout and start this session with its
+    /// id (see WatchStartWorkoutRequest) rather than starting locally right away — a
+    /// watch-only session would record a plain Apple Health workout with no Quantivita
+    /// training-log entry behind it.
+    private func requestStart(title: String, activityType: HKWorkoutActivityType) {
+        pendingActivity = activityType
+        WorkoutLinkMessenger.shared.sendEvent(WatchStartWorkoutRequest(title: title, activityTypeRaw: activityType.rawValue).asEventPayload)
+    }
+
+    /// If the iPhone never answers (unreachable, not running, or the user hasn't got it on
+    /// them) this falls back to the watch's own local-only session after a short wait,
+    /// rather than leaving "Starting on iPhone…" up forever — degrades to recording a plain
+    /// Apple Health workout with no linked Quantivita entry, same as before this request
+    /// round-trip existed.
+    private func fallBackIfUnanswered(_ activityType: HKWorkoutActivityType) async {
+        try? await Task.sleep(nanoseconds: 8_000_000_000)
+        guard !manager.isActive, pendingActivity == activityType else { return }
+        manager.start(activityType: activityType, externalId: UUID().uuidString)
+        pendingActivity = nil
     }
 }
 
@@ -434,9 +489,10 @@ private struct WatchControlsScreen: View {
                     WorkoutLinkMessenger.shared.sendEvent(WatchNextExerciseEvent(workoutId: workoutId).asEventPayload)
                     screen = .active
                 }
-                // Real Handoff needs an iPhone-side continuation handler this pass doesn't
-                // add (see Deel C report) — kept as an inert, honestly-labeled tap rather
-                // than a button that looks like it does something it doesn't.
+                // Handoff itself (WatchWorkoutView's .userActivity + the iPhone's
+                // .onContinueUserActivity) is what actually gets the user there, via the
+                // system's own banner/app-switcher icon — nothing on the watch can force
+                // the iPhone to the foreground directly, so this stays an inert tap.
                 controlButton(title: "On iPhone", background: Color(hex: "1C1C1E"), icon: "iphone", iconColor: .white) {}
             }
         }

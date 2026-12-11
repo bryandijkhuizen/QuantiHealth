@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import WidgetKit
 
 /// Owns the live HKWorkoutSession/HKLiveWorkoutBuilder on the watch and is the single
 /// source of truth for the HKWorkout that gets saved to Apple Health. The iPhone only
@@ -44,8 +45,25 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         super.init()
         WorkoutLinkMessenger.shared.onContextChanged = { [weak self] context in
             guard let decoded = WatchSessionSnapshot.decode(from: context) else { return }
-            Task { @MainActor in self?.snapshot = decoded }
+            Task { @MainActor in
+                self?.snapshot = decoded
+                self?.syncWidgetState()
+            }
         }
+    }
+
+    /// Deel C screen 34 (complication/Smart Stack widget): a WidgetKit extension runs as its
+    /// own process and can't read `snapshot` directly, so this writes the fields it needs
+    /// into the App Group-shared BodyBatterySharedState and asks WidgetKit to refresh —
+    /// but only when the Body Battery fields actually changed, not on every snapshot push
+    /// (most of which are the Active screen's set-count updates), per "niet vaker dan
+    /// nodig" (no more often than needed).
+    private func syncWidgetState() {
+        guard let percent = snapshot.bodyBatteryPercent else { return }
+        let next = BodyBatterySharedState(bodyBatteryPercent: percent, tip: snapshot.bodyBatteryTip ?? "", nextWorkoutLabel: nil)
+        guard BodyBatterySharedState.load() != next else { return }
+        next.save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     /// Starts a brand-new session for `externalId` (the Quantivita workout id) — called

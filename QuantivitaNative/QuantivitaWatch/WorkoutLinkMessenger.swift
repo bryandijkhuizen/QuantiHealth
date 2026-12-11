@@ -17,6 +17,10 @@ struct WatchSessionSnapshot: Codable {
     var bodyBatteryPercent: Int?
     var recoveryPercent: Int?
     var sleepLabel: String?
+    /// Short Body Battery band text ("Strong/Steady/Low energy reserve") for the Home
+    /// screen and, relayed on into BodyBatterySharedState, the complication/widget (screen
+    /// 34) — not the long sentence-form summary DailyScoringEngine also computes.
+    var bodyBatteryTip: String?
     var workoutTitle: String?
     var exerciseId: String?
     var exerciseName: String?
@@ -80,6 +84,30 @@ struct WatchNextExerciseEvent: Codable {
               let payload = event["payload"] as? [String: Any],
               let workoutId = payload["workoutId"] as? String else { return nil }
         return WatchNextExerciseEvent(workoutId: workoutId)
+    }
+}
+
+/// "Strength"/"Run" tapped on the watch's Start screen (Deel C screen 29) — the watch has
+/// no server/account access to create a Quantivita training workout itself, so this asks
+/// the iPhone to do it. The iPhone's existing ActiveWorkoutSession.start() already wakes the
+/// watch via HKHealthStore.startWatchApp(with:) carrying the real workout id as externalId
+/// once it succeeds (the same path an iPhone-initiated start already uses), so no reply
+/// event is needed here — QuantivitaWatchDelegate.handle(_:) picks that id up the same way
+/// either way. See WatchStartScreen for the client-side timeout that falls back to a
+/// local-only (unlinked) session if the iPhone doesn't answer.
+struct WatchStartWorkoutRequest: Codable {
+    static let kind = "startWorkoutRequest"
+    var title: String
+    var activityTypeRaw: UInt
+
+    var asEventPayload: [String: Any] { ["kind": Self.kind, "payload": ["title": title, "activityTypeRaw": activityTypeRaw]] }
+
+    static func decode(from event: [String: Any]) -> WatchStartWorkoutRequest? {
+        guard event["kind"] as? String == kind,
+              let payload = event["payload"] as? [String: Any],
+              let title = payload["title"] as? String,
+              let raw = payload["activityTypeRaw"] as? UInt else { return nil }
+        return WatchStartWorkoutRequest(title: title, activityTypeRaw: raw)
     }
 }
 

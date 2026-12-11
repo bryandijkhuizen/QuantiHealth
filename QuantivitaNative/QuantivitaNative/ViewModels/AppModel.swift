@@ -532,6 +532,18 @@ final class AppModel: ObservableObject {
         _ = stravaAuth.handle(url)
     }
 
+    /// Deel C "On iPhone" (watch Pause/End, screen 32): Handoff from the watch's active
+    /// workout. There's nothing in the activity's userInfo to act on beyond "bring the user
+    /// to it" — if a workout is active, it's already the one ActiveWorkoutSession has
+    /// persisted, so RDAppShell just needs to switch to Training mode and let its own
+    /// existing resumeIfNeeded()/auto-navigate-to-.active logic do the rest.
+    @Published var handoffToActiveWorkoutRequested = false
+
+    func handleContinuedActivity() {
+        guard ActiveWorkoutSession.hasPersistedSession() else { return }
+        handoffToActiveWorkoutRequested = true
+    }
+
     func connectStrava() async {
         guard let account else { return }
         stravaGeneration += 1
@@ -680,6 +692,7 @@ final class AppModel: ObservableObject {
             snapshot.bodyBatteryPercent = dailyScores.bodyBattery.score
             snapshot.recoveryPercent = dailyScores.recovery.score
             snapshot.sleepLabel = sleepLabel
+            snapshot.bodyBatteryTip = dailyScores.bodyBattery.title
         }
     }
 }

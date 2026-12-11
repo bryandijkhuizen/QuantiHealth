@@ -4,5 +4,9 @@
 <dict>
     <key>com.apple.developer.healthkit</key><true/>
     <key>com.apple.developer.healthkit.background-delivery</key><true/>
+    <!-- Shares the Body Battery snapshot with the widget extension (screen 34) — a
+         separate process that can't read WatchWorkoutManager's in-memory state directly. -->
+    <key>com.apple.security.application-groups</key>
+    <array><string>group.com.bryandijkh.quantivita</string></array>
 </dict>
 </plist>

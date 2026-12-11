@@ -113,8 +113,18 @@ final class ActiveWorkoutSession: ObservableObject {
                 Task { @MainActor in self?.applyWatchLoggedSet(loggedSet) }
             } else if let nextExercise = WatchNextExerciseEvent.decode(from: event) {
                 Task { @MainActor in self?.applyWatchNextExercise(nextExercise) }
+            } else if let startRequest = WatchStartWorkoutRequest.decode(from: event) {
+                Task { @MainActor in await self?.applyWatchStartRequest(startRequest) }
             }
         }
+    }
+
+    /// Lets a watch-initiated "Strength"/"Run" tap create a real workout even before the
+    /// user has tapped Start on the iPhone itself — `start(title:model:)` only captures
+    /// `model` once a workout actually begins, which is too late for this. Safe to call
+    /// repeatedly; harmless once a workout is already active.
+    func attachModel(_ model: AppModel) {
+        self.model = model
     }
 
     private struct Snapshot: Codable {
@@ -368,6 +378,17 @@ final class ActiveWorkoutSession: ObservableObject {
     private func applyWatchNextExercise(_ event: WatchNextExerciseEvent) {
         guard let workout, workout.id == event.workoutId, exercises.count > 1 else { return }
         exercises.append(exercises.removeFirst())
+    }
+
+    /// "Strength"/"Run" tapped on the watch's Start screen: create the real Quantivita
+    /// workout the same way the iPhone's own Start button does. `start(title:model:)`
+    /// already wakes the watch via HKHealthStore.startWatchApp(with:) carrying the real
+    /// workout id once this succeeds — see WatchStartWorkoutRequest — so there's nothing
+    /// further to send back here even on failure; the watch's own timeout covers that case
+    /// by falling back to an unlinked local session.
+    private func applyWatchStartRequest(_ request: WatchStartWorkoutRequest) async {
+        guard let model, !isActive else { return }
+        await start(title: request.title, model: model)
     }
 
     /// Reads "last time" set values for an exercise name out of cached training history —

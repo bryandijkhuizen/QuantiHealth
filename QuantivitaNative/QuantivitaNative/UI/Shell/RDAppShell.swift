@@ -28,14 +28,24 @@ enum RDTrainingRoute: Hashable {
 /// useRedesignUI flag. Pinned Health/Training toggle above a floating tab bar per mode,
 /// matching Main.dc.html and TrainingToday.dc.html.
 struct RDAppShell: View {
+    @EnvironmentObject private var model: AppModel
     // Opens straight into Training if a workout was left in progress when the app last
     // quit, so RDTrainingTabs' own resumeIfNeeded() has a path to land the user back on it.
     @State private var mode: RDMode = ActiveWorkoutSession.hasPersistedSession() ? .training : .health
 
     var body: some View {
-        switch mode {
-        case .health: RDHealthTabs(mode: $mode)
-        case .training: RDTrainingTabs(mode: $mode)
+        Group {
+            switch mode {
+            case .health: RDHealthTabs(mode: $mode)
+            case .training: RDTrainingTabs(mode: $mode)
+            }
+        }
+        .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
+            // Switching mode is all this needs to do: RDTrainingTabs.onAppear already
+            // resumes the persisted session and auto-navigates to .active on its own.
+            guard requested else { return }
+            mode = .training
+            model.handoffToActiveWorkoutRequested = false
         }
     }
 }
@@ -167,6 +177,10 @@ private struct RDTrainingTabs: View {
             // would otherwise be lost even within the same app run).
             session.resumeIfNeeded()
             if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+            // Needed even with no workout active yet: a watch-initiated "Strength"/"Run"
+            // tap (Deel C screen 29) asks this session to create one from scratch, before
+            // the user has ever tapped Start on the iPhone side in this app run.
+            session.attachModel(model)
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {

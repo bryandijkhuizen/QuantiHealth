@@ -24,6 +24,7 @@ final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
 @main
 struct QuantivitaWatchApp: App {
     @WKApplicationDelegateAdaptor(QuantivitaWatchDelegate.self) private var appDelegate
+    @StateObject private var settingsStore = WatchAppSettingsStore()
 
     init() {
         // Same reasoning as the iPhone side: activate WCSession as early as possible so
@@ -36,6 +37,7 @@ struct QuantivitaWatchApp: App {
         WindowGroup {
             WatchWorkoutView()
                 .environmentObject(QuantivitaWatchDelegate.manager)
+                .environmentObject(settingsStore)
         }
     }
 }

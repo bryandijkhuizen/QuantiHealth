@@ -111,6 +111,24 @@ struct WatchStartWorkoutRequest: Codable {
     }
 }
 
+/// Dec 11 handoff part 3 — "Auto-start rest" (Menu › Settings) fires this right after the
+/// watch logs a set, so the iPhone's own ActiveWorkoutSession.startRest() (the only rest
+/// timer that exists today) starts with the configured duration, rather than needing a
+/// second, watch-side rest timer built from scratch.
+struct WatchStartRestEvent: Codable {
+    static let kind = "startRest"
+    var seconds: Double
+
+    var asEventPayload: [String: Any] { ["kind": Self.kind, "payload": ["seconds": seconds]] }
+
+    static func decode(from event: [String: Any]) -> WatchStartRestEvent? {
+        guard event["kind"] as? String == kind,
+              let payload = event["payload"] as? [String: Any],
+              let seconds = payload["seconds"] as? Double else { return nil }
+        return WatchStartRestEvent(seconds: seconds)
+    }
+}
+
 final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     static let shared = WorkoutLinkMessenger()
 
@@ -129,6 +147,12 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     /// delivered, even across an app relaunch, unlike sendMessage which needs the
     /// counterpart reachable right now.
     var onEventReceived: (([String: Any]) -> Void)?
+
+    /// Dec 11 handoff part 3 — fires whenever the other side's WatchAppSettings arrive via
+    /// context, same delivery as `onContextChanged` (context carries both the session
+    /// snapshot and settings under their own keys in one dictionary) but pre-decoded for
+    /// WatchAppSettingsStore.
+    var onSettingsChanged: ((WatchAppSettings) -> Void)?
 
     /// updateApplicationContext replaces the whole context in one call, but several
     /// independent features (externalId at start, the finish-time summary metadata, the
@@ -179,6 +203,7 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         lastKnownContext = applicationContext
         onContextChanged?(applicationContext)
+        if let settings = WatchAppSettings.decode(from: applicationContext) { onSettingsChanged?(settings) }
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
@@ -189,4 +214,8 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
     #endif
+}
+
+extension WorkoutLinkMessenger: WatchAppSettingsSyncing {
+    func sendSettings(_ settings: WatchAppSettings) { send(settings.asContextValue) }
 }

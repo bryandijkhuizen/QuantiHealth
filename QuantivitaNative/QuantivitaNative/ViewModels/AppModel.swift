@@ -579,6 +579,57 @@ final class AppModel: ObservableObject {
         catch { message = "Could not delete the set. \(error.localizedDescription)" }
     }
 
+    // MARK: - Editing an already-finished workout (dec11 handoff part 2, item 5)
+    // Every call here acts on the workout's existing server id (PATCH/DELETE), never
+    // recreates it — same as Progressa's own edit flow would. Save calls refreshTrainingWorkouts()
+    // once at the end, which re-fetches the aggregated shape every other screen reads, so
+    // volume/PR/1RM recompute from the saved data with no separate recompute step.
+
+    func fetchTrainingWorkoutDetail(_ workoutId: String) async -> TrainingWorkoutDetail? {
+        guard let account else { return nil }
+        do { return try await api.fetchTrainingWorkoutDetail(workoutId: workoutId, account: account) }
+        catch {
+            message = "Could not load this workout for editing. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
+    func updateTrainingWorkoutMeta(_ workoutId: String, title: String? = nil, startTime: Date? = nil, endTime: Date? = nil) async -> Bool {
+        guard let account else { return false }
+        do { _ = try await api.updateTrainingWorkout(workoutId, title: title, startTime: startTime, endTime: endTime, account: account); return true }
+        catch {
+            message = "Could not save the workout. \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func deleteTrainingExerciseBlock(workoutId: String, blockId: String) async -> Bool {
+        guard let account else { return false }
+        do { try await api.deleteTrainingExercise(workoutId: workoutId, blockId: blockId, account: account); return true }
+        catch {
+            message = "Could not remove the exercise. \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func reorderTrainingExerciseBlocks(workoutId: String, blockIds: [String]) async -> Bool {
+        guard let account else { return false }
+        do { try await api.reorderTrainingExercises(workoutId: workoutId, blockIds: blockIds, account: account); return true }
+        catch {
+            message = "Could not reorder the exercises. \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    func replaceTrainingExercise(workoutId: String, blockId: String, exerciseId: String) async -> TrainingExerciseBlock? {
+        guard let account else { return nil }
+        do { return try await api.replaceTrainingExercise(workoutId: workoutId, blockId: blockId, exerciseId: exerciseId, account: account) }
+        catch {
+            message = "Could not swap the exercise. \(error.localizedDescription)"
+            return nil
+        }
+    }
+
     func handle(url: URL) {
         if progressaAuth.handleCallback(url) { return }
         _ = stravaAuth.handle(url)

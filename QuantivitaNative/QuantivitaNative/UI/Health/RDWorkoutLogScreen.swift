@@ -1,21 +1,28 @@
 import SwiftUI
 
-/// Main (Health > Log): split-run banner, this week's workout cards.
-/// Mockup uses a custom in-content header; this uses the native large-title nav bar instead —
-/// a chrome choice, not a data one.
+/// Health > Log (dec11 handoff part 2, item 4): one chronological overview of every
+/// activity — Quantivita/Progressa and every other Apple Health source — grouped by week
+/// with totals, filterable by type. No more merge-suggestion banner here (item 2); merging
+/// now only happens in the standalone Merge Center, reached via the toolbar icon.
 struct RDWorkoutLogScreen: View {
     @EnvironmentObject private var model: AppModel
-    @State private var mergeCandidate: SplitRunCandidate?
+    @State private var filter: LogFilter = .all
+    @State private var showMergeCenter = false
 
-    private var splitRunCandidates: [SplitRunCandidate] { SplitRunCandidate.detect(in: model.displayWorkouts) }
-    private var hiddenIds: Set<String> { Set(splitRunCandidates.flatMap { [$0.first.id, $0.second.id] }) }
+    private var overview: [Workout] { LogOverview.dedupeLikelyDuplicates(model.displayWorkouts) }
+    private var filtered: [Workout] { overview.filter { filter.matches($0) } }
+    private var weeks: [LogOverview.WeekGroup] { LogOverview.groupByWeek(filtered) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
-                if let candidate = splitRunCandidates.first { splitRunBanner(candidate) }
-                RDSectionHeader(title: "This week").padding(.top, RDSpacing.xs)
-                ForEach(rows) { row in rowView(row) }
+                filterChips
+                if weeks.isEmpty {
+                    RDUnavailableNotice(text: "No activities yet.")
+                }
+                ForEach(weeks) { week in
+                    weekSection(week)
+                }
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
@@ -24,55 +31,58 @@ struct RDWorkoutLogScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
-    }
-
-    private func splitRunBanner(_ candidate: SplitRunCandidate) -> some View {
-        RDCard(background: RDColor.primaryTint) {
-            HStack(alignment: .top, spacing: RDSpacing.md) {
-                Image(systemName: "arrow.triangle.merge").font(.system(size: 19)).foregroundStyle(RDColor.primary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your run was split in two").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text("Two runs on \(candidate.first.startTime.formatted(.dateTime.day().month(.abbreviated))), only \(candidate.gapMinutes) min apart. Stick them together into one activity.")
-                        .font(RDFont.caption()).foregroundStyle(RDColor.primaryTintText)
+        .refreshable { await model.refreshHealth(showErrors: false) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showMergeCenter = true } label: {
+                    Image(systemName: "arrow.triangle.merge")
                 }
             }
-            RDButton(title: "Merge activities", style: .primary, size: .medium) { mergeCandidate = candidate }
         }
+        .sheet(isPresented: $showMergeCenter) { RDMergeCenterScreen() }
     }
 
-    private enum Row: Identifiable {
-        case workout(Workout)
-        case splitRun(SplitRunCandidate)
-        var id: String {
-            switch self {
-            case .workout(let workout): return workout.id
-            case .splitRun(let candidate): return "split-\(candidate.id)"
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: RDSpacing.sm) {
+                ForEach(LogFilter.allCases) { option in
+                    Button { filter = option } label: {
+                        Text(option.title)
+                            .font(RDFont.captionBold())
+                            .foregroundStyle(filter == option ? .white : RDColor.ink)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(filter == option ? RDColor.primary : RDColor.surface, in: Capsule())
+                    }
+                }
             }
         }
-        var sortDate: Date {
-            switch self {
-            case .workout(let workout): return workout.startTime
-            case .splitRun(let candidate): return candidate.first.startTime
+    }
+
+    private func weekSection(_ week: LogOverview.WeekGroup) -> some View {
+        VStack(alignment: .leading, spacing: RDSpacing.sm) {
+            HStack {
+                RDSectionHeader(title: weekLabel(week.weekStart))
+                Spacer()
+                Text(weekTotalsLabel(week)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+            ForEach(week.workouts) { workout in
+                NavigationLink(value: RDHealthRoute.workoutDetail(workout)) { workoutCard(workout) }
+                    .buttonStyle(.plain)
             }
         }
     }
 
-    private var rows: [Row] {
-        let hidden = hiddenIds
-        let ordinary = model.displayWorkouts.filter { !hidden.contains($0.id) }.map(Row.workout)
-        let merged = ordinary + splitRunCandidates.map(Row.splitRun)
-        return merged.sorted { $0.sortDate > $1.sortDate }
+    private func weekLabel(_ weekStart: Date) -> String {
+        Calendar.current.isDate(weekStart, equalTo: Date(), toGranularity: .weekOfYear)
+            ? "This week" : weekStart.formatted(.dateTime.day().month(.abbreviated))
     }
 
-    @ViewBuilder private func rowView(_ row: Row) -> some View {
-        switch row {
-        case .workout(let workout):
-            NavigationLink(value: RDHealthRoute.workoutDetail(workout)) { workoutCard(workout) }
-                .buttonStyle(.plain)
-        case .splitRun(let candidate):
-            splitRunRow(candidate)
+    private func weekTotalsLabel(_ week: LogOverview.WeekGroup) -> String {
+        var parts = ["\(week.workouts.count) activities", "\(Int(week.totalDurationMinutes)) min"]
+        if week.totalDistanceMeters > 0 {
+            parts.insert((week.totalDistanceMeters / 1000).formatted(.number.precision(.fractionLength(1))) + " km", at: 1)
         }
+        return parts.joined(separator: " · ")
     }
 
     private func workoutCard(_ workout: Workout) -> some View {
@@ -106,7 +116,7 @@ struct RDWorkoutLogScreen: View {
             return [
                 RDStatTile(value: "\(Int(workout.effectiveDurationMinutes)) min", label: "Time"),
                 RDStatTile(value: "\(details.exerciseCount) · \(details.totalSets)", label: "Exercises · sets"),
-                RDStatTile(value: "\(Int(workout.effectiveEnergyKcal))", label: "kcal"),
+                RDStatTile(value: "\(Int(details.totalVolumeKg))", label: "Volume", valueSuffix: "kg"),
             ]
         }
         if workout.distanceMeters > 0 {
@@ -126,68 +136,20 @@ struct RDWorkoutLogScreen: View {
     private func dateLabel(_ workout: Workout) -> String {
         let day = Calendar.current.isDateInToday(workout.startTime) ? "Today" : workout.startTime.formatted(.dateTime.day().month(.abbreviated))
         let time = workout.startTime.formatted(date: .omitted, time: .shortened)
-        let source = workout.sourceName ?? (workout.source == "strava" ? "Strava" : "Apple Watch")
-        return "\(day) \(time) · \(source)"
+        return "\(day) \(time) · \(sourceLabel(workout))"
+    }
+
+    /// Shows every source that wrote this activity when LogOverview collapsed more than one
+    /// matching HealthKit entry into this card (item 4: "beide bronnen als label").
+    private func sourceLabel(_ workout: Workout) -> String {
+        guard let duplicates = workout.duplicateSources, duplicates.count > 1 else {
+            return workout.sourceName ?? (workout.source == "strava" ? "Strava" : "Apple Watch")
+        }
+        let names = duplicates.compactMap(\.sourceName)
+        return Array(Set(names)).sorted().joined(separator: " + ")
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
         RDWorkoutStatusFooter(chips: [RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)])
-    }
-
-    private func splitRunRow(_ candidate: SplitRunCandidate) -> some View {
-        VStack(spacing: 0) {
-            NavigationLink(value: RDHealthRoute.workoutDetail(candidate.first)) {
-                splitRunPart(candidate.first, label: "part 1")
-            }
-            .buttonStyle(.plain)
-            .background(RDColor.surface)
-            .clipShape(.rect(topLeadingRadius: RDRadius.card, topTrailingRadius: RDRadius.card))
-            HStack(spacing: RDSpacing.sm) {
-                Rectangle().fill(RDColor.primary).frame(width: 2, height: 24)
-                    .overlay(alignment: .center) {
-                        VStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Circle().fill(RDColor.primary).frame(width: 2, height: 2) } }
-                    }
-                Text("\(candidate.gapMinutes) min gap · watch stopped")
-                    .font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)
-                Spacer()
-                RDButton(title: "Merge", systemImage: "arrow.triangle.merge", style: .primary, size: .small, fillWidth: false) {
-                    mergeCandidate = candidate
-                }
-            }
-            .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.xs)
-            .background(RDColor.background)
-            NavigationLink(value: RDHealthRoute.workoutDetail(candidate.second)) {
-                splitRunPart(candidate.second, label: "part 2")
-            }
-            .buttonStyle(.plain)
-            .background(RDColor.surface)
-            .clipShape(.rect(bottomLeadingRadius: RDRadius.card, bottomTrailingRadius: RDRadius.card))
-        }
-    }
-
-    private func splitRunPart(_ workout: Workout, label: String) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(dateLabel(workout)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                Text("\(workoutKindLabel(workout)) · \(label)").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                if workout.distanceMeters > 0 {
-                    Text((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1))) + " km").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
-                }
-                Text("\(Int(workout.durationMinutes)) min").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-            }
-        }
-        .padding(RDSpacing.lg)
-    }
-
-    private func workoutKindLabel(_ workout: Workout) -> String {
-        switch workout.typeCode {
-        case 1, 2, 8: return "Running"
-        case 3: return "Cycling"
-        case 4: return "Swimming"
-        default: return workout.title
-        }
     }
 }

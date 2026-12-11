@@ -19,6 +19,7 @@ struct RDYouScreen: View {
     @State private var confirmDelete = false
     @State private var showWatchRecordingExplainer = false
     @State private var showWatchSettings = false
+    @State private var showMergeCenter = false
 
     var body: some View {
         ScrollView {
@@ -142,7 +143,13 @@ struct RDYouScreen: View {
             Text("Want your workouts on Strava? Turn on Apple Health in the Strava app – your Quantivita workouts sync from there.")
                 .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
+            RDRowDivider()
+            connectionRow(
+                title: "Merge Center", icon: "arrow.triangle.merge", tint: RDColor.primary, tintBackground: RDColor.primaryTint,
+                status: "", statusColor: RDColor.muted, chevron: true
+            ) { showMergeCenter = true }
         }
+        .sheet(isPresented: $showMergeCenter) { RDMergeCenterScreen() }
     }
 
     private func connectionRow(

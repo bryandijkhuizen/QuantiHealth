@@ -20,6 +20,7 @@ fileprivate enum ActiveSetField: Hashable {
 /// Finish workout.
 struct RDActiveWorkoutScreen: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var watchSettingsStore: WatchAppSettingsStore
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var showingAddExercise = false
@@ -105,7 +106,7 @@ struct RDActiveWorkoutScreen: View {
                     }
                     .padding(.horizontal, RDSpacing.lg).frame(height: RDMetrics.primaryButtonHeight)
                     .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
-                    .onTapGesture { session.startRest() }
+                    .onTapGesture { session.startRest(seconds: watchSettingsStore.settings.restTimerSeconds) }
                     RDButton(title: "Finish workout", systemImage: "checkmark", style: .primary, size: .large) {
                         path.append(RDTrainingRoute.finish)
                     }

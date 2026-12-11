@@ -118,6 +118,8 @@ final class ActiveWorkoutSession: ObservableObject {
                 Task { @MainActor in self?.applyWatchNextExercise(nextExercise) }
             } else if let startRequest = WatchStartWorkoutRequest.decode(from: event) {
                 Task { @MainActor in await self?.applyWatchStartRequest(startRequest) }
+            } else if let startRest = WatchStartRestEvent.decode(from: event) {
+                Task { @MainActor in self?.startRest(seconds: startRest.seconds) }
             }
         }
     }

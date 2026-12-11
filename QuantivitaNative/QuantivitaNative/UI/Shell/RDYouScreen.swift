@@ -18,6 +18,7 @@ struct RDYouScreen: View {
     @State private var confirmReset = false
     @State private var confirmDelete = false
     @State private var showWatchRecordingExplainer = false
+    @State private var showWatchSettings = false
     @State private var showMergeCenter = false
 
     var body: some View {
@@ -49,6 +50,7 @@ struct RDYouScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .sheet(isPresented: $editingProfile) { RDHealthProfileEditorScreen() }
+        .sheet(isPresented: $showWatchSettings) { RDAppleWatchSettingsScreen() }
         .confirmationDialog("Reset cached data?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { Task { await model.resetLocalData() } }
             Button("Cancel", role: .cancel) {}
@@ -110,6 +112,11 @@ struct RDYouScreen: View {
                 guard isOn, model.healthConnectionLabel == "Not connected" else { return }
                 showWatchRecordingExplainer = true
             }
+            RDRowDivider()
+            connectionRow(
+                title: "Apple Watch", icon: "applewatch", tint: RDColor.health, tintBackground: RDColor.healthTint,
+                status: "Weight unit, Crown step, rest timer & haptics", statusColor: RDColor.muted, chevron: true
+            ) { showWatchSettings = true }
             RDRowDivider()
             HStack {
                 connectionRow(

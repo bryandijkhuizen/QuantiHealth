@@ -32,9 +32,15 @@ struct RDTrainingTodayScreen: View {
                 if !model.progressaConnected {
                     RDProgressaLinkCard()
                 }
-                startCard
-                if outdoorSession.isActive {
+                // Per the dec11 handoff (problem 2), an in-progress workout — strength or
+                // outdoor — shows its own resume card instead of "Start workout", so there's
+                // no confusing offer to start a second one on top of the one already running.
+                if session.isActive {
+                    RDResumeWorkoutCard(session: session, path: $path)
+                } else if outdoorSession.isActive {
                     outdoorResumeCard
+                } else {
+                    startCard
                 }
                 if let error = session.error {
                     RDUnavailableNotice(text: error)
@@ -52,6 +58,7 @@ struct RDTrainingTodayScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .activeWorkoutConflictSheet(session: session, path: $path)
     }
 
     private var startCard: some View {

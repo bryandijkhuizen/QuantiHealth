@@ -51,8 +51,11 @@ export function withTimeout(promise, timeoutMs, message) {
   return Promise.race([promise, timer]).finally(() => clearTimeout(timeout));
 }
 
-// Identical to Progressa/progressa-quantivita-api/src/server.js's safeError/isAuthUpstreamError.
-export function safeError(error) {
+// The RAW Postgres/Supabase error text — never sent to the client (dec11 handoff problem 3:
+// "nergens in de app ruwe database- of serverteksten tonen"). Used only for the keyword
+// classification below and for server-side logging, where the real detail does still need to
+// go (per the spec: "de technische details gaan naar de log").
+function rawErrorDetail(error) {
   const message =
     error instanceof Error
       ? error.message
@@ -64,7 +67,7 @@ export function safeError(error) {
 }
 
 export function isAuthUpstreamError(error) {
-  const message = safeError(error).toLowerCase();
+  const message = rawErrorDetail(error).toLowerCase();
   const status = Number(error?.status || error?.statusCode || 0);
   const code = String(error?.code || '').toLowerCase();
   return (
@@ -76,7 +79,21 @@ export function isAuthUpstreamError(error) {
   );
 }
 
+// The client-facing message for ANY unmapped Supabase/Postgres failure. Previously this
+// returned rawErrorDetail(error) directly — fine for the one case with its own clean message
+// built elsewhere (active_workout_exists, a 409 from createProgressaWorkoutWithClient), but
+// every other failure (a different constraint, a missing column, a permissions error, a
+// network blip) surfaced raw Postgres text straight to the UI. Always generic now; the raw
+// detail still reaches the server log via wrapError below, never the response body.
+export function safeError(error) {
+  return isAuthUpstreamError(error)
+    ? 'Your Progressa connection needs to be reconnected.'
+    : 'Something went wrong talking to Progressa. Try again in a moment.';
+}
+
 function wrapError(error) {
+  // eslint-disable-next-line no-console -- the one place this detail is allowed to surface.
+  console.error('[shared-db] request failed:', rawErrorDetail(error));
   const wrapped = new Error(safeError(error));
   wrapped.status = isAuthUpstreamError(error) ? 401 : 500;
   wrapped.cause = error;

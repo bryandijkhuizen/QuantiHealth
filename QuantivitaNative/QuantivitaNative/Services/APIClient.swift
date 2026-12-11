@@ -1,15 +1,26 @@
 import Foundation
 
+/// What's already running, per shared-db.js's buildActiveWorkoutConflictError — carried
+/// through so the client can offer Resume/Finish/Discard on the actual workout Progressa
+/// already has open, not just display its message as plain text (dec11 handoff problem 3).
+struct ActiveWorkoutConflict {
+    let workoutId: String
+    let title: String?
+    let startedAt: Date?
+}
+
 enum APIError: LocalizedError {
     case invalidResponse
     case payloadTooLarge
     case server(Int, String)
+    case activeWorkoutConflict(ActiveWorkoutConflict)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "The server returned an invalid response."
         case .payloadTooLarge: return "One Health export exceeds the upload limit. No data was removed; try a smaller date range."
         case let .server(code, message): return "Server error \(code): \(message)"
+        case .activeWorkoutConflict: return "A workout is already in progress."
         }
     }
 
@@ -162,11 +173,15 @@ final class APIClient {
     /// Sets the shared workouts row's end_time — the one-active-workout-per-user constraint
     /// (a unique index on user_id where end_time is null) blocks the *next* Start otherwise,
     /// regardless of how this workout actually ended (iPhone Finish button or a watch End).
-    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now, account: QuantivitaAccount) async throws {
-        _ = try await request(
+    /// Returns the server's read-back of the row (not just EmptyResponse/discarded) so the
+    /// caller can verify end_time was actually set — dec11 handoff problem 1.
+    @discardableResult
+    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
+        let response: TrainingWorkoutResponse = try await request(
             path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/finish",
             method: "POST", token: account.syncToken, body: ["endTime": endTime.ISO8601Format()]
-        ) as TrainingWorkoutResponse
+        )
+        return response.workout
     }
 
     func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
@@ -368,7 +383,18 @@ final class APIClient {
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard 200..<300 ~= response.statusCode else {
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String ?? "Request failed"
+            let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            let message = json["error"] as? String ?? "Request failed"
+            // handleTrainingError (server.js) includes `code` and, for this one case,
+            // `activeWorkout` (id/title/start_time) alongside the clean message.
+            if json["code"] as? String == "active_workout_exists",
+               let activeWorkout = json["activeWorkout"] as? [String: Any],
+               let workoutId = activeWorkout["id"] as? String {
+                let startedAt = (activeWorkout["start_time"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+                throw APIError.activeWorkoutConflict(ActiveWorkoutConflict(
+                    workoutId: workoutId, title: activeWorkout["title"] as? String, startedAt: startedAt
+                ))
+            }
             throw APIError.server(response.statusCode, message)
         }
         return data

@@ -78,7 +78,10 @@ private struct WatchHomeScreen: View {
     @EnvironmentObject private var manager: WatchWorkoutManager
     @Binding var screen: WatchScreen
 
-    private var percent: Int { manager.snapshot.bodyBatteryPercent ?? 0 }
+    // nil (snapshot not synced from the iPhone yet) must read as "no data", never as a
+    // literal 0% (dec11 handoff problem 4) — the ring still draws empty, but the number
+    // reads "--" instead of claiming an actual zero reading.
+    private var percent: Int? { manager.snapshot.bodyBatteryPercent }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -89,28 +92,37 @@ private struct WatchHomeScreen: View {
             ZStack {
                 Circle().stroke(Color(hex: "1F3B39"), lineWidth: 10)
                 Circle()
-                    .trim(from: 0, to: CGFloat(percent) / 100)
+                    .trim(from: 0, to: CGFloat(percent ?? 0) / 100)
                     .stroke(Color(hex: "4FD1C5"), style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text("\(percent)").font(.system(size: 30, weight: .heavy))
-                        Text("%").font(.system(size: 15, weight: .heavy))
+                    if let percent {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Text("\(percent)").font(.system(size: 30, weight: .heavy))
+                            Text("%").font(.system(size: 15, weight: .heavy))
+                        }
+                    } else {
+                        Text("--").font(.system(size: 30, weight: .heavy))
                     }
                     Text("BODY BATTERY").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: "A1A1AA"))
                 }
             }
             .frame(width: 104, height: 104)
             HStack(spacing: 14) {
-                statPair(value: "\(manager.snapshot.recoveryPercent ?? 0)%", label: "recovery")
+                // "No data yet" must never read as a literal 0% (dec11 handoff problem 4) —
+                // matches sleepLabel's own "--" fallback right next to it, which this file
+                // already got right.
+                statPair(value: manager.snapshot.recoveryPercent.map { "\($0)%" } ?? "--", label: "recovery")
                 statPair(value: manager.snapshot.sleepLabel ?? "--", label: "sleep")
             }
             .font(.system(size: 12))
             .foregroundStyle(Color(hex: "A1A1AA"))
-            Button { screen = .start } label: {
+            // While a workout is already running, Home should offer to go back to it, not
+            // imply a second one can be started (dec11 handoff problem 2).
+            Button { screen = manager.isActive ? .active : .start } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "play.fill").font(.system(size: 11))
-                    Text("Start workout").font(.system(size: 15, weight: .bold))
+                    Text(manager.isActive ? "Resume workout" : "Start workout").font(.system(size: 15, weight: .bold))
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 44)

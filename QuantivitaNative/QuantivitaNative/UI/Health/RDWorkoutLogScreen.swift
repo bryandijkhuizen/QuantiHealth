@@ -88,6 +88,9 @@ struct RDWorkoutLogScreen: View {
     private func workoutCard(_ workout: Workout) -> some View {
         RDCard {
             VStack(alignment: .leading, spacing: RDSpacing.sm) {
+                if workout.isOutdoorActivityType, workout.hasRoute {
+                    RDRouteThumbnail(workout: workout)
+                }
                 HStack {
                     Text(dateLabel(workout)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     Spacer()

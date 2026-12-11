@@ -40,8 +40,14 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
 
     private override init() {
         super.init()
+        // HKHealthStore only calls one workoutSessionMirroringStartHandler per app, so this
+        // single registration also dispatches Mindfulness's .mindAndBody mirrored sessions to
+        // PhoneMindMirroringService — see its attachIfMindSession(_:).
         store.workoutSessionMirroringStartHandler = { [weak self] session in
-            Task { @MainActor in self?.attachMirrored(session) }
+            Task { @MainActor in
+                if PhoneMindMirroringService.attachIfMindSession(session) { return }
+                self?.attachMirrored(session)
+            }
         }
     }
 

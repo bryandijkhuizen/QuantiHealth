@@ -7,8 +7,12 @@
       "platform": "native-ios",
       "scheme": "QuantivitaNative",
       "tagPrefix": "quantivita-native-ios-v",
-      "currentVersion": "2.1.0",
+      "currentVersion": "2.1.1",
       "bundleIdentifier": "com.bryandijkh.quantivita",
+      "extensionBundleIdentifiers": [
+        "com.bryandijkh.quantivita.watchkitapp",
+        "com.bryandijkh.quantivita.watchkitapp.widgets"
+      ],
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_quantivita_native.sh"
     },

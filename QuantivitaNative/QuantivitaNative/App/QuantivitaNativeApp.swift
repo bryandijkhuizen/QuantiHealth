@@ -24,6 +24,10 @@ struct QuantivitaNativeApp: App {
                 .preferredColorScheme(QuantivitaAppearance.scheme(appearanceMode))
                 .task { await model.bootstrap() }
                 .onOpenURL { model.handle(url: $0) }
+                // Deel C Handoff: the watch's Pause/End screen publishes this while a
+                // workout is active (see WatchActiveScreen's .userActivity), so tapping the
+                // Handoff banner on the iPhone's lock screen/app switcher lands here.
+                .onContinueUserActivity("com.quantivita.activeWorkout") { _ in model.handleContinuedActivity() }
         }
     }
 }

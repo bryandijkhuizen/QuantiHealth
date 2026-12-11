@@ -1,32 +1,18 @@
 import SwiftUI
 
-/// Main (Health > Log): Strava summary, split-run banner, this week's workout cards.
-/// Mockup uses a custom in-content header; this uses the native large-title nav bar instead,
-/// so Detail/SyncCenter get real push navigation for free — a chrome choice, not a data one.
+/// Main (Health > Log): split-run banner, this week's workout cards.
+/// Mockup uses a custom in-content header; this uses the native large-title nav bar instead —
+/// a chrome choice, not a data one.
 struct RDWorkoutLogScreen: View {
     @EnvironmentObject private var model: AppModel
-    @State private var uploadTarget: Workout?
     @State private var mergeCandidate: SplitRunCandidate?
 
     private var splitRunCandidates: [SplitRunCandidate] { SplitRunCandidate.detect(in: model.displayWorkouts) }
     private var hiddenIds: Set<String> { Set(splitRunCandidates.flatMap { [$0.first.id, $0.second.id] }) }
-    private var toUploadCount: Int { model.stravaQueue.filter(\.canUpload).count }
-    private var firstUploadWorkout: Workout? {
-        guard let item = model.stravaQueue.first(where: \.canUpload) else { return nil }
-        return model.displayWorkouts.first { $0.id == item.id }
-    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
-                HStack {
-                    Spacer()
-                    NavigationLink(value: RDHealthRoute.syncCenter) {
-                        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
-                    }
-                }
-                .padding(.top, RDSpacing.xs)
-                stravaSummaryCard
                 if let candidate = splitRunCandidates.first { splitRunBanner(candidate) }
                 RDSectionHeader(title: "This week").padding(.top, RDSpacing.xs)
                 ForEach(rows) { row in rowView(row) }
@@ -38,62 +24,7 @@ struct RDWorkoutLogScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
-        .sheet(item: $uploadTarget) { workout in RDUploadScreen(workout: workout) }
         .sheet(item: $mergeCandidate) { candidate in RDMergeScreen(first: candidate.first, second: candidate.second) }
-        .task { await model.refreshStravaQueue() }
-    }
-
-    private var stravaIconBackground: Color {
-        toUploadCount > 0 ? RDColor.stravaTint : (splitRunCandidates.isEmpty ? RDColor.stravaTint : RDColor.primaryTint)
-    }
-    private var stravaIconForeground: Color {
-        toUploadCount > 0 ? RDColor.strava : (splitRunCandidates.isEmpty ? RDColor.strava : RDColor.primary)
-    }
-    private var stravaIconSystemImage: String {
-        toUploadCount > 0 ? "arrow.up" : (splitRunCandidates.isEmpty ? "checkmark" : "arrow.triangle.merge")
-    }
-
-    private var stravaSummaryCard: some View {
-        RDCard {
-            HStack(spacing: RDSpacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(stravaIconBackground)
-                    Image(systemName: stravaIconSystemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(stravaIconForeground)
-                }
-                .frame(width: 40, height: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Strava").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text(stravaSummarySubtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                }
-                Spacer()
-            }
-            HStack(spacing: RDSpacing.sm) {
-                if let target = firstUploadWorkout {
-                    RDButton(title: "Upload to Strava", style: .strava, size: .medium) {
-                        uploadTarget = target
-                    }
-                } else {
-                    RDButton(title: "Nothing to upload", style: .neutral, size: .medium) {}
-                        .disabled(true)
-                }
-                NavigationLink(value: RDHealthRoute.syncCenter) {
-                    Text("Sync center")
-                        .font(RDFont.bodyBold())
-                        .foregroundStyle(RDColor.ink)
-                        .frame(height: RDMetrics.secondaryButtonHeight)
-                        .padding(.horizontal, 16)
-                        .background(RDColor.background)
-                        .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
-                }
-            }
-        }
-    }
-
-    private var stravaSummarySubtitle: String {
-        var parts: [String] = []
-        if toUploadCount > 0 { parts.append("\(toUploadCount) ready to upload") }
-        if !splitRunCandidates.isEmpty { parts.append("\(splitRunCandidates.count) split run\(splitRunCandidates.count == 1 ? "" : "s") to merge") }
-        return parts.isEmpty ? "All synced" : parts.joined(separator: " · ")
     }
 
     private func splitRunBanner(_ candidate: SplitRunCandidate) -> some View {
@@ -197,24 +128,7 @@ struct RDWorkoutLogScreen: View {
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
-        let item = model.stravaQueue.first { $0.id == workout.id }
-        let (text, tone): (String, RDInlineStatusChip.Tone) = {
-            switch item?.state {
-            case "ready", "existing": return ("On Strava", .success)
-            case "failed": return ("Upload failed", .strava)
-            case "processing", "uncertain": return ("Checking Strava…", .neutral)
-            case "blocked": return (item?.error ?? "Needs review", .neutral)
-            default: return ("Not on Strava", .strava)
-            }
-        }()
-        let actionable = item == nil || item?.canUpload == true || item?.canCheck == true
-        let actionTitle = item?.canCheck == true ? "Check" : (item?.state == "failed" ? "Retry" : "Upload")
-        return RDWorkoutStatusFooter(
-            chips: [RDInlineStatusChip(text: text, tone: tone)],
-            actionTitle: actionable ? actionTitle : nil,
-            actionStyle: .strava,
-            action: actionable ? { uploadTarget = workout } : nil
-        )
+        RDWorkoutStatusFooter(chips: [RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)])
     }
 
     private func splitRunRow(_ candidate: SplitRunCandidate) -> some View {

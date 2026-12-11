@@ -90,7 +90,15 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     /// mirrored builder is only ever used to read along, never to save. For the local
     /// iPhone fallback, this device does that work itself (non-live HKWorkoutBuilder, same
     /// pattern HealthKitService.exportMergedWorkout already uses).
-    func finish() async {
+    ///
+    /// `extraMetadata` is the Deel B §6 custom metadata (name/exercises/sets/volume, see
+    /// LiveWorkoutLink.sessionMetadata) built from ActiveWorkoutSession at Finish time. For
+    /// the mirrored case the iPhone has no builder of its own to stamp it onto, so it's
+    /// relayed to the watch over WorkoutLinkMessenger for WatchWorkoutManager.defaultMetadata()
+    /// to pick up — this is a best-effort handoff (same category of race as the externalId
+    /// handoff at start time: unverifiable without real hardware), given a moment to land
+    /// before the end is relayed.
+    func finish(extraMetadata: [String: Any] = [:]) async {
         if let mirroredSession {
             // Cleared before .end(): same reentrancy reasoning as WatchWorkoutManager —
             // ending can loop back through this device's own HKWorkoutSessionDelegate
@@ -99,6 +107,15 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
             self.mirroredSession = nil
             self.mirroredBuilder = nil
             isRecordingOnWatch = false
+            if !extraMetadata.isEmpty, let externalId {
+                // Tagged with the externalId it belongs to, not just sent bare: WCSession's
+                // application context is a single replaced-in-place dictionary, so without
+                // this a workout finished straight from the watch (no iPhone Finish screen
+                // involved) could otherwise pick up a *previous* workout's stale summary —
+                // WatchWorkoutManager.defaultMetadata() checks this tag before merging.
+                WorkoutLinkMessenger.shared.send(["summaryMetadata": extraMetadata, "summaryExternalId": externalId])
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
             let end = Date()
             // Same HKWorkoutSession.h constraint as WatchWorkoutManager.finish(): end()
             // only works from .running or .stopped, not .paused. Pausing from this iPhone
@@ -122,7 +139,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
                 try? await store.delete(previous)
             }
             try await localBuilder.endCollection(at: end)
-            try await localBuilder.addMetadata(quantivitaMetadata())
+            try await localBuilder.addMetadata(quantivitaMetadata().merging(extraMetadata) { _, new in new })
             _ = try await localBuilder.finishWorkout()
         } catch {
             lastError = error.localizedDescription

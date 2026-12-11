@@ -16,5 +16,6 @@
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads your heart rate and active energy so your workout shows live data.</string>
     <key>NSHealthUpdateUsageDescription</key><string>Quantivita saves your workout to Apple Health so it shows up in Fitness and counts towards your rings.</string>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+    <key>NSUserActivityTypes</key><array><string>com.quantivita.activeWorkout</string></array>
 </dict>
 </plist>

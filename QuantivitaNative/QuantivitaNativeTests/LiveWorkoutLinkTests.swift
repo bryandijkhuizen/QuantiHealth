@@ -48,4 +48,20 @@ final class LiveWorkoutLinkTests: XCTestCase {
 
         XCTAssertEqual(resolution, .create)
     }
+
+    func testSessionMetadataCarriesNameSetsAndVolume() {
+        let metadata = LiveWorkoutLink.sessionMetadata(name: "Push day", exerciseNames: ["Bench Press", "OHP"], totalSets: 9, totalVolumeKg: 1234.5)
+
+        XCTAssertEqual(metadata[LiveWorkoutLink.workoutNameMetadataKey] as? String, "Push day")
+        XCTAssertEqual(metadata[LiveWorkoutLink.exerciseNamesMetadataKey] as? String, "Bench Press, OHP")
+        XCTAssertEqual(metadata[LiveWorkoutLink.totalSetsMetadataKey] as? Int, 9)
+        XCTAssertEqual(metadata[LiveWorkoutLink.totalVolumeKgMetadataKey] as? Double, 1234.5)
+    }
+
+    func testSessionMetadataOmitsExerciseNamesWhenEmpty() {
+        let metadata = LiveWorkoutLink.sessionMetadata(name: "Empty workout", exerciseNames: [], totalSets: 0, totalVolumeKg: 0)
+
+        XCTAssertNil(metadata[LiveWorkoutLink.exerciseNamesMetadataKey])
+        XCTAssertEqual(metadata[LiveWorkoutLink.workoutNameMetadataKey] as? String, "Empty workout")
+    }
 }

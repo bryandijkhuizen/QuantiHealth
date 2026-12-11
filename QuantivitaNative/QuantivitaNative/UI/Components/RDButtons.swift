@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// PrimaryButton (indigo) and StravaButton (orange) from the Fase 1 component list are two
+/// PrimaryButton (indigo) and other accent buttons from the Fase 1 component list are
 /// styles of this single button, not separate types — the mockups never vary their shape,
 /// only their color and size.
 struct RDButton: View {
-    enum Style { case primary, strava, tint, outline, dark, neutral }
+    enum Style { case primary, tint, outline, dark, neutral }
     enum Size { case large, medium, compact, small }
 
     var title: String
@@ -60,7 +60,6 @@ struct RDButton: View {
     private var background: Color {
         switch style {
         case .primary: RDColor.primary
-        case .strava: RDColor.strava
         case .tint: RDColor.primaryTint
         case .outline: RDColor.background
         case .dark: RDColor.ink
@@ -69,7 +68,7 @@ struct RDButton: View {
     }
     private var foreground: Color {
         switch style {
-        case .primary, .strava, .dark: .white
+        case .primary, .dark: .white
         case .tint: RDColor.primaryTintText
         case .outline: RDColor.ink
         case .neutral: RDColor.muted

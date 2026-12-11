@@ -93,7 +93,13 @@ struct RDFinishWorkoutScreen: View {
 
     private func save() async {
         saving = true; defer { saving = false }
-        await PhoneWorkoutMirroringService.shared.finish()
+        let summary = LiveWorkoutLink.sessionMetadata(
+            name: session.workout?.title ?? "Workout",
+            exerciseNames: session.exercises.map(\.name),
+            totalSets: session.totalSetsLogged,
+            totalVolumeKg: session.totalVolumeKg
+        )
+        await PhoneWorkoutMirroringService.shared.finish(extraMetadata: summary)
         let workoutId = session.workout?.id
         // Unconditional, regardless of how this screen was reached (Save button or the
         // watch-End auto-navigation): without this, the next Start hits the server's

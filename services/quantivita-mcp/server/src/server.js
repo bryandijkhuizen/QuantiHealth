@@ -1,5 +1,4 @@
 import express from 'express';
-import { registerStravaSync } from './strava-sync.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
@@ -559,16 +558,15 @@ app.get('/api/users/:accountId/integrations/strava', async (request, response) =
   const accounts = await readAccounts();
   const strava = accounts[safeAccountId(request.params.accountId)]?.strava;
   if (!strava?.refreshToken && !strava?.accessToken) {
-    response.json({ connected: false, canUpload: false, needsReauthorization: false });
+    response.json({ connected: false, needsReauthorization: false });
     return;
   }
   const scopes = normalizeStravaScopes(strava.scopes);
   try {
     const tokenValid = Boolean(await validStravaAccessToken(request.params.accountId));
-    const canUpload = tokenValid && scopes.includes('activity:write') && scopes.includes('activity:read_all');
-    response.json({ connected: tokenValid, canUpload, needsReauthorization: tokenValid && !canUpload, scopes });
+    response.json({ connected: tokenValid, needsReauthorization: tokenValid && !scopes.includes('activity:read_all'), scopes });
   } catch {
-    response.json({ connected: false, canUpload: false, needsReauthorization: true, scopes });
+    response.json({ connected: false, needsReauthorization: true, scopes });
   }
 });
 
@@ -587,7 +585,7 @@ app.get('/api/users/:accountId/integrations/strava/authorize-url', (request, res
   url.searchParams.set('redirect_uri', stravaRedirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('approval_prompt', 'force');
-  url.searchParams.set('scope', 'read,activity:read_all,activity:write');
+  url.searchParams.set('scope', 'read,activity:read_all');
   url.searchParams.set('state', state);
   response.json({ url: url.toString() });
 });
@@ -598,8 +596,8 @@ app.post('/api/users/:accountId/integrations/strava/exchange', async (request, r
     return;
   }
   const scopes = normalizeStravaScopes(request.body?.scope);
-  if (!scopes.includes('activity:write')) {
-    response.status(403).json({ error: 'Strava activity upload permission was not granted. Reconnect and allow activity access.' });
+  if (!scopes.includes('activity:read_all')) {
+    response.status(403).json({ error: 'Strava activity read permission was not granted. Reconnect and allow activity access.' });
     return;
   }
   const remote = await fetchWithTimeout(new URL('/oauth/token', stravaApiBaseUrl), {
@@ -683,42 +681,6 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
     }
   }
   response.json({ ok: true, remotelyRevoked });
-});
-
-registerStravaSync(app, { dataDir, safeAccountId, readAccounts, readUserData, validStravaAccessToken,
-  fetchWithTimeout, stravaApiBaseUrl, withMergeLock });
-
-app.get('/api/users/:accountId/integrations/strava/uploads/:uploadId', async (request, response) => {
-  try {
-    const accounts = await readAccounts();
-    const key = safeAccountId(request.params.accountId);
-    const uploadId = String(request.params.uploadId || '');
-    if (!accounts[key]?.strava?.uploads?.[uploadId]) {
-      response.status(404).json({ error: 'Unknown Strava upload' });
-      return;
-    }
-    const accessToken = await validStravaAccessToken(key);
-    if (!accessToken) {
-      response.status(409).json({ error: 'Connect Strava before checking an upload' });
-      return;
-    }
-    const remote = await fetchWithTimeout(new URL(`/api/v3/uploads/${encodeURIComponent(uploadId)}`, stravaApiBaseUrl), {
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
-    const body = await remote.json().catch(() => ({}));
-    if (remote.status === 404) {
-      response.json({ state: 'processing', activityId: null, error: null });
-      return;
-    }
-    if (!remote.ok) {
-      response.status(remote.status || 502).json({ error: body.message || 'Strava upload status failed' });
-      return;
-    }
-    const state = body.error ? 'failed' : body.activity_id ? 'ready' : 'processing';
-    response.json({ state, activityId: body.activity_id == null ? null : String(body.activity_id), error: body.error || null });
-  } catch (error) {
-    response.status(502).json({ error: `Strava upload status failed: ${error.message}` });
-  }
 });
 
 app.get('/api/users/:accountId/export.csv', async (request, response) => {

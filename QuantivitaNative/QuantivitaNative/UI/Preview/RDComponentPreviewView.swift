@@ -10,19 +10,6 @@ struct RDComponentPreviewView: View {
     @State private var filter = "All"
     @State private var kg = 7
     @State private var reps = 9
-    @State private var stravaSelection: String? = "INCLINE_BARBELL_BENCH_PRESS"
-
-    private let sampleStravaExercises = [
-        "INCLINE_BARBELL_BENCH_PRESS", "FLAT_DUMBBELL_BENCH_PRESS", "CABLE_CHEST_FLY",
-        "WIDE_PULL_UP", "SEATED_CABLE_ROW", "CONVENTIONAL_DEADLIFT", "LAT_PULLDOWN",
-        "ARNOLD_PRESS", "LATERAL_RAISE", "OVERHEAD_SHOULDER_PRESS",
-        "ALTERNATING_ROTATIONAL_DUMBBELL_CURL", "CABLE_BICEPS_CURL",
-        "TRICEPS_ROPE_PUSHDOWN", "WEIGHTED_CHEST_DIP",
-        "BACK_SQUAT", "ROMANIAN_DEADLIFT", "WALKING_LUNGE", "SEATED_CALF_RAISE",
-        "HIP_THRUST", "CABLE_GLUTE_KICKBACK",
-        "AB_WHEEL_ROLLOUT", "HANGING_LEG_RAISE", "PLANK",
-        "ASSAULT_BIKE", "KETTLEBELL_SWING",
-    ]
 
     var body: some View {
         ScrollView {
@@ -31,12 +18,9 @@ struct RDComponentPreviewView: View {
 
                 group("Buttons") {
                     VStack(spacing: RDSpacing.sm) {
-                        RDButton(title: "Upload to Strava", systemImage: "arrow.up", style: .strava, size: .large) {}
                         RDButton(title: "Merge activities", style: .primary, size: .large) {}
                         RDButton(title: "Merge with previous or next", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {}
-                        RDButton(title: "Sync center", style: .outline, size: .compact) {}
                         HStack(spacing: RDSpacing.sm) {
-                            RDButton(title: "Upload", style: .strava, size: .small, fillWidth: false) {}
                             RDButton(title: "Merge", style: .primary, size: .small, fillWidth: false) {}
                         }
                     }
@@ -52,8 +36,7 @@ struct RDComponentPreviewView: View {
                         ])
                         RDRowDivider()
                         RDWorkoutStatusFooter(
-                            chips: [RDInlineStatusChip(text: "Not on Strava", tone: .strava)],
-                            actionTitle: "Upload", action: {}
+                            chips: [RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)]
                         )
                     }
                 }
@@ -73,7 +56,6 @@ struct RDComponentPreviewView: View {
                     RDCard {
                         RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success)
                         RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · 7 exercises", statusColor: RDColor.success)
-                        RDLinkStatusRow(kind: .strava, title: "Strava", status: "Not uploaded", statusColor: RDColor.stravaTintText)
                     }
                 }
 
@@ -108,19 +90,6 @@ struct RDComponentPreviewView: View {
                         RDSetTableHeader()
                         RDSetRow(index: 1, previous: "20 × 10", kg: "20", reps: "10", rir: "–")
                         RDSetRow(index: 2, previous: "30 × 6", kg: "30", reps: "6", rir: "0")
-                    }
-                }
-
-                group("Strava exercise picker") {
-                    RDCard {
-                        RDStravaExercisePickerField(
-                            exerciseName: "Incline Smith Machine Chest Press",
-                            muscleGroup: .chest,
-                            options: sampleStravaExercises,
-                            selection: $stravaSelection
-                        )
-                        Text("Sample list of \(sampleStravaExercises.count) exercises — the real list has 655, served live via AppModel.stravaExerciseTypes.")
-                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                 }
 

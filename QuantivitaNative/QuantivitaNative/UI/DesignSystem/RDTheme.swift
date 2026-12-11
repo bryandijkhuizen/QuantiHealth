@@ -153,27 +153,3 @@ struct RDTightTracking: ViewModifier {
 extension View {
     func rdTightTracking() -> some View { modifier(RDTightTracking()) }
 }
-
-/// Muscle-group taxonomy used to section the Strava exercise picker and the
-/// in-app exercise library (Fase 0 open question: resolved as a keyword heuristic,
-/// see StravaExerciseCatalog.swift).
-enum RDMuscleGroup: String, CaseIterable, Identifiable {
-    case chest, back, shoulders, biceps, triceps, legs, glutes, core, fullBody, other
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .chest: return "Chest"
-        case .back: return "Back"
-        case .shoulders: return "Shoulders"
-        case .biceps: return "Biceps"
-        case .triceps: return "Triceps"
-        case .legs: return "Legs"
-        case .glutes: return "Glutes"
-        case .core: return "Core"
-        case .fullBody: return "Full body"
-        case .other: return "Other"
-        }
-    }
-}

@@ -150,19 +150,7 @@ struct RDHealthTodayScreen: View {
         .buttonStyle(.plain)
     }
 
-    /// Same status text/tone mapping as RDWorkoutLogScreen.statusFooter — duplicated rather
-    /// than shared, since the two cards differ in layout (this one has no upload action here).
     private func statusFooter(_ workout: Workout) -> some View {
-        let item = model.stravaQueue.first { $0.id == workout.id }
-        let (text, color): (String, Color) = {
-            switch item?.state {
-            case "ready", "existing": return ("On Strava", RDColor.success)
-            case "failed": return ("Upload failed", RDColor.stravaTintText)
-            case "processing", "uncertain": return ("Checking Strava…", RDColor.muted)
-            case "blocked": return (item?.error ?? "Needs review", RDColor.muted)
-            default: return ("Not on Strava", RDColor.stravaTintText)
-            }
-        }()
-        return Text(text).font(RDFont.captionBold()).foregroundStyle(color)
+        Text("Saved to Apple Health").font(RDFont.captionBold()).foregroundStyle(RDColor.success)
     }
 }

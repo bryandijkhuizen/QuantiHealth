@@ -1,23 +1,6 @@
 import XCTest
 
 final class LinkedProgressaUITests: XCTestCase {
-    func testStravaBadgeOpensUploadQueue() {
-        let app = XCUIApplication()
-        app.launchArguments.append("-uiTestingStravaQueue")
-        app.launch()
-        app.tabBars.buttons["Log"].tap()
-        let badge = app.buttons["Strava uploads, 2 pending"]
-        XCTAssertTrue(badge.waitForExistence(timeout: 5))
-        badge.tap()
-        XCTAssertTrue(app.navigationBars["Strava uploads"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Upload all"].isEnabled)
-        XCTAssertTrue(app.staticTexts["Strength training"].exists)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Strava upload queue"; screenshot.lifetime = .keepAlways; add(screenshot)
-        app.buttons["Done"].tap()
-        XCTAssertTrue(badge.exists)
-    }
-
     func testCyclingDetailsAndCombineSelection() {
         let app = XCUIApplication()
         app.launchArguments.append("-uiTestingCycling")

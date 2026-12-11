@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import WidgetKit
 
 /// Owns the live HKWorkoutSession/HKLiveWorkoutBuilder on the watch and is the single
 /// source of truth for the HKWorkout that gets saved to Apple Health. The iPhone only
@@ -19,6 +20,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// indication the workout was saved. Cleared by dismissSummary(), which is also what
     /// resets the stats back to zero for the next workout.
     @Published var justFinished = false
+    /// What the Active/Log set/Summary screens show — relayed from the iPhone (Deel C
+    /// screens 28/30), see WatchSessionSnapshot. Updated live as WorkoutLinkMessenger's
+    /// context changes.
+    @Published var snapshot = WatchSessionSnapshot()
+    /// Incremented by the Log Set screen on every "Save set" tap, regardless of which
+    /// exercise — the snapshot's own setNumber only counts sets for the single current
+    /// exercise, so this is the one accurate "how many sets this workout" the watch has.
+    @Published var setsLoggedThisWorkout = 0
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -28,6 +37,34 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     private var timer: Timer?
 
     var isActive: Bool { runningState == .running || runningState == .paused }
+    /// The Quantivita workout id this session is recording against — needed by the Log Set
+    /// screen to tag a logged set with the workout it belongs to.
+    var currentWorkoutId: String? { externalId }
+
+    override init() {
+        super.init()
+        WorkoutLinkMessenger.shared.onContextChanged = { [weak self] context in
+            guard let decoded = WatchSessionSnapshot.decode(from: context) else { return }
+            Task { @MainActor in
+                self?.snapshot = decoded
+                self?.syncWidgetState()
+            }
+        }
+    }
+
+    /// Deel C screen 34 (complication/Smart Stack widget): a WidgetKit extension runs as its
+    /// own process and can't read `snapshot` directly, so this writes the fields it needs
+    /// into the App Group-shared BodyBatterySharedState and asks WidgetKit to refresh —
+    /// but only when the Body Battery fields actually changed, not on every snapshot push
+    /// (most of which are the Active screen's set-count updates), per "niet vaker dan
+    /// nodig" (no more often than needed).
+    private func syncWidgetState() {
+        guard let percent = snapshot.bodyBatteryPercent else { return }
+        let next = BodyBatterySharedState(bodyBatteryPercent: percent, tip: snapshot.bodyBatteryTip ?? "", nextWorkoutLabel: nil)
+        guard BodyBatterySharedState.load() != next else { return }
+        next.save()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
 
     /// Starts a brand-new session for `externalId` (the Quantivita workout id) — called
     /// either from a watch-local "Start" action or right after `startWatchApp` wakes this
@@ -45,6 +82,12 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             self.session = session
             self.builder = builder
             self.externalId = externalId
+            self.setsLoggedThisWorkout = 0
+            // Clears out whatever exercise/set text a *previous* workout's snapshot left
+            // behind — a watch-started session (no linked iPhone ActiveWorkoutSession, see
+            // start screen) never gets a fresh push of its own to overwrite it otherwise.
+            self.snapshot.exerciseId = nil; self.snapshot.exerciseName = nil
+            self.snapshot.setNumber = nil; self.snapshot.setTotal = nil; self.snapshot.lastSetLabel = nil
             let now = Date()
             self.startDate = now
             session.startActivity(with: now)
@@ -80,7 +123,9 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
 
     /// Standard Quantivita metadata for the HKWorkout being finished — brand/source so
     /// Fitness shows "Quantivita", plus the externalId so the iPhone side (and a future
-    /// launch of this same session) can recognize this workout unambiguously.
+    /// launch of this same session) can recognize this workout unambiguously. Also merges
+    /// in the Deel B §6 custom metadata (name/exercises/sets/volume) if the iPhone managed
+    /// to relay it before this was called — see PhoneWorkoutMirroringService.finish().
     func defaultMetadata() -> [String: Any] {
         var metadata: [String: Any] = [
             HKMetadataKeyIndoorWorkout: true,
@@ -88,6 +133,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         ]
         if let externalId {
             metadata[HKMetadataKeyExternalUUID] = externalId
+        }
+        // Only merged in when it's tagged for *this* workout — otherwise a workout ended
+        // straight from the watch, with no iPhone Finish screen involved, could pick up a
+        // stale summary left over from a previous one (see finish(extraMetadata:) above).
+        let context = WorkoutLinkMessenger.shared.lastKnownContext
+        if let summary = context["summaryMetadata"] as? [String: Any],
+           context["summaryExternalId"] as? String == externalId {
+            metadata.merge(summary) { _, new in new }
         }
         return metadata
     }
@@ -151,6 +204,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         heartRateBpm = nil
         activeEnergyKcal = 0
         elapsedSeconds = 0
+        setsLoggedThisWorkout = 0
     }
 
     func discard() {

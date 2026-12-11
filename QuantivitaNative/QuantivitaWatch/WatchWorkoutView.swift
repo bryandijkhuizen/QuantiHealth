@@ -77,6 +77,7 @@ private func watchTimeText(_ seconds: TimeInterval) -> String {
 private struct WatchHomeScreen: View {
     @EnvironmentObject private var manager: WatchWorkoutManager
     @Binding var screen: WatchScreen
+    @State private var showMindfulness = false
 
     private var percent: Int { manager.snapshot.bodyBatteryPercent ?? 0 }
 
@@ -118,10 +119,28 @@ private struct WatchHomeScreen: View {
             .buttonStyle(.plain)
             .background(Color(hex: "3F4FD1"), in: RoundedRectangle(cornerRadius: 22))
             .foregroundStyle(.white)
+            // §6 "In het Watch-menu een item 'Mindfulness' met dezelfde snelstarts" — Home
+            // has no real menu list elsewhere in this app, so this is the smallest faithful
+            // reading: a second entry point next to "Start workout", not a new menu screen.
+            Button { showMindfulness = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "figure.mind.and.body").font(.system(size: 11))
+                    Text("Mindfulness").font(.system(size: 14, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+            }
+            .buttonStyle(.plain)
+            .background(Color(hex: "1F3B39"), in: RoundedRectangle(cornerRadius: 19))
+            .foregroundStyle(Color(hex: "4FD1C5"))
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
+        .fullScreenCover(isPresented: $showMindfulness) {
+            WatchMindView(isPresented: $showMindfulness)
+                .environmentObject(QuantivitaWatchDelegate.mindManager)
+        }
     }
 
     private func statPair(value: String, label: String) -> some View {

@@ -7,6 +7,7 @@ import SwiftUI
 struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
+    @State private var todayMindfulMinutes: Double?
 
     var body: some View {
         ScrollView {
@@ -20,6 +21,7 @@ struct RDHealthTodayScreen: View {
                     resumeWorkoutCard(resume)
                 }
                 bodyBatteryCard
+                mindCard
                 RDCard {
                     RDStatGrid(tiles: [
                         RDStatTile(value: "\(model.recovery.score)", label: "Recovery", valueSuffix: "%"),
@@ -130,6 +132,35 @@ struct RDHealthTodayScreen: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// "Op Health › Today een kleine Mind-kaart: mindful minuten vandaag + 'Start'"
+    /// (docs/design/mind/PROMPT.md §1) — loaded independently of AppModel's own summary,
+    /// since mindful minutes come from a dedicated HealthKit query (MindKitService), not
+    /// anything AppModel already fetches.
+    private var mindCard: some View {
+        RDCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mindful minutes today").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    if let todayMindfulMinutes {
+                        Text("\(Int(todayMindfulMinutes)) min").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                    } else {
+                        Text("—").font(RDFont.cardTitle()).foregroundStyle(RDColor.muted)
+                    }
+                }
+                Spacer()
+                NavigationLink(value: RDMindRoute.setup(.calmDown)) {
+                    Text("Start")
+                        .font(RDFont.bodyBold()).foregroundStyle(.white)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(RDColor.mind, in: Capsule())
+                }
+            }
+        }
+        .task {
+            todayMindfulMinutes = try? await MindKitService.shared.todayMindfulMinutes()
+        }
     }
 
     private func latestWorkoutCard(_ workout: Workout) -> some View {

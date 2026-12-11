@@ -7,6 +7,31 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3F299A6A1ACA89BC868B1AF8 /* MindValenceMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A144580DF3F96D7743F4AE /* MindValenceMapper.swift */; };
+		30CC07115BFE76C6FF485CA1 /* MindModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D045D6FA5BE1B33043790902 /* MindModels.swift */; };
+		B98DA522212B1B665374EB6A /* MindBreathingPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4DCA8940DBB17C3511A472 /* MindBreathingPhase.swift */; };
+		91CE2CDAB466CC91D3C1D42D /* MindModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D045D6FA5BE1B33043790902 /* MindModels.swift */; };
+		F8910B02D61C7293FA18F237 /* MindBreathingPhase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C4DCA8940DBB17C3511A472 /* MindBreathingPhase.swift */; };
+		6CE7077BC3A399B4F3817F85 /* MindStatsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD764137BEDFDF2F2B03D18 /* MindStatsCalculator.swift */; };
+		30DEEB519AFB5CC418559282 /* MindMomentDeduplicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AAA58678E161715C2DD28A /* MindMomentDeduplicator.swift */; };
+		103A1CEEE3BA91C4FC13B195 /* MindValenceMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A144580DF3F96D7743F4AE /* MindValenceMapper.swift */; };
+		92B9FD82007DF8FDBDD9759E /* MindSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 022741C477FB44BA03F78087 /* MindSettingsStore.swift */; };
+		CB429DB541FAC874B1D69126 /* MindKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD4E44C0A25FBE106ED0491 /* MindKitService.swift */; };
+		61DBD10D593C66112133C889 /* PhoneMindMirroringService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D464F232240B27019BECD15 /* PhoneMindMirroringService.swift */; };
+		5DE65FF6F22BBB78BECCC241 /* MindSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8BB8BA4A3D2A2E12A22ECB /* MindSessionController.swift */; };
+		1576BC41773A286B154F3DA0 /* RDMindHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6BAA53387CA5924767F037A /* RDMindHomeScreen.swift */; };
+		A5FC1685E25C7F22EA3C8E0F /* RDMindSetupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56D11F16A0BABD0620AE6F01 /* RDMindSetupScreen.swift */; };
+		CAF8E6EDBD9A9D4FD6C008D8 /* RDMindSessionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB84CD86BFC86C58CE76614C /* RDMindSessionScreen.swift */; };
+		F2EF58000CC8B279B9892BBD /* RDMindSummaryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90D90E11487B619A9FE036B /* RDMindSummaryScreen.swift */; };
+		8177B4A89DE2122FD1B04D4D /* MindLinkMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59722AFC70656AD99DBEEEBB /* MindLinkMessages.swift */; };
+		D7A6CEDC9DF995DAE635B543 /* MindLinkMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59722AFC70656AD99DBEEEBB /* MindLinkMessages.swift */; };
+		CA99F85F63070FEF07D24A1F /* WatchMindManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D474DC42E0480F3817AECEF9 /* WatchMindManager.swift */; };
+		622AACF8E38F6DB02790B7F0 /* WatchMindView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C53F12F25F8FF2D6A39797C3 /* WatchMindView.swift */; };
+		DDBE27A13AC2E7B799CEBD86 /* MindBreathingPhaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44225C02246AE48E1343E367 /* MindBreathingPhaseTests.swift */; };
+		F11B5E61CFA41521BE88B1A8 /* MindStatsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79FF231CB553932B803156E8 /* MindStatsCalculatorTests.swift */; };
+		4911CB666760F48D080E3C75 /* MindMomentDeduplicatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F011B92D001407BF1474C754 /* MindMomentDeduplicatorTests.swift */; };
+		EE457165E33E87CB753BC157 /* MindValenceMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BACC8155F19B6422BB6934 /* MindValenceMapperTests.swift */; };
+		57CF61E2C74ADB0656C242E0 /* MindFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9D1220596E5209CBC09D0C /* MindFlowUITests.swift */; };
 		03320F5D40224F919FC9A1F5 /* RDMergeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E572BC75F8B24735883138AA /* RDMergeScreen.swift */; };
 		063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */; };
 		0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */; };
@@ -156,6 +181,27 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D045D6FA5BE1B33043790902 /* MindModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindModels.swift; path = Models/MindModels.swift; sourceTree = "<group>"; };
+		0C4DCA8940DBB17C3511A472 /* MindBreathingPhase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindBreathingPhase.swift; path = Services/MindBreathingPhase.swift; sourceTree = "<group>"; };
+		EAD764137BEDFDF2F2B03D18 /* MindStatsCalculator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindStatsCalculator.swift; path = Services/MindStatsCalculator.swift; sourceTree = "<group>"; };
+		54AAA58678E161715C2DD28A /* MindMomentDeduplicator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindMomentDeduplicator.swift; path = Services/MindMomentDeduplicator.swift; sourceTree = "<group>"; };
+		61A144580DF3F96D7743F4AE /* MindValenceMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindValenceMapper.swift; path = Services/MindValenceMapper.swift; sourceTree = "<group>"; };
+		022741C477FB44BA03F78087 /* MindSettingsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindSettingsStore.swift; path = Services/MindSettingsStore.swift; sourceTree = "<group>"; };
+		EDD4E44C0A25FBE106ED0491 /* MindKitService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindKitService.swift; path = Services/MindKitService.swift; sourceTree = "<group>"; };
+		8D464F232240B27019BECD15 /* PhoneMindMirroringService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PhoneMindMirroringService.swift; path = Services/PhoneMindMirroringService.swift; sourceTree = "<group>"; };
+		FE8BB8BA4A3D2A2E12A22ECB /* MindSessionController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindSessionController.swift; path = Services/MindSessionController.swift; sourceTree = "<group>"; };
+		C6BAA53387CA5924767F037A /* RDMindHomeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMindHomeScreen.swift; path = UI/Mind/RDMindHomeScreen.swift; sourceTree = "<group>"; };
+		56D11F16A0BABD0620AE6F01 /* RDMindSetupScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMindSetupScreen.swift; path = UI/Mind/RDMindSetupScreen.swift; sourceTree = "<group>"; };
+		CB84CD86BFC86C58CE76614C /* RDMindSessionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMindSessionScreen.swift; path = UI/Mind/RDMindSessionScreen.swift; sourceTree = "<group>"; };
+		C90D90E11487B619A9FE036B /* RDMindSummaryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMindSummaryScreen.swift; path = UI/Mind/RDMindSummaryScreen.swift; sourceTree = "<group>"; };
+		59722AFC70656AD99DBEEEBB /* MindLinkMessages.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindLinkMessages.swift; path = Services/MindLinkMessages.swift; sourceTree = "<group>"; };
+		D474DC42E0480F3817AECEF9 /* WatchMindManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMindManager.swift; sourceTree = "<group>"; };
+		C53F12F25F8FF2D6A39797C3 /* WatchMindView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMindView.swift; sourceTree = "<group>"; };
+		44225C02246AE48E1343E367 /* MindBreathingPhaseTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MindBreathingPhaseTests.swift; sourceTree = "<group>"; };
+		79FF231CB553932B803156E8 /* MindStatsCalculatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MindStatsCalculatorTests.swift; sourceTree = "<group>"; };
+		F011B92D001407BF1474C754 /* MindMomentDeduplicatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MindMomentDeduplicatorTests.swift; sourceTree = "<group>"; };
+		16BACC8155F19B6422BB6934 /* MindValenceMapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MindValenceMapperTests.swift; sourceTree = "<group>"; };
+		7D9D1220596E5209CBC09D0C /* MindFlowUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MindFlowUITests.swift; sourceTree = "<group>"; };
 		0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDHealthProfileEditorScreen.swift; path = UI/Shell/RDHealthProfileEditorScreen.swift; sourceTree = "<group>"; };
 		02E3D2D817E08F5A26C02D12 /* ActiveSetFieldValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActiveSetFieldValidationTests.swift; sourceTree = "<group>"; };
 		031C66FA6516412383A2AD7B /* RDWeightHistoryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWeightHistoryScreen.swift; path = UI/Shell/RDWeightHistoryScreen.swift; sourceTree = "<group>"; };
@@ -297,6 +343,20 @@
 		17C2682A5ADF058B94DB344D /* QuantivitaNative */ = {
 			isa = PBXGroup;
 			children = (
+				D045D6FA5BE1B33043790902 /* MindModels.swift */,
+				0C4DCA8940DBB17C3511A472 /* MindBreathingPhase.swift */,
+				EAD764137BEDFDF2F2B03D18 /* MindStatsCalculator.swift */,
+				54AAA58678E161715C2DD28A /* MindMomentDeduplicator.swift */,
+				61A144580DF3F96D7743F4AE /* MindValenceMapper.swift */,
+				022741C477FB44BA03F78087 /* MindSettingsStore.swift */,
+				EDD4E44C0A25FBE106ED0491 /* MindKitService.swift */,
+				8D464F232240B27019BECD15 /* PhoneMindMirroringService.swift */,
+				FE8BB8BA4A3D2A2E12A22ECB /* MindSessionController.swift */,
+				C6BAA53387CA5924767F037A /* RDMindHomeScreen.swift */,
+				56D11F16A0BABD0620AE6F01 /* RDMindSetupScreen.swift */,
+				CB84CD86BFC86C58CE76614C /* RDMindSessionScreen.swift */,
+				C90D90E11487B619A9FE036B /* RDMindSummaryScreen.swift */,
+				59722AFC70656AD99DBEEEBB /* MindLinkMessages.swift */,
 				0796975A52D16EFD960F1CC6 /* QuantivitaNativeApp.swift */,
 				E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */,
 				B29878363AE5FA57EB112582 /* HealthModels.swift */,
@@ -426,6 +486,10 @@
 		87008D41916899ED169EC1D3 /* QuantivitaNativeTests */ = {
 			isa = PBXGroup;
 			children = (
+				44225C02246AE48E1343E367 /* MindBreathingPhaseTests.swift */,
+				79FF231CB553932B803156E8 /* MindStatsCalculatorTests.swift */,
+				F011B92D001407BF1474C754 /* MindMomentDeduplicatorTests.swift */,
+				16BACC8155F19B6422BB6934 /* MindValenceMapperTests.swift */,
 				AC80093B7C5F6996DB3DB17B /* AccountMigrationTests.swift */,
 				6037C3666F6534172CBFA52E /* DashboardCacheTests.swift */,
 				BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */,
@@ -446,6 +510,8 @@
 		89B6D129D8BA9033B7526B4D /* QuantivitaWatch */ = {
 			isa = PBXGroup;
 			children = (
+				D474DC42E0480F3817AECEF9 /* WatchMindManager.swift */,
+				C53F12F25F8FF2D6A39797C3 /* WatchMindView.swift */,
 				6114DB89EDBE5097581BBC8D /* QuantivitaWatchApp.swift */,
 				369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */,
 				B527BFE057FF2138105BBABC /* WatchWorkoutManager.swift */,
@@ -468,6 +534,7 @@
 		AFFB21C273173CBAA6F28D45 /* QuantivitaNativeUITests */ = {
 			isa = PBXGroup;
 			children = (
+				7D9D1220596E5209CBC09D0C /* MindFlowUITests.swift */,
 				DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */,
 			);
 			path = QuantivitaNativeUITests;
@@ -654,6 +721,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3F299A6A1ACA89BC868B1AF8 /* MindValenceMapper.swift in Sources */,
+				30CC07115BFE76C6FF485CA1 /* MindModels.swift in Sources */,
+				B98DA522212B1B665374EB6A /* MindBreathingPhase.swift in Sources */,
+				D7A6CEDC9DF995DAE635B543 /* MindLinkMessages.swift in Sources */,
+				CA99F85F63070FEF07D24A1F /* WatchMindManager.swift in Sources */,
+				622AACF8E38F6DB02790B7F0 /* WatchMindView.swift in Sources */,
 				F9B6998C166D5A10020706E3 /* QuantivitaWatchApp.swift in Sources */,
 				2CB82C60590741A02E408C91 /* WatchWorkoutView.swift in Sources */,
 				DC601BED2AE9BF11E664157A /* WatchWorkoutManager.swift in Sources */,
@@ -676,6 +749,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DDBE27A13AC2E7B799CEBD86 /* MindBreathingPhaseTests.swift in Sources */,
+				F11B5E61CFA41521BE88B1A8 /* MindStatsCalculatorTests.swift in Sources */,
+				4911CB666760F48D080E3C75 /* MindMomentDeduplicatorTests.swift in Sources */,
+				EE457165E33E87CB753BC157 /* MindValenceMapperTests.swift in Sources */,
 				E0943A7ABEAD10DA51E449AF /* AccountMigrationTests.swift in Sources */,
 				DC60212A13A67F9A711C3DEE /* DashboardCacheTests.swift in Sources */,
 				8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */,
@@ -696,6 +773,20 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				91CE2CDAB466CC91D3C1D42D /* MindModels.swift in Sources */,
+				F8910B02D61C7293FA18F237 /* MindBreathingPhase.swift in Sources */,
+				6CE7077BC3A399B4F3817F85 /* MindStatsCalculator.swift in Sources */,
+				30DEEB519AFB5CC418559282 /* MindMomentDeduplicator.swift in Sources */,
+				103A1CEEE3BA91C4FC13B195 /* MindValenceMapper.swift in Sources */,
+				92B9FD82007DF8FDBDD9759E /* MindSettingsStore.swift in Sources */,
+				CB429DB541FAC874B1D69126 /* MindKitService.swift in Sources */,
+				61DBD10D593C66112133C889 /* PhoneMindMirroringService.swift in Sources */,
+				5DE65FF6F22BBB78BECCC241 /* MindSessionController.swift in Sources */,
+				1576BC41773A286B154F3DA0 /* RDMindHomeScreen.swift in Sources */,
+				A5FC1685E25C7F22EA3C8E0F /* RDMindSetupScreen.swift in Sources */,
+				CAF8E6EDBD9A9D4FD6C008D8 /* RDMindSessionScreen.swift in Sources */,
+				F2EF58000CC8B279B9892BBD /* RDMindSummaryScreen.swift in Sources */,
+				8177B4A89DE2122FD1B04D4D /* MindLinkMessages.swift in Sources */,
 				65DA66D21B96402624FAE75C /* QuantivitaNativeApp.swift in Sources */,
 				6CF953A35A55FDDAAA3C667D /* AppearanceModels.swift in Sources */,
 				AE09EFE694F4CC3C4B49B963 /* HealthModels.swift in Sources */,
@@ -762,6 +853,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				57CF61E2C74ADB0656C242E0 /* MindFlowUITests.swift in Sources */,
 				FBAC076C530DACA8B43CE8A5 /* LinkedProgressaUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

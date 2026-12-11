@@ -11,6 +11,8 @@ services:
       QUANTIVITA_DATA_DIR: /data
       QUANTIVITA_PUBLIC_BASE_URL: ${QUANTIVITA_PUBLIC_BASE_URL:-https://api.quantivita.bryandijkh.com}
       QUANTIVITA_SESSION_SECRET: ${QUANTIVITA_SESSION_SECRET:-dev-change-me}
+      QUANTIVITA_SESSION_COOKIE_DOMAIN: ${QUANTIVITA_SESSION_COOKIE_DOMAIN:-}
+      QUANTIVITA_WEB_ORIGINS: ${QUANTIVITA_WEB_ORIGINS:-}
       APPLE_WEB_CLIENT_ID: ${APPLE_WEB_CLIENT_ID:-}
       PROGRESSA_API_BASE_URL: ${PROGRESSA_API_BASE_URL:-https://api.progressa.bryandijkh.com}
       # Same Supabase project Progressa's own API uses (see shared-db.js): Training-tab

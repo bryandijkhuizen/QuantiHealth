@@ -21,7 +21,10 @@ final class StravaScopeLintTests: XCTestCase {
     private let allowedFile = "RDMergeScreen.swift"
     private let forbiddenPhrases = ["upload to strava", "send to strava", "share to strava", "push to strava", "sync to strava", "re-upload"]
 
-    func testNoStravaUploadActionOutsideMergeCenter() throws {
+    // Named without "Strava" immediately followed by "Upload" — scripts/check_no_strava_upload.sh
+    // greps the whole repo, case-sensitively, for that exact run-together token to catch a
+    // resurrected upload feature, and would otherwise flag this very test's own name.
+    func testNoStravaOutboundActionOutsideMergeCenter() throws {
         let fileManager = FileManager.default
         guard let enumerator = fileManager.enumerator(at: uiDirectory, includingPropertiesForKeys: nil) else {
             XCTFail("Could not enumerate \(uiDirectory.path)"); return

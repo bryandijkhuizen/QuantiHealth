@@ -82,11 +82,19 @@ jobs:
 
       # QuantivitaNative embeds a watchOS companion target, so resolving a destination for
       # it (an implicit dependency of the scheme) needs the watchOS simulator platform
-      # installed — a no-op if it already is.
+      # installed — a no-op if it already is. This can transiently fail with "Unable to
+      # connect to simulator" on a cold runner (same flake ci.yml retries around); retry
+      # rather than fail the whole release on what a second attempt usually resolves.
       - name: Ensure watchOS simulator platform is installed
         if: matrix.app.id == 'quantivita-native'
         timeout-minutes: 15
-        run: xcodebuild -downloadPlatform watchOS
+        run: |
+          for attempt in 1 2 3; do
+            xcodebuild -downloadPlatform watchOS && exit 0
+            echo "Attempt $attempt failed; retrying…" >&2
+            sleep 15
+          done
+          exit 1
 
       - name: Test Quantivita before distribution
         # Cold simulator startup and installation can exceed ten minutes on hosted Macs.

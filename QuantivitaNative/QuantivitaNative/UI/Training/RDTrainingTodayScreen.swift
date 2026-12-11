@@ -6,9 +6,11 @@ import UIKit
 struct RDTrainingTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveWorkoutSession
+    @ObservedObject var outdoorSession: ActiveOutdoorSession
     @Binding var path: NavigationPath
     @Binding var selection: Int
     @State private var starting = false
+    @State private var showStartPicker = false
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
     private var latest: Workout? { trainingWorkouts.first }
@@ -31,6 +33,9 @@ struct RDTrainingTodayScreen: View {
                     RDProgressaLinkCard()
                 }
                 startCard
+                if outdoorSession.isActive {
+                    outdoorResumeCard
+                }
                 if let error = session.error {
                     RDUnavailableNotice(text: error)
                 }
@@ -52,7 +57,14 @@ struct RDTrainingTodayScreen: View {
     private var startCard: some View {
         RDCard {
             RDButton(title: "Start workout", systemImage: "plus", style: .primary, size: .large, isLoading: starting) {
-                Task { await start(title: "Workout") }
+                showStartPicker = true
+            }
+            .confirmationDialog("Start workout", isPresented: $showStartPicker, titleVisibility: .visible) {
+                Button("Strength") { Task { await start(title: "Workout") } }
+                Button("Run") { outdoorSession.start(kind: .running); path.append(RDTrainingRoute.activeOutdoor) }
+                Button("Ride") { outdoorSession.start(kind: .cycling); path.append(RDTrainingRoute.activeOutdoor) }
+                Button("Walk") { outdoorSession.start(kind: .walking); path.append(RDTrainingRoute.activeOutdoor) }
+                Button("Cancel", role: .cancel) {}
             }
             HStack(spacing: RDSpacing.sm) {
                 quickAction(title: "Repeat last", value: latest.map { $0.progressaWorkoutTitle ?? $0.startTime.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) } ?? "No workouts yet", detail: latest.map { "\($0.progressaDetails?.exerciseCount ?? 0) exercises" } ?? "") {
@@ -64,6 +76,25 @@ struct RDTrainingTodayScreen: View {
                     .disabled(true)
             }
         }
+    }
+
+    /// A GPS recording keeps going while minimized (ActiveOutdoorSession is owned above this
+    /// screen, at RDAppShell level) — this is the way back into RDLiveOutdoorScreen.
+    private var outdoorResumeCard: some View {
+        Button { path.append(RDTrainingRoute.activeOutdoor) } label: {
+            RDCard {
+                HStack {
+                    Image(systemName: "location.fill").foregroundStyle(RDColor.primary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(outdoorSession.activityKind.title) in progress").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                        Text(outdoorSession.isPaused ? "Paused" : "Tap to return").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func quickAction(title: String, value: String, detail: String, action: @escaping () -> Void) -> some View {

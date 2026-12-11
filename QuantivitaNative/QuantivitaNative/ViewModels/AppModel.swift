@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import os
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -380,6 +381,10 @@ final class AppModel: ObservableObject {
         } catch where !Self.isCancellation(error) {
             message = "Could not refresh the workout list. \(error.localizedDescription)"
         } catch {}
+        // One of the fairly frequent natural call sites for this (create/delete/finish a
+        // workout, open the training log) — good enough to drain the retry queue without a
+        // dedicated background scheduler. See retryPendingTrainingWorkoutFinishes below.
+        await retryPendingTrainingWorkoutFinishes()
     }
 
     func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
@@ -404,15 +409,61 @@ final class AppModel: ObservableObject {
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }
 
+    private static let finishLogger = Logger(subsystem: "com.bryandijkh.quantivita", category: "training-finish")
+    private static let pendingFinishesKey = "pendingTrainingWorkoutFinishes"
+
     /// Marks the shared workouts row ended — without this, the next Start hits the
     /// one-active-workout-per-user constraint regardless of how this one actually ended.
-    /// Best-effort: a failure here shouldn't block the user from leaving the Finish screen,
-    /// since the workout itself is already saved by this point.
+    /// Never fails silently (dec11 handoff problem 1: this used to be `catch {}`, which is
+    /// exactly how "Finish" could say "Workout complete" while Progressa kept the workout
+    /// open, with zero visibility into why): every attempt is logged (request workoutId,
+    /// and either the read-back result or the failure), a response that doesn't actually
+    /// carry end_time is treated as a failure even though the request didn't throw, and a
+    /// failure queues the workoutId for retry (persisted, so it survives the app quitting)
+    /// instead of just being dropped. Still doesn't block the user from leaving the Finish
+    /// screen — the workout itself is already saved by this point — but it no longer hides
+    /// that the row in Progressa is still open.
     func finishTrainingWorkout(_ workoutId: String) async {
         guard let account else { return }
+        Self.finishLogger.log("finish request: workoutId=\(workoutId, privacy: .public)")
         do {
-            try await api.finishTrainingWorkout(workoutId, account: account)
-        } catch {}
+            let result = try await api.finishTrainingWorkout(workoutId, account: account)
+            guard result.endTime != nil else {
+                Self.finishLogger.error("finish read-back missing end_time: workoutId=\(workoutId, privacy: .public), response=\(String(describing: result), privacy: .public)")
+                queuePendingTrainingWorkoutFinish(workoutId)
+                return
+            }
+            Self.finishLogger.log("finish confirmed: workoutId=\(workoutId, privacy: .public), end_time=\(result.endTime ?? "", privacy: .public)")
+            unqueuePendingTrainingWorkoutFinish(workoutId)
+        } catch {
+            Self.finishLogger.error("finish request failed: workoutId=\(workoutId, privacy: .public), error=\(String(describing: error), privacy: .public)")
+            queuePendingTrainingWorkoutFinish(workoutId)
+        }
+    }
+
+    private func queuePendingTrainingWorkoutFinish(_ workoutId: String) {
+        var pending = Set(UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? [])
+        pending.insert(workoutId)
+        UserDefaults.standard.set(Array(pending), forKey: Self.pendingFinishesKey)
+    }
+
+    private func unqueuePendingTrainingWorkoutFinish(_ workoutId: String) {
+        var pending = Set(UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? [])
+        guard pending.remove(workoutId) != nil else { return }
+        UserDefaults.standard.set(Array(pending), forKey: Self.pendingFinishesKey)
+    }
+
+    /// Retries any workout whose Finish call previously failed or couldn't be confirmed,
+    /// so a transient failure (network blip, a timeout, an expired token) resolves itself
+    /// on the next natural opportunity instead of leaving Progressa's workout stuck open
+    /// forever. Safe to call often: an already-finished workout's retry just re-confirms
+    /// end_time and clears the queue entry.
+    func retryPendingTrainingWorkoutFinishes() async {
+        let pending = UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? []
+        guard !pending.isEmpty, account != nil else { return }
+        for workoutId in pending {
+            await finishTrainingWorkout(workoutId)
+        }
     }
 
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {

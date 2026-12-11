@@ -41,11 +41,12 @@ struct RDAppShell: View {
             }
         }
         .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
-            // Switching mode is all this needs to do: RDTrainingTabs.onAppear already
-            // resumes the persisted session and auto-navigates to .active on its own.
+            // Only switches mode here — RDTrainingTabs.onAppear is what reads and clears the
+            // flag, since it's the one deciding whether to auto-navigate straight to .active
+            // (an explicit handoff/Resume tap) versus just landing on Today's in-progress card
+            // (an ordinary relaunch or mode switch — see RDTrainingTabs.onAppear below).
             guard requested else { return }
             mode = .training
-            model.handoffToActiveWorkoutRequested = false
         }
     }
 }
@@ -56,6 +57,7 @@ struct RDAppShell: View {
 /// is empty — pushed screens like Detail get their own full-screen chrome instead, matching
 /// the mockups (which never show the toggle or tab bar there).
 private struct RDHealthTabs: View {
+    @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @State private var selection = 2
     @State private var path = NavigationPath()
@@ -102,9 +104,20 @@ private struct RDHealthTabs: View {
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
-                RDTabBar(items: items, selection: $selection)
-                    .padding(.horizontal, RDSpacing.lg)
-                    .padding(.bottom, RDSpacing.sm)
+                VStack(spacing: RDSpacing.sm) {
+                    // Today (selection 0) already shows the full "Workout in progress" card
+                    // (RDHealthTodayScreen) — the slim bar is for every *other* tab, per the
+                    // dec11 handoff's "Resume-balk boven de tabbar op alle andere tabs".
+                    if selection != 0, let resume = ActiveWorkoutSession.persistedSummary() {
+                        RDResumeWorkoutBar(title: resume.title, startedAt: resume.startedAt) {
+                            model.handoffToActiveWorkoutRequested = true
+                        }
+                        .padding(.horizontal, RDSpacing.lg)
+                    }
+                    RDTabBar(items: items, selection: $selection)
+                        .padding(.horizontal, RDSpacing.lg)
+                        .padding(.bottom, RDSpacing.sm)
+                }
             }
         }
         .background(RDColor.background)
@@ -176,17 +189,43 @@ private struct RDTrainingTabs: View {
             // it, is recreated each time mode changes, so without this the in-memory state
             // would otherwise be lost even within the same app run).
             session.resumeIfNeeded()
-            if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+            // Only auto-navigate straight to .active for an explicit handoff (Resume tapped
+            // from Health mode, or a watch/Live-Activity continuation via
+            // handleContinuedActivity()) — an ordinary relaunch or mode switch must land on
+            // Today's "Workout in progress" card instead, per the dec11 handoff (problem 2:
+            // Resume was auto-jumping straight into the workout with no card and no choice).
+            if model.handoffToActiveWorkoutRequested {
+                model.handoffToActiveWorkoutRequested = false
+                if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+            }
             // Needed even with no workout active yet: a watch-initiated "Strength"/"Run"
             // tap (Deel C screen 29) asks this session to create one from scratch, before
             // the user has ever tapped Start on the iPhone side in this app run.
             session.attachModel(model)
         }
+        .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
+            // onAppear above only fires when RDTrainingTabs (re)mounts — a handoff requested
+            // while Training mode is already showing (no mode switch, so no remount) needs
+            // this instead.
+            guard requested else { return }
+            model.handoffToActiveWorkoutRequested = false
+            if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+        }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
-                RDTabBar(items: items, selection: $selection)
-                    .padding(.horizontal, RDSpacing.lg)
-                    .padding(.bottom, RDSpacing.sm)
+                VStack(spacing: RDSpacing.sm) {
+                    // Today (selection 0) shows the full in-progress card itself
+                    // (RDTrainingTodayScreen) — the slim bar is for every other Training tab.
+                    if selection != 0, session.isActive {
+                        RDResumeWorkoutBar(title: session.workout?.title ?? "Workout", startedAt: session.startedAt) {
+                            path.append(RDTrainingRoute.active)
+                        }
+                        .padding(.horizontal, RDSpacing.lg)
+                    }
+                    RDTabBar(items: items, selection: $selection)
+                        .padding(.horizontal, RDSpacing.lg)
+                        .padding(.bottom, RDSpacing.sm)
+                }
             }
         }
         .background(RDColor.background)

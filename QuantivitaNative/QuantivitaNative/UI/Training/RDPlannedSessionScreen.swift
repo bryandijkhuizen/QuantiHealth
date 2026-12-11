@@ -24,7 +24,7 @@ struct RDPlannedSessionScreen: View {
             }
         }
         .background(RDColor.background)
-        .navigationBarHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func content(session: ScheduledSession, plan: TrainingPlan, day: PlanDay) -> some View {

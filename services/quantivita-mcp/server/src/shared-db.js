@@ -51,8 +51,11 @@ export function withTimeout(promise, timeoutMs, message) {
   return Promise.race([promise, timer]).finally(() => clearTimeout(timeout));
 }
 
-// Identical to Progressa/progressa-quantivita-api/src/server.js's safeError/isAuthUpstreamError.
-export function safeError(error) {
+// The RAW Postgres/Supabase error text — never sent to the client (dec11 handoff problem 3:
+// "nergens in de app ruwe database- of serverteksten tonen"). Used only for the keyword
+// classification below and for server-side logging, where the real detail does still need to
+// go (per the spec: "de technische details gaan naar de log").
+function rawErrorDetail(error) {
   const message =
     error instanceof Error
       ? error.message
@@ -64,7 +67,7 @@ export function safeError(error) {
 }
 
 export function isAuthUpstreamError(error) {
-  const message = safeError(error).toLowerCase();
+  const message = rawErrorDetail(error).toLowerCase();
   const status = Number(error?.status || error?.statusCode || 0);
   const code = String(error?.code || '').toLowerCase();
   return (
@@ -76,7 +79,21 @@ export function isAuthUpstreamError(error) {
   );
 }
 
+// The client-facing message for ANY unmapped Supabase/Postgres failure. Previously this
+// returned rawErrorDetail(error) directly — fine for the one case with its own clean message
+// built elsewhere (active_workout_exists, a 409 from createProgressaWorkoutWithClient), but
+// every other failure (a different constraint, a missing column, a permissions error, a
+// network blip) surfaced raw Postgres text straight to the UI. Always generic now; the raw
+// detail still reaches the server log via wrapError below, never the response body.
+export function safeError(error) {
+  return isAuthUpstreamError(error)
+    ? 'Your Progressa connection needs to be reconnected.'
+    : 'Something went wrong talking to Progressa. Try again in a moment.';
+}
+
 function wrapError(error) {
+  // eslint-disable-next-line no-console -- the one place this detail is allowed to surface.
+  console.error('[shared-db] request failed:', rawErrorDetail(error));
   const wrapped = new Error(safeError(error));
   wrapped.status = isAuthUpstreamError(error) ? 401 : 500;
   wrapped.cause = error;
@@ -428,6 +445,66 @@ export async function createProgressaWorkoutWithClient(client, progressaUserId, 
     client.from('workouts').insert(row).select('id, user_id, title, start_time, created_at').single(),
     queryTimeoutMs,
     'Supabase workout insert timed out',
+  );
+  if (error) {
+    // workouts_one_active_per_user (a unique index on user_id where start_time is set and
+    // end_time is null) rejects a second active row for the same user. Finishing a workout
+    // was never wired to set end_time anywhere until finishProgressaWorkout below, so this
+    // was hit by anyone's very next workout, not just stale test data — surface which
+    // workout is still open instead of a bare 500, so the client can show something
+    // actionable (or let the user delete/finish it) rather than a raw constraint message.
+    if (error.code === '23505' && /workouts_one_active_per_user/.test(error.message || '')) {
+      throw await buildActiveWorkoutConflictError(client, progressaUserId);
+    }
+    throw wrapError(error);
+  }
+  return data;
+}
+
+async function buildActiveWorkoutConflictError(client, progressaUserId) {
+  const { data } = await withTimeout(
+    client
+      .from('workouts')
+      .select('id, title, start_time')
+      .eq('user_id', progressaUserId)
+      .not('start_time', 'is', null)
+      .is('end_time', null)
+      .limit(1)
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase active workout lookup timed out',
+  );
+  const conflict = new Error(
+    data?.title
+      ? `You already have an active workout ("${data.title}") — finish or delete it before starting a new one.`
+      : 'You already have an active workout — finish or delete it before starting a new one.',
+  );
+  conflict.status = 409;
+  conflict.code = 'active_workout_exists';
+  if (data) conflict.activeWorkout = data;
+  return conflict;
+}
+
+// Sets end_time so workouts_one_active_per_user stops blocking the next Start — nothing
+// else in this file ever did. Call this whenever a workout actually finishes (not when it's
+// merely abandoned; deleteProgressaWorkout is the right call for that instead).
+export async function finishProgressaWorkout(progressaUserId, workoutId, options) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return finishProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId, options);
+}
+
+export async function finishProgressaWorkoutWithClient(client, progressaUserId, workoutId, { endTime } = {}) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { data, error } = await withTimeout(
+    client
+      .from('workouts')
+      .update({ end_time: endTime || new Date().toISOString() })
+      .eq('id', workoutId)
+      .eq('user_id', progressaUserId)
+      .select('id, user_id, title, start_time, end_time, created_at')
+      .single(),
+    queryTimeoutMs,
+    'Supabase workout finish timed out',
   );
   if (error) throw wrapError(error);
   return data;

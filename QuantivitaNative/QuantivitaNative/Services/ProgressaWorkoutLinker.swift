@@ -1,16 +1,29 @@
 import Foundation
 
 enum ProgressaWorkoutLinker {
-    static func attach(_ linked: [Workout], to healthActivities: [Workout]) -> [Workout] {
+    /// `keepUnmatched` is false by default, matching every caller that merges the user's own
+    /// Progressa *app* history into the Health log (syncProgressa/disconnectProgressa): a
+    /// Progressa-app workout that can't be corroborated against an actual Apple Health
+    /// activity (no link, or a link that matches nothing here) is still just noise there, so
+    /// it's dropped exactly as before. refreshTrainingWorkouts() passes true instead — a
+    /// Training-tab workout is a row written directly by this app (createTrainingWorkout),
+    /// never a synced copy, so it's a real workout whether or not Apple Health ever recorded
+    /// a matching activity for it, and dropping it would be the original "workout never
+    /// appears in Log" bug.
+    static func attach(_ linked: [Workout], to healthActivities: [Workout], keepUnmatched: Bool = false) -> [Workout] {
         var result = healthActivities.filter { !$0.isProgressa }.map(clearingLink)
         var claimedHealthIds = Set<String>()
+        var unmatched: [Workout] = []
 
         for progressa in linked
-            .filter({ $0.isProgressa && $0.healthActivityLink != nil })
+            .filter({ $0.isProgressa })
             .sorted(by: { ($0.externalWorkoutId ?? $0.id) < ($1.externalWorkoutId ?? $1.id) }) {
             guard let link = progressa.healthActivityLink,
                   let linkStart = date(link.healthStart),
-                  let linkEnd = date(link.healthEnd) else { continue }
+                  let linkEnd = date(link.healthEnd) else {
+                unmatched.append(progressa)
+                continue
+            }
             let candidates = result.enumerated().compactMap { index, health -> (Int, TimeInterval)? in
                 guard !claimedHealthIds.contains(health.id) else { return nil }
                 let startDelta = abs(health.startTime.timeIntervalSince(linkStart))
@@ -19,13 +32,17 @@ enum ProgressaWorkoutLinker {
                 guard startDelta <= 5, endDelta <= 90 else { return nil }
                 return (index, startDelta + endDelta)
             }.sorted { $0.1 < $1.1 }
-            guard let index = candidates.first?.0 else { continue }
+            guard let index = candidates.first?.0 else {
+                unmatched.append(progressa)
+                continue
+            }
             claimedHealthIds.insert(result[index].id)
             result[index].externalWorkoutId = progressa.externalWorkoutId
             result[index].progressaWorkoutTitle = progressa.title
             result[index].healthActivityLink = link
             result[index].progressaDetails = progressa.progressaDetails
         }
+        if keepUnmatched { result.append(contentsOf: unmatched) }
         return result.sorted { $0.startTime > $1.startTime }
     }
 

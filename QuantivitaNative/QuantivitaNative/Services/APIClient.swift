@@ -1,15 +1,26 @@
 import Foundation
 
+/// What's already running, per shared-db.js's buildActiveWorkoutConflictError — carried
+/// through so the client can offer Resume/Finish/Discard on the actual workout Progressa
+/// already has open, not just display its message as plain text (dec11 handoff problem 3).
+struct ActiveWorkoutConflict {
+    let workoutId: String
+    let title: String?
+    let startedAt: Date?
+}
+
 enum APIError: LocalizedError {
     case invalidResponse
     case payloadTooLarge
     case server(Int, String)
+    case activeWorkoutConflict(ActiveWorkoutConflict)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "The server returned an invalid response."
         case .payloadTooLarge: return "One Health export exceeds the upload limit. No data was removed; try a smaller date range."
         case let .server(code, message): return "Server error \(code): \(message)"
+        case .activeWorkoutConflict: return "A workout is already in progress."
         }
     }
 
@@ -107,63 +118,6 @@ final class APIClient {
         ) as EmptyResponse
     }
 
-    func stravaQueue(account: QuantivitaAccount) async throws -> StravaQueueResponse {
-        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue", token: account.syncToken)
-    }
-
-    func stravaQueueItem(_ id: String, account: QuantivitaAccount) async throws -> StravaQueueItem {
-        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue/\(escaped(id))", token: account.syncToken)
-    }
-
-    func stravaWorkout(_ id: String, account: QuantivitaAccount) async throws -> Workout {
-        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/strava/queue/\(escaped(id))/workout", token: account.syncToken)
-    }
-
-    func uploadToStrava(account: QuantivitaAccount, workout: Workout, tcx: String?, options: StravaUploadOptions = StravaUploadOptions()) async throws -> StravaQueueItem {
-        var body: [String: Any] = [
-            "workoutId": workout.id, "utcOffset": TimeZone.current.secondsFromGMT(for: workout.startTime), "tcx": tcx as Any? ?? NSNull(),
-        ]
-        if let optionsBody = options.asRequestBody { body["options"] = optionsBody }
-        return try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/strava/upload",
-            method: "POST", token: account.syncToken, body: body
-        )
-    }
-
-    /// Resolves each Progressa exercise name against the account's saved overrides, so the
-    /// Upload sheet can flag unmapped exercises before the user attempts an upload.
-    func stravaExerciseMappingStatus(names: [String], account: QuantivitaAccount) async throws -> [String: String?] {
-        guard !names.isEmpty else { return [:] }
-        let query = names.joined(separator: ",").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let response: StravaExerciseMappingStatusResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-mapping/status?names=\(query)",
-            token: account.syncToken
-        )
-        return response.matches.reduce(into: [String: String?]()) { dict, match in dict[match.name] = match.stravaType }
-    }
-
-    func stravaUploadStatus(_ uploadId: String, account: QuantivitaAccount) async throws -> StravaUploadStatusResponse {
-        try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/strava/uploads/\(escaped(uploadId))",
-            token: account.syncToken
-        )
-    }
-
-    func stravaExerciseTypes(account: QuantivitaAccount) async throws -> [String] {
-        let response: StravaExerciseTypesResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-types",
-            token: account.syncToken
-        )
-        return response.types
-    }
-
-    func saveStravaExerciseMapping(name: String, stravaType: String, account: QuantivitaAccount) async throws {
-        _ = try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/strava/exercise-mapping",
-            method: "POST", token: account.syncToken, body: ["name": name, "stravaType": stravaType]
-        ) as EmptyResponse
-    }
-
     func progressIndex(account: QuantivitaAccount, from: String?, to: String?) async throws -> StrengthIndex {
         var components = URLComponents(url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/progress-index"), resolvingAgainstBaseURL: false)!
         components.queryItems = [from.map { URLQueryItem(name: "from", value: $0) }, to.map { URLQueryItem(name: "to", value: $0) }].compactMap { $0 }
@@ -194,7 +148,11 @@ final class APIClient {
     // so a workout logged here is genuine Progressa data, not a synced copy.
 
     func fetchTrainingWorkouts(account: QuantivitaAccount) async throws -> [Workout] {
-        try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
+        // Server wraps this as { workouts: [...] } (server.js's training/workouts GET route),
+        // same as fetchProgressaWorkouts above — decoding straight to [Workout] here always
+        // failed with a top-level type-mismatch ("isn't in the correct format").
+        let response: WorkoutResponse = try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
+        return response.workouts
     }
 
     func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
@@ -210,6 +168,20 @@ final class APIClient {
             path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
             method: "DELETE", token: account.syncToken
         ) as EmptyResponse
+    }
+
+    /// Sets the shared workouts row's end_time — the one-active-workout-per-user constraint
+    /// (a unique index on user_id where end_time is null) blocks the *next* Start otherwise,
+    /// regardless of how this workout actually ended (iPhone Finish button or a watch End).
+    /// Returns the server's read-back of the row (not just EmptyResponse/discarded) so the
+    /// caller can verify end_time was actually set — dec11 handoff problem 1.
+    @discardableResult
+    func finishTrainingWorkout(_ workoutId: String, endTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
+        let response: TrainingWorkoutResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/finish",
+            method: "POST", token: account.syncToken, body: ["endTime": endTime.ISO8601Format()]
+        )
+        return response.workout
     }
 
     func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
@@ -411,7 +383,18 @@ final class APIClient {
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         guard 200..<300 ~= response.statusCode else {
-            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String ?? "Request failed"
+            let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            let message = json["error"] as? String ?? "Request failed"
+            // handleTrainingError (server.js) includes `code` and, for this one case,
+            // `activeWorkout` (id/title/start_time) alongside the clean message.
+            if json["code"] as? String == "active_workout_exists",
+               let activeWorkout = json["activeWorkout"] as? [String: Any],
+               let workoutId = activeWorkout["id"] as? String {
+                let startedAt = (activeWorkout["start_time"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
+                throw APIError.activeWorkoutConflict(ActiveWorkoutConflict(
+                    workoutId: workoutId, title: activeWorkout["title"] as? String, startedAt: startedAt
+                ))
+            }
             throw APIError.server(response.statusCode, message)
         }
         return data
@@ -424,75 +407,13 @@ private struct EmptyResponse: Codable {}
 private struct ProgressaStatusResponse: Codable { let connected: Bool }
 struct StravaStatusResponse: Codable {
     let connected: Bool
-    let canUpload: Bool
     let needsReauthorization: Bool
     let scopes: [String]?
 }
 private struct StravaAuthorizeResponse: Codable { let url: String }
-private struct StravaUploadResponse: Codable { let uploadId: String? }
-struct StravaUploadStatusResponse: Codable { let state: String; let activityId: String?; let error: String? }
-private struct StravaExerciseTypesResponse: Decodable { let types: [String] }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
 private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
 private struct TrainingCustomExerciseResponse: Codable { let exercise: TrainingExerciseOption }
 private struct TrainingSetResponse: Codable { let set: TrainingSetRecord }
 
-/// Upload-sheet choices the redesign's Upload screen collects before sending a workout to
-/// Strava. All fields are optional server-side; omitting one keeps the previous fixed behavior.
-struct StravaUploadOptions {
-    var title: String?
-    var visibility: String? // "everyone" | "followers_only" | "only_me"
-    var sportType: String?
-    var includeHeartRateAndCalories = true
-    var includeExerciseSets = true
-    var includeDescriptionSummary = true
-
-    var asRequestBody: [String: Any]? {
-        var body: [String: Any] = [
-            "includeHeartRateAndCalories": includeHeartRateAndCalories,
-            "includeExerciseSets": includeExerciseSets,
-            "includeDescriptionSummary": includeDescriptionSummary,
-        ]
-        if let title, !title.trimmingCharacters(in: .whitespaces).isEmpty { body["title"] = title }
-        if let visibility { body["visibility"] = visibility }
-        if let sportType { body["sportType"] = sportType }
-        return body
-    }
-}
-
-private struct StravaExerciseMappingStatusResponse: Decodable {
-    struct Match: Decodable { let name: String; let stravaType: String? }
-    let matches: [Match]
-}
-
-struct StravaQueueResponse: Decodable { let items: [StravaQueueItem] }
-struct StravaQueueItem: Decodable, Identifiable {
-    let id: String
-    let title: String
-    let startTime: String
-    var state: String
-    var error: String?
-    var activityId: String?
-    var unmappedExercises: [String]?
-    var startDate: Date? {
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: startTime) { return date }
-        formatter.formatOptions.insert(.withFractionalSeconds)
-        return formatter.date(from: startTime)
-    }
-    var isPending: Bool { state != "ready" && state != "existing" }
-    var canUpload: Bool { state == "pending" || state == "failed" }
-    var canCheck: Bool { state == "processing" || state == "uncertain" }
-    var statusLabel: String {
-        switch state {
-        case "ready", "existing": return "On Strava"
-        case "uploading": return "Uploading…"
-        case "processing": return "Processing on Strava…"
-        case "failed": return "Upload failed"
-        case "uncertain": return "Checking acceptance required"
-        case "blocked": return "Needs review"
-        default: return "Ready to upload"
-        }
-    }
-}

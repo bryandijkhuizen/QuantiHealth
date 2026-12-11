@@ -12,7 +12,7 @@ const TIE_MARGIN_MS = 1_000;
 // Quantivita's own HealthKit-sourced workouts use the HKWorkout UUID as their `id` (see
 // HealthKitService.swift), so that's what a Progressa workout's `apple_health_workout_id`
 // (§2.7's new column on the shared `workouts` table) is matched against. A Strava activity
-// id, when present, travels in `externalWorkoutId` instead (strava-sync.js's convention).
+// id, when present, travels in `externalWorkoutId` instead.
 function findIdentifierMatch(healthWorkouts, progressaWorkout) {
   const appleId = progressaWorkout?.appleHealthWorkoutId;
   const stravaId = progressaWorkout?.stravaActivityId;

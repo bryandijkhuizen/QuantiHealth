@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import os
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -15,19 +16,15 @@ final class AppModel: ObservableObject {
     @Published var hrvHistory: [BiomarkerSample] = []
     @Published var restingHeartHistory: [BiomarkerSample] = []
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
-    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: [])
+    // Deel C watch Home screen (screen 28): Body Battery ring, recovery %, sleep duration.
+    // The watch has no HealthKit/scoring access of its own for this, so it's relayed
+    // whenever it changes here, same pattern as ActiveWorkoutSession's exercise/set push.
+    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: []) { didSet { pushWatchHomeSnapshot() } }
     @Published var isLoading = false
     @Published var isSyncingProgressa = false
     @Published var isLoadingMoreWorkouts = false
     @Published var progressaConnected = false
     @Published var stravaConnected = false
-    @Published var stravaQueue: [StravaQueueItem] = []
-    @Published var stravaQueueError: String?
-    @Published var isLoadingStravaQueue = false
-    var pendingStravaCount: Int { stravaQueue.filter(\.isPending).count }
-
-    @Published var isUploadingStrava = false
-    @Published var stravaExerciseTypes: [String] = []
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
@@ -55,16 +52,6 @@ final class AppModel: ObservableObject {
 
     func bootstrap() async {
 #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-uiTestingStravaQueue") {
-            stravaConnected = true
-            stravaQueue = [
-                StravaQueueItem(id: "pending", title: "Strength training", startTime: "2026-12-01T10:00:00Z", state: "pending"),
-                StravaQueueItem(id: "failed", title: "Morning run", startTime: "2026-12-02T10:00:00Z", state: "failed", error: "Strava rate limit reached. Try again later."),
-                StravaQueueItem(id: "ready", title: "Evening walk", startTime: "2026-12-03T10:00:00Z", state: "ready")
-            ]
-            stage = .dashboard
-            return
-        }
         if ProcessInfo.processInfo.arguments.contains("-uiTestingCycling") {
             let start = Date.now.addingTimeInterval(-7200)
             var first = Workout(id: "cycling-a", title: "Indoor Cycling · Part 1", startTime: start, durationMinutes: 20, energyKcal: 180, distanceMeters: 8000, typeCode: 3, sourceName: "Strava")
@@ -200,10 +187,6 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
         progressaConnected = false
         stravaConnected = false
-        stravaQueue = []
-        stravaQueueError = nil
-        isLoadingStravaQueue = false
-        isUploadingStrava = false
         healthConnectionLabel = "Not connected"
         isLoading = false
         isSyncingProgressa = false
@@ -382,27 +365,105 @@ final class AppModel: ObservableObject {
     // addTrainingExercise resync the canonical workout list afterward since they change
     // which workouts/exercises exist; per-set edits don't, so TrainingWorkoutEditor can hold
     // its own optimistic set list while open without a refetch on every keystroke — it calls
-    // syncProgressa() itself once when the editor closes.
+    // refreshTrainingWorkouts() itself once when the editor closes.
 
-    func createTrainingWorkout(title: String) async -> TrainingWorkout? {
+    /// Refreshes `workouts` straight from the homeserver's own `/training/*` tables, unlike
+    /// `syncProgressa()` (which proxies Progressa's own `/integrations/progressa/workouts`
+    /// API and 401s when Progressa isn't connected). A workout logged here is written to the
+    /// same shared Postgres regardless of that connection, so refreshing through this path
+    /// — not syncProgressa() — is what makes it appear immediately for local-first logging.
+    func refreshTrainingWorkouts() async {
+        guard let account else { return }
+        do {
+            let incoming = try await api.fetchTrainingWorkouts(account: account)
+            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
+            cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
+        } catch where !Self.isCancellation(error) {
+            message = "Could not refresh the workout list. \(error.localizedDescription)"
+        } catch {}
+        // One of the fairly frequent natural call sites for this (create/delete/finish a
+        // workout, open the training log) — good enough to drain the retry queue without a
+        // dedicated background scheduler. See retryPendingTrainingWorkoutFinishes below.
+        await retryPendingTrainingWorkoutFinishes()
+    }
+
+    func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
         guard let account else { return nil }
         isLoggingTrainingWorkout = true
         defer { isLoggingTrainingWorkout = false }
-        do {
-            let workout = try await api.createTrainingWorkout(title: title, account: account)
-            await syncProgressa()
-            return workout
-        } catch {
-            return nil
-        }
+        let workout = try await api.createTrainingWorkout(title: title, account: account)
+        await refreshTrainingWorkouts()
+        return workout
     }
 
     func deleteTrainingWorkout(_ workoutId: String) async {
         guard let account else { return }
         do {
             try await api.deleteTrainingWorkout(workoutId, account: account)
-            await syncProgressa()
+            // Only ever removes an HKWorkout Quantivita itself wrote (existingLiveWorkout
+            // checks the brand metadata) — never an Apple Workout app recording.
+            if let hkWorkout = await health.existingLiveWorkout(externalId: workoutId) {
+                try? await health.deleteLiveWorkout(hkWorkout)
+            }
+            await refreshTrainingWorkouts()
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
+    }
+
+    private static let finishLogger = Logger(subsystem: "com.bryandijkh.quantivita", category: "training-finish")
+    private static let pendingFinishesKey = "pendingTrainingWorkoutFinishes"
+
+    /// Marks the shared workouts row ended — without this, the next Start hits the
+    /// one-active-workout-per-user constraint regardless of how this one actually ended.
+    /// Never fails silently (dec11 handoff problem 1: this used to be `catch {}`, which is
+    /// exactly how "Finish" could say "Workout complete" while Progressa kept the workout
+    /// open, with zero visibility into why): every attempt is logged (request workoutId,
+    /// and either the read-back result or the failure), a response that doesn't actually
+    /// carry end_time is treated as a failure even though the request didn't throw, and a
+    /// failure queues the workoutId for retry (persisted, so it survives the app quitting)
+    /// instead of just being dropped. Still doesn't block the user from leaving the Finish
+    /// screen — the workout itself is already saved by this point — but it no longer hides
+    /// that the row in Progressa is still open.
+    func finishTrainingWorkout(_ workoutId: String) async {
+        guard let account else { return }
+        Self.finishLogger.log("finish request: workoutId=\(workoutId, privacy: .public)")
+        do {
+            let result = try await api.finishTrainingWorkout(workoutId, account: account)
+            guard result.endTime != nil else {
+                Self.finishLogger.error("finish read-back missing end_time: workoutId=\(workoutId, privacy: .public), response=\(String(describing: result), privacy: .public)")
+                queuePendingTrainingWorkoutFinish(workoutId)
+                return
+            }
+            Self.finishLogger.log("finish confirmed: workoutId=\(workoutId, privacy: .public), end_time=\(result.endTime ?? "", privacy: .public)")
+            unqueuePendingTrainingWorkoutFinish(workoutId)
+        } catch {
+            Self.finishLogger.error("finish request failed: workoutId=\(workoutId, privacy: .public), error=\(String(describing: error), privacy: .public)")
+            queuePendingTrainingWorkoutFinish(workoutId)
+        }
+    }
+
+    private func queuePendingTrainingWorkoutFinish(_ workoutId: String) {
+        var pending = Set(UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? [])
+        pending.insert(workoutId)
+        UserDefaults.standard.set(Array(pending), forKey: Self.pendingFinishesKey)
+    }
+
+    private func unqueuePendingTrainingWorkoutFinish(_ workoutId: String) {
+        var pending = Set(UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? [])
+        guard pending.remove(workoutId) != nil else { return }
+        UserDefaults.standard.set(Array(pending), forKey: Self.pendingFinishesKey)
+    }
+
+    /// Retries any workout whose Finish call previously failed or couldn't be confirmed,
+    /// so a transient failure (network blip, a timeout, an expired token) resolves itself
+    /// on the next natural opportunity instead of leaving Progressa's workout stuck open
+    /// forever. Safe to call often: an already-finished workout's retry just re-confirms
+    /// end_time and clears the queue entry.
+    func retryPendingTrainingWorkoutFinishes() async {
+        let pending = UserDefaults.standard.stringArray(forKey: Self.pendingFinishesKey) ?? []
+        guard !pending.isEmpty, account != nil else { return }
+        for workoutId in pending {
+            await finishTrainingWorkout(workoutId)
+        }
     }
 
     func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
@@ -485,7 +546,7 @@ final class AppModel: ObservableObject {
             let result = try await api.addTrainingExercise(
                 workoutId: workoutId, exerciseId: exerciseId, sortOrder: sortOrder, sets: sets, account: account
             )
-            await syncProgressa()
+            await refreshTrainingWorkouts()
             return result
         } catch {
             message = "Could not add the exercise. \(error.localizedDescription)"
@@ -522,171 +583,43 @@ final class AppModel: ObservableObject {
         _ = stravaAuth.handle(url)
     }
 
+    /// Deel C "On iPhone" (watch Pause/End, screen 32): Handoff from the watch's active
+    /// workout. There's nothing in the activity's userInfo to act on beyond "bring the user
+    /// to it" — if a workout is active, it's already the one ActiveWorkoutSession has
+    /// persisted, so RDAppShell just needs to switch to Training mode and let its own
+    /// existing resumeIfNeeded()/auto-navigate-to-.active logic do the rest.
+    @Published var handoffToActiveWorkoutRequested = false
+
+    func handleContinuedActivity() {
+        guard ActiveWorkoutSession.hasPersistedSession() else { return }
+        handoffToActiveWorkoutRequested = true
+    }
+
     func connectStrava() async {
         guard let account else { return }
         stravaGeneration += 1
         let generation = (sessionGeneration, stravaGeneration)
-        isUploadingStrava = false
-        isLoadingStravaQueue = false
-        stravaQueue = []
         do {
             let state = stravaAuth.newState()
             let url = try await api.stravaAuthorizeURL(account: account, state: state)
             let authorization = try await stravaAuth.authorize(url: url, state: state)
-            guard authorization.scopes.contains("activity:write"), authorization.scopes.contains("activity:read_all") else {
-                throw StravaAuthError.denied("permission to read all activities and upload was not granted")
+            guard authorization.scopes.contains("activity:read_all") else {
+                throw StravaAuthError.denied("permission to read activities was not granted")
             }
             guard generation == (sessionGeneration, stravaGeneration) else { return }
             try await api.exchangeStravaCode(authorization.code, scopes: authorization.scopes, account: account)
             let status = try await api.stravaStatus(account: account)
             guard generation == (sessionGeneration, stravaGeneration) else { return }
-            stravaConnected = status.connected && status.canUpload
+            stravaConnected = status.connected
             message = "Strava connected."
-            await refreshStravaQueue()
         } catch { message = error.localizedDescription }
     }
 
     func disconnectStrava() async {
         guard let account else { return }
         stravaGeneration += 1
-        isUploadingStrava = false
-        isLoadingStravaQueue = false
-        do { try await api.disconnectStrava(account: account); stravaConnected = false; stravaQueue = []; stravaQueueError = nil }
+        do { try await api.disconnectStrava(account: account); stravaConnected = false }
         catch { message = error.localizedDescription }
-    }
-
-    func refreshStravaQueue() async {
-        guard let account, stravaConnected, !isLoadingStravaQueue, !isUploadingStrava else { return }
-        let generation = (sessionGeneration, stravaGeneration)
-        isLoadingStravaQueue = true
-        defer { if generation == (sessionGeneration, stravaGeneration) { isLoadingStravaQueue = false } }
-        do {
-            let response = try await api.stravaQueue(account: account)
-            guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
-            stravaQueue = response.items
-            stravaQueueError = nil
-        } catch where !Self.isCancellation(error) {
-            guard generation == (sessionGeneration, stravaGeneration) else { return }
-            stravaQueueError = error.localizedDescription
-        } catch {}
-    }
-
-    func uploadStravaWorkouts(ids: [String]) async {
-        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return }
-        let generation = (sessionGeneration, stravaGeneration)
-        isUploadingStrava = true
-        defer { if generation == (sessionGeneration, stravaGeneration) { isUploadingStrava = false } }
-        for id in ids {
-            guard generation == (sessionGeneration, stravaGeneration), stravaConnected, !Task.isCancelled else { return }
-            guard let item = stravaQueue.first(where: { $0.id == id }), item.canUpload || item.canCheck else { continue }
-            do {
-                var result: StravaQueueItem
-                if item.canCheck {
-                    result = try await api.stravaQueueItem(id, account: account)
-                } else {
-                    updateStravaItem(id: id, state: "uploading", error: nil)
-                    // Read the canonical server workout so merges and Progressa links use the same source.
-                    let workout = try await api.stravaWorkout(id, account: account)
-                    let route = await stravaRoutePoints(for: [workout])
-                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected, !Task.isCancelled else { return }
-                    let tcx = StravaTCXBuilder.build(workouts: [workout], route: route)
-                    result = try await api.uploadToStrava(account: account, workout: workout, tcx: tcx)
-                }
-                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
-                replaceStravaItem(result)
-                for _ in 0..<12 where result.state == "processing" {
-                    try await Task.sleep(nanoseconds: 2_000_000_000)
-                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
-                    result = try await api.stravaQueueItem(id, account: account)
-                    guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
-                    replaceStravaItem(result)
-                }
-            } catch {
-                guard generation == (sessionGeneration, stravaGeneration) else { return }
-                // Server reservations make retry safe even when the response was lost.
-                updateStravaItem(id: id, state: "failed", error: error.localizedDescription)
-                if Self.isCancellation(error) { return }
-            }
-        }
-    }
-
-    func checkProcessingStravaUploads() async {
-        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return }
-        let generation = (sessionGeneration, stravaGeneration)
-        for item in stravaQueue.filter({ $0.state == "processing" }) {
-            do {
-                let result = try await api.stravaQueueItem(item.id, account: account)
-                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return }
-                replaceStravaItem(result)
-            } catch { return } // Keep the accepted upload; a later check can resume it.
-        }
-    }
-
-    func loadStravaExerciseTypesIfNeeded() async {
-        guard let account, stravaExerciseTypes.isEmpty else { return }
-        stravaExerciseTypes = (try? await api.stravaExerciseTypes(account: account)) ?? []
-    }
-
-    func mapStravaExercise(name: String, to stravaType: String) async throws {
-        guard let account else { return }
-        try await api.saveStravaExerciseMapping(name: name, stravaType: stravaType, account: account)
-    }
-
-    /// Resolves each name against saved overrides, so the Upload sheet can show "needs a
-    /// Strava match" before an upload attempt, not only after one fails.
-    func checkStravaExerciseMappings(names: [String]) async -> [String: String?] {
-        guard let account, !names.isEmpty else { return [:] }
-        return (try? await api.stravaExerciseMappingStatus(names: names, account: account)) ?? [:]
-    }
-
-    /// Single, option-aware upload for the redesign's Upload screen. Distinct from
-    /// uploadStravaWorkouts(ids:), which Sync center's "Upload all ready" keeps using with
-    /// every previous default untouched.
-    func uploadToStrava(workoutId: String, options: StravaUploadOptions) async -> StravaQueueItem? {
-        guard let account, stravaConnected, !isUploadingStrava, !isLoadingStravaQueue else { return nil }
-        let generation = (sessionGeneration, stravaGeneration)
-        isUploadingStrava = true
-        defer { if generation == (sessionGeneration, stravaGeneration) { isUploadingStrava = false } }
-        guard let queued = stravaQueue.first(where: { $0.id == workoutId }), queued.canUpload || queued.canCheck else {
-            return stravaQueue.first(where: { $0.id == workoutId })
-        }
-        do {
-            var result: StravaQueueItem
-            if queued.canCheck {
-                result = try await api.stravaQueueItem(workoutId, account: account)
-            } else {
-                updateStravaItem(id: workoutId, state: "uploading", error: nil)
-                let workout = try await api.stravaWorkout(workoutId, account: account)
-                let route = await stravaRoutePoints(for: [workout])
-                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
-                let tcx = StravaTCXBuilder.build(workouts: [workout], route: route, includeHeartRateAndCalories: options.includeHeartRateAndCalories)
-                result = try await api.uploadToStrava(account: account, workout: workout, tcx: tcx, options: options)
-            }
-            guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
-            replaceStravaItem(result)
-            for _ in 0..<12 where result.state == "processing" {
-                try await Task.sleep(nanoseconds: 2_000_000_000)
-                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
-                result = try await api.stravaQueueItem(workoutId, account: account)
-                guard generation == (sessionGeneration, stravaGeneration), stravaConnected else { return nil }
-                replaceStravaItem(result)
-            }
-            return result
-        } catch {
-            guard generation == (sessionGeneration, stravaGeneration) else { return nil }
-            updateStravaItem(id: workoutId, state: "failed", error: error.localizedDescription)
-            return stravaQueue.first(where: { $0.id == workoutId })
-        }
-    }
-
-    private func replaceStravaItem(_ item: StravaQueueItem) {
-        if let index = stravaQueue.firstIndex(where: { $0.id == item.id }) { stravaQueue[index] = item }
-    }
-
-    private func updateStravaItem(id: String, state: String, error: String?) {
-        guard let index = stravaQueue.firstIndex(where: { $0.id == id }) else { return }
-        stravaQueue[index].state = state
-        stravaQueue[index].error = error
     }
 
     func mergedRouteCoordinates(ids: Set<String>) async -> [CLLocationCoordinate2D] {
@@ -701,30 +634,6 @@ final class AppModel: ObservableObject {
         }
 #endif
         return await health.routeCoordinates(for: workouts.filter { ids.contains($0.id) })
-    }
-
-    /// Combined GPS track with cumulative distance, for the Strava TCX upload.
-    func mergedRoutePoints(ids: Set<String>) async -> [WorkoutRoutePoint] {
-        await stravaRoutePoints(for: workouts.filter { ids.contains($0.id) })
-    }
-
-    private func stravaRoutePoints(for selected: [Workout]) async -> [WorkoutRoutePoint] {
-        let locations = await health.routeLocations(for: selected)
-        var points: [WorkoutRoutePoint] = []
-        var cumulative = 0.0
-        var previous: CLLocation?
-        for location in locations {
-            if let previous { cumulative += location.distance(from: previous) }
-            previous = location
-            points.append(WorkoutRoutePoint(
-                time: location.timestamp,
-                latitude: location.coordinate.latitude,
-                longitude: location.coordinate.longitude,
-                altitudeMeters: location.verticalAccuracy >= 0 ? location.altitude : nil,
-                cumulativeDistanceMeters: cumulative
-            ))
-        }
-        return points
     }
 
     func exportMergedWorkout(ids: Set<String>) async -> Bool {
@@ -751,7 +660,7 @@ final class AppModel: ObservableObject {
             stravaConnected = false
             return
         }
-        stravaConnected = status.connected && status.canUpload
+        stravaConnected = status.connected
     }
 
     private func applyMergeState(_ state: WorkoutMergeState, account: QuantivitaAccount) {
@@ -800,33 +709,11 @@ final class AppModel: ObservableObject {
             if let latest = newWeightSamples.last?.date {
                 UserDefaults.standard.set(latest, forKey: syncedThroughKey)
             }
-            await refreshStravaQueue()
             return true
         } catch where !Self.isCancellation(error) {
             message = "Health data is saved locally; server sync is unavailable."
             return false
         } catch { return false }
-    }
-
-    /// Strava failure strings arrive as HTML (e.g. `duplicate of <a ...>Lunch Run</a>`).
-    /// Strip the markup and turn the common "duplicate" case into a plain explanation,
-    /// since a merged workout shares its source's start time and Strava already has it.
-    static func friendlyStravaError(_ raw: String?) -> String {
-        let stripped = (raw ?? "")
-            .replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !stripped.isEmpty else { return "Strava could not process the workout." }
-        if let range = stripped.range(of: "duplicate of ", options: .caseInsensitive) {
-            let name = String(stripped[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            return name.isEmpty
-                ? "This workout is already on Strava."
-                : "This workout is already on Strava as “\(name)”."
-        }
-        if stripped.range(of: "duplicate", options: .caseInsensitive) != nil {
-            return "This workout is already on Strava."
-        }
-        return "Strava rejected the workout: \(stripped)"
     }
 
     /// A cancelled URLSession request (or a cancelled Swift task, e.g. when SwiftUI
@@ -841,5 +728,22 @@ final class AppModel: ObservableObject {
         var indexed = Dictionary(uniqueKeysWithValues: first.map { ($0.id, $0) })
         for workout in second { indexed[workout.id] = workout }
         return indexed.values.sorted { $0.startTime > $1.startTime }
+    }
+
+    /// Deel C watch Home (screen 28): Body Battery %, recovery %, "7h19"-style sleep label.
+    /// Only sent while no workout is active — once one starts, ActiveWorkoutSession's own
+    /// snapshot push takes over the same keys with the Active screen's exercise/set fields,
+    /// and this would otherwise immediately overwrite them back to idle data on every
+    /// dailyScores recompute during the workout.
+    private func pushWatchHomeSnapshot() {
+        guard !ActiveWorkoutSession.hasPersistedSession() else { return }
+        let minutes = Int(summary.sleepMinutes.rounded())
+        let sleepLabel = "\(minutes / 60)h\(String(format: "%02d", minutes % 60))"
+        WorkoutLinkMessenger.shared.updateSessionSnapshot { snapshot in
+            snapshot.bodyBatteryPercent = dailyScores.bodyBattery.score
+            snapshot.recoveryPercent = dailyScores.recovery.score
+            snapshot.sleepLabel = sleepLabel
+            snapshot.bodyBatteryTip = dailyScores.bodyBattery.title
+        }
     }
 }

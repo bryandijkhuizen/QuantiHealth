@@ -6,7 +6,6 @@ import SwiftUI
 /// SwiftUI logs "misplaced... It will be ignored" and every push silently no-ops.
 enum RDHealthRoute: Hashable {
     case workoutDetail(Workout)
-    case syncCenter
 }
 
 /// Training mode's push destinations, same `.navigationDestination` placement rule as
@@ -16,7 +15,6 @@ enum RDTrainingRoute: Hashable {
     case active
     case finish
     case workoutDetail(Workout)
-    case syncCenter
     case planDetail(planId: String)
     case plannedSession(sessionId: String)
     case planCalendar
@@ -30,12 +28,25 @@ enum RDTrainingRoute: Hashable {
 /// useRedesignUI flag. Pinned Health/Training toggle above a floating tab bar per mode,
 /// matching Main.dc.html and TrainingToday.dc.html.
 struct RDAppShell: View {
-    @State private var mode: RDMode = .health
+    @EnvironmentObject private var model: AppModel
+    // Opens straight into Training if a workout was left in progress when the app last
+    // quit, so RDTrainingTabs' own resumeIfNeeded() has a path to land the user back on it.
+    @State private var mode: RDMode = ActiveWorkoutSession.hasPersistedSession() ? .training : .health
 
     var body: some View {
-        switch mode {
-        case .health: RDHealthTabs(mode: $mode)
-        case .training: RDTrainingTabs(mode: $mode)
+        Group {
+            switch mode {
+            case .health: RDHealthTabs(mode: $mode)
+            case .training: RDTrainingTabs(mode: $mode)
+            }
+        }
+        .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
+            // Only switches mode here — RDTrainingTabs.onAppear is what reads and clears the
+            // flag, since it's the one deciding whether to auto-navigate straight to .active
+            // (an explicit handoff/Resume tap) versus just landing on Today's in-progress card
+            // (an ordinary relaunch or mode switch — see RDTrainingTabs.onAppear below).
+            guard requested else { return }
+            mode = .training
         }
     }
 }
@@ -43,12 +54,14 @@ struct RDAppShell: View {
 /// Health mode's 5 tabs, matching Main.dc.html's nav.
 ///
 /// One NavigationStack per mode, with the mode toggle and tab bar shown only while its path
-/// is empty — pushed screens like Detail/Upload/SyncCenter get their own full-screen chrome
-/// instead, matching the mockups (which never show the toggle or tab bar there).
+/// is empty — pushed screens like Detail get their own full-screen chrome instead, matching
+/// the mockups (which never show the toggle or tab bar there).
 private struct RDHealthTabs: View {
+    @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @State private var selection = 2
     @State private var path = NavigationPath()
+    @State private var scrollOffset: CGFloat = 0
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "sun.max.fill"),
@@ -62,38 +75,53 @@ private struct RDHealthTabs: View {
         NavigationStack(path: $path) {
             Group {
                 switch selection {
-                case 0: RDHealthTodayScreen()
+                case 0: RDHealthTodayScreen(mode: $mode)
                 case 1: RDTrendsScreen()
                 case 2: RDWorkoutLogScreen()
                 case 3: RDProgressIndexScreen()
-                default: RDYouScreen { path.append(RDHealthRoute.syncCenter) }
+                default: RDYouScreen()
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // Attached here, inside the NavigationStack's own root content, not chained
+                // onto the NavigationStack from outside: outside, the inset is applied through
+                // the hosting UINavigationController's layout pass, which can momentarily use a
+                // stale (zero) top inset on the first frame after a conditional branch swap
+                // below (e.g. loading -> error), letting that screen's content render one row
+                // too high, hidden under the header for that frame. Inside, it's plain SwiftUI
+                // safe-area propagation to the ScrollView, which doesn't have that timing gap.
+                if path.isEmpty {
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) { EmptyView() }
+                }
+            }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
-                case .syncCenter: RDSyncCenterScreen()
                 }
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            if path.isEmpty {
-                RDModeToggle(mode: $mode)
-                    .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, RDSpacing.md)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
-                RDTabBar(items: items, selection: $selection)
-                    .padding(.horizontal, RDSpacing.lg)
-                    .padding(.bottom, RDSpacing.sm)
+                VStack(spacing: RDSpacing.sm) {
+                    // Today (selection 0) already shows the full "Workout in progress" card
+                    // (RDHealthTodayScreen) — the slim bar is for every *other* tab, per the
+                    // dec11 handoff's "Resume-balk boven de tabbar op alle andere tabs".
+                    if selection != 0, let resume = ActiveWorkoutSession.persistedSummary() {
+                        RDResumeWorkoutBar(title: resume.title, startedAt: resume.startedAt) {
+                            model.handoffToActiveWorkoutRequested = true
+                        }
+                        .padding(.horizontal, RDSpacing.lg)
+                    }
+                    RDTabBar(items: items, selection: $selection)
+                        .padding(.horizontal, RDSpacing.lg)
+                        .padding(.bottom, RDSpacing.sm)
+                }
             }
         }
         .background(RDColor.background)
-        .onChange(of: selection) { _ in path = NavigationPath() }
+        .onChange(of: selection) { _ in path = NavigationPath(); scrollOffset = 0 }
     }
 }
 
@@ -102,10 +130,13 @@ private struct RDHealthTabs: View {
 /// SetEntry → FinishWorkout (reused from the existing UI — it's session/service state,
 /// not a View, so it isn't subject to the "never reuse old UI Views" rule).
 private struct RDTrainingTabs: View {
+    @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @StateObject private var session = ActiveWorkoutSession()
     @State private var selection = 0
     @State private var path = NavigationPath()
+    @State private var scrollOffset: CGFloat = 0
+    @State private var loggingWorkout = false
 
     private let items = [
         RDTabItem(title: "Today", systemImage: "dumbbell.fill"),
@@ -123,15 +154,25 @@ private struct RDTrainingTabs: View {
                 case 1: RDPlansScreen(path: $path)
                 case 2: RDTrainingLogScreen(session: session, path: $path)
                 case 3: RDProgressIndexScreen()
-                default: RDYouScreen { path.append(RDTrainingRoute.syncCenter) }
+                default: RDYouScreen()
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                // See RDHealthTabs for why this is attached inside the NavigationStack's root
+                // content rather than chained onto the NavigationStack from outside.
+                if path.isEmpty {
+                    RDAppHeader(mode: $mode, title: items[selection].title, showDivider: scrollOffset < -1) {
+                        headerActions
+                    }
+                }
+            }
+            .onPreferenceChange(RDScrollOffsetKey.self) { scrollOffset = $0 }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDTrainingRoute.self) { route in
                 switch route {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
                 case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
-                case .syncCenter: RDSyncCenterScreen()
                 case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
                 case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
                 case .planCalendar: RDPlanCalendarScreen(path: $path)
@@ -142,24 +183,77 @@ private struct RDTrainingTabs: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top) {
-            if path.isEmpty {
-                RDModeToggle(mode: $mode)
-                    .padding(.top, RDSpacing.xs)
-                    .padding(.bottom, RDSpacing.md)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
+        .onAppear {
+            // Resumes a workout left in progress — whether the app was quit mid-workout, or
+            // the user just switched to Health and back (RDTrainingTabs, and its session with
+            // it, is recreated each time mode changes, so without this the in-memory state
+            // would otherwise be lost even within the same app run).
+            session.resumeIfNeeded()
+            // Only auto-navigate straight to .active for an explicit handoff (Resume tapped
+            // from Health mode, or a watch/Live-Activity continuation via
+            // handleContinuedActivity()) — an ordinary relaunch or mode switch must land on
+            // Today's "Workout in progress" card instead, per the dec11 handoff (problem 2:
+            // Resume was auto-jumping straight into the workout with no card and no choice).
+            if model.handoffToActiveWorkoutRequested {
+                model.handoffToActiveWorkoutRequested = false
+                if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
             }
+            // Needed even with no workout active yet: a watch-initiated "Strength"/"Run"
+            // tap (Deel C screen 29) asks this session to create one from scratch, before
+            // the user has ever tapped Start on the iPhone side in this app run.
+            session.attachModel(model)
+        }
+        .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
+            // onAppear above only fires when RDTrainingTabs (re)mounts — a handoff requested
+            // while Training mode is already showing (no mode switch, so no remount) needs
+            // this instead.
+            guard requested else { return }
+            model.handoffToActiveWorkoutRequested = false
+            if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {
-                RDTabBar(items: items, selection: $selection)
-                    .padding(.horizontal, RDSpacing.lg)
-                    .padding(.bottom, RDSpacing.sm)
+                VStack(spacing: RDSpacing.sm) {
+                    // Today (selection 0) shows the full in-progress card itself
+                    // (RDTrainingTodayScreen) — the slim bar is for every other Training tab.
+                    if selection != 0, session.isActive {
+                        RDResumeWorkoutBar(title: session.workout?.title ?? "Workout", startedAt: session.startedAt) {
+                            path.append(RDTrainingRoute.active)
+                        }
+                        .padding(.horizontal, RDSpacing.lg)
+                    }
+                    RDTabBar(items: items, selection: $selection)
+                        .padding(.horizontal, RDSpacing.lg)
+                        .padding(.bottom, RDSpacing.sm)
+                }
             }
         }
         .background(RDColor.background)
-        .onChange(of: selection) { _ in path = NavigationPath() }
+        .onChange(of: selection) { _ in path = NavigationPath(); scrollOffset = 0 }
+    }
+
+    /// Row-2 header actions for the tabs that can start a workout (Today/Plans/Log) — the
+    /// log-workout "+" is always the same shared action regardless of which of those three
+    /// is active, so a workout can always be started no matter which one the user is on.
+    @ViewBuilder private var headerActions: some View {
+        if selection == 0 || selection == 1 || selection == 2 {
+            if selection == 1 {
+                Button { path.append(RDTrainingRoute.planCalendar) } label: {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(RDColor.primary)
+                        .frame(width: 44, height: 44)
+                        .background(RDColor.surface, in: Circle())
+                }
+            }
+            RDHeaderActionButton(systemImage: "plus", accessibilityLabel: "Log workout", isLoading: loggingWorkout) {
+                Task {
+                    loggingWorkout = true; defer { loggingWorkout = false }
+                    await session.start(title: "Workout", model: model)
+                    if session.isActive { path.append(RDTrainingRoute.active) }
+                }
+            }
+        }
     }
 }
 

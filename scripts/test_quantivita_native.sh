@@ -3,13 +3,22 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
-import json, sys
+import json, re, sys
 devices = json.load(sys.stdin)["devices"]
-phones = [d for runtime, rows in devices.items() if ".iOS-" in runtime
+def ios_version(runtime):
+    m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+# Runner images can carry more than one iOS runtime at once. Picking the first
+# available iPhone regardless of runtime (as this used to) could land on one from
+# an older runtime than QuantivitaNative IPHONEOS_DEPLOYMENT_TARGET requires, which
+# xcodebuild then rejects as an ineligible destination. Picking the newest
+# available runtime keeps this matched to a deployment target that only rises.
+phones = [(ios_version(runtime), d) for runtime, rows in devices.items() if ".iOS-" in runtime
           for d in rows if d.get("isAvailable") and d["name"].startswith("iPhone")]
 if not phones:
     sys.exit("No available iPhone simulator installed")
-print(phones[0]["udid"])
+phones.sort(key=lambda p: p[0], reverse=True)
+print(phones[0][1]["udid"])
 ')"
 
 # GitHub macOS runners can hang after compilation while Xcode implicitly boots

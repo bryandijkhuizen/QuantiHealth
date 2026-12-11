@@ -2,7 +2,7 @@ import Foundation
 
 /// Training plans (docs/design/plans/PLANS_HANDOFF.md). Entirely separate from workouts/log
 /// storage: a plan, its scheduled sessions and templates are never logged data. Nothing here
-/// is written to Workout, StravaQueueItem, Apple Health or any sync path — only "Start workout
+/// is written to Workout, Apple Health or any sync path — only "Start workout
 /// from this" or "Save as template" makes a copy, via the existing training-workout endpoints.
 enum TrainingPlanType: String, Codable {
     case strength, running, hybrid

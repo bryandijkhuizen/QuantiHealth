@@ -8,10 +8,10 @@ final class StravaAuthTests: XCTestCase {
         XCTAssertEqual(try StravaAuthService.code(from: url, expectedState: "expected"), "strava-code")
     }
 
-    func testCallbackPreservesGrantedUploadScope() throws {
-        let url = URL(string: "quantivita://quantivita.app/strava-auth?state=expected&code=strava-code&scope=read%2Cactivity%3Awrite")!
+    func testCallbackPreservesGrantedScopes() throws {
+        let url = URL(string: "quantivita://quantivita.app/strava-auth?state=expected&code=strava-code&scope=read%2Cactivity%3Aread_all")!
         let authorization = try StravaAuthService.authorization(from: url, expectedState: "expected")
-        XCTAssertEqual(authorization, StravaAuthorization(code: "strava-code", scopes: ["read", "activity:write"]))
+        XCTAssertEqual(authorization, StravaAuthorization(code: "strava-code", scopes: ["read", "activity:read_all"]))
     }
 
     func testCallbackRejectsMismatchedState() {

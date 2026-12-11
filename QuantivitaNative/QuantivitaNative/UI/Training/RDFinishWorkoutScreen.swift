@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// FinishWorkout: summary stats, personal bests, linked Apple Health workout, "Ready for
-/// Strava" preview. Buttons: Save & upload to Strava (orange) / Save without uploading.
+/// FinishWorkout: summary stats, personal bests, linked Apple Health workout. One Save
+/// action — no confirmation step, no Strava option here, no way back to the workout; per
+/// Bryan, reaching this screen is already the decision to finish.
 struct RDFinishWorkoutScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveWorkoutSession
@@ -41,23 +42,16 @@ struct RDFinishWorkoutScreen: View {
                 RDCard {
                     HStack(spacing: RDSpacing.md) {
                         Image(systemName: "heart.fill").foregroundStyle(RDColor.health)
-                        Text("Linked to Apple Health").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                        Text(healthTitle).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Spacer()
                     }
                     Text("\(session.workout?.title ?? "Workout") \(session.startedAt.formatted(date: .omitted, time: .shortened))–\(Date().formatted(date: .omitted, time: .shortened))")
                         .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
                 }
 
-                RDCard(background: RDColor.stravaTint) {
-                    HStack(spacing: RDSpacing.md) {
-                        Image(systemName: "arrow.up").foregroundStyle(RDColor.strava)
-                        Text("Ready for Strava").font(RDFont.headline()).foregroundStyle(RDColor.ink)
-                        Spacer()
-                    }
-                    Text("“\(session.workout?.title ?? "Workout")” · \(session.exercises.count) exercises · \(session.totalSetsLogged) sets included")
-                        .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                if session.totalSetsLogged == 0 {
+                    RDUnavailableNotice(text: "No sets logged yet — finishing now saves an empty workout.")
                 }
-
                 if let error = session.error { Text(error).font(RDFont.caption()).foregroundStyle(RDColor.destructive) }
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -66,22 +60,28 @@ struct RDFinishWorkoutScreen: View {
         }
         .background(RDColor.background)
         .navigationBarBackButtonHidden(true)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Keep training") { path.removeLast() } }
-        }
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
-                RDButton(title: "Save & upload to Strava", systemImage: "arrow.up", style: .strava, size: .large, isLoading: saving) {
-                    Task { await save(uploadToStrava: true) }
-                }
-                RDButton(title: "Save without uploading", style: .outline, size: .medium) {
-                    Task { await save(uploadToStrava: false) }
+                RDButton(title: "Save", style: .outline, size: .large, isLoading: saving) {
+                    Task { await save() }
                 }
             }
         }
     }
 
     private var elapsedMinutes: Int { max(0, Int(Date().timeIntervalSince(session.startedAt) / 60)) }
+
+    /// "Saved to Apple Health · avg 109 bpm · 205 kcal" once the live workout recorded
+    /// data (watch or iPhone fallback); otherwise the plain "Linked to Apple Health" text
+    /// this screen always showed before the HealthKit live-workouts feature.
+    private var healthTitle: String {
+        let mirroring = PhoneWorkoutMirroringService.shared
+        guard mirroring.isRecordingOnWatch || mirroring.isRecordingOnPhone else { return "Linked to Apple Health" }
+        var parts = ["Saved to Apple Health"]
+        if let bpm = mirroring.heartRateBpm { parts.append("avg \(Int(bpm)) bpm") }
+        if mirroring.activeEnergyKcal > 0 { parts.append("\(Int(mirroring.activeEnergyKcal)) kcal") }
+        return parts.joined(separator: " · ")
+    }
 
     private struct PersonalBest { let name: String; let detail: String }
     private var personalBests: [PersonalBest] {
@@ -91,16 +91,52 @@ struct RDFinishWorkoutScreen: View {
         }
     }
 
-    private func save(uploadToStrava: Bool) async {
+    private func save() async {
         saving = true; defer { saving = false }
-        await model.syncProgressa()
-        if uploadToStrava, let workout = session.workout {
-            await model.refreshStravaQueue()
-            if let matched = model.displayWorkouts.first(where: { $0.externalWorkoutId == workout.id || $0.progressaWorkoutTitle == workout.title }) {
-                await model.uploadStravaWorkouts(ids: [matched.id])
-            }
+        let summary = LiveWorkoutLink.sessionMetadata(
+            name: session.workout?.title ?? "Workout",
+            exerciseNames: session.exercises.map(\.name),
+            totalSets: session.totalSetsLogged,
+            totalVolumeKg: session.totalVolumeKg
+        )
+        await PhoneWorkoutMirroringService.shared.finish(extraMetadata: summary)
+        let workoutId = session.workout?.id
+        // Unconditional, regardless of how this screen was reached (Save button or the
+        // watch-End auto-navigation): without this, the next Start hits the server's
+        // one-active-workout-per-user constraint, since nothing else ever sets end_time.
+        if let workoutId {
+            await model.finishTrainingWorkout(workoutId)
         }
+        await model.refreshTrainingWorkouts()
         session.reset()
         path.removeLast(path.count)
+        // Not awaited: the watch's just-saved HealthKit sample can take a few seconds to
+        // cross-device-sync to this iPhone, and nothing on this screen needs to wait for
+        // that anymore now there's no Strava-upload matching step here. Finishing the
+        // screen immediately is what "Save" slow turned out to mean — this loop blocking
+        // the whole save() call, not the network requests above it.
+        Task { await Self.refreshHealthUntilLinked(workoutId: workoutId, model: model) }
+    }
+
+    /// syncProgressa() alone only re-fetches Progressa's own workout list and re-ingests
+    /// whatever was already in `workouts` — it never re-queries HealthKit, so the HKWorkout
+    /// finish() just saved (on the watch, for the mirrored case) was never in `workouts` to
+    /// begin with, and never reached Progressa/the homeserver no matter how long you waited.
+    /// refreshHealth() re-queries HealthKit first, which is what actually picks up the new
+    /// workout — but the watch's just-saved sample still has to cross-device-sync to this
+    /// iPhone's own HealthKit store first, which isn't instant. Retries briefly rather than
+    /// giving up after one query that's likely too early. Runs detached from this screen
+    /// (static, no `self`) since the screen itself is already gone by the time this fires.
+    private static func refreshHealthUntilLinked(workoutId: String?, model: AppModel) async {
+        guard let workoutId else {
+            await model.refreshHealth()
+            return
+        }
+        for attempt in 0..<4 {
+            await model.refreshHealth()
+            let linked = model.displayWorkouts.first { $0.externalWorkoutId == workoutId }?.healthActivityLink != nil
+            if linked || attempt == 3 { return }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+        }
     }
 }

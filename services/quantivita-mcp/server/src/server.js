@@ -1,10 +1,9 @@
 import express from 'express';
-import { registerStravaSync } from './strava-sync.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
-  readSharedWorkouts, createProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
+  readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
@@ -35,6 +34,17 @@ const stravaClientId = process.env.STRAVA_CLIENT_ID || '';
 const stravaClientSecret = process.env.STRAVA_CLIENT_SECRET || '';
 const stravaRedirectUri = process.env.STRAVA_REDIRECT_URI || 'quantivita://quantivita.app/strava-auth';
 const stravaApiBaseUrl = process.env.STRAVA_API_BASE_URL || 'https://www.strava.com';
+// Scopes the session cookie beyond its default host-only (e.g. api.quantivita.bryandijkh.com)
+// so a login on one Quantivita subdomain is recognized on another, such as the web dashboard.
+// Unset by default: existing single-host deployments keep today's host-only cookie behavior.
+const sessionCookieDomain = process.env.QUANTIVITA_SESSION_COOKIE_DOMAIN || '';
+// Web origins the Apple sign-in flow is allowed to send the browser back to after login,
+// beyond the default same-host redirect. Comma-separated full origins, e.g.
+// "https://quantivita.bryandijkh.com". Prevents open-redirect via an arbitrary return_to.
+const webReturnOrigins = (process.env.QUANTIVITA_WEB_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 const mcpSessions = new Map();
 const mcpSdkTransports = new Map();
 const oauthClients = new Map();
@@ -42,6 +52,7 @@ const oauthCodes = new Map();
 const MCP_HISTORY_DAYS = 365;
 const appleJwks = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
 const appleStates = new Set();
+const appleReturnTo = new Map();
 const observability = createObservability({
   app: 'quantivita',
   service: 'api',
@@ -84,7 +95,7 @@ app.get('/api/auth/config', (_request, response) => {
   response.json({ appleEnabled: Boolean(appleClientId) });
 });
 
-app.get('/auth/apple/start', (_request, response) => {
+app.get('/auth/apple/start', (request, response) => {
   if (!appleClientId) {
     response.redirect(`/login.html?error=${encodeURIComponent('Apple web login is not configured on the homeserver.')}`);
     return;
@@ -94,6 +105,15 @@ app.get('/auth/apple/start', (_request, response) => {
   response.cookie('qv_apple_state', state, sessionCookieOptions(10 * 60 * 1000));
   appleStates.add(state);
   setTimeout(() => appleStates.delete(state), 10 * 60 * 1000).unref();
+
+  // Apple's callback is a cross-site POST, so SameSite=Lax cookies set here never come
+  // back with it (same reason qv_apple_state above is also checked against appleStates).
+  // Track return_to server-side, keyed by state, instead of relying on a cookie for it.
+  const returnTo = safeWebReturnOrigin(request.query?.return_to);
+  if (returnTo) {
+    appleReturnTo.set(state, returnTo);
+    setTimeout(() => appleReturnTo.delete(state), 10 * 60 * 1000).unref();
+  }
 
   const url = new URL('https://appleid.apple.com/auth/authorize');
   url.searchParams.set('client_id', appleClientId);
@@ -128,10 +148,16 @@ app.post('/auth/apple/callback', async (request, response) => {
       return;
     }
 
-    response.clearCookie('qv_apple_state');
+    clearSessionCookie(response, 'qv_apple_state');
     response.cookie('qv_session', signSession(accountId), sessionCookieOptions(30 * 24 * 60 * 60 * 1000));
+    const returnTo = appleReturnTo.get(state) || '';
+    appleReturnTo.delete(state);
+    if (returnTo) {
+      response.redirect(returnTo);
+      return;
+    }
     const afterLogin = String(request.cookies?.qv_after_login || '');
-    response.clearCookie('qv_after_login');
+    clearSessionCookie(response, 'qv_after_login');
     response.redirect(safeAfterLoginPath(afterLogin) || '/');
   } catch (error) {
     response.redirect(`/?error=${encodeURIComponent(`Apple login failed: ${error.message}`)}`);
@@ -181,7 +207,7 @@ app.get('/api/me/overview', async (request, response) => {
 });
 
 app.post('/api/logout', (_request, response) => {
-  response.clearCookie('qv_session');
+  clearSessionCookie(response, 'qv_session');
   response.json({ ok: true });
 });
 
@@ -455,7 +481,10 @@ async function requireLinkedProgressaUserId(accountId, response) {
 }
 
 function handleTrainingError(error, response) {
-  response.status(error.status || 502).json({ error: safeTrainingErrorMessage(error) });
+  const body = { error: safeTrainingErrorMessage(error) };
+  if (error.code) body.code = error.code;
+  if (error.activeWorkout) body.activeWorkout = error.activeWorkout;
+  response.status(error.status || 502).json(body);
 }
 
 function safeTrainingErrorMessage(error) {
@@ -486,6 +515,15 @@ app.delete('/api/users/:accountId/training/workouts/:workoutId', async (request,
   try {
     await deleteProgressaWorkout(progressaUserId, request.params.workoutId);
     response.json({ ok: true });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.post('/api/users/:accountId/training/workouts/:workoutId/finish', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await finishProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
+    response.json({ workout });
   } catch (error) { handleTrainingError(error, response); }
 });
 
@@ -547,16 +585,15 @@ app.get('/api/users/:accountId/integrations/strava', async (request, response) =
   const accounts = await readAccounts();
   const strava = accounts[safeAccountId(request.params.accountId)]?.strava;
   if (!strava?.refreshToken && !strava?.accessToken) {
-    response.json({ connected: false, canUpload: false, needsReauthorization: false });
+    response.json({ connected: false, needsReauthorization: false });
     return;
   }
   const scopes = normalizeStravaScopes(strava.scopes);
   try {
     const tokenValid = Boolean(await validStravaAccessToken(request.params.accountId));
-    const canUpload = tokenValid && scopes.includes('activity:write') && scopes.includes('activity:read_all');
-    response.json({ connected: tokenValid, canUpload, needsReauthorization: tokenValid && !canUpload, scopes });
+    response.json({ connected: tokenValid, needsReauthorization: tokenValid && !scopes.includes('activity:read_all'), scopes });
   } catch {
-    response.json({ connected: false, canUpload: false, needsReauthorization: true, scopes });
+    response.json({ connected: false, needsReauthorization: true, scopes });
   }
 });
 
@@ -575,7 +612,7 @@ app.get('/api/users/:accountId/integrations/strava/authorize-url', (request, res
   url.searchParams.set('redirect_uri', stravaRedirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('approval_prompt', 'force');
-  url.searchParams.set('scope', 'read,activity:read_all,activity:write');
+  url.searchParams.set('scope', 'read,activity:read_all');
   url.searchParams.set('state', state);
   response.json({ url: url.toString() });
 });
@@ -586,8 +623,8 @@ app.post('/api/users/:accountId/integrations/strava/exchange', async (request, r
     return;
   }
   const scopes = normalizeStravaScopes(request.body?.scope);
-  if (!scopes.includes('activity:write')) {
-    response.status(403).json({ error: 'Strava activity upload permission was not granted. Reconnect and allow activity access.' });
+  if (!scopes.includes('activity:read_all')) {
+    response.status(403).json({ error: 'Strava activity read permission was not granted. Reconnect and allow activity access.' });
     return;
   }
   const remote = await fetchWithTimeout(new URL('/oauth/token', stravaApiBaseUrl), {
@@ -671,42 +708,6 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
     }
   }
   response.json({ ok: true, remotelyRevoked });
-});
-
-registerStravaSync(app, { dataDir, safeAccountId, readAccounts, readUserData, validStravaAccessToken,
-  fetchWithTimeout, stravaApiBaseUrl, withMergeLock });
-
-app.get('/api/users/:accountId/integrations/strava/uploads/:uploadId', async (request, response) => {
-  try {
-    const accounts = await readAccounts();
-    const key = safeAccountId(request.params.accountId);
-    const uploadId = String(request.params.uploadId || '');
-    if (!accounts[key]?.strava?.uploads?.[uploadId]) {
-      response.status(404).json({ error: 'Unknown Strava upload' });
-      return;
-    }
-    const accessToken = await validStravaAccessToken(key);
-    if (!accessToken) {
-      response.status(409).json({ error: 'Connect Strava before checking an upload' });
-      return;
-    }
-    const remote = await fetchWithTimeout(new URL(`/api/v3/uploads/${encodeURIComponent(uploadId)}`, stravaApiBaseUrl), {
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
-    const body = await remote.json().catch(() => ({}));
-    if (remote.status === 404) {
-      response.json({ state: 'processing', activityId: null, error: null });
-      return;
-    }
-    if (!remote.ok) {
-      response.status(remote.status || 502).json({ error: body.message || 'Strava upload status failed' });
-      return;
-    }
-    const state = body.error ? 'failed' : body.activity_id ? 'ready' : 'processing';
-    response.json({ state, activityId: body.activity_id == null ? null : String(body.activity_id), error: body.error || null });
-  } catch (error) {
-    response.status(502).json({ error: `Strava upload status failed: ${error.message}` });
-  }
 });
 
 app.get('/api/users/:accountId/export.csv', async (request, response) => {
@@ -2823,7 +2824,27 @@ function sessionCookieOptions(maxAge) {
     sameSite: 'lax',
     secure: publicBaseUrl.startsWith('https://'),
     maxAge,
+    ...(sessionCookieDomain ? { domain: sessionCookieDomain } : {}),
   };
+}
+
+// clearCookie must be called with the same `domain` the cookie was set with, or the
+// browser treats it as a different cookie and leaves the real one in place.
+function clearSessionCookie(response, name) {
+  response.clearCookie(name, sessionCookieDomain ? { domain: sessionCookieDomain } : {});
+}
+
+// Validates an Apple sign-in return destination against an explicit allowlist of known
+// web frontends, returning just the origin (never an arbitrary path) to avoid open redirects.
+function safeWebReturnOrigin(value) {
+  try {
+    const url = new URL(String(value || ''));
+    if (url.protocol !== 'https:') return '';
+    if (!webReturnOrigins.includes(url.origin)) return '';
+    return `${url.origin}/`;
+  } catch {
+    return '';
+  }
 }
 
 async function writeUserData(accountId, data) {

@@ -14,7 +14,6 @@ struct RDMergeScreen: View {
     @State private var preview: WorkoutMergePreview?
     @State private var showingAddActivity = false
     @State private var countAsPause = true
-    @State private var uploadMerged = true
     @State private var busy = false
     @State private var error: String?
 
@@ -48,17 +47,6 @@ struct RDMergeScreen: View {
 
                     if let preview {
                         resultCard(preview)
-                    }
-
-                    RDCard {
-                        Toggle(isOn: $uploadMerged) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Upload merged run to Strava").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                                Text("The parts were never uploaded").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                            }
-                        }
-                        .tint(RDColor.primary)
-                        .frame(minHeight: 44)
                     }
 
                     if let error { Text(error).font(RDFont.caption()).foregroundStyle(RDColor.destructive) }
@@ -208,9 +196,6 @@ struct RDMergeScreen: View {
         error = nil
         do {
             try await model.confirmWorkoutMerge(ids: selectedIds, strategy: "concatenate")
-            if uploadMerged, let merged = model.displayWorkouts.first(where: { Set($0.merge?.sourceWorkoutIds ?? []) == Set(selectedIds) }) {
-                await model.uploadStravaWorkouts(ids: [merged.id])
-            }
             dismiss()
         } catch { self.error = error.localizedDescription }
     }

@@ -139,32 +139,6 @@ export function openapiDocument(baseUrl) {
       '/api/users/{accountId}/integrations/strava/exchange': {
         post: { ...operation('Exchange a Strava authorization code', { parameters: [accountParameter], requestBody: { type: 'object', additionalProperties: true } }), tags: ['Strava'] },
       },
-      '/api/users/{accountId}/integrations/strava/upload': {
-        post: { ...operation('Idempotently upload a completed canonical workout (Progressa JSON sets or TCX); never replace an existing activity', { parameters: [accountParameter], requestBody: { type: 'object', required: ['workoutId'], properties: { workoutId: {type:'string'}, utcOffset: {type:'integer',description:'Local UTC offset in seconds at workout start; required for strength JSON'}, tcx: {type:'string',description:'Original-timeline TCX for non-strength workouts'} } } }), tags: ['Strava', 'Workouts'] },
-      },
-      '/api/users/{accountId}/integrations/strava/queue': {
-        get: { ...operation('List completed workouts and persistent Strava upload states; requires activity:read_all and activity:write', {parameters:[accountParameter]}), tags:['Strava','Workouts'] },
-      },
-      '/api/users/{accountId}/integrations/strava/queue/{workoutId}': {
-        get: { ...operation('Resume checking a Strava upload without sending it again', {parameters:[accountParameter,{name:'workoutId',in:'path',required:true,schema:{type:'string'}}]}), tags:['Strava','Workouts'] },
-      },
-      '/api/users/{accountId}/integrations/strava/queue/{workoutId}/workout': {
-        get: { ...operation('Read the canonical workout to prepare an upload file', {parameters:[accountParameter,{name:'workoutId',in:'path',required:true,schema:{type:'string'}}]}), tags:['Strava','Workouts'] },
-      },
-      '/api/users/{accountId}/integrations/strava/exercise-types': {
-        get: { ...operation('List Strava\'s fixed strength exercise vocabulary, for a mapping picker', { parameters: [accountParameter] }), tags: ['Strava'] },
-      },
-      '/api/users/{accountId}/integrations/strava/exercise-mapping': {
-        post: { ...operation('Map a Progressa exercise name to a Strava exercise type for this account', { parameters: [accountParameter], requestBody: { type: 'object', required: ['name', 'stravaType'], properties: { name: {type:'string'}, stravaType: {type:'string'} } } }), tags: ['Strava'] },
-      },
-      '/api/users/{accountId}/integrations/strava/uploads/{uploadId}': {
-        get: {
-          ...operation('Get Strava upload status', {
-            parameters: [accountParameter, { name: 'uploadId', in: 'path', required: true, schema: { type: 'string' } }],
-          }),
-          tags: ['Strava'],
-        },
-      },
     },
     components: {
       securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } },

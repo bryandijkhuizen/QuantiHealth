@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "quantivita-style-guide",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "apps/quantivita-style-guide"],
+      "port": 5174
+    },
+    {
       "name": "quantivita-desktop",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "apps/quantivita-desktop", "run", "dev"],

@@ -1,0 +1,36 @@
+name: Deploy Quantivita Style Guide
+
+on:
+  push:
+    tags:
+      - "quantivita-style-guide-v*.*.*"
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    name: Build Quantivita Style Guide
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/quantivita-style-guide/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/quantivita-style-guide
+        run: npm ci
+
+      - name: Build
+        working-directory: apps/quantivita-style-guide
+        run: npm run build
+
+  deploy:
+    needs: build-and-deploy
+    runs-on: quantivita-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy Quantivita Style Guide
+        run: bash scripts/release_style_guide.sh

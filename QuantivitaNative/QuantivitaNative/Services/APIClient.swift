@@ -170,6 +170,52 @@ final class APIClient {
         ) as EmptyResponse
     }
 
+    /// Dec 11 handoff part 2: editing an already-saved workout's name and/or start/end
+    /// time. Only the fields actually passed are sent, so this can rename without touching
+    /// the times and vice versa.
+    func updateTrainingWorkout(_ workoutId: String, title: String? = nil, startTime: Date? = nil, endTime: Date? = nil, account: QuantivitaAccount) async throws -> TrainingWorkout {
+        var body: [String: Any] = [:]
+        if let title { body["title"] = title }
+        if let startTime { body["startTime"] = startTime.ISO8601Format() }
+        if let endTime { body["endTime"] = endTime.ISO8601Format() }
+        let response: TrainingWorkoutResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
+            method: "PATCH", token: account.syncToken, body: body
+        )
+        return response.workout
+    }
+
+    /// The editable shape (real block/set ids) — for the edit screen only; every other
+    /// screen keeps using fetchTrainingWorkouts' aggregated-by-exercise-name shape.
+    func fetchTrainingWorkoutDetail(workoutId: String, account: QuantivitaAccount) async throws -> TrainingWorkoutDetail {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/detail",
+            token: account.syncToken
+        )
+    }
+
+    func deleteTrainingExercise(workoutId: String, blockId: String, account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/\(escaped(blockId))",
+            method: "DELETE", token: account.syncToken
+        ) as EmptyResponse
+    }
+
+    func reorderTrainingExercises(workoutId: String, blockIds: [String], account: QuantivitaAccount) async throws {
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/order",
+            method: "PATCH", token: account.syncToken, body: ["blockIds": blockIds]
+        ) as ReorderExercisesResponse
+    }
+
+    func replaceTrainingExercise(workoutId: String, blockId: String, exerciseId: String, account: QuantivitaAccount) async throws -> TrainingExerciseBlock {
+        let response: ReplaceExerciseResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/\(escaped(blockId))",
+            method: "PATCH", token: account.syncToken, body: ["exerciseId": exerciseId]
+        )
+        return response.block
+    }
+
     /// Sets the shared workouts row's end_time — the one-active-workout-per-user constraint
     /// (a unique index on user_id where end_time is null) blocks the *next* Start otherwise,
     /// regardless of how this workout actually ended (iPhone Finish button or a watch End).
@@ -413,6 +459,8 @@ struct StravaStatusResponse: Codable {
 private struct StravaAuthorizeResponse: Codable { let url: String }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
+private struct ReorderExercisesResponse: Codable { let workoutId: String; let blockIds: [String] }
+private struct ReplaceExerciseResponse: Codable { let block: TrainingExerciseBlock }
 private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
 private struct TrainingCustomExerciseResponse: Codable { let exercise: TrainingExerciseOption }
 private struct TrainingSetResponse: Codable { let set: TrainingSetRecord }

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct QuantivitaNativeApp: App {
     @StateObject private var model = AppModel()
+    @StateObject private var watchSettingsStore = WatchAppSettingsStore()
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("accentColor") private var accentColor = "violet"
 
@@ -14,12 +15,14 @@ struct QuantivitaNativeApp: App {
         // iPhone-only path even with a paired, installed watch.
         _ = WorkoutLinkMessenger.shared
         _ = PhoneWorkoutMirroringService.shared
+        _ = PhoneMindMirroringService.shared
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .environmentObject(watchSettingsStore)
                 .tint(QuantivitaAppearance.color(accentColor))
                 .preferredColorScheme(QuantivitaAppearance.scheme(appearanceMode))
                 .task { await model.bootstrap() }

@@ -111,13 +111,15 @@ final class ActiveWorkoutSession: ObservableObject {
         // Registering here (rather than only while RDActiveWorkoutScreen is visible) means a
         // set logged on the watch is applied as soon as it arrives, not only while the user
         // happens to be looking at Workout in progress on the iPhone too.
-        WorkoutLinkMessenger.shared.onEventReceived = { [weak self] event in
+        WorkoutLinkMessenger.shared.addEventHandler { [weak self] event in
             if let loggedSet = WatchLoggedSetEvent.decode(from: event) {
                 Task { @MainActor in self?.applyWatchLoggedSet(loggedSet) }
             } else if let nextExercise = WatchNextExerciseEvent.decode(from: event) {
                 Task { @MainActor in self?.applyWatchNextExercise(nextExercise) }
             } else if let startRequest = WatchStartWorkoutRequest.decode(from: event) {
                 Task { @MainActor in await self?.applyWatchStartRequest(startRequest) }
+            } else if let startRest = WatchStartRestEvent.decode(from: event) {
+                Task { @MainActor in self?.startRest(seconds: startRest.seconds) }
             }
         }
     }

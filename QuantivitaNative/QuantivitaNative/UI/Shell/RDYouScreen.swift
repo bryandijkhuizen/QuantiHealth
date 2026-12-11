@@ -18,6 +18,8 @@ struct RDYouScreen: View {
     @State private var confirmReset = false
     @State private var confirmDelete = false
     @State private var showWatchRecordingExplainer = false
+    @State private var showWatchSettings = false
+    @State private var showMergeCenter = false
 
     var body: some View {
         ScrollView {
@@ -48,6 +50,7 @@ struct RDYouScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .sheet(isPresented: $editingProfile) { RDHealthProfileEditorScreen() }
+        .sheet(isPresented: $showWatchSettings) { RDAppleWatchSettingsScreen() }
         .confirmationDialog("Reset cached data?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { Task { await model.resetLocalData() } }
             Button("Cancel", role: .cancel) {}
@@ -110,6 +113,11 @@ struct RDYouScreen: View {
                 showWatchRecordingExplainer = true
             }
             RDRowDivider()
+            connectionRow(
+                title: "Apple Watch", icon: "applewatch", tint: RDColor.health, tintBackground: RDColor.healthTint,
+                status: "Weight unit, Crown step, rest timer & haptics", statusColor: RDColor.muted, chevron: true
+            ) { showWatchSettings = true }
+            RDRowDivider()
             HStack {
                 connectionRow(
                     title: "Progressa", icon: "figure.strengthtraining.traditional", tint: RDColor.progressa, tintBackground: RDColor.progressaTint,
@@ -135,7 +143,13 @@ struct RDYouScreen: View {
             Text("Want your workouts on Strava? Turn on Apple Health in the Strava app – your Quantivita workouts sync from there.")
                 .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
+            RDRowDivider()
+            connectionRow(
+                title: "Merge Center", icon: "arrow.triangle.merge", tint: RDColor.primary, tintBackground: RDColor.primaryTint,
+                status: "", statusColor: RDColor.muted, chevron: true
+            ) { showMergeCenter = true }
         }
+        .sheet(isPresented: $showMergeCenter) { RDMergeCenterScreen() }
     }
 
     private func connectionRow(

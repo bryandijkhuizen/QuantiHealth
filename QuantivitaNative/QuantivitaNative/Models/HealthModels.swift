@@ -120,6 +120,10 @@ struct Workout: Codable, Identifiable, Hashable {
 
 
     var isProgressa: Bool { source == "progressa" }
+    /// Running (1), walking (2), cycling (3) or hiking (8) — the types the dec11 handoff's
+    /// outdoor-activity detail/map screen covers (RDOutdoorActivityDetailScreen), as opposed
+    /// to the strength-training detail screen every other type still uses.
+    var isOutdoorActivityType: Bool { !isProgressa && [1, 2, 3, 8].contains(typeCode) }
     var effectiveDurationMinutes: Double {
         guard durationMinutes <= 0, let details = progressaDetails else { return durationMinutes }
         return min(180, Double(details.totalSets) * 2.5 + Double(details.exerciseCount) * 4)
@@ -311,18 +315,18 @@ struct TrainingWorkout: Codable, Identifiable, Hashable {
     var id: String
     var title: String
     var startTime: String
-    var createdAt: String
     // nil for a workout still in progress (or a server response that predates this field).
     // Added so finishTrainingWorkout can verify end_time was actually set by the Finish
     // call's read-back, instead of treating "the request didn't throw" as success on its
     // own — dec11 handoff problem 1.
     var endTime: String? = nil
+    var createdAt: String
 
     enum CodingKeys: String, CodingKey {
         case id, title
         case startTime = "start_time"
-        case createdAt = "created_at"
         case endTime = "end_time"
+        case createdAt = "created_at"
     }
 }
 
@@ -376,6 +380,37 @@ struct TrainingSetRecord: Codable, Identifiable, Hashable {
 }
 
 struct TrainingExerciseResult: Codable { var block: TrainingExerciseBlock; var sets: [TrainingSetRecord] }
+
+/// The editable shape of one workout — real block/set ids, not the aggregated-by-exercise-name
+/// shape `ProgressaDetails` uses for display. Comes from the server's own camelCase JSON
+/// (GET .../training/workouts/:id/detail), not Supabase's snake_case, so no CodingKeys needed.
+struct TrainingWorkoutDetail: Codable {
+    var workout: TrainingWorkoutDetailWorkout
+    var exercises: [TrainingWorkoutDetailExercise]
+}
+struct TrainingWorkoutDetailWorkout: Codable {
+    var id: String
+    var title: String
+    var startTime: String
+    var endTime: String?
+}
+struct TrainingWorkoutDetailExercise: Codable, Identifiable {
+    var blockId: String
+    var exerciseId: String
+    var exerciseName: String
+    var sortOrder: Int
+    var sets: [TrainingWorkoutDetailSet]
+    var id: String { blockId }
+}
+struct TrainingWorkoutDetailSet: Codable, Identifiable {
+    var id: String
+    var weightKg: Double?
+    var baseWeightKg: Double?
+    var reps: Int?
+    var rir: Double?
+    var side: String?
+    var isWarmup: Bool
+}
 
 /// What the user types for one set in the new-workout editor, before it has a server id.
 /// Mirrors ProgressaNative's ProgressaSetInput.isValidForEntry rule exactly, so Quantivita

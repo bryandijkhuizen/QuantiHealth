@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start a mindfulness session</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button,input{font-family:inherit;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:#2E7D74;margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="MindHome.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
+    <div style="font-size: 17px; font-weight: 700">New session</div>
+    <div style="width: 56px"></div>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 600; color: #5F6068; padding-left: 4px">Type</div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{ types }}" as="t" hint-placeholder-count="4">
+          <button onClick="{{ t.pick }}" style="{{ t.style }}"><span style="font-size: 15px; font-weight: 700; color: #15161A">{{ t.label }}</span><span style="font-size: 12px; color: #5F6068">{{ t.hint }}</span></button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600">Duration</span><span style="font-size: 13px; color: #5F6068">{{ durHint }}</span></div>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ durs }}" as="d" hint-placeholder-count="6">
+          <button onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column">
+      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2"><span style="font-size: 15px; font-weight: 600">Sound</span><span style="font-size: 15px; color: #3F4FD1; font-weight: 600">Silence ›</span></div>
+      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2"><span style="font-size: 15px; font-weight: 600">Interval bell</span><span style="font-size: 15px; color: #3F4FD1; font-weight: 600">Every 5 min ›</span></div>
+      <label style="min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Record with Apple Watch</span><span style="font-size: 13px; color: #5F6068">Heart rate and HRV during the session</span></span><input type="checkbox" checked></label>
+    </div>
+
+    <div style="display: flex; gap: 10px; align-items: flex-start; padding: 0 4px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6068" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
+      <div style="font-size: 13px; color: #5F6068; line-height: 1.45">Saved as mindful minutes in Apple Health, so it also counts in Apple's Mindfulness app.</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px">
+    <a href="MindSession.dc.html" style="height: 52px; border-radius: 14px; background: #2E7D74; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>{{ cta }}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { type: 'calm', dur: 5 }; }
+  renderVals() {
+    const s = this.state;
+    const types = [
+      { id: 'meditate', label: 'Meditate', hint: 'Silent or with bells' },
+      { id: 'calm', label: 'Calm down', hint: 'Guided breathing' },
+      { id: 'scan', label: 'Body scan', hint: 'Head to toe' },
+      { id: 'open', label: 'Open timer', hint: 'Just record' }
+    ].map((t) => ({
+      ...t,
+      pick: () => this.setState({ type: t.id, dur: t.id === 'open' ? 0 : s.dur || 5 }),
+      style: 'min-height: 64px; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0 14px; ' + (t.id === s.type ? 'border: 2px solid #2E7D74;' : 'border: 2px solid transparent;')
+    }));
+    const durs = [3, 5, 10, 15, 20, 0].map((m) => ({
+      label: m === 0 ? '∞' : String(m),
+      pick: () => this.setState({ dur: m }),
+      style: 'height: 44px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 700; ' + (m === s.dur ? 'background: #2E7D74; color: #FFFFFF;' : 'background: #F2F2F7; color: #42434A;')
+    }));
+    return {
+      types, durs,
+      durHint: s.dur === 0 ? 'Open-ended · stop when you want' : s.dur + ' minutes',
+      cta: s.dur === 0 ? 'Start' : 'Start · ' + s.dur + ' min'
+    };
+  }
+}
+</script>
+</body>
+</html>

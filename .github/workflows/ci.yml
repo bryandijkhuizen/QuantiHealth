@@ -42,7 +42,11 @@ jobs:
           done
           exit 1
       - name: Run native unit tests
-        timeout-minutes: 10
+        # 10 minutes covered building+testing QuantivitaNative alone; the Mindfulness
+        # feature's new WatchMindManager/WatchMindView push the scheme's embedded
+        # QuantivitaWatch app (and its widget extension) past that on a cold runner,
+        # since `xcodebuild test` on this scheme builds those dependencies too.
+        timeout-minutes: 20
         run: bash scripts/test_quantivita_native.sh
 
   quantivita-server:

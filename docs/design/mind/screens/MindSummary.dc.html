@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mindfulness session summary</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 24px 20px 0">
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #2E7D74"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>SAVED TO APPLE HEALTH</div>
+    <h1 style="margin: 4px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Calm down · 5 min</h1>
+    <div style="font-size: 14px; color: #5F6068; margin-top: 2px">Today 11:42 – 11:47</div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <div><div style="font-size: 12px; color: #5F6068">Heart rate</div><div style="font-size: 20px; font-weight: 800">92→74</div><div style="font-size: 12px; font-weight: 700; color: #1F7A3D">−18 bpm</div></div>
+        <div><div style="font-size: 12px; color: #5F6068">HRV</div><div style="font-size: 20px; font-weight: 800">41→58</div><div style="font-size: 12px; font-weight: 700; color: #1F7A3D">+17 ms</div></div>
+        <div><div style="font-size: 12px; color: #5F6068">Breaths</div><div style="font-size: 20px; font-weight: 800">27</div><div style="font-size: 12px; color: #5F6068">5,4 per min</div></div>
+      </div>
+      <svg width="100%" height="60" viewBox="0 0 326 60" preserveAspectRatio="none" role="img" aria-label="Heart rate falling from 92 to 74 bpm during the session">
+        <path d="M0 10 L40 14 L80 20 L120 26 L160 33 L200 38 L240 44 L280 47 L326 50 L326 60 L0 60 Z" fill="#E3F1EF"/>
+        <polyline points="0,10 40,14 80,20 120,26 160,33 200,38 240,44 280,47 326,50" fill="none" stroke="#2E7D74" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 17px; font-weight: 700">How do you feel now?</div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+        <sc-for list="{{ scale }}" as="v" hint-placeholder-count="7">
+          <button onClick="{{ v.pick }}" aria-label="{{ v.label }}" style="{{ v.style }}"></button>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6068"><span>Very unpleasant</span><span>Very pleasant</span></div>
+      <div style="font-size: 15px; font-weight: 700; text-align: center; color: #2E7D74">{{ moodLabel }}</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{ tags }}" as="t" hint-placeholder-count="6">
+          <button onClick="{{ t.toggle }}" aria-pressed="{{ t.pressed }}" style="{{ t.style }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+      <div style="font-size: 12px; color: #5F6068">Saved as State of Mind in Apple Health.</div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px; display: flex; flex-direction: column; gap: 6px">
+    <a href="MindHome.dc.html" style="height: 52px; border-radius: 14px; background: #2E7D74; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center">Save check-in</a>
+    <a href="MindHome.dc.html" style="height: 40px; border-radius: 14px; color: #3F4FD1; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center">Skip</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mood: 4, tags: ['Calm'] }; }
+  renderVals() {
+    const s = this.state;
+    const labels = ['Very unpleasant', 'Unpleasant', 'Slightly unpleasant', 'Neutral', 'Slightly pleasant', 'Pleasant', 'Very pleasant'];
+    const sizes = [44, 40, 36, 32, 36, 40, 44];
+    const scale = labels.map((l, i) => ({
+      label: l,
+      pick: () => this.setState({ mood: i }),
+      style: 'justify-self: center; width: ' + sizes[i] + 'px; height: ' + sizes[i] + 'px; border-radius: 50%; border: 0; ' + (i === s.mood ? 'background: #2E7D74; box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px #2E7D74;' : 'background: ' + (i < 3 ? '#D6DBF5' : i === 3 ? '#E4E4EA' : '#CDE8E4') + ';')
+    }));
+    const all = ['Calm', 'Relieved', 'Focused', 'Grateful', 'Tired', 'Stressed'];
+    const tags = all.map((t) => {
+      const on = s.tags.includes(t);
+      return {
+        label: t, pressed: on ? 'true' : 'false',
+        toggle: () => this.setState({ tags: on ? s.tags.filter((x) => x !== t) : s.tags.concat([t]) }),
+        style: 'height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 600; ' + (on ? 'background: #2E7D74; color: #FFFFFF; border: 0;' : 'background: #FFFFFF; color: #15161A; border: 1px solid #D1D1D6;')
+      };
+    });
+    return { scale, tags, moodLabel: labels[s.mood] };
+  }
+}
+</script>
+</body>
+</html>

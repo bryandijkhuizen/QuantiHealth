@@ -8,6 +8,18 @@ enum RDHealthRoute: Hashable {
     case workoutDetail(Workout)
 }
 
+/// Mind's own push destinations (docs/design/mind/PROMPT.md) — a second Hashable type on
+/// the same NavigationPath as RDHealthRoute, same multi-type-path pattern SwiftUI supports
+/// (and the same reason RDHealthTabs/RDTrainingTabs already use a plain `NavigationPath`
+/// rather than `[RDHealthRoute]`). Setup/Session/Summary all carry a `path` binding of their
+/// own rather than using `.navigationDestination(isPresented:)`, so Summary's Save/Skip can
+/// pop all the way back to Mind's root in one assignment (`path = NavigationPath()`).
+enum RDMindRoute: Hashable {
+    case setup(MindSessionType)
+    case session(MindSessionConfig)
+    case summary(MindSession)
+}
+
 /// Training mode's push destinations, same `.navigationDestination` placement rule as
 /// RDHealthRoute. `.active`/`.finish` keep the shared ActiveWorkoutSession, not a Workout
 /// value, as the source of truth while a workout is in progress.
@@ -63,15 +75,19 @@ struct RDAppShell: View {
 private struct RDHealthTabs: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
-    @State private var selection = 2
+    // Still defaults to Log — index 3 now that Mind has taken Log's old slot (2).
+    @State private var selection = 3
     @State private var path = NavigationPath()
     @State private var scrollOffset: CGFloat = 0
 
+    // Index moved out: it already lives in Training's own tabbar (RDTrainingTabs below), and
+    // docs/design/mind/PROMPT.md §1 asks for it to stay there rather than in both — "Progress
+    // Index blijft in de Training-tabbar" — freeing this slot for Mind.
     private let items = [
         RDTabItem(title: "Today", systemImage: "sun.max.fill"),
         RDTabItem(title: "Trends", systemImage: "chart.xyaxis.line"),
+        RDTabItem(title: "Mind", systemImage: "figure.mind.and.body"),
         RDTabItem(title: "Log", systemImage: "list.bullet"),
-        RDTabItem(title: "Index", systemImage: "chart.line.uptrend.xyaxis"),
         RDTabItem(title: "You", systemImage: "person.crop.circle"),
     ]
 
@@ -81,8 +97,8 @@ private struct RDHealthTabs: View {
                 switch selection {
                 case 0: RDHealthTodayScreen(mode: $mode)
                 case 1: RDTrendsScreen()
-                case 2: RDWorkoutLogScreen()
-                case 3: RDProgressIndexScreen()
+                case 2: RDMindHomeScreen(mode: $mode)
+                case 3: RDWorkoutLogScreen()
                 default: RDYouScreen()
                 }
             }
@@ -105,6 +121,13 @@ private struct RDHealthTabs: View {
                 case .workoutDetail(let workout):
                     if workout.isOutdoorActivityType { RDOutdoorActivityDetailScreen(workout: workout) }
                     else { RDWorkoutDetailScreen(workout: workout) }
+                }
+            }
+            .navigationDestination(for: RDMindRoute.self) { route in
+                switch route {
+                case .setup(let type): RDMindSetupScreen(initialType: type, path: $path)
+                case .session(let config): RDMindSessionScreen(config: config, path: $path)
+                case .summary(let session): RDMindSummaryScreen(session: session, path: $path)
                 }
             }
         }

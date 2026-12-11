@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mindfulness session recording</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#9FD9D1;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0E2826; color: #FFFFFF; display: flex; flex-direction: column; align-items: center; padding: 24px 24px 40px; position: relative; overflow: hidden">
+  <div style="align-self: stretch; display: flex; justify-content: space-between; align-items: center">
+    <a href="MindHome.dc.html" aria-label="Minimise, session keeps recording" style="width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,0.10); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+    <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #9FD9D1"><span style="width: 8px; height: 8px; border-radius: 4px; background: #FF6B6B"></span>Recording · Calm down</span>
+    <span style="width: 44px"></span>
+  </div>
+
+  <div style="margin-top: 36px; font-size: 15px; color: #9FD9D1; font-weight: 600">3:12 left</div>
+
+  <div style="position: relative; width: 280px; height: 280px; margin-top: 40px; display: flex; align-items: center; justify-content: center">
+    <svg width="280" height="280" viewBox="0 0 280 280" aria-hidden="true" style="position: absolute; inset: 0">
+      <circle cx="140" cy="140" r="138" fill="none" stroke="#2E7D74" stroke-opacity="0.35" stroke-width="2"/>
+      <circle cx="140" cy="140" r="112" fill="#2E7D74" fill-opacity="0.18"/>
+      <circle cx="140" cy="140" r="84" fill="#2E7D74" fill-opacity="0.35"/>
+      <circle cx="140" cy="140" r="58" fill="#4FB3A7"/>
+      <circle cx="140" cy="2" r="6" fill="#FFFFFF" transform="rotate(110 140 140)"/>
+    </svg>
+    <div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px">
+      <span style="font-size: 24px; font-weight: 800; color: #0E2826">Breathe in</span>
+      <span style="font-size: 15px; font-weight: 700; color: #0E2826">3</span>
+    </div>
+  </div>
+
+  <div style="margin-top: 36px; font-size: 15px; color: #CFE9E5; text-align: center; line-height: 1.5; max-width: 280px">In for 4 · hold for 4 · out for 6.<br>Let your shoulders drop.</div>
+
+  <div style="margin-top: 28px; display: flex; gap: 28px">
+    <div style="text-align: center"><div style="font-size: 12px; color: #9FD9D1; font-weight: 600">Heart rate</div><div style="font-size: 24px; font-weight: 800">78<span style="font-size: 13px; color: #9FD9D1"> bpm</span></div><div style="font-size: 12px; color: #9FD9D1">started at 92</div></div>
+    <div style="text-align: center"><div style="font-size: 12px; color: #9FD9D1; font-weight: 600">Breaths</div><div style="font-size: 24px; font-weight: 800">11</div><div style="font-size: 12px; color: #9FD9D1">5,4 per min</div></div>
+  </div>
+
+  <div style="margin-top: auto; align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+    <button style="height: 56px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.12); color: #FFFFFF; font-weight: 700; font-size: 16px">Pause</button>
+    <a href="MindSummary.dc.html" style="height: 56px; border-radius: 18px; background: #FFFFFF; color: #0E2826; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center">End</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

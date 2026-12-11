@@ -15,6 +15,12 @@ struct RDWorkoutDetailScreen: View {
 
     @State private var showAllExercises = false
     @State private var showMerge = false
+    @State private var showEdit = false
+
+    /// `workout` is the value captured at navigation time; once an edit saves, re-read it
+    /// from the model so the stats/sets on screen reflect what was just saved without
+    /// needing to pop back to the log first.
+    private var liveWorkout: Workout { model.displayWorkouts.first { $0.id == workout.id } ?? workout }
 
     /// This workout's split-run partner, if the log's gap heuristic found one — so the
     /// generic "Merge with previous or next" button starts pre-filled instead of empty.
@@ -28,7 +34,7 @@ struct RDWorkoutDetailScreen: View {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(dateLabel).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
+                    Text(liveWorkout.progressaWorkoutTitle ?? liveWorkout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -49,6 +55,11 @@ struct RDWorkoutDetailScreen: View {
                         .font(RDFont.body())
                 }
             }
+            if liveWorkout.progressaDetails != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { showEdit = true }.font(RDFont.bodyBold())
+                }
+            }
         }
         .safeAreaInset(edge: .bottom) {
             RDBottomActionBar {
@@ -57,7 +68,8 @@ struct RDWorkoutDetailScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
+        .sheet(isPresented: $showMerge) { RDMergeCenterScreen(first: liveWorkout, second: splitRunPartner) }
+        .sheet(isPresented: $showEdit) { RDEditWorkoutScreen(workout: liveWorkout) }
     }
 
     /// "x-apple-health://" is the documented URL scheme for opening the Health app directly
@@ -67,18 +79,18 @@ struct RDWorkoutDetailScreen: View {
     }
 
     private var dateLabel: String {
-        let day = Calendar.current.isDateInToday(workout.startTime) ? "Today, " + workout.startTime.formatted(.dateTime.day().month(.wide)) : workout.startTime.formatted(.dateTime.day().month(.wide))
-        let time = workout.startTime.formatted(date: .omitted, time: .shortened)
-        let source = workout.sourceName ?? "Apple Watch"
+        let day = Calendar.current.isDateInToday(liveWorkout.startTime) ? "Today, " + liveWorkout.startTime.formatted(.dateTime.day().month(.wide)) : liveWorkout.startTime.formatted(.dateTime.day().month(.wide))
+        let time = liveWorkout.startTime.formatted(date: .omitted, time: .shortened)
+        let source = liveWorkout.sourceName ?? "Apple Watch"
         return "\(day) · \(time) · \(source)"
     }
 
     private var statTiles: [RDStatTile] {
         [
-            RDStatTile(value: "\(Int(workout.effectiveDurationMinutes)) min", label: "Duration", valueSize: 24),
-            RDStatTile(value: "\(Int(workout.effectiveEnergyKcal))", label: "Energy", valueSuffix: "kcal", valueSize: 24),
-            RDStatTile(value: workout.averageHeartRate > 0 ? "\(Int(workout.averageHeartRate))" : "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24),
-            RDStatTile(value: workout.maxHeartRate > 0 ? "\(Int(workout.maxHeartRate))" : "—", label: "Max heart rate", valueSuffix: "bpm", valueSize: 24),
+            RDStatTile(value: "\(Int(liveWorkout.effectiveDurationMinutes)) min", label: "Duration", valueSize: 24),
+            RDStatTile(value: "\(Int(liveWorkout.effectiveEnergyKcal))", label: "Energy", valueSuffix: "kcal", valueSize: 24),
+            RDStatTile(value: liveWorkout.averageHeartRate > 0 ? "\(Int(liveWorkout.averageHeartRate))" : "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24),
+            RDStatTile(value: liveWorkout.maxHeartRate > 0 ? "\(Int(liveWorkout.maxHeartRate))" : "—", label: "Max heart rate", valueSuffix: "bpm", valueSize: 24),
         ]
     }
 
@@ -86,7 +98,7 @@ struct RDWorkoutDetailScreen: View {
         RDCard {
             RDSectionHeader(title: "Where this workout lives").padding(.horizontal, 0)
             RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success, onTap: openAppleHealth)
-            if let details = workout.progressaDetails {
+            if let details = liveWorkout.progressaDetails {
                 RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · \(details.exerciseCount) exercises", statusColor: RDColor.success)
             }
         }
@@ -94,7 +106,7 @@ struct RDWorkoutDetailScreen: View {
 
     private var exercisesCard: some View {
         Group {
-            if let details = workout.progressaDetails {
+            if let details = liveWorkout.progressaDetails {
                 VStack(alignment: .leading, spacing: RDSpacing.md) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Exercises").font(RDFont.headline()).foregroundStyle(RDColor.ink)

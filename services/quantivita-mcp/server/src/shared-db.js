@@ -691,6 +691,198 @@ export async function deleteProgressaSetWithClient(client, progressaUserId, setI
   return { setId };
 }
 
+// dec11 handoff part 2 ("workout bewerken"): editing an already-saved workout needs to
+// rename it, move its start/end time, drop or reorder an exercise, or swap one exercise for
+// another — none of which existed before (only create/finish/add-exercise/add-or-edit-set
+// did).
+// The aggregated read above (readSharedWorkoutsWithClient) groups sets by exercise_id only
+// and never selects a set's own id or its exercise_block_id — fine for showing stats, but
+// editing needs the real row ids (which set, which exercise block) that aggregation throws
+// away. This is a separate, purpose-built read for the edit screen only; it doesn't touch
+// the existing aggregated path other screens rely on.
+export async function readProgressaWorkoutDetail(progressaUserId, workoutId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return readProgressaWorkoutDetailWithClient(requireClient(), progressaUserId, workoutId);
+}
+
+export async function readProgressaWorkoutDetailWithClient(client, progressaUserId, workoutId) {
+  const { data: workout, error: workoutError } = await withTimeout(
+    client.from('workouts').select('id, title, start_time, end_time').eq('id', workoutId).eq('user_id', progressaUserId).maybeSingle(),
+    queryTimeoutMs,
+    'Supabase workout detail query timed out',
+  );
+  if (workoutError) throw wrapError(workoutError);
+  if (!workout) {
+    const notFound = new Error('Workout not found for this Progressa account');
+    notFound.status = 404;
+    throw notFound;
+  }
+
+  const { data: blocks, error: blocksError } = await withTimeout(
+    client
+      .from('workout_exercise_blocks')
+      .select('id, exercise_id, sort_order, exercises:exercise_id ( id, name, weight_type )')
+      .eq('workout_id', workoutId)
+      .order('sort_order', { ascending: true }),
+    queryTimeoutMs,
+    'Supabase exercise-block detail query timed out',
+  );
+  if (blocksError) throw wrapError(blocksError);
+
+  const { data: sets, error: setsError } = await withTimeout(
+    client
+      .from('sets')
+      .select('id, exercise_block_id, weight_kg, base_weight_kg, reps, rir, side, is_warmup, created_at')
+      .eq('workout_id', workoutId)
+      .eq('user_id', progressaUserId)
+      .order('created_at', { ascending: true }),
+    queryTimeoutMs,
+    'Supabase set detail query timed out',
+  );
+  if (setsError) throw wrapError(setsError);
+
+  const setsByBlock = new Map();
+  for (const set of sets || []) {
+    const list = setsByBlock.get(set.exercise_block_id) || [];
+    list.push(set);
+    setsByBlock.set(set.exercise_block_id, list);
+  }
+  const exercises = (blocks || []).map((block) => ({
+    blockId: block.id,
+    exerciseId: block.exercise_id,
+    exerciseName: block.exercises?.name || 'Exercise',
+    sortOrder: block.sort_order,
+    sets: (setsByBlock.get(block.id) || []).map((set) => ({
+      id: set.id,
+      weightKg: set.weight_kg,
+      baseWeightKg: set.base_weight_kg,
+      reps: set.reps,
+      rir: set.rir,
+      side: set.side,
+      isWarmup: Boolean(set.is_warmup),
+    })),
+  }));
+  return {
+    workout: { id: workout.id, title: workout.title, startTime: workout.start_time, endTime: workout.end_time },
+    exercises,
+  };
+}
+
+export async function updateProgressaWorkout(progressaUserId, workoutId, fields) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return updateProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId, fields);
+}
+
+export async function updateProgressaWorkoutWithClient(client, progressaUserId, workoutId, { title, startTime, endTime } = {}) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const update = {};
+  if (title !== undefined) update.title = (title || '').trim() || 'Workout';
+  if (startTime !== undefined) update.start_time = startTime;
+  if (endTime !== undefined) update.end_time = endTime;
+  const { data, error } = await withTimeout(
+    client
+      .from('workouts')
+      .update(update)
+      .eq('id', workoutId)
+      .eq('user_id', progressaUserId)
+      .select('id, user_id, title, start_time, end_time, created_at')
+      .single(),
+    queryTimeoutMs,
+    'Supabase workout update timed out',
+  );
+  if (error) throw wrapError(error);
+  return data;
+}
+
+export async function deleteProgressaExerciseBlock(progressaUserId, workoutId, blockId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return deleteProgressaExerciseBlockWithClient(requireClient(), progressaUserId, workoutId, blockId);
+}
+
+// Deletes the block's own sets first rather than relying on an ON DELETE CASCADE that may
+// or may not be configured on this table — explicit cleanup is correct either way.
+export async function deleteProgressaExerciseBlockWithClient(client, progressaUserId, workoutId, blockId) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { error: setsError } = await withTimeout(
+    client.from('sets').delete().eq('exercise_block_id', blockId).eq('workout_id', workoutId).eq('user_id', progressaUserId),
+    queryTimeoutMs,
+    'Supabase exercise-block sets delete timed out',
+  );
+  if (setsError) throw wrapError(setsError);
+  const { error: orderError } = await withTimeout(
+    client.from('workout_exercise_block_order').delete().eq('workout_id', workoutId).eq('exercise_block_id', blockId),
+    queryTimeoutMs,
+    'Supabase exercise-block order delete timed out',
+  );
+  if (orderError) throw wrapError(orderError);
+  const { error: blockError } = await withTimeout(
+    client.from('workout_exercise_blocks').delete().eq('id', blockId).eq('workout_id', workoutId),
+    queryTimeoutMs,
+    'Supabase exercise-block delete timed out',
+  );
+  if (blockError) throw wrapError(blockError);
+  return { blockId };
+}
+
+export async function reorderProgressaExerciseBlocks(progressaUserId, workoutId, blockIds) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return reorderProgressaExerciseBlocksWithClient(requireClient(), progressaUserId, workoutId, blockIds);
+}
+
+// Mirrors addProgressaExerciseWithClient's dual write (the block's own sort_order plus the
+// separate workout_exercise_block_order table) so both stay consistent after a drag-reorder.
+export async function reorderProgressaExerciseBlocksWithClient(client, progressaUserId, workoutId, blockIds) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  for (const [index, blockId] of (blockIds || []).entries()) {
+    const { error: blockError } = await withTimeout(
+      client.from('workout_exercise_blocks').update({ sort_order: index }).eq('id', blockId).eq('workout_id', workoutId),
+      queryTimeoutMs,
+      'Supabase exercise-block reorder timed out',
+    );
+    if (blockError) throw wrapError(blockError);
+    const { error: orderError } = await withTimeout(
+      client
+        .from('workout_exercise_block_order')
+        .upsert({ workout_id: workoutId, exercise_block_id: blockId, sort_order: index }, { onConflict: 'workout_id,exercise_block_id' }),
+      queryTimeoutMs,
+      'Supabase exercise-block order upsert timed out',
+    );
+    if (orderError) throw wrapError(orderError);
+  }
+  return { workoutId, blockIds: blockIds || [] };
+}
+
+export async function replaceProgressaExercise(progressaUserId, workoutId, blockId, exerciseId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return replaceProgressaExerciseWithClient(requireClient(), progressaUserId, workoutId, blockId, exerciseId);
+}
+
+export async function replaceProgressaExerciseWithClient(client, progressaUserId, workoutId, blockId, exerciseId) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { data: block, error: blockError } = await withTimeout(
+    client
+      .from('workout_exercise_blocks')
+      .update({ exercise_id: exerciseId })
+      .eq('id', blockId)
+      .eq('workout_id', workoutId)
+      .select('id, workout_id, exercise_id, sort_order')
+      .single(),
+    queryTimeoutMs,
+    'Supabase exercise-block replace timed out',
+  );
+  if (blockError) throw wrapError(blockError);
+  // sets.exercise_id is stored redundantly alongside exercise_block_id (see
+  // buildProgressaSetRow) — keep both in sync so anything that reads sets.exercise_id
+  // directly doesn't still show the exercise that was replaced.
+  const { error: setsError } = await withTimeout(
+    client.from('sets').update({ exercise_id: exerciseId }).eq('exercise_block_id', blockId).eq('workout_id', workoutId),
+    queryTimeoutMs,
+    'Supabase exercise-block sets exercise update timed out',
+  );
+  if (setsError) throw wrapError(setsError);
+  return block;
+}
+
 function requireClient() {
   const client = getClient();
   if (!client) {

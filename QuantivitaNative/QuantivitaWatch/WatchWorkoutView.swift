@@ -78,8 +78,12 @@ private func watchTimeText(_ seconds: TimeInterval) -> String {
 private struct WatchHomeScreen: View {
     @EnvironmentObject private var manager: WatchWorkoutManager
     @Binding var screen: WatchScreen
+    @State private var showMindfulness = false
 
-    private var percent: Int { manager.snapshot.bodyBatteryPercent ?? 0 }
+    // nil (snapshot not synced from the iPhone yet) must read as "no data", never as a
+    // literal 0% (dec11 handoff problem 4) — the ring still draws empty, but the number
+    // reads "--" instead of claiming an actual zero reading.
+    private var percent: Int? { manager.snapshot.bodyBatteryPercent }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -90,24 +94,37 @@ private struct WatchHomeScreen: View {
             ZStack {
                 Circle().stroke(Color(hex: "1F3B39"), lineWidth: 10)
                 Circle()
-                    .trim(from: 0, to: CGFloat(percent) / 100)
+                    .trim(from: 0, to: CGFloat(percent ?? 0) / 100)
                     .stroke(Color(hex: "4FD1C5"), style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text("\(percent)").font(.system(size: 30, weight: .heavy))
-                        Text("%").font(.system(size: 15, weight: .heavy))
+                    if let percent {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Text("\(percent)").font(.system(size: 30, weight: .heavy))
+                            Text("%").font(.system(size: 15, weight: .heavy))
+                        }
+                    } else {
+                        Text("--").font(.system(size: 30, weight: .heavy))
                     }
                     Text("BODY BATTERY").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: "A1A1AA"))
                 }
             }
             .frame(width: 104, height: 104)
             HStack(spacing: 14) {
-                statPair(value: "\(manager.snapshot.recoveryPercent ?? 0)%", label: "recovery")
+                // "No data yet" must never read as a literal 0% (dec11 handoff problem 4) —
+                // matches sleepLabel's own "--" fallback right next to it, which this file
+                // already got right.
+                statPair(value: manager.snapshot.recoveryPercent.map { "\($0)%" } ?? "--", label: "recovery")
                 statPair(value: manager.snapshot.sleepLabel ?? "--", label: "sleep")
             }
             .font(.system(size: 12))
             .foregroundStyle(Color(hex: "A1A1AA"))
+            // develop's independent fix made this button read "Resume workout" instead of
+            // "Start workout" while a workout is active (dec11 handoff problem 2, watch
+            // side) — part 3 (watch menu) replaces the button itself with "Menu", but the
+            // same Resume/Start distinction is preserved one tap deeper: WatchMenuScreen's
+            // own top button below already does `manager.isActive ? "Resume workout" :
+            // "Start workout"`, so no behavior from develop's fix is lost.
             Button { screen = .menu } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "line.3.horizontal").font(.system(size: 13, weight: .heavy))
@@ -119,10 +136,28 @@ private struct WatchHomeScreen: View {
             .buttonStyle(.plain)
             .background(Color(hex: "2C2C2E"), in: RoundedRectangle(cornerRadius: 22))
             .foregroundStyle(.white)
+            // §6 "In het Watch-menu een item 'Mindfulness' met dezelfde snelstarts" — Home
+            // has no real menu list elsewhere in this app, so this is the smallest faithful
+            // reading: a second entry point next to "Start workout", not a new menu screen.
+            Button { showMindfulness = true } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "figure.mind.and.body").font(.system(size: 11))
+                    Text("Mindfulness").font(.system(size: 14, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+            }
+            .buttonStyle(.plain)
+            .background(Color(hex: "1F3B39"), in: RoundedRectangle(cornerRadius: 19))
+            .foregroundStyle(Color(hex: "4FD1C5"))
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
+        .fullScreenCover(isPresented: $showMindfulness) {
+            WatchMindView(isPresented: $showMindfulness)
+                .environmentObject(QuantivitaWatchDelegate.mindManager)
+        }
     }
 
     private func statPair(value: String, label: String) -> some View {

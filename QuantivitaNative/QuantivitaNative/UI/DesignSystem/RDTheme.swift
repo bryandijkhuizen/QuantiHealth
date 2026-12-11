@@ -97,6 +97,17 @@ enum RDColor {
     static let progressa = rdAdaptiveColor(light: 0x8A2BB0, dark: 0xD79AF0)
     static let progressaTint = rdAdaptiveColor(light: 0xF6ECFA, dark: 0x33203A)
 
+    /// Mindfulness's own accent (docs/design/mind/PROMPT.md: "Accentkleur voor Mind: teal
+    /// #2E7D74"). Deliberately its own token rather than reusing `.run` (same hex): a future
+    /// restyle of one shouldn't silently restyle the other just because they started equal.
+    static let mind = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)
+    static let mindTint = rdAdaptiveColor(light: 0xE3F1EF, dark: 0x1C2E2B)
+    /// The session screen's background — always this dark teal-black, in both light and dark
+    /// mode (§4 "sessiescherm altijd donker").
+    static let mindSessionBackground = rdColor(0x0E2826)
+    static let mindSessionInk = Color.white
+    static let mindSessionMuted = rdColor(0x9FD9D1)
+
     static let warningTint = rdAdaptiveColor(light: 0xFFF7ED, dark: 0x3A2E1A)
     static let warningText = rdAdaptiveColor(light: 0x7C2D12, dark: 0xFFBE98)
 

@@ -146,7 +146,16 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     /// be applied once. transferUserInfo queues them in order and keeps retrying until
     /// delivered, even across an app relaunch, unlike sendMessage which needs the
     /// counterpart reachable right now.
-    var onEventReceived: (([String: Any]) -> Void)?
+    ///
+    /// Several independent features each decode their own event kind out of the same stream
+    /// (workout set-logging on one side, Mindfulness's end/save command on the other) — a
+    /// single `var onEventReceived` would have the later feature to register silently
+    /// overwrite the earlier one's handler. `addEventHandler` instead keeps a list, so every
+    /// registered feature's handler always runs, each ignoring events it doesn't recognize.
+    private var eventHandlers: [([String: Any]) -> Void] = []
+    func addEventHandler(_ handler: @escaping ([String: Any]) -> Void) {
+        eventHandlers.append(handler)
+    }
 
     /// Dec 11 handoff part 3 — fires whenever the other side's WatchAppSettings arrive via
     /// context, same delivery as `onContextChanged` (context carries both the session
@@ -207,7 +216,7 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-        onEventReceived?(userInfo)
+        for handler in eventHandlers { handler(userInfo) }
     }
 
     #if os(iOS)

@@ -7,6 +7,7 @@ import SwiftUI
 struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
+    @State private var todayMindfulMinutes: Double?
 
     var body: some View {
         ScrollView {
@@ -20,9 +21,10 @@ struct RDHealthTodayScreen: View {
                     resumeWorkoutCard(resume)
                 }
                 bodyBatteryCard
+                mindCard
                 RDCard {
                     RDStatGrid(tiles: [
-                        RDStatTile(value: "\(model.recovery.score)", label: "Recovery", valueSuffix: "%"),
+                        RDStatTile(value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", label: "Recovery", valueSuffix: hasEnoughRecoveryData ? "%" : nil),
                         RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21"),
                         RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil),
                         RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil),
@@ -45,25 +47,36 @@ struct RDHealthTodayScreen: View {
         "Body Battery \(model.dailyScores.bodyBattery.score)% · Recovery \(model.recovery.score)% · Strain \(model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))))/21"
     }
 
+    /// Recovery (and Body Battery, which is derived from it + sleep) must read as
+    /// "Not enough data yet" rather than a literal 0%/low number when almost nothing was
+    /// actually measured — dec11 handoff problem 4. `confidence` is 0 only when the day has
+    /// no HRV, resting heart rate, sleep, respiratory or temperature signal at all; a low but
+    /// nonzero confidence still means at least one real signal fed the score, so it's shown.
+    private var hasEnoughRecoveryData: Bool { model.recovery.confidence > 0.1 }
+
     private var bodyBatteryCard: some View {
         RDCard {
             HStack(spacing: RDSpacing.xl) {
                 ZStack {
                     Circle().stroke(RDColor.separator, lineWidth: 12)
                     Circle()
-                        .trim(from: 0, to: Double(model.dailyScores.bodyBattery.score) / 100)
+                        .trim(from: 0, to: hasEnoughRecoveryData ? Double(model.dailyScores.bodyBattery.score) / 100 : 0)
                         .stroke(RDColor.success, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
-                        Text("%").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
+                        if hasEnoughRecoveryData {
+                            Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
+                            Text("%").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
+                        } else {
+                            Text("–").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
+                        }
                     }
                 }
                 .frame(width: 100, height: 100)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
-                    Text(model.dailyScores.bodyBattery.title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text(model.dailyScores.bodyBattery.summary).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.title : "Not enough data yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.summary : "No sleep or heart-rate data from last night.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
         }
@@ -115,7 +128,11 @@ struct RDHealthTodayScreen: View {
     /// persisted snapshot directly (rather than needing a live ActiveWorkoutSession, which
     /// Health mode has no reason to own) keeps this cheap to show here too.
     private func resumeWorkoutCard(_ resume: (title: String, startedAt: Date)) -> some View {
-        Button { mode = .training } label: {
+        // Goes through the same handoff flag RDTrainingTabs.onAppear checks, rather than
+        // just flipping `mode`, so this actually jumps straight into the active workout
+        // (not just onto Training Today's own card) — a plain `mode = .training` here would
+        // otherwise land one screen short of what tapping "Resume" implies.
+        Button { model.handoffToActiveWorkoutRequested = true } label: {
             RDCard {
                 HStack(spacing: RDSpacing.md) {
                     Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primary)
@@ -130,6 +147,35 @@ struct RDHealthTodayScreen: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// "Op Health › Today een kleine Mind-kaart: mindful minuten vandaag + 'Start'"
+    /// (docs/design/mind/PROMPT.md §1) — loaded independently of AppModel's own summary,
+    /// since mindful minutes come from a dedicated HealthKit query (MindKitService), not
+    /// anything AppModel already fetches.
+    private var mindCard: some View {
+        RDCard {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mindful minutes today").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    if let todayMindfulMinutes {
+                        Text("\(Int(todayMindfulMinutes)) min").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                    } else {
+                        Text("—").font(RDFont.cardTitle()).foregroundStyle(RDColor.muted)
+                    }
+                }
+                Spacer()
+                NavigationLink(value: RDMindRoute.setup(.calmDown)) {
+                    Text("Start")
+                        .font(RDFont.bodyBold()).foregroundStyle(.white)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(RDColor.mind, in: Capsule())
+                }
+            }
+        }
+        .task {
+            todayMindfulMinutes = try? await MindKitService.shared.todayMindfulMinutes()
+        }
     }
 
     private func latestWorkoutCard(_ workout: Workout) -> some View {

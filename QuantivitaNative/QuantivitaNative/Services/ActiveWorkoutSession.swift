@@ -96,6 +96,9 @@ final class ActiveWorkoutSession: ObservableObject {
     @Published var exercises: [ActiveExercise] = [] { didSet { persist(); pushWatchSnapshot() } }
     @Published var restEndDate: Date?
     @Published var error: String?
+    /// Set instead of `error` for the one case that gets its own sheet (Resume/Finish/Discard/
+    /// Cancel) rather than plain error text — dec11 handoff problem 3.
+    @Published var conflict: ActiveWorkoutConflict?
 
     // Set once a workout actually starts (see `start`), so a watch-originated event that
     // arrives later — possibly while this screen isn't even on screen — still has a model to
@@ -108,7 +111,7 @@ final class ActiveWorkoutSession: ObservableObject {
         // Registering here (rather than only while RDActiveWorkoutScreen is visible) means a
         // set logged on the watch is applied as soon as it arrives, not only while the user
         // happens to be looking at Workout in progress on the iPhone too.
-        WorkoutLinkMessenger.shared.onEventReceived = { [weak self] event in
+        WorkoutLinkMessenger.shared.addEventHandler { [weak self] event in
             if let loggedSet = WatchLoggedSetEvent.decode(from: event) {
                 Task { @MainActor in self?.applyWatchLoggedSet(loggedSet) }
             } else if let nextExercise = WatchNextExerciseEvent.decode(from: event) {
@@ -189,19 +192,18 @@ final class ActiveWorkoutSession: ObservableObject {
         guard !isActive else { return }
         self.model = model
         error = nil
+        conflict = nil
         let created: TrainingWorkout?
         do {
             created = try await model.createTrainingWorkout(title: title)
         } catch let apiError as APIError {
-            // The 409 case below is exactly the server-side version of the same situation
-            // the guard above handles locally: there's already an active workout, just one
-            // this device's own local state doesn't know about (a cleared/reinstalled app,
-            // or a workout finished on another device). The server already composes a clean,
-            // specific message ("You already have an active workout (...)") for this case —
-            // show it as-is rather than wrapping the constraint-violation case in "Server
-            // error 409: ...Couldn't start the workout..." noise.
-            if case .server(409, let message) = apiError {
-                self.error = message
+            // activeWorkoutConflict is the server-side version of the same situation the
+            // guard above handles locally: there's already an active workout, just one this
+            // device's own local state doesn't know about (a cleared/reinstalled app, or a
+            // workout finished on another device). Shown as a dedicated sheet with real
+            // actions (Resume/Finish/Discard), not raw error text — dec11 handoff problem 3.
+            if case .activeWorkoutConflict(let activeWorkoutConflict) = apiError {
+                self.conflict = activeWorkoutConflict
             } else {
                 self.error = "Couldn't start the workout. \(apiError.localizedDescription)"
             }
@@ -340,6 +342,52 @@ final class ActiveWorkoutSession: ObservableObject {
             snapshot.workoutTitle = nil; snapshot.exerciseId = nil; snapshot.exerciseName = nil
             snapshot.setNumber = nil; snapshot.setTotal = nil; snapshot.lastSetLabel = nil
         }
+    }
+
+    /// "Discard it" from the Workout in progress card/sheet — deletes the workout (Progressa
+    /// row + any Quantivita-written HKWorkout, via the same deleteTrainingWorkout the manual
+    /// delete flow already uses) rather than just abandoning it locally, so it doesn't keep
+    /// blocking the next Start via the one-active-workout-per-user constraint.
+    func discard(model: AppModel) async {
+        guard let workoutId = workout?.id else { reset(); return }
+        await model.deleteTrainingWorkout(workoutId)
+        reset()
+    }
+
+    /// The active-workout-conflict sheet's 3 real actions (dec11 handoff problem 3), all
+    /// acting directly on `conflict.workoutId` — this device's local session never had any
+    /// draft state for it (that's exactly why the conflict happened: `start()`'s own
+    /// already-active guard only catches a workout THIS device's session already knows
+    /// about, so reaching the server at all means it doesn't).
+
+    /// "Resume workout": adopts the conflicting workout as this session's active one, with
+    /// no sets/exercises yet — there's no endpoint to fetch an existing workout's logged
+    /// sets, so previously-logged sets won't reappear here, only new ones from this point.
+    /// Flagged as a known limitation rather than built around silently.
+    func resumeConflicting(model: AppModel) {
+        guard let conflict else { return }
+        self.model = model
+        let startedAtDate = conflict.startedAt ?? Date()
+        let iso = ISO8601DateFormatter().string(from: startedAtDate)
+        workout = TrainingWorkout(id: conflict.workoutId, title: conflict.title ?? "Workout", startTime: iso, createdAt: iso)
+        startedAt = startedAtDate
+        exercises = []
+        restEndDate = nil
+        error = nil
+        self.conflict = nil
+        isActive = true
+    }
+
+    func finishConflicting(model: AppModel) async {
+        guard let conflict else { return }
+        await model.finishTrainingWorkout(conflict.workoutId)
+        self.conflict = nil
+    }
+
+    func discardConflicting(model: AppModel) async {
+        guard let conflict else { return }
+        await model.deleteTrainingWorkout(conflict.workoutId)
+        self.conflict = nil
     }
 
     /// Deel C "Sync iPhone ↔ watch": whenever the active workout's first (current) exercise

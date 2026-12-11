@@ -15,6 +15,7 @@ struct QuantivitaNativeApp: App {
         // iPhone-only path even with a paired, installed watch.
         _ = WorkoutLinkMessenger.shared
         _ = PhoneWorkoutMirroringService.shared
+        _ = PhoneMindMirroringService.shared
     }
 
     var body: some Scene {

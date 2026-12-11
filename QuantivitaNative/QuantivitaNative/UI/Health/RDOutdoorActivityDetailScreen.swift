@@ -78,7 +78,7 @@ struct RDOutdoorActivityDetailScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $showMerge) { RDMergeScreen(first: workout, second: splitRunPartner) }
+        .sheet(isPresented: $showMerge) { RDMergeCenterScreen(first: workout, second: splitRunPartner) }
         .task {
             guard !routeLoadAttempted else { return }
             routeLoadAttempted = true

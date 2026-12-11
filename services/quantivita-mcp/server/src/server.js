@@ -5,6 +5,8 @@ import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
   readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
+  updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
+  readProgressaWorkoutDetail,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import crypto from 'node:crypto';
@@ -518,12 +520,59 @@ app.delete('/api/users/:accountId/training/workouts/:workoutId', async (request,
   } catch (error) { handleTrainingError(error, response); }
 });
 
+// dec11 handoff part 2: editing an already-saved workout (rename, move start/end time).
+app.patch('/api/users/:accountId/training/workouts/:workoutId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const workout = await updateProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
+    response.json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.delete('/api/users/:accountId/training/workouts/:workoutId/exercises/:blockId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    await deleteProgressaExerciseBlock(progressaUserId, request.params.workoutId, request.params.blockId);
+    response.json({ ok: true });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.patch('/api/users/:accountId/training/workouts/:workoutId/exercises/order', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const result = await reorderProgressaExerciseBlocks(progressaUserId, request.params.workoutId, request.body?.blockIds || []);
+    response.json(result);
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.patch('/api/users/:accountId/training/workouts/:workoutId/exercises/:blockId', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const block = await replaceProgressaExercise(progressaUserId, request.params.workoutId, request.params.blockId, request.body?.exerciseId);
+    response.json({ block });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
 app.post('/api/users/:accountId/training/workouts/:workoutId/finish', async (request, response) => {
   const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
   if (!progressaUserId) return;
   try {
     const workout = await finishProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
     response.json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+// dec11 handoff part 2: the editable shape (real set/exercise-block ids), for the edit screen only.
+app.get('/api/users/:accountId/training/workouts/:workoutId/detail', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const detail = await readProgressaWorkoutDetail(progressaUserId, request.params.workoutId);
+    response.json(detail);
   } catch (error) { handleTrainingError(error, response); }
 });
 

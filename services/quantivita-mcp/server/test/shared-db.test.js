@@ -27,6 +27,11 @@ import {
   addProgressaSetWithClient,
   updateProgressaSetWithClient,
   deleteProgressaSetWithClient,
+  updateProgressaWorkoutWithClient,
+  deleteProgressaExerciseBlockWithClient,
+  reorderProgressaExerciseBlocksWithClient,
+  replaceProgressaExerciseWithClient,
+  readProgressaWorkoutDetailWithClient,
   safeError,
 } from '../src/shared-db.js';
 
@@ -614,4 +619,164 @@ test('deleteProgressaSetWithClient scopes the delete to id + user_id', async () 
   });
   const result = await deleteProgressaSetWithClient(client, 'prog-user', 'set1');
   assert.deepEqual(result, { setId: 'set1' });
+});
+
+test('updateProgressaWorkoutWithClient rejects a workout that is not the caller\'s', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: null, error: null };
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  await assert.rejects(
+    () => updateProgressaWorkoutWithClient(client, 'prog-user', 'not-mine', { title: 'New' }),
+    (error) => { assert.equal(error.status, 404); return true; },
+  );
+});
+
+test('updateProgressaWorkoutWithClient only sends the fields that were actually passed', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: { id: 'w1' }, error: null };
+    if (state.ops.some((op) => op[0] === 'update')) {
+      const update = state.ops.find((op) => op[0] === 'update')[1];
+      return { data: { id: 'w1', user_id: 'prog-user', ...update }, error: null };
+    }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const updated = await updateProgressaWorkoutWithClient(client, 'prog-user', 'w1', { title: '  Evening run  ' });
+  assert.equal(updated.title, 'Evening run');
+  const updateCall = client.calls.find((c) => c.ops.some((op) => op[0] === 'update'));
+  const update = updateCall.ops.find((op) => op[0] === 'update')[1];
+  assert.deepEqual(Object.keys(update), ['title']);
+  assert.ok(updateCall.ops.some((op) => op[0] === 'eq' && op[1] === 'id' && op[2] === 'w1'));
+  assert.ok(updateCall.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+});
+
+test('updateProgressaWorkoutWithClient sends start/end time fields when passed', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: { id: 'w1' }, error: null };
+    if (state.ops.some((op) => op[0] === 'update')) {
+      const update = state.ops.find((op) => op[0] === 'update')[1];
+      return { data: { id: 'w1', ...update }, error: null };
+    }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const updated = await updateProgressaWorkoutWithClient(client, 'prog-user', 'w1', {
+    startTime: '2026-12-10T18:00:00Z', endTime: '2026-12-10T19:00:00Z',
+  });
+  assert.equal(updated.start_time, '2026-12-10T18:00:00Z');
+  assert.equal(updated.end_time, '2026-12-10T19:00:00Z');
+});
+
+test('deleteProgressaExerciseBlockWithClient deletes the block\'s sets, its order row, then the block itself', async () => {
+  const deletedTables = [];
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: { id: 'w1' }, error: null };
+    if (state.ops.some((op) => op[0] === 'delete')) { deletedTables.push(state.table); return { data: null, error: null }; }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const result = await deleteProgressaExerciseBlockWithClient(client, 'prog-user', 'w1', 'b1');
+  assert.deepEqual(result, { blockId: 'b1' });
+  assert.deepEqual(deletedTables, ['sets', 'workout_exercise_block_order', 'workout_exercise_blocks']);
+  const setsCall = client.calls.find((c) => c.table === 'sets' && c.ops.some((op) => op[0] === 'delete'));
+  assert.ok(setsCall.ops.some((op) => op[0] === 'eq' && op[1] === 'exercise_block_id' && op[2] === 'b1'));
+  assert.ok(setsCall.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+});
+
+test('deleteProgressaExerciseBlockWithClient rejects a workout that is not the caller\'s', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: null, error: null };
+    throw new Error('should not reach any table once ownership fails');
+  });
+  await assert.rejects(
+    () => deleteProgressaExerciseBlockWithClient(client, 'prog-user', 'not-mine', 'b1'),
+    (error) => { assert.equal(error.status, 404); return true; },
+  );
+});
+
+test('reorderProgressaExerciseBlocksWithClient writes sort_order on each block and its order row, in the given order', async () => {
+  const blockUpdates = [];
+  const orderUpserts = [];
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: { id: 'w1' }, error: null };
+    if (state.table === 'workout_exercise_blocks' && state.ops.some((op) => op[0] === 'update')) {
+      blockUpdates.push(state.ops.find((op) => op[0] === 'update')[1]);
+      return { data: null, error: null };
+    }
+    if (state.table === 'workout_exercise_block_order') {
+      orderUpserts.push(state.ops.find((op) => op[0] === 'upsert')[1]);
+      return { data: null, error: null };
+    }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const result = await reorderProgressaExerciseBlocksWithClient(client, 'prog-user', 'w1', ['b2', 'b1']);
+  assert.deepEqual(result, { workoutId: 'w1', blockIds: ['b2', 'b1'] });
+  assert.deepEqual(blockUpdates, [{ sort_order: 0 }, { sort_order: 1 }]);
+  assert.deepEqual(orderUpserts, [
+    { workout_id: 'w1', exercise_block_id: 'b2', sort_order: 0 },
+    { workout_id: 'w1', exercise_block_id: 'b1', sort_order: 1 },
+  ]);
+});
+
+test('readProgressaWorkoutDetailWithClient rejects a workout that is not the caller\'s', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: null, error: null };
+    throw new Error('should not reach any other table once the workout lookup fails');
+  });
+  await assert.rejects(
+    () => readProgressaWorkoutDetailWithClient(client, 'prog-user', 'not-mine'),
+    (error) => { assert.equal(error.status, 404); return true; },
+  );
+});
+
+test('readProgressaWorkoutDetailWithClient groups sets under their exercise block, each carrying its real id', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: { id: 'w1', title: 'Push day' }, error: null };
+    if (state.table === 'workout_exercise_blocks') {
+      return {
+        data: [
+          { id: 'b1', exercise_id: 'e1', sort_order: 0, exercises: { id: 'e1', name: 'Bench Press' } },
+          { id: 'b2', exercise_id: 'e2', sort_order: 1, exercises: { id: 'e2', name: 'Shoulder Press' } },
+        ],
+        error: null,
+      };
+    }
+    if (state.table === 'sets') {
+      return {
+        data: [
+          { id: 'set1', exercise_block_id: 'b1', weight_kg: 80, reps: 10, rir: 2, side: null, is_warmup: false },
+          { id: 'set2', exercise_block_id: 'b1', weight_kg: 80, reps: 8, rir: 1, side: null, is_warmup: false },
+          { id: 'set3', exercise_block_id: 'b2', weight_kg: 20, reps: 12, rir: 3, side: null, is_warmup: false },
+        ],
+        error: null,
+      };
+    }
+    throw new Error(`unexpected table ${state.table}`);
+  });
+  const detail = await readProgressaWorkoutDetailWithClient(client, 'prog-user', 'w1');
+  assert.equal(detail.workout.title, 'Push day');
+  assert.equal(detail.exercises.length, 2);
+  assert.equal(detail.exercises[0].blockId, 'b1');
+  assert.equal(detail.exercises[0].exerciseName, 'Bench Press');
+  assert.deepEqual(detail.exercises[0].sets.map((s) => s.id), ['set1', 'set2']);
+  assert.equal(detail.exercises[1].sets.length, 1);
+  assert.equal(detail.exercises[1].sets[0].id, 'set3');
+});
+
+test('replaceProgressaExerciseWithClient updates the block and its sets to the new exercise', async () => {
+  const setsUpdates = [];
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'maybeSingle')) return { data: { id: 'w1' }, error: null };
+    if (state.table === 'workout_exercise_blocks' && state.ops.some((op) => op[0] === 'update')) {
+      return { data: { id: 'b1', workout_id: 'w1', exercise_id: 'e2', sort_order: 0 }, error: null };
+    }
+    if (state.table === 'sets' && state.ops.some((op) => op[0] === 'update')) {
+      setsUpdates.push(state.ops.find((op) => op[0] === 'update')[1]);
+      return { data: null, error: null };
+    }
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  const block = await replaceProgressaExerciseWithClient(client, 'prog-user', 'w1', 'b1', 'e2');
+  assert.equal(block.exercise_id, 'e2');
+  assert.deepEqual(setsUpdates, [{ exercise_id: 'e2' }]);
+  const setsCall = client.calls.find((c) => c.table === 'sets');
+  assert.ok(setsCall.ops.some((op) => op[0] === 'eq' && op[1] === 'exercise_block_id' && op[2] === 'b1'));
 });

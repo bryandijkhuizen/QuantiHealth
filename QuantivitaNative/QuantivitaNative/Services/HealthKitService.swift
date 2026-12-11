@@ -187,6 +187,16 @@ final class HealthKitService {
         await routeLocations(for: workouts).map(\.coordinate)
     }
 
+    /// A single outdoor workout's GPS route, fetched only when asked — dec11 handoff part 4:
+    /// "route-data cachen voor snelle weergave in de log; de kaart pas renderen als het
+    /// scherm open is". Nil (not empty) when there's no route to show, so the detail screen
+    /// can tell "no GPS for this workout" apart from "still loading" without an extra flag.
+    func route(for workout: Workout) async -> [CLLocationCoordinate2D]? {
+        guard workout.hasRoute else { return nil }
+        let coordinates = await routeCoordinates(for: [workout])
+        return coordinates.isEmpty ? nil : coordinates
+    }
+
     /// Copies the real heart-rate series from each source workout so the merged
     /// workout keeps the full data, not just an average.
     private func copiedSeriesSamples(from workouts: [HKWorkout]) async -> [HKQuantitySample] {
@@ -496,8 +506,11 @@ final class HealthKitService {
                 result[index].maxCadenceRpm = workout.statistics(for: cadence)?.maximumQuantity()?.doubleValue(for: rpm)
             }
             // Strength JSON uploads need measured heart-rate samples and the actual end,
-            // just like the existing running/cycling telemetry export.
-            if [1, 3, 5, 6, 18].contains(workout.workoutActivityType.quantivitaCode) {
+            // just like the existing running/cycling telemetry export. Walking (2) and
+            // hiking (8) added for the outdoor-activity detail screen's pace/HR chart and
+            // splits (dec11 handoff part 4) — they were missing kilometerSplits/heartRateSamples
+            // entirely before this, same gap running/cycling already had covered.
+            if [1, 2, 3, 5, 6, 8, 18].contains(workout.workoutActivityType.quantivitaCode) {
                 var telemetry = await trainingTelemetry(for: workout)
                 telemetry.kilometerSplits = Self.routeSplits(route, events: workout.workoutEvents ?? [])
                 if !telemetry.kilometerSplits.isEmpty { telemetry.splitMethod = "gps-distance-active-time" }
@@ -830,6 +843,27 @@ final class HealthKitService {
         case .swimming: return HKQuantityType.quantityType(forIdentifier: .distanceSwimming)
         default: return HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)
         }
+    }
+
+    /// Saves a just-recorded outdoor activity (ActiveOutdoorSession) as a real HKWorkout
+    /// with its GPS route attached — same HKWorkoutBuilder + HKWorkoutRouteBuilder pattern
+    /// as exportMergedWorkout above, for a single live-recorded session instead of merging
+    /// existing ones. No energy/heart-rate samples: this iPhone-only recording path has no
+    /// sensor for either (dec11 handoff part 4's known scope cuts).
+    func saveOutdoorWorkout(activityType: HKWorkoutActivityType, start: Date, end: Date, locations: [CLLocation], distanceMeters: Double) async throws -> HKWorkout {
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = activityType
+        configuration.locationType = .outdoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
+        try await builder.beginCollection(at: start)
+        if distanceMeters > 0, let type = distanceType(for: activityType) {
+            let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .meter(), doubleValue: distanceMeters), start: start, end: end)
+            try await builder.addSamples([sample])
+        }
+        try await builder.endCollection(at: end)
+        guard let workout = try await builder.finishWorkout() else { throw HealthKitError.unavailable }
+        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
+        return workout
     }
 
     private func writeRoute(_ locations: [CLLocation], to workout: HKWorkout) async throws {

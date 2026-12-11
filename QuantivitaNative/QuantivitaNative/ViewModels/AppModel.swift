@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import HealthKit
 import os
 
 @MainActor
@@ -634,6 +635,25 @@ final class AppModel: ObservableObject {
         }
 #endif
         return await health.routeCoordinates(for: workouts.filter { ids.contains($0.id) })
+    }
+
+    /// For RDOutdoorActivityDetailScreen — nil when this workout has no GPS route.
+    func outdoorRoute(for workout: Workout) async -> [CLLocationCoordinate2D]? {
+        await health.route(for: workout)
+    }
+
+    /// Saves ActiveOutdoorSession's finished recording and returns the resulting Workout
+    /// (via the normal refreshHealth() read path, matched by id) so the caller can navigate
+    /// straight to its detail screen. Nil on failure — `message` is set with why.
+    func saveOutdoorWorkout(activityType: HKWorkoutActivityType, start: Date, end: Date, locations: [CLLocation], distanceMeters: Double) async -> Workout? {
+        do {
+            let saved = try await health.saveOutdoorWorkout(activityType: activityType, start: start, end: end, locations: locations, distanceMeters: distanceMeters)
+            await refreshHealth(showErrors: false)
+            return workouts.first { $0.id == saved.uuid.uuidString }
+        } catch {
+            message = "Couldn't save the activity. \(error.localizedDescription)"
+            return nil
+        }
     }
 
     func exportMergedWorkout(ids: Set<String>) async -> Bool {

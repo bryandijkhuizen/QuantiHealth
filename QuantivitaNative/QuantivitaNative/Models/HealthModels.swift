@@ -120,6 +120,10 @@ struct Workout: Codable, Identifiable, Hashable {
 
 
     var isProgressa: Bool { source == "progressa" }
+    /// Running (1), walking (2), cycling (3) or hiking (8) — the types the dec11 handoff's
+    /// outdoor-activity detail/map screen covers (RDOutdoorActivityDetailScreen), as opposed
+    /// to the strength-training detail screen every other type still uses.
+    var isOutdoorActivityType: Bool { !isProgressa && [1, 2, 3, 8].contains(typeCode) }
     var effectiveDurationMinutes: Double {
         guard durationMinutes <= 0, let details = progressaDetails else { return durationMinutes }
         return min(180, Double(details.totalSets) * 2.5 + Double(details.exerciseCount) * 4)

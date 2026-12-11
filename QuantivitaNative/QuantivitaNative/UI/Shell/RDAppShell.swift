@@ -14,6 +14,7 @@ enum RDHealthRoute: Hashable {
 enum RDTrainingRoute: Hashable {
     case active
     case finish
+    case activeOutdoor
     case workoutDetail(Workout)
     case planDetail(planId: String)
     case plannedSession(sessionId: String)
@@ -32,12 +33,15 @@ struct RDAppShell: View {
     // Opens straight into Training if a workout was left in progress when the app last
     // quit, so RDTrainingTabs' own resumeIfNeeded() has a path to land the user back on it.
     @State private var mode: RDMode = ActiveWorkoutSession.hasPersistedSession() ? .training : .health
+    // Owned here, not inside RDTrainingTabs, so a live GPS recording survives a
+    // Health↔Training mode switch (RDTrainingTabs itself is recreated on every switch).
+    @StateObject private var outdoorSession = ActiveOutdoorSession()
 
     var body: some View {
         Group {
             switch mode {
             case .health: RDHealthTabs(mode: $mode)
-            case .training: RDTrainingTabs(mode: $mode)
+            case .training: RDTrainingTabs(mode: $mode, outdoorSession: outdoorSession)
             }
         }
         .onChange(of: model.handoffToActiveWorkoutRequested) { _, requested in
@@ -98,7 +102,9 @@ private struct RDHealthTabs: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: RDHealthRoute.self) { route in
                 switch route {
-                case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
+                case .workoutDetail(let workout):
+                    if workout.isOutdoorActivityType { RDOutdoorActivityDetailScreen(workout: workout) }
+                    else { RDWorkoutDetailScreen(workout: workout) }
                 }
             }
         }
@@ -133,6 +139,7 @@ private struct RDTrainingTabs: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @StateObject private var session = ActiveWorkoutSession()
+    @ObservedObject var outdoorSession: ActiveOutdoorSession
     @State private var selection = 0
     @State private var path = NavigationPath()
     @State private var scrollOffset: CGFloat = 0
@@ -150,7 +157,7 @@ private struct RDTrainingTabs: View {
         NavigationStack(path: $path) {
             Group {
                 switch selection {
-                case 0: RDTrainingTodayScreen(session: session, path: $path, selection: $selection)
+                case 0: RDTrainingTodayScreen(session: session, outdoorSession: outdoorSession, path: $path, selection: $selection)
                 case 1: RDPlansScreen(path: $path)
                 case 2: RDTrainingLogScreen(session: session, path: $path)
                 case 3: RDProgressIndexScreen()
@@ -172,7 +179,10 @@ private struct RDTrainingTabs: View {
                 switch route {
                 case .active: RDActiveWorkoutScreen(session: session, path: $path)
                 case .finish: RDFinishWorkoutScreen(session: session, path: $path)
-                case .workoutDetail(let workout): RDWorkoutDetailScreen(workout: workout)
+                case .activeOutdoor: RDLiveOutdoorScreen(session: outdoorSession, path: $path)
+                case .workoutDetail(let workout):
+                    if workout.isOutdoorActivityType { RDOutdoorActivityDetailScreen(workout: workout) }
+                    else { RDWorkoutDetailScreen(workout: workout) }
                 case .planDetail(let planId): RDPlanDetailScreen(planId: planId, path: $path)
                 case .plannedSession(let sessionId): RDPlannedSessionScreen(sessionId: sessionId, path: $path)
                 case .planCalendar: RDPlanCalendarScreen(path: $path)
@@ -189,14 +199,15 @@ private struct RDTrainingTabs: View {
             // it, is recreated each time mode changes, so without this the in-memory state
             // would otherwise be lost even within the same app run).
             session.resumeIfNeeded()
-            // Only auto-navigate straight to .active for an explicit handoff (Resume tapped
-            // from Health mode, or a watch/Live-Activity continuation via
+            // Only auto-navigate straight to .active/.activeOutdoor for an explicit handoff
+            // (Resume tapped from Health mode, or a watch/Live-Activity continuation via
             // handleContinuedActivity()) — an ordinary relaunch or mode switch must land on
             // Today's "Workout in progress" card instead, per the dec11 handoff (problem 2:
             // Resume was auto-jumping straight into the workout with no card and no choice).
             if model.handoffToActiveWorkoutRequested {
                 model.handoffToActiveWorkoutRequested = false
                 if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+                if outdoorSession.isActive && path.isEmpty { path.append(RDTrainingRoute.activeOutdoor) }
             }
             // Needed even with no workout active yet: a watch-initiated "Strength"/"Run"
             // tap (Deel C screen 29) asks this session to create one from scratch, before
@@ -210,6 +221,7 @@ private struct RDTrainingTabs: View {
             guard requested else { return }
             model.handoffToActiveWorkoutRequested = false
             if session.isActive && path.isEmpty { path.append(RDTrainingRoute.active) }
+            if outdoorSession.isActive && path.isEmpty { path.append(RDTrainingRoute.activeOutdoor) }
         }
         .safeAreaInset(edge: .bottom) {
             if path.isEmpty {

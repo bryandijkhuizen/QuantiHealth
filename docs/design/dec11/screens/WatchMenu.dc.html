@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#8B95FF;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 208px; height: 440px; box-sizing: border-box; background: #000000; color: #FFFFFF; padding: 10px 10px; display: flex; flex-direction: column; gap: 6px">
+  <a href="WatchHome.dc.html" style="display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: #8B95FF; padding-left: 2px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Menu</a>
+
+  <a href="WatchStart.dc.html" style="height: 52px; border-radius: 18px; background: #3F4FD1; color: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 12px">
+    <span style="width: 28px; height: 28px; border-radius: 14px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></span>
+    <span style="font-size: 15px; font-weight: 800">Start workout</span>
+  </a>
+
+  <div style="font-size: 11px; font-weight: 700; color: #A1A1AA; padding: 6px 4px 0; letter-spacing: 0.04em">SETTINGS</div>
+
+  <button style="min-height: 48px; border: 0; border-radius: 16px; background: #1C1C1E; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; text-align: left"><span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Weight unit</span><span style="font-size: 12px; color: #A1A1AA">kg</span></span><span style="color: #636366; font-size: 16px">›</span></button>
+  <button style="min-height: 48px; border: 0; border-radius: 16px; background: #1C1C1E; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; text-align: left"><span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Crown step</span><span style="font-size: 12px; color: #A1A1AA">2,5 kg · 1 rep</span></span><span style="color: #636366; font-size: 16px">›</span></button>
+  <button style="min-height: 48px; border: 0; border-radius: 16px; background: #1C1C1E; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; text-align: left"><span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Rest timer</span><span style="font-size: 12px; color: #A1A1AA">2:00 · haptic alert</span></span><span style="color: #636366; font-size: 16px">›</span></button>
+  <div style="min-height: 48px; border-radius: 16px; background: #1C1C1E; display: flex; align-items: center; justify-content: space-between; padding: 0 12px">
+    <span style="font-size: 14px; font-weight: 600">Haptics</span>
+    <button role="switch" aria-checked="true" aria-label="Haptics" style="border: 0; padding: 0; width: 40px; height: 24px; border-radius: 12px; background: #30D158; position: relative; display: block"><span style="position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF"></span></button>
+  </div>
+  <div style="min-height: 48px; border-radius: 16px; background: #1C1C1E; display: flex; align-items: center; justify-content: space-between; padding: 0 12px">
+    <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Auto-start rest</span><span style="font-size: 12px; color: #A1A1AA">After Save set</span></span>
+    <button role="switch" aria-checked="true" aria-label="Auto-start rest" style="border: 0; padding: 0; width: 40px; height: 24px; border-radius: 12px; background: #30D158; position: relative; display: block; flex: none"><span style="position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF"></span></button>
+  </div>
+  <div style="min-height: 48px; border-radius: 16px; background: #1C1C1E; display: flex; align-items: center; justify-content: space-between; padding: 0 12px">
+    <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Sync with iPhone</span><span style="font-size: 12px; color: #30D158">Synced 1 min ago</span></span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":208,"height":440}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ import {
   reorderProgressaExerciseBlocksWithClient,
   replaceProgressaExerciseWithClient,
   readProgressaWorkoutDetailWithClient,
+  safeError,
 } from '../src/shared-db.js';
 
 // A minimal fake Supabase-js query builder: records every chained call and resolves
@@ -197,7 +198,10 @@ test('readSharedWorkoutsWithClient surfaces a wrapped, status-coded error on que
     () => readSharedWorkoutsWithClient(client, 'u1', {}),
     (error) => {
       assert.equal(error.status, 401);
-      assert.match(error.message, /JWT expired/);
+      // Classified correctly (401, reconnect message) without leaking the raw "JWT expired"
+      // Postgres/PostgREST text to the client — dec11 handoff problem 3.
+      assert.doesNotMatch(error.message, /JWT/);
+      assert.match(error.message, /reconnect/i);
       return true;
     },
   );
@@ -406,6 +410,48 @@ test('createProgressaWorkoutWithClient surfaces a clean 409 with the stuck worko
   );
 });
 
+// dec11 handoff problem 3: "nergens in de app ruwe database- of serverteksten tonen" — only
+// the one specific 23505/workouts_one_active_per_user case was ever turned into a clean
+// message; every other Postgres error (a different constraint, a missing column, a
+// permissions error, etc.) still passed error.message/details/hint straight through to the
+// client via safeError(). This must come back sanitized instead.
+test('safeError never leaks raw Postgres error detail for an unmapped failure', () => {
+  const rawPostgresError = {
+    message: 'duplicate key value violates unique constraint "sets_workout_exercise_block_id_sort_order_key"',
+    details: 'Key (workout_exercise_block_id, sort_order)=(abc-123, 2) already exists.',
+    hint: null,
+    code: '23505',
+  };
+  const message = safeError(rawPostgresError);
+  assert.ok(!message.includes('workout_exercise_block_id'));
+  assert.ok(!message.includes('abc-123'));
+  assert.ok(!message.includes('sets_workout_exercise_block_id_sort_order_key'));
+});
+
+test('finishProgressaWorkoutWithClient surfaces a failed Supabase update as a safe message, not raw Postgres text', async () => {
+  const client = createFakeClient((state) => {
+    if (state.ops.some((op) => op[0] === 'update')) {
+      return {
+        data: null,
+        error: {
+          message: 'column "end_time" of relation "workouts" does not exist',
+          details: null, hint: 'Perhaps you meant to reference the column "workouts.start_time".', code: '42703',
+        },
+      };
+    }
+    if (state.ops.some((op) => op[0] === 'select')) return { data: { id: 'w1' }, error: null };
+    throw new Error(`unexpected ops ${JSON.stringify(state.ops)}`);
+  });
+  await assert.rejects(
+    () => finishProgressaWorkoutWithClient(client, 'prog-user', 'w1', {}),
+    (error) => {
+      assert.ok(!error.message.includes('relation "workouts"'));
+      assert.ok(!error.message.includes('42703'));
+      return true;
+    },
+  );
+});
+
 test('finishProgressaWorkoutWithClient sets end_time, scoped to id + user_id', async () => {
   const client = createFakeClient((state) => {
     // Order matters: the update call also chains .select(...).single() to return the
@@ -546,9 +592,10 @@ test('addProgressaExerciseWithClient rolls the exercise block back if a set inse
     if (state.table === 'sets') return { data: null, error: { message: 'insert failed' } };
     throw new Error(`unexpected table ${state.table}`);
   });
+  // The rejection's own message is now always the generic safe text (dec11 handoff problem
+  // 3) — what this test actually verifies is that the failed write still triggers rollback.
   await assert.rejects(
     () => addProgressaExerciseWithClient(client, 'prog-user', { workoutId: 'w1', exerciseId: 'e1', sets: [{ reps: 5 }] }),
-    /insert failed/,
   );
   assert.equal(blockDeleted, true);
 });

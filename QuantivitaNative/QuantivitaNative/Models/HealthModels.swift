@@ -313,12 +313,18 @@ struct TrainingWorkout: Codable, Identifiable, Hashable {
     var startTime: String
     var endTime: String?
     var createdAt: String
+    // nil for a workout still in progress (or a server response that predates this field).
+    // Added so finishTrainingWorkout can verify end_time was actually set by the Finish
+    // call's read-back, instead of treating "the request didn't throw" as success on its
+    // own — dec11 handoff problem 1.
+    var endTime: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title
         case startTime = "start_time"
         case endTime = "end_time"
         case createdAt = "created_at"
+        case endTime = "end_time"
     }
 }
 

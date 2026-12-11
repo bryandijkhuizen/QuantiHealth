@@ -44,6 +44,7 @@
 		6B846BC81D324E5447A27DB4 /* RDWorkoutLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */; };
 		6CF953A35A55FDDAAA3C667D /* AppearanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */; };
 		6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32C857670473835FD5A3929A /* RDStatusRow.swift */; };
+		890885D9E994272CEBEC576F /* RDResumeWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30FE5CA000EE9DE0019917B /* RDResumeWorkout.swift */; };
 		6ECD42D87FE9D93036D5EE00 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B06EABBF4BE144C49C9B0BD /* RootView.swift */; };
 		7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */; };
 		7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */; };
@@ -194,6 +195,7 @@
 		2E8E775F6C076E954592A90D /* RDButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDButtons.swift; path = UI/Components/RDButtons.swift; sourceTree = "<group>"; };
 		2F8C0BF29BC958226F1AA3D2 /* RDTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTheme.swift; path = UI/DesignSystem/RDTheme.swift; sourceTree = "<group>"; };
 		32C857670473835FD5A3929A /* RDStatusRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDStatusRow.swift; path = UI/Components/RDStatusRow.swift; sourceTree = "<group>"; };
+		D30FE5CA000EE9DE0019917B /* RDResumeWorkout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDResumeWorkout.swift; path = UI/Components/RDResumeWorkout.swift; sourceTree = "<group>"; };
 		331AFB459A0FE5E49F850E06 /* QuantivitaWatchWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = QuantivitaWatchWidgets.entitlements; sourceTree = "<group>"; };
 		344CF905DEE89EF390B585CE /* RDCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDCard.swift; path = UI/Components/RDCard.swift; sourceTree = "<group>"; };
 		369942E66C3D41634BDF0835 /* WatchWorkoutView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWorkoutView.swift; sourceTree = "<group>"; };
@@ -338,6 +340,7 @@
 				2E8E775F6C076E954592A90D /* RDButtons.swift */,
 				0451DB2DAE982FE48E22193E /* RDStatTile.swift */,
 				32C857670473835FD5A3929A /* RDStatusRow.swift */,
+				D30FE5CA000EE9DE0019917B /* RDResumeWorkout.swift */,
 				9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */,
 				63C200C4F4C8D8EE40E65DF8 /* RDTabBar.swift */,
 				0CE2B9F7BE6B3A2ACC401F8A /* RDSetRow.swift */,
@@ -738,6 +741,7 @@
 				B78FBC0F36BA362138C583D0 /* RDButtons.swift in Sources */,
 				B40EC6FE258542734A1ACA9E /* RDStatTile.swift in Sources */,
 				6EC888E945F388BC654726A6 /* RDStatusRow.swift in Sources */,
+				890885D9E994272CEBEC576F /* RDResumeWorkout.swift in Sources */,
 				8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */,
 				E01CD04476A1804A9104A712 /* RDTabBar.swift in Sources */,
 				2CB01EC9FCB28E66BC831CD5 /* RDSetRow.swift in Sources */,

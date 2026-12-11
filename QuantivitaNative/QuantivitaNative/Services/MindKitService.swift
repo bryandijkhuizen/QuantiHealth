@@ -101,6 +101,10 @@ final class MindKitService {
     /// against Quantivita's own local session history (§2 "All mindful moments").
     func fetchMoments(daysBack: Int = 30) async throws -> [MindMoment] {
         guard HKHealthStore.isHealthDataAvailable() else { return [] }
+        // Home can be the first Mind screen the user ever opens, before any session has
+        // asked for access — HealthKit throws .errorAuthorizationNotDetermined on these reads
+        // otherwise, since it requires at least one requestAuthorization call up front.
+        try await requestAuthorizationIfNeeded()
         let start = Calendar.current.date(byAdding: .day, value: -daysBack, to: Date()) ?? Date.distantPast
         async let samples = fetchMindfulSamples(from: start, to: Date())
         async let stateOfMind = fetchStateOfMind(from: start, to: Date())
@@ -111,6 +115,7 @@ final class MindKitService {
     /// Today's total mindful minutes across every source — the small Mind card on Health ›
     /// Today (§1).
     func todayMindfulMinutes() async throws -> Double {
+        try await requestAuthorizationIfNeeded()
         let startOfDay = Calendar.current.startOfDay(for: Date())
         let samples = try await fetchMindfulSamples(from: startOfDay, to: Date())
         return samples.reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) / 60 }

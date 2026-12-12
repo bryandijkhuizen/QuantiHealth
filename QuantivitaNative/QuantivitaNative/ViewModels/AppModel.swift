@@ -26,6 +26,9 @@ final class AppModel: ObservableObject {
     @Published var isLoadingMoreWorkouts = false
     @Published var progressaConnected = false
     @Published var stravaConnected = false
+    /// Strava's own FTP for this athlete — StravaMetricsCalculator's fallback when the user
+    /// hasn't set one in TrainingSettingsStore yet. Refreshed alongside stravaConnected.
+    @Published var stravaFTPWatts: Double?
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     @Published var message: String?
@@ -46,10 +49,12 @@ final class AppModel: ObservableObject {
     private let health = HealthKitService()
     private let progressaAuth = ProgressaAuthService()
     private let stravaAuth = StravaAuthService()
+    private let stravaEnrichmentService = StravaEnrichmentService()
     private var account: QuantivitaAccount?
     private var sessionGeneration = 0
     private var stravaGeneration = 0
     private var loadedWorkoutDays = 30
+    private var workoutObserverQuery: HKObserverQuery?
 
     func bootstrap() async {
 #if DEBUG
@@ -143,6 +148,8 @@ final class AppModel: ObservableObject {
     func signOut() {
         sessionGeneration += 1
         account = nil
+        if let workoutObserverQuery { health.stopObserving(workoutObserverQuery) }
+        workoutObserverQuery = nil
         resetSessionState()
         stage = .authentication
         message = "Signed out. Your cached data stays on this device."
@@ -188,6 +195,7 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
         progressaConnected = false
         stravaConnected = false
+        stravaFTPWatts = nil
         healthConnectionLabel = "Not connected"
         isLoading = false
         isSyncingProgressa = false
@@ -224,7 +232,9 @@ final class AppModel: ObservableObject {
             guard generation == sessionGeneration, account != nil else { return }
             summary = result.0
             healthConnectionLabel = result.0.hasAnyHealthData ? "Data available" : "Permission reviewed"
-            workouts = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
+            var fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
+            fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
+            workouts = fresh
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
             recovery = dailyScores.recovery
         } catch where showErrors && !Self.isCancellation(error) {
@@ -233,6 +243,9 @@ final class AppModel: ObservableObject {
         if progressaConnected { await loadProgressa(showErrors: showErrors) }
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
         await syncHomeserver()
+        startObservingWorkoutsIfNeeded()
+        triggerStravaEnrichment(for: workouts)
+        triggerStravaBackfillIfNeeded()
     }
 
     func loadMoreWorkouts() async {
@@ -244,10 +257,13 @@ final class AppModel: ObservableObject {
         do {
             let fresh = try await health.load(days: nextDays).1
             guard generation == sessionGeneration, account != nil else { return }
-            workouts = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            var merged = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
+            workouts = merged
             loadedWorkoutDays = nextDays
             if progressaConnected { await loadProgressa(showErrors: false, days: nextDays) }
             if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            triggerStravaEnrichment(for: workouts)
         } catch where !Self.isCancellation(error) { message = error.localizedDescription }
         catch {}
     }
@@ -262,14 +278,59 @@ final class AppModel: ObservableObject {
             let result = try await health.load(days: nil)
             guard generation == sessionGeneration, account != nil else { return }
             summary = result.0
-            workouts = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
+            var fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
+            fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
+            workouts = fresh
             if progressaConnected { await loadProgressa(showErrors: true, days: nil) }
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
             recovery = dailyScores.recovery
             if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
             if await syncHomeserver() { message = "All workouts synced." }
+            triggerStravaEnrichment(for: workouts)
         } catch where !Self.isCancellation(error) { message = error.localizedDescription }
         catch {}
+    }
+
+    /// Foreground-only, same scope limit as MindKitService's observer — covers the app
+    /// being open, which is when the one-time backfill and everyday refreshes run anyway.
+    private func startObservingWorkoutsIfNeeded() {
+        guard workoutObserverQuery == nil else { return }
+        workoutObserverQuery = health.observeWorkoutChanges { [weak self] in
+            Task { await self?.refreshAll(showErrors: false) }
+        }
+    }
+
+    private func stravaBackfillCompletedKey(for accountId: String) -> String { "strava.enrichmentBackfillCompleted.\(accountId)" }
+
+    /// Runs once per account: a full-history HealthKit fetch so Strava rides recorded
+    /// before this feature shipped still get enriched, not just newly observed ones.
+    private func triggerStravaBackfillIfNeeded() {
+        guard let account else { return }
+        let key = stravaBackfillCompletedKey(for: account.accountId)
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let generation = sessionGeneration
+        Task { [weak self] in
+            guard let self, let allWorkouts = try? await self.health.load(days: nil).1 else { return }
+            await self.performStravaEnrichment(for: allWorkouts, generation: generation)
+            UserDefaults.standard.set(true, forKey: key)
+        }
+    }
+
+    /// Fire-and-forget: matches/fetches in the background and merges only the workouts
+    /// still present in `workouts` once it's done, never blocking whatever called this.
+    private func triggerStravaEnrichment(for candidates: [Workout]) {
+        guard account != nil else { return }
+        let generation = sessionGeneration
+        Task { [weak self] in await self?.performStravaEnrichment(for: candidates, generation: generation) }
+    }
+
+    private func performStravaEnrichment(for candidates: [Workout], generation: Int) async {
+        guard let account, generation == sessionGeneration else { return }
+        let enriched = await stravaEnrichmentService.enrich(candidates, api: api, account: account)
+        guard !enriched.isEmpty, generation == sessionGeneration else { return }
+        var byId = Dictionary(uniqueKeysWithValues: enriched.map { ($0.id, $0) })
+        workouts = workouts.map { byId.removeValue(forKey: $0.id) ?? $0 }
+        cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
     }
 
     func saveHealthProfile(
@@ -732,6 +793,9 @@ final class AppModel: ObservableObject {
             return
         }
         stravaConnected = status.connected
+        if stravaConnected {
+            stravaFTPWatts = try? await api.stravaAthlete(account: account).ftp
+        }
     }
 
     private func applyMergeState(_ state: WorkoutMergeState, account: QuantivitaAccount) {

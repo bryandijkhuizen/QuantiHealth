@@ -60,9 +60,11 @@ struct RDOutdoorActivityDetailScreen: View {
                 VStack(alignment: .leading, spacing: RDSpacing.md) {
                     headerRow
                     RDCard { RDStatGrid(tiles: statTiles, columns: 3) }
+                    powerChartCard
                     if !splits.isEmpty { chartsCard }
                     if !splits.isEmpty { splitsCard }
-                    if !heartRateZoneMinutes.isEmpty { zonesCard }
+                    if !heartRateZoneMinutes.isEmpty || !powerZoneMinutes.isEmpty { zonesCard }
+                    stravaMetricsCard
                 }
                 .padding(.horizontal, RDSpacing.lg)
                 .padding(.top, RDSpacing.lg)
@@ -200,7 +202,109 @@ struct RDOutdoorActivityDetailScreen: View {
     private var headerRow: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(dateLabel).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-            Text(workout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
+            HStack(spacing: RDSpacing.xs) {
+                Text(workout.title).font(RDFont.title()).foregroundStyle(RDColor.ink)
+                if stravaEnrichment?.computed?.isVirtual == true { virtualBadge }
+            }
+        }
+    }
+
+    // MARK: - Strava enrichment (power/zones/NP-IF-TSS, Virtual badge)
+
+    /// Re-read live from the model rather than the `workout` captured at navigation time:
+    /// enrichment arrives in the background (AppModel.performStravaEnrichment), possibly
+    /// after this screen is already open.
+    private var stravaEnrichment: StravaEnrichment? {
+        (model.displayWorkouts.first { $0.id == workout.id } ?? workout).stravaEnrichment
+    }
+
+    private var virtualBadge: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "bolt.horizontal.fill").font(.system(size: 10, weight: .bold))
+            Text(stravaEnrichment?.detail?.deviceName ?? "Virtual")
+        }
+        .font(RDFont.captionBold())
+        .foregroundStyle(RDColor.muted)
+        .padding(.horizontal, RDSpacing.sm).padding(.vertical, 3)
+        .background(RDColor.separator, in: Capsule())
+    }
+
+    private var effectiveFTPWatts: Double? {
+        StravaMetricsCalculator.effectiveFTPWatts(quantivitaFTPWatts: TrainingSettingsStore.shared.ftpWatts, stravaFTPWatts: model.stravaFTPWatts)
+    }
+    private var normalizedPowerWatts: Double? { stravaEnrichment?.computed?.normalizedPowerWatts }
+    private var intensityFactor: Double? {
+        StravaMetricsCalculator.intensityFactor(normalizedPowerWatts: normalizedPowerWatts, ftpWatts: effectiveFTPWatts)
+    }
+    private var trainingStressScore: Double? {
+        StravaMetricsCalculator.trainingStressScore(
+            normalizedPowerWatts: normalizedPowerWatts, ftpWatts: effectiveFTPWatts,
+            durationSeconds: stravaEnrichment?.detail?.movingTimeSeconds
+        )
+    }
+
+    /// Strava's own zone distribution when it has one; otherwise computed from the cached
+    /// watts stream against the effective FTP — the spec's fallback for an empty `/zones`.
+    private var powerZoneMinutes: [Int: Double] {
+        if let fromStrava = stravaEnrichment?.computed?.powerZoneMinutes, !fromStrava.isEmpty {
+            return Dictionary(uniqueKeysWithValues: fromStrava.compactMap { key, value in Int(key).map { ($0, value) } })
+        }
+        guard let watts = stravaEnrichment?.streams?.watts?.data,
+              let time = stravaEnrichment?.streams?.time?.data,
+              let ftp = effectiveFTPWatts else { return [:] }
+        return StravaMetricsCalculator.powerZoneMinutes(watts: watts, timeSeconds: time, ftpWatts: ftp)
+    }
+
+    private struct PowerPoint: Identifiable { let id = UUID(); let minutes: Double; let watts: Double }
+
+    private var powerChartPoints: [PowerPoint] {
+        guard let watts = stravaEnrichment?.streams?.watts?.data,
+              let time = stravaEnrichment?.streams?.time?.data,
+              watts.count == time.count, !watts.isEmpty else { return [] }
+        return zip(time, watts).map { PowerPoint(minutes: $0 / 60, watts: $1) }
+    }
+
+    /// Its own card, not folded into `chartsCard`: that one is gated on GPS splits, which a
+    /// virtual/trainer ride — the main case this is for — never has.
+    @ViewBuilder private var powerChartCard: some View {
+        if !powerChartPoints.isEmpty {
+            RDCard {
+                RDSectionHeader(title: "Power")
+                Chart(powerChartPoints) {
+                    LineMark(x: .value("Minute", $0.minutes), y: .value("Watts", $0.watts))
+                        .foregroundStyle(RDColor.primary)
+                }
+                .chartXAxis(.hidden)
+                .frame(height: 100)
+            }
+        }
+    }
+
+    private var stravaMetricsTiles: [RDStatTile] {
+        var tiles: [RDStatTile] = []
+        if let np = normalizedPowerWatts {
+            tiles.append(RDStatTile(value: "\(Int(np.rounded()))", label: "Normalized Power", valueSuffix: "W", valueSize: 22))
+        }
+        if let intensityFactor {
+            tiles.append(RDStatTile(value: String(format: "%.2f", intensityFactor), label: "Intensity Factor", valueSize: 22))
+        }
+        if let trainingStressScore {
+            tiles.append(RDStatTile(value: "\(Int(trainingStressScore.rounded()))", label: "TSS", valueSize: 22))
+        }
+        return tiles
+    }
+
+    @ViewBuilder private var stravaMetricsCard: some View {
+        if !stravaMetricsTiles.isEmpty {
+            RDCard {
+                RDSectionHeader(title: "Power analysis")
+                RDStatGrid(tiles: stravaMetricsTiles, columns: 3)
+                if let decoupling = stravaEnrichment?.computed?.decouplingPercent {
+                    Text("Aerobic decoupling \(String(format: "%+.1f", decoupling))%")
+                        .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        .padding(.top, RDSpacing.xs)
+                }
+            }
         }
     }
 
@@ -209,7 +313,8 @@ struct RDOutdoorActivityDetailScreen: View {
         let time = RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Time", valueSuffix: "min", valueSize: 24)
         let elevation = RDStatTile(value: "\(Int(workout.elevationGainMeters.rounded()))", label: "Elevation", valueSuffix: "m", valueSize: 24)
         let calories = RDStatTile(value: "\(Int(workout.effectiveEnergyKcal.rounded()))", label: "Calories", valueSuffix: "kcal", valueSize: 24)
-        let heartRate = RDStatTile(value: workout.averageHeartRate > 0 ? "\(Int(workout.averageHeartRate.rounded()))" : "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
+        let effectiveAverageHeartRate = workout.averageHeartRate > 0 ? workout.averageHeartRate : stravaEnrichment?.detail?.averageHeartrate
+        let heartRate = RDStatTile(value: effectiveAverageHeartRate.map { "\(Int($0.rounded()))" } ?? "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
         if isCycling {
             let speed = OutdoorActivityMetrics.speedKmh(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
             let speedTile = RDStatTile(value: speed.map { String(format: "%.1f", $0) } ?? "—", label: "Avg speed", valueSuffix: "km/h", valueSize: 24)
@@ -311,27 +416,38 @@ struct RDOutdoorActivityDetailScreen: View {
     private var zonesCard: some View {
         let total = max(heartRateZoneMinutes.values.reduce(0, +), 0.001)
         return RDCard {
-            RDSectionHeader(title: "Heart rate zones")
-            GeometryReader { geometry in
-                HStack(spacing: 1) {
-                    ForEach(1...5, id: \.self) { zone in
-                        let minutes = heartRateZoneMinutes[zone] ?? 0
-                        if minutes > 0 {
-                            Rectangle().fill(RDColor.health.opacity(0.3 + 0.17 * Double(zone)))
-                                .frame(width: geometry.size.width * (minutes / total))
-                        }
+            if !heartRateZoneMinutes.isEmpty {
+                RDSectionHeader(title: "Heart rate zones")
+                zoneBar(minutesByZone: heartRateZoneMinutes, total: total, color: RDColor.health)
+            }
+            if !powerZoneMinutes.isEmpty {
+                RDSectionHeader(title: "Power zones").padding(.top, heartRateZoneMinutes.isEmpty ? 0 : RDSpacing.sm)
+                zoneBar(minutesByZone: powerZoneMinutes, total: max(powerZoneMinutes.values.reduce(0, +), 0.001), color: RDColor.primary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func zoneBar(minutesByZone: [Int: Double], total: Double, color: Color) -> some View {
+        GeometryReader { geometry in
+            HStack(spacing: 1) {
+                ForEach(1...5, id: \.self) { zone in
+                    let minutes = minutesByZone[zone] ?? 0
+                    if minutes > 0 {
+                        Rectangle().fill(color.opacity(0.3 + 0.17 * Double(zone)))
+                            .frame(width: geometry.size.width * (minutes / total))
                     }
                 }
             }
-            .frame(height: 20)
-            .clipShape(RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
-            HStack(spacing: RDSpacing.md) {
-                ForEach(1...5, id: \.self) { zone in
-                    let minutes = heartRateZoneMinutes[zone] ?? 0
-                    VStack(spacing: 2) {
-                        Text("Z\(zone)").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
-                        Text("\(Int(minutes.rounded())) min").font(RDFont.caption()).foregroundStyle(RDColor.ink)
-                    }
+        }
+        .frame(height: 20)
+        .clipShape(RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
+        HStack(spacing: RDSpacing.md) {
+            ForEach(1...5, id: \.self) { zone in
+                let minutes = minutesByZone[zone] ?? 0
+                VStack(spacing: 2) {
+                    Text("Z\(zone)").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    Text("\(Int(minutes.rounded())) min").font(RDFont.caption()).foregroundStyle(RDColor.ink)
                 }
             }
         }

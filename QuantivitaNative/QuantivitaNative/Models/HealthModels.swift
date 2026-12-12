@@ -117,7 +117,7 @@ struct Workout: Codable, Identifiable, Hashable {
     var duplicateSources: [WorkoutSource]?
     var distanceAvailable: Bool?
     var energyAvailable: Bool?
-
+    var stravaEnrichment: StravaEnrichment?
 
     var isProgressa: Bool { source == "progressa" }
     /// Running (1), walking (2), cycling (3) or hiking (8) — the types the dec11 handoff's
@@ -138,7 +138,7 @@ struct Workout: Codable, Identifiable, Hashable {
         case totalEnergyKcal, distanceMeters, elevationGainMeters, averageHeartRate
         case maxHeartRate, typeCode, hasRoute, sourceName, sourceBundleIdentifier
         case progressaWorkoutTitle, healthActivityLink, progressaDetails, telemetry
-        case avgPowerWatts, maxPowerWatts, normalizedPowerWatts, avgCadenceRpm, maxCadenceRpm, elapsedDurationMinutes, provider, importedVia, metricsNote, merge, duplicateSources, distanceAvailable, energyAvailable
+        case avgPowerWatts, maxPowerWatts, normalizedPowerWatts, avgCadenceRpm, maxCadenceRpm, elapsedDurationMinutes, provider, importedVia, metricsNote, merge, duplicateSources, distanceAvailable, energyAvailable, stravaEnrichment
     }
 
     init(
@@ -207,7 +207,7 @@ struct Workout: Codable, Identifiable, Hashable {
         duplicateSources = try values.decodeIfPresent([WorkoutSource].self, forKey: .duplicateSources)
         distanceAvailable = try values.decodeIfPresent(Bool.self, forKey: .distanceAvailable)
         energyAvailable = try values.decodeIfPresent(Bool.self, forKey: .energyAvailable)
-
+        stravaEnrichment = try values.decodeIfPresent(StravaEnrichment.self, forKey: .stravaEnrichment)
     }
 }
 
@@ -249,6 +249,58 @@ struct WorkoutTelemetry: Codable, Hashable {
     var normalizedPowerWatts: Double?
     var powerSamples: [CyclingSample]?
     var cadenceSamples: [CyclingSample]?
+}
+
+/// Read-only enrichment of a Strava-sourced HealthKit workout, fetched from the
+/// quantivita-mcp server (StravaEnrichmentService) — never built or requested on-device,
+/// since the Strava access token only ever lives server-side. Decodes the server's own
+/// camelCase JSON one-to-one, same as TrainingWorkoutDetail elsewhere in this file.
+struct StravaEnrichment: Codable, Hashable {
+    struct Series: Codable, Hashable { var data: [Double] }
+    struct Detail: Codable, Hashable {
+        var sportType: String?
+        var type: String?
+        var trainer = false
+        var deviceName: String?
+        var deviceWatts = false
+        var averageWatts: Double?
+        var weightedAverageWatts: Double?
+        var maxWatts: Double?
+        var kilojoules: Double?
+        var averageHeartrate: Double?
+        var maxHeartrate: Double?
+        var averageCadence: Double?
+        var sufferScore: Double?
+        var distanceMeters: Double?
+        var movingTimeSeconds: Double?
+        var elapsedTimeSeconds: Double?
+        var totalElevationGainMeters: Double?
+    }
+    struct Streams: Codable, Hashable {
+        var time: Series?
+        var watts: Series?
+        var heartrate: Series?
+    }
+    struct Computed: Codable, Hashable {
+        var isVirtual = false
+        var hasPowerMeter = false
+        var deviceName: String?
+        var normalizedPowerWatts: Double?
+        // A window the activity's too short for comes back as null (e.g. no 60-minute
+        // best power on a 45-minute ride) — [String: Double] would fail to decode the
+        // whole dictionary on any null entry, so each value stays optional.
+        var bestPowerWatts: [String: Double?]?
+        var decouplingPercent: Double?
+        var variabilityIndex: Double?
+        var powerZoneMinutes: [String: Double]?
+        var heartRateZoneMinutes: [String: Double]?
+    }
+    var status: String
+    var stravaActivityId: String?
+    var detail: Detail?
+    var streams: Streams?
+    var computed: Computed?
+    var fetchedAt: String?
 }
 
 struct AppleWorkoutPlan: Codable, Hashable {

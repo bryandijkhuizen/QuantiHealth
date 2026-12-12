@@ -286,7 +286,10 @@ struct StravaEnrichment: Codable, Hashable {
         var hasPowerMeter = false
         var deviceName: String?
         var normalizedPowerWatts: Double?
-        var bestPowerWatts: [String: Double]?
+        // A window the activity's too short for comes back as null (e.g. no 60-minute
+        // best power on a 45-minute ride) — [String: Double] would fail to decode the
+        // whole dictionary on any null entry, so each value stays optional.
+        var bestPowerWatts: [String: Double?]?
         var decouplingPercent: Double?
         var variabilityIndex: Double?
         var powerZoneMinutes: [String: Double]?

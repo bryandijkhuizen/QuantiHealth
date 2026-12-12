@@ -69,6 +69,7 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
       STRAVA_CLIENT_ID: 'test-client-id',
       STRAVA_CLIENT_SECRET: 'test-client-secret',
       STRAVA_API_BASE_URL: `http://127.0.0.1:${upstream.address().port}`,
+      QUANTIVITA_MCP_TOKENS: 'mcp-test-token:strava-enrichment-account',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -132,6 +133,23 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
     auth,
   );
   assert.equal(activitiesRequests, 1);
+
+  assert.equal((await postJson(
+    `${endpoint}/api/users/${accountId}/ingest`,
+    { profile: {}, daily: [], workouts: [{ id: 'hk-1', source: 'healthkit', title: 'Cycling', startTime: isoAt(0), durationMinutes: 60, energyKcal: 500 }] },
+    auth,
+  )).status, 202);
+
+  const mcp = await postJson(`${endpoint}/mcp`, {
+    jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'get_workout_details', arguments: { workoutId: 'hk-1' } },
+  }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
+  assert.equal(mcp.status, 200);
+  const mcpText = await mcp.text();
+  assert.match(mcpText, /"stravaActivityId":"999"/);
+  assert.match(mcpText, /"deviceName":"Zwift"/);
+  assert.match(mcpText, /"isVirtual":true/);
+  assert.match(mcpText, /"hasPowerMeter":true/);
 
   const noMatch = await postJson(
     `${endpoint}/api/users/${accountId}/integrations/strava/enrich`,

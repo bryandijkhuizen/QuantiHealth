@@ -1057,9 +1057,10 @@ function createQuantivitaMcpServer(accountId) {
     },
     async ({ workoutId }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(workoutDetailsForMcp(
+      return mcpToolOutput(await workoutDetailsForMcp(
         withCalibratedStrain(await readUserData(accountId)),
         workoutId,
+        accountId,
       ));
     },
   );
@@ -1277,7 +1278,7 @@ async function callMcpTool(accountId, params) {
   if (name === 'get_progress_index') return mcpToolOutput(await progressIndex(accountId, args));
   if (name === 'get_workout_details') {
     const data = withCalibratedStrain(await readUserData(accountId));
-    return mcpToolOutput(workoutDetailsForMcp(data, String(args.workoutId || '')));
+    return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
   if (name === 'get_weight_history') {
     const data = withCalibratedStrain(await readUserData(accountId));
@@ -1795,7 +1796,7 @@ function enrichedWorkoutForMcp(workout) {
   };
 }
 
-function workoutDetailsForMcp(data, requestedId) {
+async function workoutDetailsForMcp(data, requestedId, accountId) {
   const id = String(requestedId || '').replace(/^workout:/, '');
   const comparableId = id.replace(/^progressa:/, '');
   const workout = (data.workouts || []).find((candidate) =>
@@ -1804,7 +1805,30 @@ function workoutDetailsForMcp(data, requestedId) {
     String(candidate.id || '').replace(/^progressa:/, '') === comparableId,
   );
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
-  return { workout: enrichedWorkoutForMcp(workout) };
+  return {
+    workout: {
+      ...enrichedWorkoutForMcp(workout),
+      stravaEnrichment: await stravaEnrichmentSummaryForMcp(accountId, workout.id),
+    },
+  };
+}
+
+// Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag) lives in its own
+// cache file, not in the main workout store — attach a summary for MCP tools, raw per-second
+// streams left out since they would overwhelm an LLM's context for no analytical benefit there.
+async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
+  if (!accountId || !healthKitId) return null;
+  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  const link = cache.links[healthKitId];
+  if (!link || link.status !== 'matched') return null;
+  const activity = cache.activities[link.stravaActivityId];
+  if (!activity) return null;
+  return {
+    stravaActivityId: link.stravaActivityId,
+    detail: activity.detail || null,
+    computed: activity.computed || null,
+    fetchedAt: activity.fetchedAt || null,
+  };
 }
 
 function workoutDisplayTitle(workout) {

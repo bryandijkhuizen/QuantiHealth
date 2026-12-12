@@ -313,7 +313,8 @@ struct RDOutdoorActivityDetailScreen: View {
         let time = RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Time", valueSuffix: "min", valueSize: 24)
         let elevation = RDStatTile(value: "\(Int(workout.elevationGainMeters.rounded()))", label: "Elevation", valueSuffix: "m", valueSize: 24)
         let calories = RDStatTile(value: "\(Int(workout.effectiveEnergyKcal.rounded()))", label: "Calories", valueSuffix: "kcal", valueSize: 24)
-        let heartRate = RDStatTile(value: workout.averageHeartRate > 0 ? "\(Int(workout.averageHeartRate.rounded()))" : "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
+        let effectiveAverageHeartRate = workout.averageHeartRate > 0 ? workout.averageHeartRate : stravaEnrichment?.detail?.averageHeartrate
+        let heartRate = RDStatTile(value: effectiveAverageHeartRate.map { "\(Int($0.rounded()))" } ?? "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
         if isCycling {
             let speed = OutdoorActivityMetrics.speedKmh(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
             let speedTile = RDStatTile(value: speed.map { String(format: "%.1f", $0) } ?? "—", label: "Avg speed", valueSuffix: "km/h", valueSize: 24)

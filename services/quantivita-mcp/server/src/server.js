@@ -1805,17 +1805,56 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
     String(candidate.id || '').replace(/^progressa:/, '') === comparableId,
   );
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
+  const strava = await stravaEnrichmentSummaryForMcp(accountId, workout.id);
+  const enriched = enrichedWorkoutForMcp(workout);
   return {
     workout: {
-      ...enrichedWorkoutForMcp(workout),
-      stravaEnrichment: await stravaEnrichmentSummaryForMcp(accountId, workout.id),
+      ...enriched,
+      stravaEnrichment: strava,
+      quantivitaDerived: withStravaFallback(enriched.quantivitaDerived, strava),
     },
   };
 }
 
-// Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag) lives in its own
-// cache file, not in the main workout store — attach a summary for MCP tools, raw per-second
-// streams left out since they would overwhelm an LLM's context for no analytical benefit there.
+// The classic quantivitaDerived power/cadence/HR fields come only from the HealthKit workout
+// itself, which Strava-written workouts (e.g. a Zwift ride) often leave empty even though
+// Strava has the real numbers — fall back to Strava there, same priority as the app's own UI.
+function withStravaFallback(derived, strava) {
+  const detail = strava?.detail;
+  const computed = strava?.computed;
+  if (!detail && !computed) return derived;
+  return {
+    ...derived,
+    avgPowerWatts: derived.avgPowerWatts ?? (computed?.hasPowerMeter ? detail?.averageWatts ?? null : null),
+    maxPowerWatts: derived.maxPowerWatts ?? (computed?.hasPowerMeter ? detail?.maxWatts ?? null : null),
+    normalizedPowerWatts: derived.normalizedPowerWatts ?? computed?.normalizedPowerWatts ?? null,
+    avgCadenceRpm: derived.avgCadenceRpm ?? detail?.averageCadence ?? null,
+    averageHeartRate: derived.averageHeartRate ?? detail?.averageHeartrate ?? null,
+    maxHeartRate: derived.maxHeartRate ?? detail?.maxHeartrate ?? null,
+    powerSamples: powerSamplesForMcp(computed),
+    heartRateSamples: heartRateSamplesForMcp(computed),
+  };
+}
+
+function powerSamplesForMcp(computed) {
+  if (!computed?.hasPowerMeter) return { available: false };
+  return {
+    available: true,
+    bestPowerWatts: computed.bestPowerWatts || null,
+    zoneMinutes: computed.powerZoneMinutes || null,
+  };
+}
+
+function heartRateSamplesForMcp(computed) {
+  if (!computed?.heartRateZoneMinutes) return { available: false };
+  return {
+    available: true,
+    zoneMinutes: computed.heartRateZoneMinutes,
+  };
+}
+
+// Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag, raw per-second
+// streams) lives in its own cache file, not in the main workout store — attach it for MCP tools.
 async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   if (!accountId || !healthKitId) return null;
   const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
@@ -1827,6 +1866,7 @@ async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
     stravaActivityId: link.stravaActivityId,
     detail: activity.detail || null,
     computed: activity.computed || null,
+    streams: activity.streams || null,
     fetchedAt: activity.fetchedAt || null,
   };
 }

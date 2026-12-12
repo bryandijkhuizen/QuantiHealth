@@ -150,6 +150,22 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
   assert.match(mcpText, /"deviceName":"Zwift"/);
   assert.match(mcpText, /"isVirtual":true/);
   assert.match(mcpText, /"hasPowerMeter":true/);
+  // quantivitaDerived's classic power/HR fields fall back to Strava's when HealthKit has none.
+  assert.match(mcpText, /"avgPowerWatts":180/);
+  assert.match(mcpText, /"maxPowerWatts":420/);
+  assert.match(mcpText, /"averageHeartRate":140/);
+  assert.match(mcpText, /"maxHeartRate":172/);
+  // compact summaries (best powers, zone minutes) plus the raw per-second streams underneath.
+  const mcpPayload = mcpText.startsWith('event:')
+    ? JSON.parse(mcpText.split('\n').find((line) => line.startsWith('data: ')).slice(6))
+    : JSON.parse(mcpText);
+  const mcpBody = mcpPayload.result.structuredContent;
+  const derived = mcpBody.workout.quantivitaDerived;
+  assert.equal(derived.powerSamples.available, true);
+  assert.ok(derived.powerSamples.bestPowerWatts);
+  assert.equal(derived.heartRateSamples.available, true);
+  assert.ok(derived.heartRateSamples.zoneMinutes);
+  assert.deepEqual(mcpBody.workout.stravaEnrichment.streams.watts.data.slice(0, 3), [100, 100, 100]);
 
   const noMatch = await postJson(
     `${endpoint}/api/users/${accountId}/integrations/strava/enrich`,

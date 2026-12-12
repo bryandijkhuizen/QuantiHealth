@@ -9,6 +9,10 @@ import {
   readProgressaWorkoutDetail,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
+import {
+  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, fetchAndBuildEnrichment,
+  StravaRateLimiter, fetchStravaJson,
+} from './strava-enrichment.js';
 import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
@@ -36,6 +40,8 @@ const stravaClientId = process.env.STRAVA_CLIENT_ID || '';
 const stravaClientSecret = process.env.STRAVA_CLIENT_SECRET || '';
 const stravaRedirectUri = process.env.STRAVA_REDIRECT_URI || 'quantivita://quantivita.app/strava-auth';
 const stravaApiBaseUrl = process.env.STRAVA_API_BASE_URL || 'https://www.strava.com';
+const stravaRateLimiter = new StravaRateLimiter();
+const ATHLETE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 // Scopes the session cookie beyond its default host-only (e.g. api.quantivita.bryandijkh.com)
 // so a login on one Quantivita subdomain is recognized on another, such as the web dashboard.
 // Unset by default: existing single-host deployments keep today's host-only cookie behavior.
@@ -265,6 +271,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
+  await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   response.status(204).end();
 });
 
@@ -640,7 +647,8 @@ app.get('/api/users/:accountId/integrations/strava', async (request, response) =
   const scopes = normalizeStravaScopes(strava.scopes);
   try {
     const tokenValid = Boolean(await validStravaAccessToken(request.params.accountId));
-    response.json({ connected: tokenValid, needsReauthorization: tokenValid && !scopes.includes('activity:read_all'), scopes });
+    const missingScope = !scopes.includes('activity:read_all') || !scopes.includes('profile:read_all');
+    response.json({ connected: tokenValid, needsReauthorization: tokenValid && missingScope, scopes });
   } catch {
     response.json({ connected: false, needsReauthorization: true, scopes });
   }
@@ -661,7 +669,7 @@ app.get('/api/users/:accountId/integrations/strava/authorize-url', (request, res
   url.searchParams.set('redirect_uri', stravaRedirectUri);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('approval_prompt', 'force');
-  url.searchParams.set('scope', 'read,activity:read_all');
+  url.searchParams.set('scope', 'read,activity:read_all,profile:read_all');
   url.searchParams.set('state', state);
   response.json({ url: url.toString() });
 });
@@ -757,6 +765,127 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
     }
   }
   response.json({ ok: true, remotelyRevoked });
+});
+
+// Read-only enrichment of HealthKit workouts that came from Strava (scopes: read,
+// activity:read_all, profile:read_all) — matching, raw activity/stream/zone caching and
+// derived metrics (NP, best powers, decoupling). No write-scope request, no upload, and
+// it never touches the Merge Center.
+app.post('/api/users/:accountId/integrations/strava/enrich', async (request, response) => {
+  const accountId = request.params.accountId;
+  const accessToken = await validStravaAccessToken(accountId);
+  if (!accessToken) {
+    response.status(409).json({ error: 'Strava is not connected' });
+    return;
+  }
+  const items = Array.isArray(request.body?.workouts) ? request.body.workouts : [];
+  const key = safeAccountId(accountId);
+  const cache = await readEnrichmentCache(dataDir, key);
+  const results = [];
+  for (const item of items) {
+    const healthKitId = String(item?.healthKitId || '');
+    const startEpoch = Math.floor(Date.parse(item?.startTime) / 1000);
+    if (!healthKitId || !Number.isFinite(startEpoch)) continue;
+    const existing = cache.links[healthKitId];
+    if (existing) {
+      results.push({ healthKitId, status: existing.status, stravaActivityId: existing.stravaActivityId || null });
+      continue;
+    }
+    const elapsedSeconds = Math.max(0, Number(item?.elapsedSeconds) || 0);
+    try {
+      const after = startEpoch - 7200;
+      const before = startEpoch + elapsedSeconds + 7200;
+      const url = new URL('/api/v3/athlete/activities', stravaApiBaseUrl);
+      url.searchParams.set('after', String(after));
+      url.searchParams.set('before', String(before));
+      url.searchParams.set('per_page', '50');
+      const activities = await fetchStravaJson(stravaRateLimiter, fetch, url, { headers: { authorization: `Bearer ${accessToken}` } });
+      const match = findBestMatch(activities, startEpoch, elapsedSeconds);
+      if (match) {
+        cache.links[healthKitId] = { stravaActivityId: String(match.id), status: 'matched', lastAttemptAt: new Date().toISOString() };
+        results.push({ healthKitId, status: 'matched', stravaActivityId: String(match.id) });
+      } else {
+        cache.links[healthKitId] = { status: 'unmatched', lastAttemptAt: new Date().toISOString() };
+        results.push({ healthKitId, status: 'unmatched' });
+        observability.log('info', 'strava_enrichment_no_match', 'No Strava activity matched a HealthKit workout', {
+          user_id_hash: userHash(accountId), metadata: { healthKitId },
+        });
+      }
+    } catch (error) {
+      results.push({ healthKitId, status: 'error', error: error.message });
+      observability.log('warn', 'strava_enrichment_match_failed', 'Strava activity matching failed', {
+        error_code: 'STRAVA-ENRICH-001', user_id_hash: userHash(accountId), metadata: { healthKitId, cause: error.message },
+      });
+    }
+  }
+  await writeEnrichmentCache(dataDir, key, cache);
+  response.json({ results });
+});
+
+app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', async (request, response) => {
+  const accountId = request.params.accountId;
+  const key = safeAccountId(accountId);
+  const cache = await readEnrichmentCache(dataDir, key);
+  const link = cache.links[request.params.healthKitId];
+  if (!link || link.status !== 'matched') {
+    response.json({ status: link?.status || 'unmatched' });
+    return;
+  }
+  let record = cache.activities[link.stravaActivityId];
+  if (!record) {
+    const accessToken = await validStravaAccessToken(accountId);
+    if (!accessToken) {
+      response.status(409).json({ error: 'Strava is not connected' });
+      return;
+    }
+    try {
+      record = await fetchAndBuildEnrichment(stravaRateLimiter, fetch, stravaApiBaseUrl, accessToken, link.stravaActivityId);
+      cache.activities[link.stravaActivityId] = record;
+      await writeEnrichmentCache(dataDir, key, cache);
+    } catch (error) {
+      observability.log('warn', 'strava_enrichment_fetch_failed', 'Fetching Strava activity enrichment failed', {
+        error_code: 'STRAVA-ENRICH-002', user_id_hash: userHash(accountId), metadata: { cause: error.message },
+      });
+      response.status(502).json({ error: error.message });
+      return;
+    }
+  }
+  response.json({ status: 'matched', stravaActivityId: link.stravaActivityId, ...record });
+});
+
+app.get('/api/users/:accountId/integrations/strava/athlete', async (request, response) => {
+  const accountId = request.params.accountId;
+  const key = safeAccountId(accountId);
+  const cache = await readEnrichmentCache(dataDir, key);
+  if (cache.athlete && Date.now() - Date.parse(cache.athlete.fetchedAt) < ATHLETE_CACHE_TTL_MS) {
+    response.json(cache.athlete);
+    return;
+  }
+  const accessToken = await validStravaAccessToken(accountId);
+  if (!accessToken) {
+    response.status(409).json({ error: 'Strava is not connected' });
+    return;
+  }
+  try {
+    const authHeaders = { headers: { authorization: `Bearer ${accessToken}` } };
+    const athlete = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete', stravaApiBaseUrl), authHeaders);
+    const zones = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete/zones', stravaApiBaseUrl), authHeaders).catch(() => null);
+    const result = {
+      ftp: athlete?.ftp ?? null,
+      weightKg: athlete?.weight ?? null,
+      heartRateZones: zones?.heart_rate?.zones ?? null,
+      powerZones: zones?.power?.zones ?? null,
+      fetchedAt: new Date().toISOString(),
+    };
+    cache.athlete = result;
+    await writeEnrichmentCache(dataDir, key, cache);
+    response.json(result);
+  } catch (error) {
+    observability.log('warn', 'strava_athlete_fetch_failed', 'Fetching Strava athlete profile failed', {
+      error_code: 'STRAVA-ENRICH-003', user_id_hash: userHash(accountId), metadata: { cause: error.message },
+    });
+    response.status(502).json({ error: error.message });
+  }
 });
 
 app.get('/api/users/:accountId/export.csv', async (request, response) => {

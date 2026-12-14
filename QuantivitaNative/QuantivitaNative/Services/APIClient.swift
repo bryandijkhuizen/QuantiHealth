@@ -118,6 +118,37 @@ final class APIClient {
         ) as EmptyResponse
     }
 
+    /// Batch-match HealthKit workouts against Strava activities. Returns per-workout status
+    /// (matched/unmatched/error) — never throws for an individual non-match, only for a
+    /// request-level failure (e.g. Strava not connected).
+    func enrichStravaWorkouts(
+        _ items: [(healthKitId: String, startTime: Date, elapsedSeconds: Double)], account: QuantivitaAccount
+    ) async throws -> [StravaEnrichmentMatch] {
+        let payload: [String: Any] = [
+            "workouts": items.map {
+                ["healthKitId": $0.healthKitId, "startTime": $0.startTime.ISO8601Format(), "elapsedSeconds": $0.elapsedSeconds]
+            },
+        ]
+        let response: StravaEnrichMatchResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/integrations/strava/enrich",
+            method: "POST", token: account.syncToken, body: payload
+        )
+        return response.results
+    }
+
+    func stravaEnrichment(forHealthKitId healthKitId: String, account: QuantivitaAccount) async throws -> StravaEnrichment {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/integrations/strava/enrichment/\(escaped(healthKitId))",
+            token: account.syncToken
+        )
+    }
+
+    func stravaAthlete(account: QuantivitaAccount) async throws -> StravaAthlete {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/integrations/strava/athlete", token: account.syncToken
+        )
+    }
+
     func progressIndex(account: QuantivitaAccount, from: String?, to: String?) async throws -> StrengthIndex {
         var components = URLComponents(url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/progress-index"), resolvingAgainstBaseURL: false)!
         components.queryItems = [from.map { URLQueryItem(name: "from", value: $0) }, to.map { URLQueryItem(name: "to", value: $0) }].compactMap { $0 }
@@ -457,6 +488,16 @@ struct StravaStatusResponse: Codable {
     let scopes: [String]?
 }
 private struct StravaAuthorizeResponse: Codable { let url: String }
+struct StravaEnrichmentMatch: Codable { let healthKitId: String; let status: String; var stravaActivityId: String?; var error: String? }
+private struct StravaEnrichMatchResponse: Codable { let results: [StravaEnrichmentMatch] }
+struct StravaAthlete: Codable {
+    var ftp: Double?
+    var weightKg: Double?
+    var heartRateZones: [StravaZoneBound]?
+    var powerZones: [StravaZoneBound]?
+    var fetchedAt: String?
+}
+struct StravaZoneBound: Codable { var min: Int?; var max: Int? }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
 private struct ReorderExercisesResponse: Codable { let workoutId: String; let blockIds: [String] }

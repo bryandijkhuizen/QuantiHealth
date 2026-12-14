@@ -68,6 +68,27 @@ final class HealthKitService {
         try await store.requestAuthorization(toShare: shares, read: reads)
     }
 
+    /// Fires `onChange` whenever a new or updated workout sample appears — the trigger for
+    /// Strava-enrichment (StravaEnrichmentService), same observer shape as
+    /// MindKitService.observeMindfulSessionChanges. Foreground-only, like that one: good
+    /// enough for "while the app is running", which covers the one-time backfill plus
+    /// ordinary use. True background delivery (HealthKit's background-delivery entitlement,
+    /// for new Strava rides to enrich while the app isn't open) is a separate app-capability
+    /// change, not added here.
+    @discardableResult
+    func observeWorkoutChanges(onChange: @escaping () -> Void) -> HKObserverQuery {
+        let query = HKObserverQuery(sampleType: .workoutType(), predicate: nil) { _, completionHandler, _ in
+            onChange()
+            completionHandler()
+        }
+        store.execute(query)
+        return query
+    }
+
+    func stopObserving(_ query: HKObserverQuery) {
+        store.stop(query)
+    }
+
     func load(days: Int? = 30) async throws -> (HealthSummary, [Workout]) {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: .now)

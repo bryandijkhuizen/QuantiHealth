@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   findBestMatch, computeNormalizedPower, computeBestPowers, computeZoneMinutes,
-  zoneDistributionToMinutes, computeDecoupling, isVirtualActivity, StravaRateLimiter,
+  zoneDistributionToMinutes, computeDecoupling, isVirtualActivity, decodePolyline, StravaRateLimiter,
 } from '../src/strava-enrichment.js';
 
 test('findBestMatch picks the activity closest in start time and elapsed time within tolerance', () => {
@@ -87,6 +87,17 @@ test('isVirtualActivity recognizes VirtualRide sport type and the trainer flag',
   assert.equal(isVirtualActivity({ sport_type: 'VirtualRide', trainer: false }), true);
   assert.equal(isVirtualActivity({ sport_type: 'Ride', trainer: true }), true);
   assert.equal(isVirtualActivity({ sport_type: 'Ride', trainer: false }), false);
+});
+
+test('decodePolyline decodes Google/Strava\'s encoded-polyline example', () => {
+  const coordinates = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+  assert.deepEqual(coordinates, [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
+});
+
+test('decodePolyline returns null for missing or empty input', () => {
+  assert.equal(decodePolyline(undefined), null);
+  assert.equal(decodePolyline(null), null);
+  assert.equal(decodePolyline(''), null);
 });
 
 test('StravaRateLimiter backs off on 429 using Retry-After and succeeds on the next attempt', async () => {

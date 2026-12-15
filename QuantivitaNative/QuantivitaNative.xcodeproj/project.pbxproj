@@ -39,6 +39,7 @@
 		7EDEAEDF2174CA3C4E2A0E0F /* StravaMetricsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD886D0266C69A47463CDFEC /* StravaMetricsCalculator.swift */; };
 		FB0CB1EF46041241BF4DBE52 /* TrainingSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D66C9E9C20699DE0A679EBC /* TrainingSettingsStore.swift */; };
 		A82BEFB3F024E6F5D99F6224 /* StravaMetricsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */; };
+		3BC30CAF06F449A48CD7193E /* StravaEnrichmentRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7927C4F20D3843C295981092 /* StravaEnrichmentRouteTests.swift */; };
 		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
 		1109131BAA6F4091926D6B43 /* WeightChartMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */; };
 		16689C2A8B2E58D8A4996AA9 /* RDPlaceholderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B341C429006DE7D9D1D94A /* RDPlaceholderScreen.swift */; };
@@ -247,6 +248,7 @@
 		091B6B6897D4C9E994F22EC3 /* DashboardCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DashboardCache.swift; path = Services/DashboardCache.swift; sourceTree = "<group>"; };
 		0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutFidelityTests.swift; sourceTree = "<group>"; };
 		36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaMetricsCalculatorTests.swift; sourceTree = "<group>"; };
+		7927C4F20D3843C295981092 /* StravaEnrichmentRouteTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaEnrichmentRouteTests.swift; sourceTree = "<group>"; };
 		DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogOverviewTests.swift; sourceTree = "<group>"; };
 		1FE2D707F7EFC40D69480C88 /* WorkoutEditSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutEditSessionTests.swift; sourceTree = "<group>"; };
 		D1263A4810CC6242A541CB2C /* MergeValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MergeValidationTests.swift; sourceTree = "<group>"; };
@@ -595,6 +597,7 @@
 				217EF5B9F8A299D74A545260 /* WorkoutDecodingTests.swift */,
 				0AED0CBDDBA4CCEC1E11607E /* WorkoutFidelityTests.swift */,
 				36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */,
+				7927C4F20D3843C295981092 /* StravaEnrichmentRouteTests.swift */,
 				DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */,
 				1FE2D707F7EFC40D69480C88 /* WorkoutEditSessionTests.swift */,
 				D1263A4810CC6242A541CB2C /* MergeValidationTests.swift */,
@@ -868,6 +871,7 @@
 				298D18BD522CA0E72A30F750 /* WorkoutDecodingTests.swift in Sources */,
 				ACFB7CEAE580E8E8F1931DBC /* WorkoutFidelityTests.swift in Sources */,
 				A82BEFB3F024E6F5D99F6224 /* StravaMetricsCalculatorTests.swift in Sources */,
+				3BC30CAF06F449A48CD7193E /* StravaEnrichmentRouteTests.swift in Sources */,
 				C45E2C195962CD7132B21926 /* LogOverviewTests.swift in Sources */,
 				489A043D03501B2231B30810 /* WorkoutEditSessionTests.swift in Sources */,
 				C92120C3DAD0273B7E8AD395 /* MergeValidationTests.swift in Sources */,
@@ -1071,7 +1075,7 @@
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuantivitaWatchWidgets/Info.plist;
-				MARKETING_VERSION = 2.5.0;
+				MARKETING_VERSION = 2.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1108,7 +1112,7 @@
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuantivitaWatchWidgets/Info.plist;
-				MARKETING_VERSION = 2.5.0;
+				MARKETING_VERSION = 2.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;

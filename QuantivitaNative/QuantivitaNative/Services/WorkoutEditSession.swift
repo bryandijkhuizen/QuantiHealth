@@ -52,8 +52,16 @@ final class WorkoutEditSession: ObservableObject {
         self.exercises = exercises; self.originalExercises = exercises
     }
 
+    /// `workout.id` is the HealthKit UUID (ProgressaWorkoutLinker never changes a merged
+    /// workout's own id); the training-write endpoints key every row by the Progressa
+    /// `workouts` table's own id, which only ever travels as `externalWorkoutId`. Using
+    /// `workout.id` here 404s every time (the edit screen stuck on its loading spinner,
+    /// or dismissing right back out on Cancel) since no Progressa row has that id.
+    static func progressaWorkoutId(for workout: Workout) -> String { workout.externalWorkoutId ?? workout.id }
+
     static func load(workout: Workout, model: AppModel) async -> WorkoutEditSession? {
-        guard let detail = await model.fetchTrainingWorkoutDetail(workout.id) else { return nil }
+        let workoutId = progressaWorkoutId(for: workout)
+        guard let detail = await model.fetchTrainingWorkoutDetail(workoutId) else { return nil }
         let isoFormatter = ISO8601DateFormatter()
         isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func parseDate(_ string: String?) -> Date? {
@@ -68,7 +76,7 @@ final class WorkoutEditSession: ObservableObject {
                 sets: exercise.sets.map { EditableSet(id: $0.id, weightKg: $0.weightKg, reps: $0.reps, rir: $0.rir, isWarmup: $0.isWarmup) }
             )
         }
-        return WorkoutEditSession(workoutId: workout.id, title: detail.workout.title, startTime: start, endTime: end, exercises: exercises)
+        return WorkoutEditSession(workoutId: workoutId, title: detail.workout.title, startTime: start, endTime: end, exercises: exercises)
     }
 
     // MARK: - Local edits (applied to published state only; Save sends the diff)

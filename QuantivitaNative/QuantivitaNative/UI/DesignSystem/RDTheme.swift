@@ -88,6 +88,13 @@ enum RDColor {
 
     static let health = rdAdaptiveColor(light: 0xC9455A, dark: 0xFF93A4)
     static let healthTint = rdAdaptiveColor(light: 0xFCEBEE, dark: 0x3A1E22)
+    /// Darker heart-rate emphasis (selected hour/zone bar Z4-Z5) — docs/design/heart's own
+    /// #A8273C, distinct from `health` itself.
+    static let healthDark = rdAdaptiveColor(light: 0xA8273C, dark: 0xFFB3C0)
+    /// Sleep-band overlay on Heart's charts (docs/design/heart's own #EEF0FB) — a light
+    /// indigo, deliberately not reusing `healthTint`, so sleep and heart-rate emphasis never
+    /// read as the same color on the same chart.
+    static let sleepTint = rdAdaptiveColor(light: 0xEEF0FB, dark: 0x22243A)
 
     static let training = rdAdaptiveColor(light: 0xA4502F, dark: 0xE6A479)
     static let run = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)

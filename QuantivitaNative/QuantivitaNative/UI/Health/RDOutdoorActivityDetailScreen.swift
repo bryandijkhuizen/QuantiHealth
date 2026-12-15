@@ -37,9 +37,7 @@ struct RDOutdoorActivityDetailScreen: View {
     /// 220-minus-age, the standard estimate used when there's no measured max — see the
     /// scope note above. Floored so a garbage/missing birth year can't produce nonsense.
     private var estimatedMaxHeartRate: Double {
-        guard model.summary.birthYear > 1900 else { return 190 }
-        let age = Calendar.current.component(.year, from: Date()) - model.summary.birthYear
-        return Double(max(140, 220 - age))
+        OutdoorActivityMetrics.estimatedMaxHeartRate(birthYear: model.summary.birthYear)
     }
     private var heartRateZoneMinutes: [Int: Double] {
         OutdoorActivityMetrics.heartRateZoneMinutes(samples: workout.telemetry?.heartRateSamples ?? [], maxHeartRate: estimatedMaxHeartRate)
@@ -59,7 +57,7 @@ struct RDOutdoorActivityDetailScreen: View {
                 mapSection
                 VStack(alignment: .leading, spacing: RDSpacing.md) {
                     headerRow
-                    RDCard { RDStatGrid(tiles: statTiles, columns: 3) }
+                    RDCard { statTileGrid }
                     powerChartCard
                     if !splits.isEmpty { chartsCard }
                     if !splits.isEmpty { splitsCard }
@@ -308,25 +306,58 @@ struct RDOutdoorActivityDetailScreen: View {
         }
     }
 
-    private var statTiles: [RDStatTile] {
+    private var effectiveAverageHeartRate: Double? {
+        workout.averageHeartRate > 0 ? workout.averageHeartRate : stravaEnrichment?.detail?.averageHeartrate
+    }
+
+    /// The workout's own time window, used by the heart-rate tile/chart to deep-link into
+    /// `RDHeartHourScreen` (screen 44) anchored exactly on this workout's heart-rate samples.
+    private var heartRateHourRoute: RDHealthRoute {
+        .heart(.hour(DateInterval(start: workout.startTime, duration: max(workout.effectiveDurationMinutes * 60, 60))))
+    }
+
+    @ViewBuilder
+    private var heartRateTile: some View {
+        let tile = RDStatTile(value: effectiveAverageHeartRate.map { "\(Int($0.rounded()))" } ?? "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
+        if effectiveAverageHeartRate != nil {
+            NavigationLink(value: heartRateHourRoute) { tile }.buttonStyle(.plain)
+        } else {
+            tile
+        }
+    }
+
+    // RDStatGrid takes a fixed [RDStatTile] array, so it can't host a NavigationLink in just
+    // one cell; the grid is inlined here (same 3-column/RDSpacing.lg layout) so the heart-rate
+    // tile alone can link to Heart's hour screen.
+    @ViewBuilder
+    private var statTileGrid: some View {
         let distance = RDStatTile(value: String(format: "%.2f", workout.distanceMeters / 1000), label: "Distance", valueSuffix: "km", valueSize: 24)
         let time = RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Time", valueSuffix: "min", valueSize: 24)
         let elevation = RDStatTile(value: "\(Int(workout.elevationGainMeters.rounded()))", label: "Elevation", valueSuffix: "m", valueSize: 24)
         let calories = RDStatTile(value: "\(Int(workout.effectiveEnergyKcal.rounded()))", label: "Calories", valueSuffix: "kcal", valueSize: 24)
-        let effectiveAverageHeartRate = workout.averageHeartRate > 0 ? workout.averageHeartRate : stravaEnrichment?.detail?.averageHeartrate
-        let heartRate = RDStatTile(value: effectiveAverageHeartRate.map { "\(Int($0.rounded()))" } ?? "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24)
-        if isCycling {
-            let speed = OutdoorActivityMetrics.speedKmh(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
-            let speedTile = RDStatTile(value: speed.map { String(format: "%.1f", $0) } ?? "—", label: "Avg speed", valueSuffix: "km/h", valueSize: 24)
-            return [distance, time, speedTile, heartRate, elevation, calories]
-        }
         let pace = OutdoorActivityMetrics.paceSecondsPerKm(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
         let paceTile = RDStatTile(value: pace.map { OutdoorActivityMetrics.formatPace(secondsPerKm: $0) } ?? "—", label: "Avg pace", valueSize: 24)
-        if isWalking {
-            let steps = RDStatTile(value: estimatedSteps.map { "\($0)" } ?? "—", label: "Steps", valueSize: 24)
-            return [distance, time, paceTile, steps, calories, elevation]
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: 3), alignment: .leading, spacing: RDSpacing.lg) {
+            distance
+            time
+            if isCycling {
+                let speed = OutdoorActivityMetrics.speedKmh(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
+                RDStatTile(value: speed.map { String(format: "%.1f", $0) } ?? "—", label: "Avg speed", valueSuffix: "km/h", valueSize: 24)
+                heartRateTile
+                elevation
+                calories
+            } else if isWalking {
+                paceTile
+                RDStatTile(value: estimatedSteps.map { "\($0)" } ?? "—", label: "Steps", valueSize: 24)
+                calories
+                elevation
+            } else {
+                paceTile
+                heartRateTile
+                elevation
+                calories
+            }
         }
-        return [distance, time, paceTile, heartRate, elevation, calories]
     }
 
     // MARK: - Charts
@@ -363,13 +394,16 @@ struct RDOutdoorActivityDetailScreen: View {
             }
             .frame(height: 100)
             if !heartRateChartPoints.isEmpty {
-                RDSectionHeader(title: "Heart rate").padding(.top, RDSpacing.sm)
-                Chart(heartRateChartPoints) {
-                    LineMark(x: .value("Minute", $0.minutes), y: .value("BPM", $0.bpm))
-                        .foregroundStyle(RDColor.health)
+                NavigationLink(value: heartRateHourRoute) {
+                    RDSectionHeader(title: "Heart rate").padding(.top, RDSpacing.sm)
+                    Chart(heartRateChartPoints) {
+                        LineMark(x: .value("Minute", $0.minutes), y: .value("BPM", $0.bpm))
+                            .foregroundStyle(RDColor.health)
+                    }
+                    .chartXAxis(.hidden)
+                    .frame(height: 80)
                 }
-                .chartXAxis(.hidden)
-                .frame(height: 80)
+                .buttonStyle(.plain)
             }
         }
     }

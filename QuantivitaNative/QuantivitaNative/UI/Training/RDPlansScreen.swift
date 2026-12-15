@@ -30,6 +30,8 @@ struct RDPlansScreen: View {
                         Text("No training plans yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         Text("Create a plan to schedule workouts ahead of time.")
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Text("Tip: ask Claude to build a plan for you. It shows up here to review.")
+                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                 } else {
                     ForEach(library.plans) { plan in planCard(plan) }
@@ -44,6 +46,17 @@ struct RDPlansScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .refreshable { await model.syncPlans() }
+        .task { await model.syncPlans() }
+        .onAppear(perform: openRequestedPlan)
+        .onChange(of: model.requestedPlanId) { _ in openRequestedPlan() }
+    }
+
+    /// quantivita://plans/<id> (the link MCP tools hand to Claude) lands here.
+    private func openRequestedPlan() {
+        guard let planId = model.requestedPlanId, library.plan(withId: planId) != nil else { return }
+        model.requestedPlanId = nil
+        path.append(RDTrainingRoute.planDetail(planId: planId))
     }
 
     private func comingUpCard(_ session: ScheduledSession) -> some View {
@@ -88,6 +101,11 @@ struct RDPlansScreen: View {
                     }
                     Spacer()
                     statusBadge(plan, progress: progress)
+                }
+
+                if let proposal = library.openProposal(forPlan: plan.id) {
+                    Label("\(proposal.sourceClient ?? "An AI assistant") suggests changes", systemImage: "sparkles")
+                        .font(RDFont.captionBold()).foregroundStyle(RDColor.mcp)
                 }
 
                 if plan.source == .mcp && plan.reviewedAt == nil {

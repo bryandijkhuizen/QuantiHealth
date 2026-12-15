@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import test from 'node:test';
+
+test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and accepts proposals', async (t) => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-plans-'));
+  const port = await availablePort();
+  const server = spawn(process.execPath, ['src/server.js'], {
+    cwd: path.resolve(import.meta.dirname, '..'),
+    env: { ...process.env, PORT: String(port), QUANTIVITA_DATA_DIR: dataDir, QUANTIVITA_SESSION_SECRET: 'test-secret', QUANTIVITA_MCP_TOKENS: 'plans-mcp-token:alice' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = ''; server.stdout.on('data', (c) => { output += c; }); server.stderr.on('data', (c) => { output += c; });
+  t.after(async () => { server.kill(); if (server.exitCode === null) await once(server, 'exit'); await rm(dataDir, { recursive: true, force: true }); });
+  await waitUntilHealthy(port, server, () => output);
+  const base = `http://127.0.0.1:${port}`;
+  await postJson(`${base}/api/accounts/register`, { accountId: 'alice', syncToken: 'alice-token' });
+  await postJson(`${base}/api/accounts/register`, { accountId: 'bob', syncToken: 'bob-token' });
+  await writeFile(path.join(dataDir, 'alice.json'), JSON.stringify({ daily: [], workouts: [
+    { id: 'w1', startTime: '2026-12-01T07:00:00Z', progressaDetails: { exercises: [{ name: 'Bench Press' }, { name: 'Back Squat' }] } },
+  ] }));
+
+  const api = (suffix, { method = 'GET', body, token = 'alice-token' } = {}) => fetch(`${base}/api/users/alice/training-plans${suffix}`, {
+    method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined,
+  });
+  let rpcId = 0;
+  const mcp = async (method, params) => {
+    const response = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer plans-mcp-token', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
+    });
+    assert.equal(response.status, 200);
+    const line = (await response.text()).split('\n').find((l) => l.startsWith('data: '));
+    return JSON.parse(line.slice(6)).result;
+  };
+  const tool = async (name, args) => {
+    const result = await mcp('tools/call', { name, arguments: args });
+    return { ...result, data: result.structuredContent ?? JSON.parse(result.content[0].text) };
+  };
+
+  const tools = (await mcp('tools/list', {})).tools.map((t) => t.name);
+  for (const name of ['list_plans', 'get_plan', 'list_exercises', 'create_plan', 'update_plan', 'reschedule_sessions']) assert.ok(tools.includes(name), name);
+  assert.ok(!tools.some((name) => /delete/.test(name)), 'no MCP tool deletes plans');
+
+  assert.deepEqual((await tool('list_exercises', {})).data.exercises.map((e) => e.name), ['Back Squat', 'Bench Press']);
+
+  const created = await tool('create_plan', {
+    name: 'Upper / Lower', type: 'strength', weeks: 1, sessionsPerWeek: 2, idempotencyKey: 'abc',
+    days: [
+      { week: 1, name: 'Upper', exercises: [{ exercise: 'Bench Press', sets: 3, repMin: 6, repMax: 8 }, { exercise: 'Pendlay Row', sets: 3, repMin: 8 }] },
+      { week: 1, name: 'Lower', exercises: [{ exercise: 'Back Squat', sets: 4, repMin: 5 }] },
+    ],
+  });
+  assert.equal(created.isError, undefined);
+  assert.deepEqual(created.data.unmappedExercises, ['Pendlay Row']);
+  const planId = created.data.planId;
+  assert.equal((await tool('create_plan', { name: 'Upper / Lower', type: 'strength', weeks: 1, sessionsPerWeek: 2, idempotencyKey: 'abc', days: [{ week: 1, name: 'A' }] })).data.planId, planId);
+
+  const invalid = await tool('create_plan', { name: 'Bad', type: 'yoga', weeks: 99, sessionsPerWeek: 2, days: [] });
+  assert.equal(invalid.isError, true);
+  assert.match(invalid.content[0].text, /validation_failed/);
+
+  assert.equal((await api('', { token: 'bob-token' })).status, 401);
+  let library = await (await api('')).json();
+  assert.equal(library.plans.length, 1);
+  const plan = library.plans[0];
+  assert.equal(plan.source, 'mcp');
+  assert.equal(plan.status, 'draft');
+
+  const direct = await tool('update_plan', { planId, baseRevision: 1, changes: [{ op: 'update_exercise', dayName: 'Lower', exercise: 'Back Squat', sets: 5 }] });
+  assert.equal(direct.data.mode, 'applied');
+  assert.equal(direct.data.revision, 2);
+
+  // App pulls, user taps "Keep plan" and schedules one session.
+  library = await (await api('')).json();
+  const reviewedPlan = { ...library.plans[0], reviewedAt: '2026-12-15T12:00:00Z' };
+  const sessionDate = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const session = { id: 'S1', date: `${sessionDate}T07:00:00Z`, weekNumber: 1, source: { plan: { planId, dayId: reviewedPlan.days[1].id } } };
+  const synced = await (await api('', { method: 'PUT', body: { plans: [reviewedPlan], sessions: [session], templates: [] } })).json();
+  assert.equal(synced.plans[0].revision, 3);
+  assert.deepEqual(synced.conflicts, []);
+
+  const proposed = await tool('update_plan', { planId, baseRevision: 3, summary: 'Knee-friendly', changes: [{ op: 'replace_exercise', dayName: 'Lower', exercise: 'back squat', with: 'Leg Press', repMin: 10, repMax: 12 }] });
+  assert.equal(proposed.data.mode, 'proposed');
+  const stale = await tool('update_plan', { planId, baseRevision: 1, changes: [{ op: 'rename_plan', name: 'x' }] });
+  assert.equal(stale.isError, true);
+  assert.match(stale.content[0].text, /revision_conflict/);
+
+  library = await (await api('')).json();
+  assert.equal(library.plans[0].days[1].exercises[0].exerciseName, 'Back Squat', 'nothing changes before acceptance');
+  assert.equal(library.proposals.length, 1);
+  assert.equal(library.proposals[0].summary, 'Knee-friendly');
+  assert.equal(library.proposals[0].status, 'open');
+
+  const accepted = await (await api(`/proposals/${library.proposals[0].id}/accept`, { method: 'POST', body: {} })).json();
+  assert.equal(accepted.plans[0].days[1].exercises[0].exerciseName, 'Leg Press');
+  assert.equal(accepted.plans[0].days[1].exercises[0].repRangeLow, 10);
+  assert.equal(accepted.proposals[0].undoAvailable, true);
+
+  const move = await tool('reschedule_sessions', { planId, baseRevision: 4, moves: [{ sessionId: 'S1', date: new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10) }] });
+  assert.equal(move.data.mode, 'proposed');
+  library = await (await api('')).json();
+  const moveProposal = library.proposals.find((p) => p.status === 'open');
+  assert.equal((await api(`/proposals/${moveProposal.id}/dismiss`, { method: 'POST', body: {} })).status, 200);
+  library = await (await api('')).json();
+  assert.equal(library.sessions[0].date, session.date);
+
+  const listed = await tool('list_plans', {});
+  assert.equal(listed.data.plans[0].editMode, 'proposal');
+  assert.equal(listed.data.plans[0].sessionsScheduled, 1);
+
+  const undone = await (await api(`/proposals/${accepted.proposals[0].id}/undo`, { method: 'POST', body: {} })).json();
+  assert.equal(undone.plans[0].days[1].exercises[0].exerciseName, 'Back Squat');
+});
+
+async function availablePort() {
+  const socket = net.createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const { port } = socket.address();
+  socket.close();
+  await once(socket, 'close');
+  return port;
+}
+
+async function waitUntilHealthy(port, server, output) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Server exited early:\n${output()}`);
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/healthz`);
+      if (response.ok) return;
+    } catch {
+      // The child process may still be binding its socket.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Server did not become healthy:\n${output()}`);
+}
+
+function postJson(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}

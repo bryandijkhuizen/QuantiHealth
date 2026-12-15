@@ -51,30 +51,40 @@ struct RDMindSummaryScreen: View {
 
     // MARK: - Vitals
 
+    /// This session's own time window, used by the HRV tile/heart-rate chart to deep-link
+    /// into `RDHeartHourScreen` (screen 44) anchored on this session's samples.
+    private var sessionHourRoute: RDHealthRoute {
+        .heart(.hour(DateInterval(start: session.startedAt, duration: max(session.endedAt.timeIntervalSince(session.startedAt), 60))))
+    }
+
     private var vitalsCard: some View {
         RDCard {
-            RDStatGrid(tiles: vitalsTiles, columns: hrvRowVisible ? 3 : (session.type == .calmDown ? 2 : 1))
+            // RDStatGrid takes a fixed [RDStatTile] array, so it can't host a NavigationLink
+            // in just the HRV cell; the grid is inlined here so only that tile can link to Heart.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: hrvRowVisible ? 3 : (session.type == .calmDown ? 2 : 1)), alignment: .leading, spacing: RDSpacing.lg) {
+                if let start = session.heartRateStartBpm, let end = session.heartRateEndBpm {
+                    RDStatTile(value: "\(Int(start))→\(Int(end))", label: "Heart rate")
+                }
+                if hrvRowVisible, let before = vitals?.hrvBeforeMs, let after = vitals?.hrvAfterMs {
+                    NavigationLink(value: RDHealthRoute.heart(.trend(metric: .hrv, period: .week, selected: nil))) {
+                        RDStatTile(value: "\(Int(before))→\(Int(after))", label: "HRV", valueSuffix: "ms")
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let breaths = session.guidedBreathCount {
+                    RDStatTile(value: "\(breaths)", label: "Breaths")
+                }
+            }
             if let series = vitals?.heartRateSeries, series.count > 1 {
-                MindHeartRateChart(series: series).frame(height: 60)
+                NavigationLink(value: sessionHourRoute) {
+                    MindHeartRateChart(series: series).frame(height: 60)
+                }
+                .buttonStyle(.plain)
             }
         }
     }
 
     private var hrvRowVisible: Bool { vitals?.hrvBeforeMs != nil && vitals?.hrvAfterMs != nil }
-
-    private var vitalsTiles: [RDStatTile] {
-        var tiles: [RDStatTile] = []
-        if let start = session.heartRateStartBpm, let end = session.heartRateEndBpm {
-            tiles.append(RDStatTile(value: "\(Int(start))→\(Int(end))", label: "Heart rate"))
-        }
-        if hrvRowVisible, let before = vitals?.hrvBeforeMs, let after = vitals?.hrvAfterMs {
-            tiles.append(RDStatTile(value: "\(Int(before))→\(Int(after))", label: "HRV", valueSuffix: "ms"))
-        }
-        if let breaths = session.guidedBreathCount {
-            tiles.append(RDStatTile(value: "\(breaths)", label: "Breaths"))
-        }
-        return tiles
-    }
 
     // MARK: - Check-in
 

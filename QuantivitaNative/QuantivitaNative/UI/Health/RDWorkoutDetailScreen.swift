@@ -38,7 +38,7 @@ struct RDWorkoutDetailScreen: View {
                 }
                 .padding(.top, RDSpacing.xs)
 
-                RDCard { RDStatGrid(tiles: statTiles) }
+                RDCard { statTileGrid }
                 whereThisLivesCard
                 exercisesCard
             }
@@ -85,13 +85,32 @@ struct RDWorkoutDetailScreen: View {
         return "\(day) · \(time) · \(source)"
     }
 
-    private var statTiles: [RDStatTile] {
-        [
-            RDStatTile(value: "\(Int(liveWorkout.effectiveDurationMinutes)) min", label: "Duration", valueSize: 24),
-            RDStatTile(value: "\(Int(liveWorkout.effectiveEnergyKcal))", label: "Energy", valueSuffix: "kcal", valueSize: 24),
-            RDStatTile(value: liveWorkout.averageHeartRate > 0 ? "\(Int(liveWorkout.averageHeartRate))" : "—", label: "Avg heart rate", valueSuffix: "bpm", valueSize: 24),
-            RDStatTile(value: liveWorkout.maxHeartRate > 0 ? "\(Int(liveWorkout.maxHeartRate))" : "—", label: "Max heart rate", valueSuffix: "bpm", valueSize: 24),
-        ]
+    /// The workout's own time window, used by the heart-rate tiles to deep-link into
+    /// `RDHeartHourScreen` (screen 44) anchored exactly on this workout's heart-rate samples.
+    private var heartRateHourRoute: RDHealthRoute {
+        .heart(.hour(DateInterval(start: liveWorkout.startTime, duration: max(liveWorkout.effectiveDurationMinutes * 60, 60))))
+    }
+
+    // RDStatGrid takes a fixed [RDStatTile] array, so it can't host a NavigationLink in just
+    // one cell; the grid is inlined here (same 2-column layout) so the heart-rate tiles alone
+    // can link to Heart's hour screen.
+    private var statTileGrid: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: 2), alignment: .leading, spacing: RDSpacing.lg) {
+            RDStatTile(value: "\(Int(liveWorkout.effectiveDurationMinutes)) min", label: "Duration", valueSize: 24)
+            RDStatTile(value: "\(Int(liveWorkout.effectiveEnergyKcal))", label: "Energy", valueSuffix: "kcal", valueSize: 24)
+            heartRateTile(value: liveWorkout.averageHeartRate, label: "Avg heart rate")
+            heartRateTile(value: liveWorkout.maxHeartRate, label: "Max heart rate")
+        }
+    }
+
+    @ViewBuilder
+    private func heartRateTile(value: Double, label: String) -> some View {
+        let tile = RDStatTile(value: value > 0 ? "\(Int(value))" : "—", label: label, valueSuffix: "bpm", valueSize: 24)
+        if value > 0 {
+            NavigationLink(value: heartRateHourRoute) { tile }.buttonStyle(.plain)
+        } else {
+            tile
+        }
     }
 
     private var whereThisLivesCard: some View {

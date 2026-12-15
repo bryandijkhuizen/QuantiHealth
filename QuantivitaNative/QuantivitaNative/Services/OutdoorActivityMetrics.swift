@@ -63,11 +63,30 @@ enum OutdoorActivityMetrics {
             let end = sample.endTime.flatMap(formatter.date(from:)) ?? start
             let minutes = max(0, end.timeIntervalSince(start)) / 60
             guard minutes > 0 else { continue }
-            let fraction = sample.bpm / maxHeartRate
-            guard fraction >= 0.5 else { continue }
-            let zone = min(5, max(1, Int((fraction * 10).rounded(.down)) - 4))
+            guard let zone = heartRateZone(bpm: sample.bpm, maxHeartRate: maxHeartRate) else { continue }
             minutesByZone[zone, default: 0] += minutes
         }
         return minutesByZone
+    }
+
+    /// The standard 5-zone bucket (Z1 50–60% max ... Z5 90–100%+) for one bpm reading, or
+    /// `nil` below 50% of max — shared by `heartRateZoneMinutes` above (one workout's
+    /// telemetry) and HeartAggregation's weekly zone totals (raw HealthKit heart-rate
+    /// samples over a period), so the thresholds live in exactly one place.
+    static func heartRateZone(bpm: Double, maxHeartRate: Double) -> Int? {
+        guard maxHeartRate > 0 else { return nil }
+        let fraction = bpm / maxHeartRate
+        guard fraction >= 0.5 else { return nil }
+        return min(5, max(1, Int((fraction * 10).rounded(.down)) - 4))
+    }
+
+    /// Age-based max-heart-rate estimate (220 − age, floored at 140) used for zone
+    /// calculations wherever the user's own max HR isn't on file — same formula
+    /// RDOutdoorActivityDetailScreen already used inline for a single workout's zones,
+    /// shared here so the Heart overview's weekly zone card uses the identical estimate.
+    static func estimatedMaxHeartRate(birthYear: Int, now: Date = .now, calendar: Calendar = .current) -> Double {
+        guard birthYear > 1900 else { return 190 }
+        let age = calendar.component(.year, from: now) - birthYear
+        return Double(max(140, 220 - age))
     }
 }

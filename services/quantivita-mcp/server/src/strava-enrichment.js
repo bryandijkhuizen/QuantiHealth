@@ -144,6 +144,43 @@ export function isVirtualActivity(detail) {
   return detail?.sport_type === 'VirtualRide' || detail?.trainer === true;
 }
 
+/// Decodes Strava/Google's encoded-polyline format (signed-varint lat/lng deltas at 1e-5
+/// precision) into [lat, lon] pairs. Zwift and other trainer apps still generate a route
+/// this way, so a virtual activity's map usually isn't empty — just never fetched. Returns
+/// null for missing/empty input, like the other optional computed fields here.
+export function decodePolyline(encoded) {
+  if (typeof encoded !== 'string' || encoded.length === 0) return null;
+  const coordinates = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte;
+    do {
+      byte = encoded.charCodeAt(index) - 63;
+      index += 1;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+    shift = 0;
+    result = 0;
+    do {
+      byte = encoded.charCodeAt(index) - 63;
+      index += 1;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+
+    coordinates.push([lat / 1e5, lng / 1e5]);
+  }
+  return coordinates.length > 0 ? coordinates : null;
+}
+
 export function computeFromStreams(detail, streams) {
   const watts = streams?.watts?.data;
   const time = streams?.time?.data;
@@ -296,6 +333,7 @@ function pickDetailFields(detail) {
     movingTimeSeconds: detail?.moving_time ?? null,
     elapsedTimeSeconds: detail?.elapsed_time ?? null,
     totalElevationGainMeters: detail?.total_elevation_gain ?? null,
+    mapPolyline: decodePolyline(detail?.map?.polyline ?? detail?.map?.summary_polyline),
   };
 }
 

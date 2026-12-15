@@ -478,6 +478,52 @@ final class APIClient {
     }
 
     private func escaped(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value }
+
+    // MARK: - Training plans (server copy so AI assistants can create/edit plans via MCP)
+
+    private static let planDecoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+
+    private static let planEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
+    private func planRequest(_ suffix: String, method: String = "GET", body: Data? = nil, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
+        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/training-plans\(suffix)"))
+        request.httpMethod = method
+        request.timeoutInterval = 12
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        request.httpBody = body
+        return try Self.planDecoder.decode(TrainingPlanSyncResponse.self, from: try await data(for: request))
+    }
+
+    func trainingPlans(account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
+        try await planRequest("", account: account)
+    }
+
+    /// Uploads the local library; the server merges it (AI edits made meanwhile win) and returns
+    /// the result, which replaces the local copy.
+    func syncTrainingPlans(_ library: TrainingPlanLibrary, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
+        var upload = library
+        upload.proposals = nil
+        return try await planRequest("", method: "PUT", body: try Self.planEncoder.encode(upload), account: account)
+    }
+
+    /// action: accept, dismiss or undo. `changeIndexes` nil accepts every change.
+    func respondToPlanProposal(_ proposalId: String, action: String, changeIndexes: [Int]? = nil, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
+        var body: [String: Any] = [:]
+        if let changeIndexes { body["changeIndexes"] = changeIndexes }
+        return try await planRequest(
+            "/proposals/\(escaped(proposalId))/\(action)", method: "POST",
+            body: try JSONSerialization.data(withJSONObject: body), account: account
+        )
+    }
 }
 
 private struct EmptyResponse: Codable {}

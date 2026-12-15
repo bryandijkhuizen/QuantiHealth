@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  PlanError, emptyLibrary, buildPlanFromInput, createPlanInLibrary, updatePlanInLibrary, mergeAppLibrary,
+  acceptProposal, dismissProposal, undoProposal, libraryForApp, exerciseLibrary, displayClientName, planDetail,
+} from '../src/training-plans.js';
+
+const NOW = Date.parse('2026-12-15T12:00:00Z');
+
+function planInput(overrides = {}) {
+  const days = [];
+  for (let week = 1; week <= 2; week += 1) {
+    days.push({ week, name: 'Upper', exercises: [{ exercise: 'Bench Press', sets: 3, repMin: 6, repMax: 8, targetRIR: 2 }, { exercise: 'Row', sets: 3, repMin: 8, repMax: 10 }] });
+    days.push({ week, name: 'Lower', exercises: [{ exercise: 'Back Squat', sets: 4, repMin: 5, repMax: 6 }] });
+  }
+  return { name: 'Upper / Lower', type: 'strength', weeks: 2, sessionsPerWeek: 2, days, ...overrides };
+}
+
+function libraryWithDraft() {
+  return createPlanInLibrary(emptyLibrary(), planInput(), { sourceClient: 'Claude', now: NOW });
+}
+
+test('create_plan builds a draft that matches the Swift model shape', () => {
+  const { library, plan, warnings } = libraryWithDraft();
+  assert.equal(library.plans.length, 1);
+  assert.equal(plan.status, 'draft');
+  assert.equal(plan.source, 'mcp');
+  assert.equal(plan.sourceClient, 'Claude');
+  assert.equal(plan.weeksCount, 2);
+  assert.equal(plan.revision, 1);
+  assert.equal(plan.createdAt, '2026-12-15T12:00:00Z', 'whole-second ISO-8601 for Swift .iso8601');
+  assert.deepEqual(plan.days.map((d) => [d.week, d.index, d.kind]), [[1, 0, 'strength'], [1, 1, 'strength'], [2, 0, 'strength'], [2, 1, 'strength']]);
+  const bench = plan.days[0].exercises[0];
+  assert.deepEqual(Object.keys(bench).sort(), ['exerciseName', 'id', 'order', 'repRangeHigh', 'repRangeLow', 'targetRIR', 'targetSets']);
+  assert.deepEqual(warnings, []);
+});
+
+test('create_plan rejects invalid input with per-field details and writes nothing', () => {
+  assert.throws(() => buildPlanFromInput(planInput({ weeks: 30, days: [{ week: 1, name: '', exercises: [{ exercise: 'X', sets: 0, repMin: 8, repMax: 6 }] }] })), (error) => {
+    assert.ok(error instanceof PlanError);
+    assert.equal(error.code, 'validation_failed');
+    const fields = error.details.map((d) => d.field);
+    assert.ok(fields.includes('weeks'));
+    return true;
+  });
+  assert.throws(() => buildPlanFromInput(planInput({ days: [{ week: 1, name: 'A', exercises: [{ exercise: 'X', sets: 3, repMin: 8, repMax: 6 }] }] })), /repMax must be at least repMin/);
+  assert.throws(() => buildPlanFromInput(planInput({ days: [{ week: 3, name: 'A' }] })), /after the last week/);
+});
+
+test('create_plan is idempotent per key and caps open AI drafts', () => {
+  const first = createPlanInLibrary(emptyLibrary(), planInput({ idempotencyKey: 'k1' }), { now: NOW });
+  const again = createPlanInLibrary(first.library, planInput({ idempotencyKey: 'k1' }), { now: NOW });
+  assert.equal(again.duplicate, true);
+  assert.equal(again.plan.id, first.plan.id);
+  let library = emptyLibrary();
+  for (let i = 0; i < 20; i += 1) library = createPlanInLibrary(library, planInput({ name: `P${i}` }), { now: NOW + i * 3_600_000 }).library;
+  assert.throws(() => createPlanInLibrary(library, planInput(), { now: NOW }), /20 unreviewed AI plans/);
+});
+
+test('unknown exercises are reported against the user library', () => {
+  const exercises = exerciseLibrary({ workouts: [{ progressaDetails: { exercises: [{ name: 'Bench Press' }, { name: 'back squat' }] } }] }, emptyLibrary());
+  const { plan } = createPlanInLibrary(emptyLibrary(), planInput(), { now: NOW, exercises });
+  assert.deepEqual(plan.unmappedExercises, ['Row']);
+});
+
+test('update_plan applies directly to an unreviewed, unedited AI draft', () => {
+  const { library, plan } = libraryWithDraft();
+  const result = updatePlanInLibrary(library, plan.id, 1, [
+    { op: 'update_exercise', dayName: 'Lower', weeks: [2], exercise: 'back squat', sets: 3, targetRIR: 3 },
+    { op: 'replace_exercise', dayName: 'Upper', exercise: 'Row', with: 'Seated Cable Row' },
+  ], { now: NOW });
+  assert.equal(result.mode, 'applied');
+  assert.equal(result.plan.revision, 2);
+  const week2Lower = result.plan.days.find((d) => d.week === 2 && d.name === 'Lower');
+  assert.equal(week2Lower.exercises[0].targetSets, 3);
+  assert.equal(week2Lower.exercises[0].targetRIR, 3);
+  assert.equal(result.plan.days.find((d) => d.week === 1 && d.name === 'Lower').exercises[0].targetSets, 4);
+  assert.equal(result.plan.days.filter((d) => d.name === 'Upper').every((d) => d.exercises[1].exerciseName === 'Seated Cable Row'), true);
+  assert.equal(result.descriptions.length, 3);
+});
+
+test('update_plan on a reviewed or app plan only creates a proposal; stale revisions are rejected', () => {
+  const created = libraryWithDraft();
+  const reviewed = mergeAppLibrary(created.library, {
+    plans: [{ ...created.plan, reviewedAt: '2026-12-15T12:05:00Z' }], sessions: [], templates: [],
+  }, { now: NOW }).library;
+  const plan = reviewed.plans[0];
+  assert.equal(plan.revision, 2);
+  assert.equal(plan.editedByUserAt, undefined, 'Keep plan is not a content edit');
+  assert.throws(() => updatePlanInLibrary(reviewed, plan.id, 1, [{ op: 'rename_plan', name: 'X' }]), (e) => e.code === 'revision_conflict');
+
+  const proposed = updatePlanInLibrary(reviewed, plan.id, 2, [{ op: 'rename_plan', name: 'UL v2' }], { summary: 'Shorter name', now: NOW });
+  assert.equal(proposed.mode, 'proposed');
+  assert.equal(proposed.library.plans[0].name, 'Upper / Lower', 'plan unchanged until accepted');
+  const second = updatePlanInLibrary(proposed.library, plan.id, 2, [{ op: 'rename_plan', name: 'UL v3' }], { now: NOW });
+  const open = libraryForApp(second.library).proposals;
+  assert.equal(open.length, 1, 'newer proposal supersedes the open one');
+  assert.equal(open[0].summary, 'Rename plan "Upper / Lower" → "UL v3"');
+  assert.equal(open[0].changes, undefined);
+});
+
+test('accepting part of a proposal applies only the chosen changes and can be undone', () => {
+  const created = libraryWithDraft();
+  const app = mergeAppLibrary(created.library, { plans: [{ ...created.plan, reviewedAt: '2026-12-15T12:05:00Z' }] }, { now: NOW }).library;
+  const { library, proposal } = updatePlanInLibrary(app, created.plan.id, 2, [
+    { op: 'rename_plan', name: 'UL v2' },
+    { op: 'remove_exercise', dayName: 'Upper', exercise: 'Row' },
+  ], { now: NOW });
+  assert.deepEqual(proposal.changeSummaries, ['Rename plan "Upper / Lower" → "UL v2"', 'Week 1 · Upper: remove Row\nWeek 2 · Upper: remove Row']);
+  const accepted = acceptProposal(library, proposal.id, { changeIndexes: [1], now: NOW });
+  assert.equal(accepted.plan.name, 'Upper / Lower');
+  assert.equal(accepted.plan.days[0].exercises.length, 1);
+  assert.equal(accepted.plan.revision, 3);
+  assert.throws(() => acceptProposal(accepted.library, proposal.id, { now: NOW }), /Proposal is partially_accepted/);
+  const undone = undoProposal(accepted.library, proposal.id, { now: NOW + 60_000 });
+  assert.equal(undone.plan.days[0].exercises.length, 2);
+  assert.equal(undone.plan.revision, 4);
+  assert.throws(() => undoProposal(accepted.library, proposal.id, { now: NOW + 25 * 3_600_000 }), /24 hours/);
+});
+
+test('a user edit makes an open proposal stale and stops direct AI edits', () => {
+  const created = libraryWithDraft();
+  const edited = mergeAppLibrary(created.library, { plans: [{ ...created.plan, name: 'Mine now' }] }, { now: NOW }).library;
+  assert.ok(edited.plans[0].editedByUserAt);
+  const proposed = updatePlanInLibrary(edited, created.plan.id, 2, [{ op: 'rename_plan', name: 'Back' }], { now: NOW });
+  assert.equal(proposed.mode, 'proposed');
+  const editedAgain = mergeAppLibrary(proposed.library, { plans: [{ ...edited.plans[0], name: 'Mine again' }] }, { now: NOW }).library;
+  assert.equal(libraryForApp(editedAgain).proposals.length, 0);
+  assert.throws(() => acceptProposal(editedAgain, proposed.proposal.id), /Proposal is stale/);
+  assert.equal(dismissProposal(editedAgain, proposed.proposal.id).library.proposals[0].status, 'dismissed');
+});
+
+test('days that already happened are never changed; sessions move only forward', () => {
+  const created = libraryWithDraft();
+  const [w1Upper, w1Lower] = created.plan.days;
+  const sessions = [
+    { id: 'S1', date: '2026-12-14T07:00:00Z', weekNumber: 1, source: { plan: { planId: created.plan.id, dayId: w1Upper.id } } },
+    { id: 'S2', date: '2026-12-17T07:00:00Z', weekNumber: 1, source: { plan: { planId: created.plan.id, dayId: w1Lower.id } } },
+  ];
+  const library = { ...created.library, sessions };
+  const result = updatePlanInLibrary(library, created.plan.id, 1, [{ op: 'update_exercise', dayName: 'Upper', exercise: 'Bench Press', sets: 5 }], { now: NOW });
+  assert.equal(result.plan.days.find((d) => d.id === w1Upper.id).exercises[0].targetSets, 3);
+  assert.equal(result.plan.days.find((d) => d.week === 2 && d.name === 'Upper').exercises[0].targetSets, 5);
+  assert.match(result.warnings[0], /already happened/);
+  assert.throws(() => updatePlanInLibrary(library, created.plan.id, 1, [{ op: 'remove_day', dayId: w1Upper.id }], { now: NOW }), (e) => e.code === 'past_day');
+
+  const moved = updatePlanInLibrary(library, created.plan.id, 1, [{ op: 'move_session', sessionId: 'S2', date: '2026-12-19' }], { now: NOW, forceProposal: true });
+  assert.equal(moved.mode, 'proposed');
+  const accepted = acceptProposal(moved.library, moved.proposal.id, { now: NOW });
+  assert.equal(accepted.library.sessions.find((s) => s.id === 'S2').date, '2026-12-19T07:00:00Z');
+  assert.throws(() => updatePlanInLibrary(library, created.plan.id, 1, [{ op: 'move_session', sessionId: 'S1', date: '2026-12-20' }], { now: NOW }), /already happened/);
+  assert.throws(() => updatePlanInLibrary(library, created.plan.id, 1, [{ op: 'move_session', sessionId: 'S2', date: '2026-12-01' }], { now: NOW }), /into the past/);
+});
+
+test('app sync keeps AI-created plans the app has not seen and honours deletions', () => {
+  const created = libraryWithDraft();
+  const appOnly = { id: 'APP-1', name: 'Mine', type: 'running', weeksCount: 1, sessionsPerWeek: 1, status: 'draft', source: 'app', createdAt: '2026-12-01T00:00:00Z', days: [] };
+  const merged = mergeAppLibrary(created.library, { plans: [appOnly], sessions: [], templates: [] }, { now: NOW });
+  assert.deepEqual(merged.library.plans.map((p) => p.id).sort(), ['APP-1', created.plan.id].sort());
+  const deleted = mergeAppLibrary(merged.library, { plans: [appOnly], deletedPlanIds: [created.plan.id] }, { now: NOW });
+  assert.deepEqual(deleted.library.plans.map((p) => p.id), ['APP-1']);
+  const stale = mergeAppLibrary(updatePlanInLibrary(created.library, created.plan.id, 1, [{ op: 'rename_plan', name: 'New' }]).library,
+    { plans: [{ ...created.plan, name: 'Old edit' }] }, { now: NOW });
+  assert.deepEqual(stale.conflicts, [created.plan.id]);
+  assert.equal(stale.library.plans[0].name, 'New');
+});
+
+test('re-uploading an unchanged plan with other key order is not a user edit', () => {
+  const { library, plan } = libraryWithDraft();
+  const reordered = JSON.parse(JSON.stringify({ ...plan, days: plan.days.map((d) => Object.fromEntries(Object.entries(d).reverse())), updatedBy: undefined, progressionNote: null }));
+  const merged = mergeAppLibrary(library, { plans: [reordered] }, { now: NOW }).library;
+  assert.equal(merged.plans[0].revision, 1);
+  assert.equal(merged.plans[0].editedByUserAt, undefined);
+});
+
+test('client names and plan detail', () => {
+  assert.equal(displayClientName({ name: 'claude-ai' }), 'Claude');
+  assert.equal(displayClientName({ name: 'openai-mcp' }), 'ChatGPT');
+  assert.equal(displayClientName(null), null);
+  const { library, plan } = libraryWithDraft();
+  const detail = planDetail(library, plan);
+  assert.equal(detail.editMode, 'direct');
+  assert.equal(detail.days.length, 4);
+});

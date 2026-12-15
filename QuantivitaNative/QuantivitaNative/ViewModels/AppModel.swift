@@ -107,6 +107,7 @@ final class AppModel: ObservableObject {
                     healthConnectionLabel = cached.summary.hasAnyHealthData ? "Data available" : "Permission reviewed"
                 }
                 try await api.register(account)
+                Task { await syncPlans() }
                 stage = cached == nil ? .permissions : .dashboard
                 await refreshProgressaStatus()
                 await refreshStravaStatus()
@@ -549,11 +550,60 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - Training plans (local-only; never touches the log/workouts API above)
+    // MARK: - Training plans (never touches the log/workouts API above)
+    //
+    // The local file (TrainingPlanStore) is the offline cache; the homeserver keeps the copy AI
+    // assistants read and edit through MCP. Every local change is saved first, then synced.
+
+    /// Set by a quantivita://plans/<id> link; RDPlansScreen opens that plan.
+    @Published var requestedPlanId: String?
+    private var planEditGeneration = 0
+    private var planSyncTask: Task<Void, Never>?
 
     private func persistPlanLibrary() {
         guard let account else { return }
         planStore.save(accountId: account.accountId, library: planLibrary)
+        planEditGeneration += 1
+        planSyncTask?.cancel()
+        planSyncTask = Task { [weak self] in await self?.syncPlans() }
+    }
+
+    /// Pushes local plan changes and pulls whatever an AI assistant added or proposed. Silent when
+    /// the homeserver is unreachable: the local copy stays and the next sync retries.
+    func syncPlans() async {
+        guard let account else { return }
+        let generation = planEditGeneration
+        do {
+            let response = try await api.syncTrainingPlans(planLibrary, account: account)
+            // A local edit landed while the request ran: keep it and sync again instead.
+            guard generation == planEditGeneration, account.accountId == self.account?.accountId else { return }
+            applyPlanSync(response, account: account)
+        } catch {}
+    }
+
+    private func applyPlanSync(_ response: TrainingPlanSyncResponse, account: QuantivitaAccount) {
+        planLibrary = response.library
+        planStore.save(accountId: account.accountId, library: planLibrary)
+    }
+
+    /// "Keep plan" on an AI draft: the badge goes away, nothing else about the plan changes.
+    func reviewPlan(_ planId: String) {
+        guard var plan = planLibrary.plan(withId: planId) else { return }
+        plan.reviewedAt = .now
+        savePlan(plan)
+    }
+
+    /// action: accept, dismiss or undo. `changeIndexes` nil accepts every change.
+    func respondToPlanProposal(_ proposalId: String, action: String, changeIndexes: [Int]? = nil) async {
+        guard let account else { return }
+        await syncPlans()
+        do {
+            let response = try await api.respondToPlanProposal(proposalId, action: action, changeIndexes: changeIndexes, account: account)
+            planEditGeneration += 1
+            applyPlanSync(response, account: account)
+        } catch {
+            message = "Could not update the plan. \(error.localizedDescription)"
+        }
     }
 
     func savePlan(_ plan: TrainingPlan) {
@@ -567,6 +617,7 @@ final class AppModel: ObservableObject {
 
     func deletePlan(_ planId: String) {
         planLibrary.plans.removeAll { $0.id == planId }
+        planLibrary.deletedPlanIds = (planLibrary.deletedPlanIds ?? []) + [planId]
         planLibrary.sessions.removeAll {
             if case .plan(let sessionPlanId, _) = $0.source { return sessionPlanId == planId }
             return false
@@ -692,6 +743,11 @@ final class AppModel: ObservableObject {
     }
 
     func handle(url: URL) {
+        if url.scheme == "quantivita", url.host == "plans", let planId = url.pathComponents.dropFirst().first {
+            requestedPlanId = planId
+            Task { await syncPlans() }
+            return
+        }
         if progressaAuth.handleCallback(url) { return }
         _ = stravaAuth.handle(url)
     }

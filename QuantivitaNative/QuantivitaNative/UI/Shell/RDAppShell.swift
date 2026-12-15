@@ -6,6 +6,7 @@ import SwiftUI
 /// SwiftUI logs "misplaced... It will be ignored" and every push silently no-ops.
 enum RDHealthRoute: Hashable {
     case workoutDetail(Workout)
+    case heart(HeartRoute)
 }
 
 /// Mind's own push destinations (docs/design/mind/PROMPT.md) — a second Hashable type on
@@ -121,6 +122,8 @@ private struct RDHealthTabs: View {
                 case .workoutDetail(let workout):
                     if workout.isOutdoorActivityType { RDOutdoorActivityDetailScreen(workout: workout) }
                     else { RDWorkoutDetailScreen(workout: workout) }
+                case .heart(let heartRoute):
+                    RDHeartDestination(route: heartRoute)
                 }
             }
             .navigationDestination(for: RDMindRoute.self) { route in
@@ -213,6 +216,20 @@ private struct RDTrainingTabs: View {
                 case .schedulePlan(let planId): RDSchedulePlanScreen(planId: planId, path: $path)
                 case .useAsTemplate(let planId, let dayId): RDUseAsTemplateScreen(planId: planId, dayId: dayId, session: session, path: $path)
                 case .newPlan: RDNewPlanScreen(path: $path)
+                }
+            }
+            // The outdoor/workout detail screens pushed above (and reachable from Training,
+            // not just Health) carry heart-rate tiles/charts that deep-link into Heart's own
+            // screens via RDHealthRoute.heart — same destination type and cases as RDHealthTabs,
+            // registered here too since each mode's NavigationStack only resolves routes pushed
+            // on its own path.
+            .navigationDestination(for: RDHealthRoute.self) { route in
+                switch route {
+                case .workoutDetail(let workout):
+                    if workout.isOutdoorActivityType { RDOutdoorActivityDetailScreen(workout: workout) }
+                    else { RDWorkoutDetailScreen(workout: workout) }
+                case .heart(let heartRoute):
+                    RDHeartDestination(route: heartRoute)
                 }
             }
         }

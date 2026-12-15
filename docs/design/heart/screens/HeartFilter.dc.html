@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Filter heart data</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 1240px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 10px 0 0; display: flex; justify-content: center"><span style="width: 36px; height: 5px; border-radius: 3px; background: #C7C7CC"></span></div>
+  <div style="padding: 6px 8px 0; display: flex; align-items: center; justify-content: space-between">
+    <button onClick="{{ reset }}" style="height: 44px; padding: 0 12px; border: 0; background: transparent; color: #3F4FD1; font-size: 17px">Reset</button>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 700">Filter heart data</h1>
+    <a href="HeartTrend.dc.html" style="height: 44px; padding: 0 12px; display: flex; align-items: center; font-size: 17px; font-weight: 600">Done</a>
+  </div>
+
+  <div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <sc-for list="{{ presets }}" as="p" hint-placeholder-count="3">
+        <button onClick="{{ p.pick }}" style="height: 32px; padding: 0 12px; border: 1px dashed #B5B6BD; border-radius: 16px; background: transparent; color: #15161A; font-size: 13px; font-weight: 600">{{ p.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Period</div>
+    <div style="display: flex; background: #E4E4EA; border-radius: 12px; padding: 3px; gap: 3px">
+      <sc-for list="{{ periods }}" as="o" hint-placeholder-count="4">
+        <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; height: 34px; border: 0; border-radius: 9px; background: {{ o.bg }}; box-shadow: {{ o.shadow }}; font-size: 14px; font-weight: 600; color: #15161A">{{ o.label }}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{ isCustom }}" hint-placeholder-val="{{ false }}">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <label style="background: #FFFFFF; border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; font-size: 12px; color: #5F6068; font-weight: 600">From<input type="date" value="2026-11-01" style="border: 0; font: inherit; font-size: 15px; color: #15161A; padding: 2px 0; background: transparent"></label>
+        <label style="background: #FFFFFF; border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; font-size: 12px; color: #5F6068; font-weight: 600">To<input type="date" value="2026-12-14" style="border: 0; font: inherit; font-size: 15px; color: #15161A; padding: 2px 0; background: transparent"></label>
+      </div>
+    </sc-if>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Situation</div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <sc-for list="{{ situations }}" as="o" hint-placeholder-count="5">
+        <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{ o.bg }}; color: {{ o.fg }}; font-size: 14px; font-weight: 600">{{ o.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Time of day</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ times }}" as="o" hint-placeholder-count="4">
+        <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="height: 52px; border: 0; border-radius: 14px; background: {{ o.bg }}; color: {{ o.fg }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{ o.label }}</span><span style="font-size: 11px; opacity: 0.8">{{ o.sub }}</span></button>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Days</div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <sc-for list="{{ days }}" as="o" hint-placeholder-count="5">
+        <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{ o.bg }}; color: {{ o.fg }}; font-size: 14px; font-weight: 600">{{ o.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Heart rate between</div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button onClick="{{ minDown }}" aria-label="Lower minimum" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; font-size: 18px; font-weight: 700; color: #15161A">−</button>
+        <span style="min-width: 40px; text-align: center; font-size: 18px; font-weight: 800">{{ minBpm }}</span>
+        <button onClick="{{ minUp }}" aria-label="Raise minimum" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; font-size: 18px; font-weight: 700; color: #15161A">+</button>
+      </div>
+      <span style="font-size: 13px; color: #5F6068">and</span>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button onClick="{{ maxDown }}" aria-label="Lower maximum" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; font-size: 18px; font-weight: 700; color: #15161A">−</button>
+        <span style="min-width: 40px; text-align: center; font-size: 18px; font-weight: 800">{{ maxBpm }}</span>
+        <button onClick="{{ maxUp }}" aria-label="Raise maximum" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; font-size: 18px; font-weight: 700; color: #15161A">+</button>
+      </div>
+    </div>
+    <div style="position: relative; height: 8px; margin: 2px 6px; border-radius: 4px; background: #E4E4EA" aria-hidden="true"><span style="position: absolute; top: 0; bottom: 0; left: {{ rangeLeft }}%; width: {{ rangeWidth }}%; border-radius: 4px; background: #C9455A"></span></div>
+
+    <div style="font-size: 13px; font-weight: 600; color: #5F6068; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 0">Sources</div>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 0 12px; display: flex; flex-direction: column">
+      <sc-for list="{{ sources }}" as="o" hint-placeholder-count="4">
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
+          <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">{{ o.label }}</span><span style="font-size: 12px; color: #5F6068">{{ o.sub }}</span></span>
+          <button onClick="{{ o.pick }}" role="switch" aria-checked="{{ o.on }}" aria-label="{{ o.label }}" style="width: 51px; height: 31px; border: 0; border-radius: 16px; padding: 2px; background: {{ o.bg }}; display: flex; justify-content: {{ o.justify }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+        </div>
+      </sc-for>
+      <div style="min-height: 48px; display: flex; align-items: center; gap: 12px">
+        <span style="flex: 1; font-size: 15px; font-weight: 600">Leave workouts out of averages</span>
+        <button onClick="{{ toggleEx }}" role="switch" aria-checked="{{ exOn }}" aria-label="Leave workouts out of averages" style="width: 51px; height: 31px; border: 0; border-radius: 16px; padding: 2px; background: {{ exBg }}; display: flex; justify-content: {{ exJustify }}"><span style="width: 27px; height: 27px; border-radius: 14px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 28px; background: #F2F2F7; border-top: 1px solid #E4E4EA; display: flex; gap: 10px">
+    <button style="height: 52px; padding: 0 16px; border: 0; border-radius: 26px; background: #FFFFFF; color: #15161A; font-size: 15px; font-weight: 600">Save filter</button>
+    <a href="HeartTrend.dc.html" style="flex: 1; height: 52px; border-radius: 26px; background: #C9455A; color: #FFFFFF; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">Show {{ count }} readings</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.initial();
+  }
+  initial() {
+    return { period: 'M', sit: { sleep: true, rest: true, walk: true, workout: true, mind: true }, time: { night: true, morning: true, afternoon: true, evening: true }, days: 'all', min: 40, max: 200, src: { watch: true, phone: true, polar: true, other: false }, ex: false };
+  }
+  renderVals() {
+    var self = this, st = this.state;
+    var chip = function (on) { return { bg: on ? '#15161A' : '#FFFFFF', fg: on ? '#FFFFFF' : '#15161A' }; };
+    var toggleIn = function (group, key) { return function () { var g = Object.assign({}, self.state[group]); g[key] = !g[key]; var o = {}; o[group] = g; self.setState(o); }; };
+    var periods = [['D', 'D'], ['W', 'W'], ['M', 'M'], ['6M', '6M'], ['Y', 'Y'], ['custom', 'Custom']].map(function (p) {
+      var on = st.period === p[0];
+      return { label: p[1], on: on, bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 3px rgba(0,0,0,0.12)' : 'none', pick: function () { self.setState({ period: p[0] }); } };
+    });
+    // Share of readings per option (example figures for the live count).
+    var sitShare = { sleep: 0.34, rest: 0.38, walk: 0.16, workout: 0.09, mind: 0.03 };
+    var sitNames = { sleep: 'Asleep', rest: 'Resting', walk: 'Walking', workout: 'Workout', mind: 'Mindfulness' };
+    var situations = Object.keys(sitNames).map(function (k) { var c = chip(st.sit[k]); return { label: sitNames[k], on: st.sit[k], bg: c.bg, fg: c.fg, pick: toggleIn('sit', k) }; });
+    var timeDef = [['night', 'Night', '00–06', 0.3], ['morning', 'Morning', '06–12', 0.25], ['afternoon', 'Afternoon', '12–18', 0.23], ['evening', 'Evening', '18–24', 0.22]];
+    var times = timeDef.map(function (t) { var c = chip(st.time[t[0]]); return { label: t[1], sub: t[2], on: st.time[t[0]], bg: c.bg, fg: c.fg, pick: toggleIn('time', t[0]) }; });
+    var dayDef = [['all', 'All days', 1], ['weekdays', 'Weekdays', 0.71], ['weekend', 'Weekend', 0.29], ['training', 'Training days', 0.55], ['rest', 'Rest days', 0.45]];
+    var days = dayDef.map(function (d) { var c = chip(st.days === d[0]); return { label: d[1], on: st.days === d[0], bg: c.bg, fg: c.fg, pick: function () { self.setState({ days: d[0] }); } }; });
+    var srcDef = [['watch', 'Apple Watch', 'Most readings · every few minutes', 0.9], ['phone', 'iPhone', 'Walking heart rate only', 0.02], ['polar', 'Polar H10', 'Chest strap during workouts', 0.06], ['other', 'Other apps', 'e.g. readings typed in by hand', 0.02]];
+    var sources = srcDef.map(function (s) { var on = st.src[s[0]]; return { label: s[1], sub: s[2], on: on, bg: on ? '#34C759' : '#E4E4EA', justify: on ? 'flex-end' : 'flex-start', pick: toggleIn('src', s[0]) }; });
+    var perDay = 620, nDays = { D: 1, W: 7, M: 30, '6M': 182, Y: 365, custom: 44 }[st.period];
+    var f = 0; Object.keys(sitShare).forEach(function (k) { if (st.sit[k]) f += sitShare[k]; });
+    var t = 0; timeDef.forEach(function (x) { if (st.time[x[0]]) t += x[3]; });
+    var s = 0; srcDef.forEach(function (x) { if (st.src[x[0]]) s += x[3]; });
+    var dShare = dayDef.filter(function (x) { return x[0] === st.days; })[0][2];
+    var hrShare = Math.max(0, Math.min(1, (Math.min(st.max, 150) - Math.max(st.min, 45)) / 105));
+    var count = Math.round(perDay * nDays * f * t * s * dShare * hrShare);
+    var step = function (key, d) { return function () { var o = {}; var v = self.state[key] + d; if (key === 'min') v = Math.max(30, Math.min(v, self.state.max - 10)); else v = Math.min(220, Math.max(v, self.state.min + 10)); o[key] = v; self.setState(o); }; };
+    var presets = [
+      { label: 'Morning resting', pick: function () { var n = self.initial(); n.sit = { sleep: false, rest: true, walk: false, workout: false, mind: false }; n.time = { night: false, morning: true, afternoon: false, evening: false }; self.setState(n); } },
+      { label: 'Training days', pick: function () { var n = self.initial(); n.days = 'training'; self.setState(n); } },
+      { label: 'Nights only', pick: function () { var n = self.initial(); n.sit = { sleep: true, rest: false, walk: false, workout: false, mind: false }; n.time = { night: true, morning: false, afternoon: false, evening: false }; self.setState(n); } }
+    ];
+    return {
+      presets: presets,
+      periods: periods,
+      isCustom: st.period === 'custom',
+      situations: situations,
+      times: times,
+      days: days,
+      sources: sources,
+      minBpm: st.min,
+      maxBpm: st.max,
+      minDown: step('min', -5), minUp: step('min', 5), maxDown: step('max', -5), maxUp: step('max', 5),
+      rangeLeft: ((st.min - 30) / 190 * 100).toFixed(1),
+      rangeWidth: ((st.max - st.min) / 190 * 100).toFixed(1),
+      exOn: st.ex, exBg: st.ex ? '#34C759' : '#E4E4EA', exJustify: st.ex ? 'flex-end' : 'flex-start',
+      toggleEx: function () { self.setState({ ex: !self.state.ex }); },
+      count: count.toLocaleString('nl-NL'),
+      reset: function () { self.setState(self.initial()); }
+    };
+  }
+}
+</script>
+</body>
+</html>

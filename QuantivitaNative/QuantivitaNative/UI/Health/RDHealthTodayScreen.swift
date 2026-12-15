@@ -23,12 +23,18 @@ struct RDHealthTodayScreen: View {
                 bodyBatteryCard
                 mindCard
                 RDCard {
-                    RDStatGrid(tiles: [
-                        RDStatTile(value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", label: "Recovery", valueSuffix: hasEnoughRecoveryData ? "%" : nil),
-                        RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21"),
-                        RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil),
-                        RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil),
-                    ])
+                    // RDStatGrid takes a fixed [RDStatTile] array, so it can't host a
+                    // NavigationLink in just one cell; the grid is inlined here (same
+                    // 2-column/RDSpacing.lg layout) so the HRV tile alone can link to Heart.
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: 2), alignment: .leading, spacing: RDSpacing.lg) {
+                        RDStatTile(value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", label: "Recovery", valueSuffix: hasEnoughRecoveryData ? "%" : nil)
+                        RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21")
+                        RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil)
+                        NavigationLink(value: RDHealthRoute.heart(.trend(metric: .hrv, period: .week, selected: nil))) {
+                            RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 activityCard
                 nutritionCard

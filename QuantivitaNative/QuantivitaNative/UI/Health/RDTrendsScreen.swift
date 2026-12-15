@@ -19,10 +19,22 @@ struct RDTrendsScreen: View {
             VStack(spacing: RDSpacing.md) {
                 RDSegmentedControl(options: [(value: 7, title: "7 days"), (value: 30, title: "30 days"), (value: 90, title: "90 days")], selection: $rangeDays)
 
-                RDSectionHeader(title: "Heart")
+                HStack {
+                    RDSectionHeader(title: "Heart")
+                    Spacer()
+                    NavigationLink(value: RDHealthRoute.heart(.overview)) {
+                        Text("All heart data").font(RDFont.caption()).foregroundStyle(RDColor.primary)
+                    }
+                }
                 HStack(spacing: RDSpacing.md) {
-                    biomarkerTile(title: "HRV", unit: "ms", history: model.hrvHistory, goodDirection: .higherIsBetter)
-                    biomarkerTile(title: "Resting heart rate", unit: "bpm", history: model.restingHeartHistory, goodDirection: .lowerIsBetter)
+                    NavigationLink(value: RDHealthRoute.heart(.trend(metric: .hrv, period: .week, selected: nil))) {
+                        biomarkerTile(title: "HRV", unit: "ms", history: model.hrvHistory, goodDirection: .higherIsBetter)
+                    }
+                    .buttonStyle(.plain)
+                    NavigationLink(value: RDHealthRoute.heart(.trend(metric: .restingHeartRate, period: .week, selected: nil))) {
+                        biomarkerTile(title: "Resting heart rate", unit: "bpm", history: model.restingHeartHistory, goodDirection: .lowerIsBetter)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 RDSectionHeader(title: "Breathing & temperature")

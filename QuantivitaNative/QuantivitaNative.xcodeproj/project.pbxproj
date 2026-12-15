@@ -1071,7 +1071,7 @@
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuantivitaWatchWidgets/Info.plist;
-				MARKETING_VERSION = 2.4.0;
+				MARKETING_VERSION = 2.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1108,7 +1108,7 @@
 				DEVELOPMENT_TEAM = 85RT3VH5D8;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuantivitaWatchWidgets/Info.plist;
-				MARKETING_VERSION = 2.4.0;
+				MARKETING_VERSION = 2.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.quantivita.watchkitapp.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;

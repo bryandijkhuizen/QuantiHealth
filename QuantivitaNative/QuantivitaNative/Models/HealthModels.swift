@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 
 struct HealthSummary: Codable, Equatable {
@@ -275,6 +276,16 @@ struct StravaEnrichment: Codable, Hashable {
         var movingTimeSeconds: Double?
         var elapsedTimeSeconds: Double?
         var totalElevationGainMeters: Double?
+        /// [lat, lon] pairs decoded server-side from Strava's encoded polyline — the only
+        /// route source for a virtual/trainer activity, which has no HealthKit GPS route.
+        var mapPolyline: [[Double]]?
+
+        /// `mapPolyline` as map-ready coordinates, or nil when there's nothing to draw a
+        /// line with (missing, or too short to be a route).
+        var routeCoordinates: [CLLocationCoordinate2D]? {
+            guard let pairs = mapPolyline, pairs.count > 1 else { return nil }
+            return pairs.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+        }
     }
     struct Streams: Codable, Hashable {
         var time: Series?

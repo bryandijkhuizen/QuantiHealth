@@ -805,9 +805,12 @@ final class AppModel: ObservableObject {
         return await health.routeCoordinates(for: workouts.filter { ids.contains($0.id) })
     }
 
-    /// For RDOutdoorActivityDetailScreen — nil when this workout has no GPS route.
+    /// For RDOutdoorActivityDetailScreen/RDRouteThumbnail — nil when this workout has no
+    /// route to show. Falls back to Strava's map polyline when HealthKit has none, which is
+    /// always the case for a virtual/trainer ride (Zwift still generates GPS-shaped
+    /// coordinates, just never recorded as an HKWorkoutRoute).
     func outdoorRoute(for workout: Workout) async -> [CLLocationCoordinate2D]? {
-        await health.route(for: workout)
+        await health.route(for: workout) ?? workout.stravaEnrichment?.detail?.routeCoordinates
     }
 
     /// Saves ActiveOutdoorSession's finished recording and returns the resulting Workout

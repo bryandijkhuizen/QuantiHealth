@@ -22,6 +22,17 @@ struct RDRouteThumbnail: View {
         .frame(height: 90)
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
+        .overlay(alignment: .bottomTrailing) {
+            if workout.stravaEnrichment?.computed?.isVirtual == true {
+                Image(systemName: "bolt.horizontal.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(RDColor.ink)
+                    .padding(6)
+                    .background(.white, in: Circle())
+                    .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
+                    .padding(6)
+            }
+        }
         .task {
             if let cached = RouteThumbnailCache.shared.cachedImage(for: workout.id) {
                 image = cached

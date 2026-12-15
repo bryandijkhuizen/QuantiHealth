@@ -19,7 +19,6 @@ struct RDOutdoorActivityDetailScreen: View {
     let workout: Workout
 
     @State private var route: [CLLocationCoordinate2D]?
-    @State private var routeLoadAttempted = false
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var isMapExpanded = false
     @State private var showAllSplits = false
@@ -79,10 +78,12 @@ struct RDOutdoorActivityDetailScreen: View {
             }
         }
         .sheet(isPresented: $showMerge) { RDMergeCenterScreen(first: workout, second: splitRunPartner) }
-        .task {
-            guard !routeLoadAttempted else { return }
-            routeLoadAttempted = true
-            let fetched = await model.outdoorRoute(for: workout)
+        // Keyed on fetchedAt so a route that depends on Strava enrichment (any virtual/
+        // trainer activity) is retried once that enrichment arrives in the background,
+        // possibly after this screen is already open — see `stravaEnrichment` below.
+        .task(id: stravaEnrichment?.fetchedAt) {
+            guard route == nil else { return }
+            let fetched = await model.outdoorRoute(for: effectiveWorkout)
             route = fetched
             if let fetched, let region = Self.region(for: fetched) { cameraPosition = .region(region) }
         }
@@ -123,6 +124,11 @@ struct RDOutdoorActivityDetailScreen: View {
                 }
                 .mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll))
                 .frame(height: isMapExpanded ? 600 : 330)
+                .overlay(alignment: .bottomLeading) {
+                    if stravaEnrichment?.computed?.isVirtual == true {
+                        virtualMapBadge.padding(RDSpacing.sm)
+                    }
+                }
 
                 HStack {
                     mapRoundButton(systemImage: "chevron.left") { dismiss() }
@@ -212,9 +218,10 @@ struct RDOutdoorActivityDetailScreen: View {
     /// Re-read live from the model rather than the `workout` captured at navigation time:
     /// enrichment arrives in the background (AppModel.performStravaEnrichment), possibly
     /// after this screen is already open.
-    private var stravaEnrichment: StravaEnrichment? {
-        (model.displayWorkouts.first { $0.id == workout.id } ?? workout).stravaEnrichment
+    private var effectiveWorkout: Workout {
+        model.displayWorkouts.first { $0.id == workout.id } ?? workout
     }
+    private var stravaEnrichment: StravaEnrichment? { effectiveWorkout.stravaEnrichment }
 
     private var virtualBadge: some View {
         HStack(spacing: 4) {
@@ -225,6 +232,20 @@ struct RDOutdoorActivityDetailScreen: View {
         .foregroundStyle(RDColor.muted)
         .padding(.horizontal, RDSpacing.sm).padding(.vertical, 3)
         .background(RDColor.separator, in: Capsule())
+    }
+
+    /// Same badge, styled for contrast over the map (frosted white, like `mapRoundButton`)
+    /// instead of the muted capsule used next to the title.
+    private var virtualMapBadge: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "bolt.horizontal.fill").font(.system(size: 10, weight: .bold))
+            Text(stravaEnrichment?.detail?.deviceName ?? "Virtual")
+        }
+        .font(RDFont.captionBold())
+        .foregroundStyle(RDColor.ink)
+        .padding(.horizontal, RDSpacing.sm).padding(.vertical, 5)
+        .background(.white, in: Capsule())
+        .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
     }
 
     private var effectiveFTPWatts: Double? {

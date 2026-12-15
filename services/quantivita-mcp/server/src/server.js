@@ -1,5 +1,10 @@
 import express from 'express';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
+import {
+  PlanError, emptyLibrary, normalizeLibrary, displayClientName, exerciseLibrary, planSummary, planDetail,
+  requirePlan, createPlanInLibrary, updatePlanInLibrary, mergeAppLibrary, acceptProposal, dismissProposal,
+  undoProposal, libraryForApp, CHANGE_OPS,
+} from './training-plans.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
@@ -270,6 +275,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await writeAccounts(accounts);
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
+  await rm(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   response.status(204).end();
@@ -335,6 +341,62 @@ app.post('/api/users/:accountId/workout-merges/:mergeId/undo', async (req, res) 
     res.json(await mergeState(req.params.accountId));
   } catch (error) { res.status(400).json({ error: error.message }); }
 });
+
+// Training plans: the server is the source of truth so MCP clients (Claude, ChatGPT) can create
+// and edit plans; the app keeps a local cache (TrainingPlanStore) and syncs here.
+const planLocks = new Map();
+async function withPlanLock(accountId, operation) {
+  const previous = planLocks.get(accountId) || Promise.resolve();
+  const pending = previous.catch(() => {}).then(operation);
+  planLocks.set(accountId, pending);
+  try { return await pending; }
+  finally { if (planLocks.get(accountId) === pending) planLocks.delete(accountId); }
+}
+async function readPlanLibrary(accountId) {
+  try { return normalizeLibrary(JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), 'utf8'))); }
+  catch (error) { if (error.code === 'ENOENT') return emptyLibrary(); throw error; }
+}
+async function writePlanLibrary(accountId, library) {
+  await mkdir(dataDir, { recursive: true });
+  const file = path.join(dataDir, `${safeAccountId(accountId)}.plans.json`);
+  await writeFile(`${file}.tmp`, JSON.stringify(library));
+  await rename(`${file}.tmp`, file);
+}
+/** Runs `change(library)` under the account's plan lock and persists `result.library`. */
+async function mutatePlanLibrary(accountId, change) {
+  return withPlanLock(accountId, async () => {
+    const result = change(await readPlanLibrary(accountId));
+    if (result.library) await writePlanLibrary(accountId, result.library);
+    return result;
+  });
+}
+function sendPlanError(response, error) {
+  if (error instanceof PlanError) {
+    response.status(error.status).json({ error: error.message, code: error.code, details: error.details });
+    return;
+  }
+  response.status(500).json({ error: error.message });
+}
+app.get('/api/users/:accountId/training-plans', async (req, res) => {
+  try { res.json(libraryForApp(await readPlanLibrary(req.params.accountId))); }
+  catch (error) { sendPlanError(res, error); }
+});
+app.put('/api/users/:accountId/training-plans', async (req, res) => {
+  try {
+    const { library, conflicts } = await mutatePlanLibrary(req.params.accountId, (current) => mergeAppLibrary(current, req.body || {}));
+    res.json({ ...libraryForApp(library), conflicts });
+  } catch (error) { sendPlanError(res, error); }
+});
+for (const [action, apply] of [['accept', acceptProposal], ['dismiss', dismissProposal], ['undo', undoProposal]]) {
+  app.post(`/api/users/:accountId/training-plans/proposals/:proposalId/${action}`, async (req, res) => {
+    try {
+      const { library } = await mutatePlanLibrary(req.params.accountId, (current) => apply(current, req.params.proposalId, {
+        changeIndexes: req.body?.changeIndexes,
+      }));
+      res.json(libraryForApp(library));
+    } catch (error) { sendPlanError(res, error); }
+  });
+}
 
 app.get('/api/users/:accountId/health', async (request, response) => {
   response.json(withCalibratedStrain(await readUserData(request.params.accountId)));
@@ -978,7 +1040,11 @@ async function handleMcpSdk(request, response) {
 function createQuantivitaMcpServer(accountId) {
   const server = new McpServer(
     { name: 'quantivita-healthdata', version: '0.2.0' },
-    { capabilities: { tools: {} } },
+    {
+      capabilities: { tools: {} },
+      instructions: 'Health and workout data is read-only. Training plans can be created as drafts (create_plan) and edited '
+        + '(update_plan); edits to plans the user owns or reviewed become proposals they accept in the Quantivita app.',
+    },
   );
 
   server.registerTool(
@@ -1086,7 +1152,235 @@ function createQuantivitaMcpServer(accountId) {
     },
   );
 
+  registerTrainingPlanTools(server, accountId);
+
   return server;
+}
+
+// --- Training plan MCP tools (docs/design/plans/PLANS_HANDOFF.md) -------------------------------
+// Claude may create drafts and edit its own unreviewed drafts directly. Every other plan change
+// becomes a proposal the user accepts in the app. No tool deletes a plan or writes to the log.
+
+const PLAN_CREATE_GUIDANCE =
+  'Before calling, show the plan to the user in the conversation and ask whether to put it in Quantivita. '
+  + 'Use list_exercises first and reuse the user\'s exercise names. The plan arrives as a draft the user reviews in the app; '
+  + 'it is never scheduled or logged by this tool.';
+
+const planExerciseJson = {
+  type: 'object',
+  properties: {
+    exercise: { type: 'string', description: 'Exercise name; reuse a name from list_exercises when possible.' },
+    sets: { type: 'integer', minimum: 1, maximum: 10 },
+    repMin: { type: 'integer', minimum: 1, maximum: 50 },
+    repMax: { type: 'integer', minimum: 1, maximum: 50 },
+    targetRIR: { type: 'integer', minimum: 0, maximum: 5 },
+    notes: { type: 'string', maxLength: 500 },
+  },
+  required: ['exercise', 'sets', 'repMin'],
+};
+const planDayJson = {
+  type: 'object',
+  properties: {
+    week: { type: 'integer', minimum: 1, maximum: 24 },
+    name: { type: 'string', maxLength: 60 },
+    kind: { type: 'string', enum: ['strength', 'running', 'hybrid'] },
+    notes: { type: 'string', maxLength: 500 },
+    runTarget: { type: 'object', properties: { distanceKm: { type: 'number' }, style: { type: 'string' } }, required: ['style'] },
+    exercises: { type: 'array', items: planExerciseJson, maxItems: 15 },
+  },
+  required: ['week', 'name'],
+};
+const planChangeJson = {
+  type: 'object',
+  description:
+    'One edit. op is one of: rename_plan {name}; set_progression_note {note}; archive_plan; '
+    + 'update_day {target, name?, notes?, runTarget?}; add_day {weeks?, day}; remove_day {target}; '
+    + 'add_exercise {target, exercise, position?}; remove_exercise {target, exercise}; '
+    + 'update_exercise {target, exercise, sets?, repMin?, repMax?, targetRIR?, notes?}; '
+    + 'replace_exercise {target, exercise, with, sets?, repMin?, repMax?, targetRIR?}; '
+    + 'reorder_exercises {target, order: [names]}; move_session {sessionId, date: YYYY-MM-DD}. '
+    + 'target = dayId, or dayName with optional weeks: [3,4,5] (default all weeks).',
+  properties: { op: { type: 'string', enum: CHANGE_OPS } },
+  required: ['op'],
+  additionalProperties: true,
+};
+
+function planToolDefinitions() {
+  const readOnly = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+  const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+  return [
+    {
+      name: 'list_plans', title: 'List training plans', annotations: readOnly,
+      description: 'List the user\'s Quantivita training plans with status, schedule range, progress and whether edits apply directly or as a proposal.',
+      inputSchema: { type: 'object', properties: { status: { type: 'string', enum: ['draft', 'scheduled', 'archived'] } }, additionalProperties: false },
+      zod: { status: z.enum(['draft', 'scheduled', 'archived']).optional() },
+    },
+    {
+      name: 'get_plan', title: 'Get training plan', annotations: readOnly,
+      description: 'Get one training plan with every week, day, planned exercise, scheduled session, its revision (needed for update_plan) and the latest proposal status.',
+      inputSchema: { type: 'object', properties: { planId: { type: 'string' } }, required: ['planId'], additionalProperties: false },
+      zod: { planId: z.string() },
+    },
+    {
+      name: 'list_exercises', title: 'List exercises', annotations: readOnly,
+      description: 'The user\'s exercise library (exercises they logged or already use in plans), most logged first. Use these names in plans so progress stays linked.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
+      zod: { query: z.string().optional(), limit: z.number().int().min(1).max(200).optional() },
+    },
+    {
+      name: 'create_plan', title: 'Create training plan', annotations: write,
+      description: `Create a training plan in Quantivita as a draft for the user to review. ${PLAN_CREATE_GUIDANCE} `
+        + 'Send every week\'s days explicitly (week 1..weeks), each with its own exercises or runTarget.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', maxLength: 60 },
+          type: { type: 'string', enum: ['strength', 'running', 'hybrid'] },
+          weeks: { type: 'integer', minimum: 1, maximum: 24 },
+          sessionsPerWeek: { type: 'integer', minimum: 1, maximum: 7 },
+          progressionNote: { type: 'string', maxLength: 500 },
+          days: { type: 'array', items: planDayJson },
+          idempotencyKey: { type: 'string', description: 'Any unique string; retries with the same key do not create a second plan.' },
+        },
+        required: ['name', 'type', 'weeks', 'sessionsPerWeek', 'days'],
+        additionalProperties: false,
+      },
+      zod: {
+        name: z.string(), type: z.enum(['strength', 'running', 'hybrid']), weeks: z.number().int(), sessionsPerWeek: z.number().int(),
+        progressionNote: z.string().optional(), days: z.array(z.record(z.string(), z.unknown())), idempotencyKey: z.string().optional(),
+      },
+    },
+    {
+      name: 'update_plan', title: 'Edit training plan', annotations: write,
+      description:
+        'Edit any training plan with small operations. On a draft this assistant created that the user has not reviewed or edited, '
+        + 'changes apply directly (mode=applied). On every other plan nothing changes yet: a proposal is created that the user accepts '
+        + 'or dismisses in the app (mode=proposed); a newer proposal replaces an open one. Days that already happened are never changed. '
+        + 'Pass baseRevision from get_plan. Confirm the edits with the user in the conversation first.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          planId: { type: 'string' },
+          baseRevision: { type: 'integer' },
+          changes: { type: 'array', items: planChangeJson, minItems: 1, maxItems: 50 },
+          summary: { type: 'string', maxLength: 200, description: 'One sentence for the user explaining why, shown in the app.' },
+        },
+        required: ['planId', 'baseRevision', 'changes'],
+        additionalProperties: false,
+      },
+      zod: {
+        planId: z.string(), baseRevision: z.number().int(),
+        changes: z.array(z.object({ op: z.string() }).passthrough()), summary: z.string().optional(),
+      },
+    },
+    {
+      name: 'reschedule_sessions', title: 'Move planned sessions', annotations: write,
+      description: 'Propose moving upcoming scheduled sessions of a plan to other dates. Always a proposal the user accepts in the app.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          planId: { type: 'string' },
+          baseRevision: { type: 'integer' },
+          moves: { type: 'array', items: { type: 'object', properties: { sessionId: { type: 'string' }, date: { type: 'string', format: 'date' } }, required: ['sessionId', 'date'] }, minItems: 1 },
+          summary: { type: 'string', maxLength: 200 },
+        },
+        required: ['planId', 'baseRevision', 'moves'],
+        additionalProperties: false,
+      },
+      zod: {
+        planId: z.string(), baseRevision: z.number().int(),
+        moves: z.array(z.object({ sessionId: z.string(), date: z.string() })), summary: z.string().optional(),
+      },
+    },
+  ];
+}
+
+const PLAN_TOOL_NAMES = new Set(planToolDefinitions().map((tool) => tool.name));
+
+function planAppUrl(planId) {
+  return `quantivita://plans/${encodeURIComponent(planId)}`;
+}
+
+async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
+  const sourceClient = displayClientName(clientInfo);
+  switch (name) {
+    case 'list_plans': {
+      const library = await readPlanLibrary(accountId);
+      const plans = library.plans.filter((plan) => !args.status || plan.status === args.status);
+      return { plans: plans.map((plan) => planSummary(library, plan)) };
+    }
+    case 'get_plan': {
+      const library = await readPlanLibrary(accountId);
+      return { plan: planDetail(library, requirePlan(library, String(args.planId || ''))) };
+    }
+    case 'list_exercises': {
+      const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
+      const query = String(args.query || '').trim().toLowerCase();
+      const matches = query ? exercises.filter((e) => e.name.toLowerCase().includes(query)) : exercises;
+      return { exercises: matches.slice(0, Math.min(Number(args.limit) || 100, 200)), total: matches.length };
+    }
+    case 'create_plan': {
+      const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
+      const result = await mutatePlanLibrary(accountId, (library) => {
+        const created = createPlanInLibrary(library, args, { sourceClient, exercises });
+        return created.duplicate ? { ...created, library: null } : created;
+      });
+      return {
+        planId: result.plan.id, status: result.plan.status, revision: result.plan.revision, appUrl: planAppUrl(result.plan.id),
+        unmappedExercises: result.plan.unmappedExercises || [], warnings: result.warnings,
+        message: 'Saved as a draft in Quantivita → Training → Plans. The user reviews it there before scheduling.',
+      };
+    }
+    case 'update_plan':
+    case 'reschedule_sessions': {
+      const changes = name === 'reschedule_sessions'
+        ? (Array.isArray(args.moves) ? args.moves : []).map((move) => ({ op: 'move_session', ...move }))
+        : args.changes;
+      const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
+      const result = await mutatePlanLibrary(accountId, (library) => {
+        const planId = String(args.planId || '');
+        if (name === 'reschedule_sessions') {
+          // Moving sessions always needs the user's OK, even on Claude's own draft.
+          return updatePlanInLibrary(library, planId, args.baseRevision, changes, {
+            sourceClient, summary: args.summary, exercises, forceProposal: true,
+          });
+        }
+        return updatePlanInLibrary(library, planId, args.baseRevision, changes, { sourceClient, summary: args.summary, exercises });
+      });
+      return {
+        mode: result.mode, planId: result.plan.id,
+        revision: result.plan.revision ?? 0,
+        proposalId: result.proposal?.id ?? null, changes: result.descriptions, warnings: result.warnings,
+        unmappedExercises: result.unmapped || [], appUrl: planAppUrl(result.plan.id),
+        message: result.mode === 'applied'
+          ? 'Draft updated in Quantivita.'
+          : 'Proposal sent to Quantivita. Nothing changes until the user accepts it in the app.',
+      };
+    }
+    default:
+      throw new Error(`Unknown MCP tool: ${name}`);
+  }
+}
+
+async function planToolResult(accountId, name, args, clientInfo) {
+  if (!accountId) return mcpAuthRequiredToolResult();
+  try {
+    return mcpToolOutput(await callPlanTool(accountId, name, args, clientInfo));
+  } catch (error) {
+    if (!(error instanceof PlanError)) throw error;
+    return {
+      content: [{ type: 'text', text: JSON.stringify({ error: error.message, code: error.code, details: error.details }) }],
+      isError: true,
+    };
+  }
+}
+
+function registerTrainingPlanTools(server, accountId) {
+  for (const tool of planToolDefinitions()) {
+    server.registerTool(tool.name, {
+      title: tool.title, description: tool.description, inputSchema: tool.zod, annotations: tool.annotations,
+    }, async (args) => planToolResult(accountId, tool.name, args, server.server.getClientVersion?.()));
+  }
 }
 
 function mcpAuthRequiredToolResult() {
@@ -1223,7 +1517,8 @@ async function handleMcpMessage(message, accountId) {
               version: '0.2.0',
             },
             instructions:
-              'Read-only Quantivita healthdata MCP. Use search to find relevant days or workouts, then fetch by id for full detail.',
+              'Quantivita healthdata MCP. Health and workout data is read-only: use search to find relevant days or workouts, then fetch by id for full detail. '
+              + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app.',
           }),
         };
       }
@@ -1284,11 +1579,13 @@ async function callMcpTool(accountId, params) {
     const data = withCalibratedStrain(await readUserData(accountId));
     return mcpToolOutput(weightHistoryForMcp(data, args));
   }
+  if (PLAN_TOOL_NAMES.has(name)) return planToolResult(accountId, name, args, null);
   throw new Error(`Unknown MCP tool: ${name}`);
 }
 
 function mcpTools() {
   return [
+    ...planToolDefinitions().map(({ zod, ...tool }) => tool),
     {
       name: 'search',
       title: 'Search Quantivita healthdata',

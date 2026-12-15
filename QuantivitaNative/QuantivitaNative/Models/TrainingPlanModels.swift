@@ -37,6 +37,14 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
     /// its own exercises/targets (e.g. a lighter week 4); nothing here is computed from a
     /// "week 1 template", per the explicit per-week-content decision for this feature.
     var days: [PlanDay]
+    /// Server bookkeeping (training-plans sync). All optional so older local files still decode.
+    var revision: Int?
+    var updatedAt: Date?
+    var editedByUserAt: Date?
+    /// Exercise names an AI assistant used that aren't in the user's logged exercises.
+    var unmappedExercises: [String]?
+
+    var isUnreviewedAIDraft: Bool { source == .mcp && reviewedAt == nil }
 
     /// A strength/hybrid day with zero exercises, or a running day with no target, isn't
     /// fleshed out yet; shown as the "DRAFT" badge detail alongside `status` on the Plans
@@ -111,6 +119,47 @@ struct TrainingPlanLibrary: Codable {
     var plans: [TrainingPlan] = []
     var sessions: [ScheduledSession] = []
     var templates: [TrainingPlanTemplate] = []
+    /// Change proposals from an AI assistant (via MCP), as the server last sent them. Optional so
+    /// libraries saved before server sync still decode.
+    var proposals: [PlanChangeProposal]?
+    /// Plans deleted on this device that the server still has to forget.
+    var deletedPlanIds: [String]?
+}
+
+/// An edit an AI assistant proposed for a plan the user owns or already reviewed. Nothing in the
+/// plan changes until the user accepts it (services/quantivita-mcp/server/src/training-plans.js).
+struct PlanChangeProposal: Codable, Identifiable, Hashable {
+    let id: String
+    var planId: String
+    var baseRevision: Int
+    var descriptions: [String]
+    /// One entry per proposed change (a change can span several weeks); the index is what
+    /// accept's `changeIndexes` refers to.
+    var changeSummaries: [String]?
+    var summary: String?
+    var sourceClient: String?
+    var createdAt: Date
+    var status: String
+    var warnings: [String]?
+    var unmappedExercises: [String]?
+    var undoAvailable: Bool?
+    var acceptedAt: Date?
+
+    var isOpen: Bool { status == "open" }
+    var reviewItems: [String] { changeSummaries ?? descriptions }
+}
+
+/// GET/PUT /api/users/:accountId/training-plans. Dates are ISO-8601.
+struct TrainingPlanSyncResponse: Codable {
+    var plans: [TrainingPlan]
+    var sessions: [ScheduledSession]
+    var templates: [TrainingPlanTemplate]
+    var proposals: [PlanChangeProposal]
+    var conflicts: [String]?
+
+    var library: TrainingPlanLibrary {
+        TrainingPlanLibrary(plans: plans, sessions: sessions, templates: templates, proposals: proposals, deletedPlanIds: nil)
+    }
 }
 
 struct ScheduledSessionDisplay {
@@ -121,6 +170,16 @@ struct ScheduledSessionDisplay {
 
 extension TrainingPlanLibrary {
     func plan(withId id: String) -> TrainingPlan? { plans.first { $0.id == id } }
+
+    func openProposal(forPlan planId: String) -> PlanChangeProposal? {
+        (proposals ?? []).first { $0.planId == planId && $0.isOpen }
+    }
+
+    /// The latest accepted proposal for a plan that the server can still undo (24 hours).
+    func undoableProposal(forPlan planId: String) -> PlanChangeProposal? {
+        (proposals ?? []).filter { $0.planId == planId && !$0.isOpen && $0.undoAvailable == true }
+            .max { ($0.acceptedAt ?? $0.createdAt) < ($1.acceptedAt ?? $1.createdAt) }
+    }
     func template(withId id: String) -> TrainingPlanTemplate? { templates.first { $0.id == id } }
 
     func resolvedPlanDay(for session: ScheduledSession) -> (plan: TrainingPlan, day: PlanDay)? {

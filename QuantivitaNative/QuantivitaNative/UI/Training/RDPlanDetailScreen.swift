@@ -12,6 +12,7 @@ struct RDPlanDetailScreen: View {
     @Binding var path: NavigationPath
     @State private var selectedWeek = 1
     @State private var expandedDayId: String?
+    @State private var reviewingProposal: PlanChangeProposal?
 
     private var plan: TrainingPlan? { model.planLibrary.plan(withId: planId) }
 
@@ -27,6 +28,11 @@ struct RDPlanDetailScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
         .onChange(of: selectedWeek) { _ in expandedDayId = plan?.days(inWeek: selectedWeek).first?.id }
+        .task { await model.syncPlans() }
+        .sheet(item: $reviewingProposal) { proposal in
+            RDPlanProposalReviewSheet(proposal: proposal, planName: plan?.name ?? "Plan")
+                .environmentObject(model)
+        }
     }
 
     private func content(for plan: TrainingPlan) -> some View {
@@ -34,6 +40,9 @@ struct RDPlanDetailScreen: View {
             header(plan)
 
             if let review = reviewBanner(plan) { review }
+            if let proposal = model.planLibrary.openProposal(forPlan: plan.id) { proposalBanner(proposal) }
+            else if let accepted = model.planLibrary.undoableProposal(forPlan: plan.id) { undoBanner(accepted) }
+            if let unmapped = plan.unmappedExercises, !unmapped.isEmpty { unmappedCard(unmapped) }
 
             scheduleStatusCard(plan)
 
@@ -91,7 +100,7 @@ struct RDPlanDetailScreen: View {
                     .font(RDFont.bodyBold()).foregroundStyle(RDColor.mcp)
                 HStack(spacing: RDSpacing.sm) {
                     RDButton(title: "Keep plan", style: .tint, size: .medium) {
-                        // MCP review flow is Fase 5 — not wired yet.
+                        model.reviewPlan(plan.id)
                     }
                     RDButton(title: "Delete", style: .outline, size: .medium) {
                         model.deletePlan(plan.id)
@@ -100,6 +109,43 @@ struct RDPlanDetailScreen: View {
                 }
             }
         )
+    }
+
+    private func proposalBanner(_ proposal: PlanChangeProposal) -> some View {
+        let count = proposal.reviewItems.count
+        return RDCard(background: RDColor.mcpTint) {
+            Text("\(proposal.sourceClient ?? "An AI assistant") suggests \(count) change\(count == 1 ? "" : "s")")
+                .font(RDFont.bodyBold()).foregroundStyle(RDColor.mcp)
+            if let summary = proposal.summary, !summary.isEmpty {
+                Text(summary).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+            }
+            Text("Nothing changes until you accept.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            RDButton(title: "Review changes", style: .tint, size: .medium) { reviewingProposal = proposal }
+        }
+    }
+
+    private func undoBanner(_ proposal: PlanChangeProposal) -> some View {
+        RDCard {
+            HStack {
+                Text("Plan updated with \(proposal.sourceClient ?? "AI") changes")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                Spacer()
+                Button("Undo") { Task { await model.respondToPlanProposal(proposal.id, action: "undo") } }
+                    .font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+            }
+        }
+    }
+
+    /// Exercise mapping (picker) is a follow-up; for now the names are surfaced so the user can
+    /// rename them via Edit before scheduling.
+    private func unmappedCard(_ names: [String]) -> some View {
+        RDCard {
+            Text("\(names.count) exercise\(names.count == 1 ? " isn't" : "s aren't") in your library")
+                .font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+            Text(names.joined(separator: ", ")).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+            Text("Progress for these won't link to your logged exercises until the names match.")
+                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+        }
     }
 
     private func scheduleStatusCard(_ plan: TrainingPlan) -> some View {
@@ -183,6 +229,74 @@ struct RDPlanDetailScreen: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Review changes: one row per proposed change (old → new), each with a toggle. Accept applies
+/// only the selected rows on the server; Dismiss leaves the plan untouched.
+struct RDPlanProposalReviewSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let proposal: PlanChangeProposal
+    let planName: String
+    @State private var selected: Set<Int> = []
+    @State private var isWorking = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: RDSpacing.md) {
+                    Text(planName).font(RDFont.title()).foregroundStyle(RDColor.ink)
+                    if let summary = proposal.summary, !summary.isEmpty {
+                        Text(summary).font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
+                    }
+                    RDCard {
+                        ForEach(Array(proposal.reviewItems.enumerated()), id: \.offset) { index, description in
+                            Toggle(isOn: Binding(
+                                get: { selected.contains(index) },
+                                set: { if $0 { selected.insert(index) } else { selected.remove(index) } }
+                            )) {
+                                Text(description).font(RDFont.body()).foregroundStyle(RDColor.ink)
+                            }
+                            .tint(RDColor.mcp)
+                            if index < proposal.reviewItems.count - 1 { Divider().overlay(RDColor.separator) }
+                        }
+                    }
+                    ForEach(proposal.warnings ?? [], id: \.self) { warning in
+                        Text(warning).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    RDButton(title: selected.count == proposal.reviewItems.count ? "Accept all" : "Accept selected",
+                             style: .primary, isLoading: isWorking) {
+                        respond("accept", indexes: changeIndexes)
+                    }
+                    .disabled(selected.isEmpty || isWorking)
+                    RDButton(title: "Dismiss", style: .outline) { respond("dismiss", indexes: nil) }
+                        .disabled(isWorking)
+                }
+                .padding(RDSpacing.lg)
+            }
+            .background(RDColor.background)
+            .navigationTitle("Review changes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+        .onAppear { selected = Set(proposal.reviewItems.indices) }
+    }
+
+    /// `reviewItems` lines up one-to-one with the server's change list (nil = every change).
+    /// Without per-change summaries (older server), only accepting everything is safe.
+    private var changeIndexes: [Int]? {
+        guard proposal.changeSummaries != nil else { return nil }
+        return selected.count == proposal.reviewItems.count ? nil : selected.sorted()
+    }
+
+    private func respond(_ action: String, indexes: [Int]?) {
+        isWorking = true
+        Task {
+            await model.respondToPlanProposal(proposal.id, action: action, changeIndexes: indexes)
+            isWorking = false
+            dismiss()
         }
     }
 }

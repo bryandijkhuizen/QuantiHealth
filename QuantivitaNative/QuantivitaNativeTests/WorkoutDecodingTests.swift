@@ -228,3 +228,40 @@ final class WorkoutDecodingTests: XCTestCase {
         XCTAssertFalse(TrainingSetInput(weightKg: 60, reps: 8, rir: 11).isValidForEntry)
     }
 }
+
+/// Training plans sync with services/quantivita-mcp/server/src/training-plans.js (ISO-8601 dates,
+/// the Swift enum shape for session sources). Plans libraries saved before sync must still load.
+final class TrainingPlanSyncDecodingTests: XCTestCase {
+    func testServerLibraryWithMcpPlanAndProposalDecodes() throws {
+        let json = """
+        {"revision":4,"plans":[{"id":"P1","name":"Upper / Lower","type":"strength","weeksCount":1,"sessionsPerWeek":1,
+          "status":"draft","source":"mcp","sourceClient":"Claude","createdAt":"2026-12-15T12:00:00Z","revision":2,
+          "updatedAt":"2026-12-15T12:01:00Z","updatedBy":"mcp","unmappedExercises":["Pendlay Row"],
+          "days":[{"id":"D1","week":1,"index":0,"name":"Upper","kind":"strength",
+            "exercises":[{"id":"E1","order":0,"exerciseName":"Bench Press","targetSets":3,"repRangeLow":6,"repRangeHigh":8}]}]}],
+         "sessions":[{"id":"S1","date":"2026-12-17T07:00:00Z","weekNumber":1,"source":{"plan":{"planId":"P1","dayId":"D1"}}}],
+         "templates":[],
+         "proposals":[{"id":"X1","planId":"P1","baseRevision":2,"descriptions":["Week 1 · Upper: remove Row"],
+           "changeSummaries":["Week 1 · Upper: remove Row"],"summary":"Lighter","sourceClient":"Claude",
+           "createdAt":"2026-12-15T12:02:00Z","status":"open","changeCount":1,"undoAvailable":false}]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let library = try decoder.decode(TrainingPlanSyncResponse.self, from: Data(json.utf8)).library
+        XCTAssertEqual(library.plans.first?.revision, 2)
+        XCTAssertEqual(library.plans.first?.unmappedExercises, ["Pendlay Row"])
+        XCTAssertTrue(library.plans.first?.isUnreviewedAIDraft == true)
+        XCTAssertEqual(library.resolvedPlanDay(for: library.sessions[0])?.day.name, "Upper")
+        XCTAssertEqual(library.openProposal(forPlan: "P1")?.reviewItems, ["Week 1 · Upper: remove Row"])
+    }
+
+    func testLocalLibraryFromBeforeSyncStillDecodes() throws {
+        let old = TrainingPlanLibrary(plans: [], sessions: [], templates: [])
+        var data = try JSONEncoder().encode(old)
+        var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        object.removeValue(forKey: "proposals")
+        object.removeValue(forKey: "deletedPlanIds")
+        data = try JSONSerialization.data(withJSONObject: object)
+        XCTAssertNoThrow(try JSONDecoder().decode(TrainingPlanLibrary.self, from: data))
+    }
+}

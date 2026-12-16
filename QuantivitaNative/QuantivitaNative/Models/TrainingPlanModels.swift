@@ -5,7 +5,7 @@ import Foundation
 /// is written to Workout, Apple Health or any sync path — only "Start workout
 /// from this" or "Save as template" makes a copy, via the existing training-workout endpoints.
 enum TrainingPlanType: String, Codable {
-    case strength, running, hybrid
+    case strength, running, hybrid, cycling
 }
 
 enum TrainingPlanStatus: String, Codable {
@@ -54,7 +54,7 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
         days.contains { day in
             switch day.kind {
             case .strength, .hybrid: return day.exercises.isEmpty
-            case .running: return day.runTarget == nil
+            case .running, .cycling: return day.runTarget == nil
             }
         }
     }
@@ -215,7 +215,7 @@ extension TrainingPlanLibrary {
                 return ScheduledSessionDisplay(title: "Planned session", subtitle: "", kind: .strength)
             }
             let count = day.exercises.count
-            let subtitle = day.kind == .running
+            let subtitle = day.kind == .running || day.kind == .cycling
                 ? "\(plan.name) · week \(day.week)"
                 : "\(plan.name) · week \(day.week) · \(count) exercise\(count == 1 ? "" : "s")"
             return ScheduledSessionDisplay(title: day.name, subtitle: subtitle, kind: day.kind)

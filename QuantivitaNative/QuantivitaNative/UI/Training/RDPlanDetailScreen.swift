@@ -13,6 +13,7 @@ struct RDPlanDetailScreen: View {
     @State private var selectedWeek = 1
     @State private var expandedDayId: String?
     @State private var reviewingProposal: PlanChangeProposal?
+    @State private var confirmDelete = false
 
     private var plan: TrainingPlan? { model.planLibrary.plan(withId: planId) }
 
@@ -32,6 +33,12 @@ struct RDPlanDetailScreen: View {
         .sheet(item: $reviewingProposal) { proposal in
             RDPlanProposalReviewSheet(proposal: proposal, planName: plan?.name ?? "Plan")
                 .environmentObject(model)
+        }
+        .confirmationDialog("Delete this plan?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete plan", role: .destructive) {
+                model.deletePlan(planId)
+                path.removeLast()
+            }
         }
     }
 
@@ -80,10 +87,19 @@ struct RDPlanDetailScreen: View {
                     }.font(.system(size: 17)).foregroundStyle(RDColor.primary)
                 }
                 Spacer()
-                Button {
-                    // Edit (NewPlan/EditPlanDay) is Fase 4 — not wired yet.
+                Menu {
+                    Button {
+                        // Edit (NewPlan/EditPlanDay) is Fase 4 — not wired yet.
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) {
+                        confirmDelete = true
+                    } label: {
+                        Label("Delete plan", systemImage: "trash")
+                    }
                 } label: {
-                    Text("Edit").font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                    Image(systemName: "ellipsis.circle").font(.system(size: 20)).foregroundStyle(RDColor.primary)
                 }
             }
             Text(plan.name).font(RDFont.title()).foregroundStyle(RDColor.ink).rdTightTracking().padding(.top, RDSpacing.xs)

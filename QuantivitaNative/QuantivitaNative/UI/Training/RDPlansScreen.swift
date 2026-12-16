@@ -19,6 +19,9 @@ struct RDPlansScreen: View {
                     .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     .padding(.top, RDSpacing.xs)
 
+                RDSectionHeader(title: "Voortgang")
+                RDWeekProgressCard()
+
                 if let nextSession {
                     RDSectionHeader(title: "Coming up")
                     comingUpCard(nextSession)
@@ -226,4 +229,91 @@ struct RDPlansScreen: View {
 #Preview("Plans — empty") {
     NavigationStack { RDPlansScreen(path: .constant(NavigationPath())) }
         .environmentObject(AppModel())
+}
+
+
+/// Weekly goals calendar (GET /training-progress): a dot per day, then a check for "2× kracht" and
+/// for the whole week (kracht plus 1 run ≥ 10 km or 2 runs ≥ 5 km). Read-only.
+struct RDWeekProgressCard: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var progress: TrainingProgress?
+    @State private var loaded = false
+    private let dayLetters = ["M", "D", "W", "D", "V", "Z", "Z"]
+
+    var body: some View {
+        RDCard {
+            if let progress, !progress.weeks.isEmpty {
+                HStack(spacing: RDSpacing.md) {
+                    stat("Krachtreeks", "\(progress.strengthStreak) \(progress.strengthStreak == 1 ? "week" : "weken")")
+                    stat("Akkoord", "\(progress.weeksOk) van \(progress.weeksCompleted)")
+                }
+                HStack(spacing: 0) {
+                    Text("").frame(width: 48, alignment: .leading)
+                    ForEach(0..<7, id: \.self) { index in
+                        Text(dayLetters[index]).font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(maxWidth: .infinity)
+                    }
+                    Text("K").font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(width: 26)
+                    Text("OK").font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(width: 26)
+                }
+                .padding(.top, RDSpacing.xs)
+                ForEach(progress.weeks.suffix(8)) { week in
+                    row(week)
+                }
+                Text("K = minimaal 2× kracht · OK = kracht en 1 run van 10 km of 2 runs van 5 km")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            } else {
+                Text(loaded ? "Nog geen voortgang beschikbaar." : "Voortgang laden…")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+        }
+        .task {
+            progress = await model.loadTrainingProgress()
+            loaded = true
+        }
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(RDSpacing.sm)
+        .background(RDColor.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func row(_ week: TrainingProgress.Week) -> some View {
+        HStack(spacing: 0) {
+            Text("Wk \(week.week)").font(week.current ? RDFont.captionBold() : RDFont.caption())
+                .foregroundStyle(RDColor.ink).frame(width: 48, alignment: .leading)
+            ForEach(week.days, id: \.date) { day in
+                dot(day.status).frame(maxWidth: .infinity)
+            }
+            mark(week.strengthOk, pending: week.current).frame(width: 26)
+            mark(week.weekOk, pending: week.current).frame(width: 26)
+        }
+        .padding(.vertical, 4)
+        .background(week.current ? RDColor.background : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func dot(_ status: String) -> some View {
+        switch status {
+        case "done": Circle().fill(RDColor.success).frame(width: 10, height: 10)
+        case "planned": Circle().fill(RDColor.separatorStrong).frame(width: 10, height: 10)
+        case "missed": Circle().stroke(RDColor.destructive, lineWidth: 1).frame(width: 9, height: 9)
+        default: Circle().stroke(RDColor.inactiveBorder, lineWidth: 1).frame(width: 9, height: 9)
+        }
+    }
+
+    @ViewBuilder
+    private func mark(_ ok: Bool, pending: Bool) -> some View {
+        if ok {
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(RDColor.success)
+        } else if pending {
+            Image(systemName: "circle.dashed").font(.system(size: 13)).foregroundStyle(RDColor.inactiveBorder)
+        } else {
+            Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(RDColor.destructive)
+        }
+    }
 }

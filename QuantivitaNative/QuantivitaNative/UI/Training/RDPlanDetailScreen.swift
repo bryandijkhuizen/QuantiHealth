@@ -50,6 +50,7 @@ struct RDPlanDetailScreen: View {
             if let proposal = model.planLibrary.openProposal(forPlan: plan.id) { proposalBanner(proposal) }
             else if let accepted = model.planLibrary.undoableProposal(forPlan: plan.id) { undoBanner(accepted) }
             if let unmapped = plan.unmappedExercises, !unmapped.isEmpty { unmappedCard(unmapped) }
+            if let replaced = plan.replacesPlanIds, !replaced.isEmpty { replacesCard(replaced) }
 
             scheduleStatusCard(plan)
 
@@ -154,6 +155,20 @@ struct RDPlanDetailScreen: View {
 
     /// Exercise mapping (picker) is a follow-up; for now the names are surfaced so the user can
     /// rename them via Edit before scheduling.
+    /// A replace_plan draft: keeping or scheduling it archives these plans on the server.
+    private func replacesCard(_ planIds: [String]) -> some View {
+        let names = planIds.compactMap { model.planLibrary.plan(withId: $0) }.filter { $0.status != .archived }.map(\.name)
+        return Group {
+            if !names.isEmpty {
+                RDCard {
+                    Text("Vervangt: \(names.joined(separator: ", "))").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text("Als je dit plan houdt of inplant, worden deze plannen gearchiveerd.")
+                        .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+            }
+        }
+    }
+
     private func unmappedCard(_ names: [String]) -> some View {
         RDCard {
             Text("\(names.count) exercise\(names.count == 1 ? " isn't" : "s aren't") in your library")
@@ -204,7 +219,7 @@ struct RDPlanDetailScreen: View {
             } label: {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("DAY \(day.index)").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)
+                        Text(day.weekday.map { $0.uppercased() } ?? "DAY \(day.index)").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)
                         Text(day.name).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                     }
                     Spacer()
@@ -212,7 +227,7 @@ struct RDPlanDetailScreen: View {
                         Text("\(day.exercises.count) exercise\(day.exercises.count == 1 ? "" : "s")")
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     } else if let target = day.runTarget {
-                        Text(target.style).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Text(target.shortSummary).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     if !isFirst {
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")

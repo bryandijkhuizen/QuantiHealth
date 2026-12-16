@@ -48,7 +48,14 @@ struct RDSchedulePlanScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             guard !initialized, let plan else { return }
-            selectedWeekdays = Self.defaultWeekdays(count: plan.sessionsPerWeek)
+            if let fixed = Self.fixedWeekdays(plan) {
+                selectedWeekdays = fixed
+            } else {
+                selectedWeekdays = Self.defaultWeekdays(count: plan.sessionsPerWeek)
+            }
+            if let suggested = plan.startDate.flatMap(Self.dayFormatter.date(from:)), suggested >= calendar.startOfDay(for: .now) {
+                startDate = suggested
+            }
             initialized = true
         }
     }
@@ -166,7 +173,37 @@ struct RDSchedulePlanScreen: View {
         .background(.bar)
     }
 
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    /// Weekdays an AI plan fixed for its days (mon…sun), or nil when any day has none.
+    private static func fixedWeekdays(_ plan: TrainingPlan) -> Set<Int>? {
+        let indexes = plan.days.compactMap(\.weekdayIndex)
+        guard !plan.days.isEmpty, indexes.count == plan.days.count else { return nil }
+        return Set(indexes)
+    }
+
+    /// Plans whose days carry a weekday: week N's day lands on that weekday of the Nth week from the
+    /// start date's week. Days before the start date are skipped.
+    private func weekdaySessions(for plan: TrainingPlan) -> [ScheduledSession] {
+        let start = calendar.startOfDay(for: startDate)
+        let offset = (calendar.component(.weekday, from: start) + 5) % 7
+        guard let monday = calendar.date(byAdding: .day, value: -offset, to: start) else { return [] }
+        return plan.days.sorted { ($0.week, $0.index) < ($1.week, $1.index) }.compactMap { day in
+            guard let weekday = day.weekdayIndex,
+                  let date = calendar.date(byAdding: .day, value: (day.week - 1) * 7 + weekday, to: monday),
+                  date >= start else { return nil }
+            return ScheduledSession(id: UUID().uuidString, date: date, weekNumber: day.week, source: .plan(planId: plan.id, dayId: day.id))
+        }
+    }
+
     private func generatedSessions(for plan: TrainingPlan) -> [ScheduledSession] {
+        if Self.fixedWeekdays(plan) != nil { return weekdaySessions(for: plan) }
         guard !selectedWeekdays.isEmpty else { return [] }
         var sessions: [ScheduledSession] = []
         var date = calendar.startOfDay(for: startDate)

@@ -3,8 +3,10 @@ import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.j
 import {
   PlanError, emptyLibrary, normalizeLibrary, displayClientName, exerciseLibrary, planSummary, planDetail,
   requirePlan, createPlanInLibrary, updatePlanInLibrary, deletePlanInLibrary, mergeAppLibrary, acceptProposal, dismissProposal,
-  undoProposal, libraryForApp, CHANGE_OPS,
+  undoProposal, libraryForApp, CHANGE_OPS, buildPlanFromInput, planWeekOverview, unmappedExercises, eventsSince,
+  TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
+import { weekProgress, plannedByDate } from './week-progress.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
@@ -387,6 +389,17 @@ app.put('/api/users/:accountId/training-plans', async (req, res) => {
     res.json({ ...libraryForApp(library), conflicts });
   } catch (error) { sendPlanError(res, error); }
 });
+app.get('/api/users/:accountId/training-progress', async (req, res) => {
+  try {
+    const [data, library] = await Promise.all([readUserData(req.params.accountId), readPlanLibrary(req.params.accountId)]);
+    res.json(weekProgress(data.workouts || [], { plannedByDate: plannedByDate(library), goals: goalsFromQuery(req.query) }));
+  } catch (error) { sendPlanError(res, error); }
+});
+function goalsFromQuery(query = {}) {
+  const goals = {};
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(query.trackingStart || ''))) goals.trackingStart = String(query.trackingStart);
+  return goals;
+}
 for (const [action, apply] of [['accept', acceptProposal], ['dismiss', dismissProposal], ['undo', undoProposal]]) {
   app.post(`/api/users/:accountId/training-plans/proposals/:proposalId/${action}`, async (req, res) => {
     try {
@@ -1042,8 +1055,9 @@ function createQuantivitaMcpServer(accountId) {
     { name: 'quantivita-healthdata', version: '0.2.0' },
     {
       capabilities: { tools: {} },
-      instructions: 'Health and workout data is read-only. Training plans can be created as drafts (create_plan) and edited '
-        + '(update_plan); edits to plans the user owns or reviewed become proposals they accept in the Quantivita app. '
+      instructions: 'Health and workout data is read-only. Training plans: call get_plan_schema, then validate_plan (dry run) and show its preview; '
+        + 'create drafts with create_plan or replace_plan (template form preferred) and edit with update_plan; edits to plans the user owns or reviewed '
+        + 'become proposals they accept in the Quantivita app. get_plan_events reports what the user did; get_week_progress gives the weekly goals calendar. '
         + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan).',
     },
   );
@@ -1180,23 +1194,86 @@ const planExerciseJson = {
   },
   required: ['exercise', 'sets', 'repMin'],
 };
+const targetProps = {
+  durationMin: { type: 'number', description: 'Minutes (rides are planned by time).' },
+  paceMin: { type: 'string', description: 'Fastest pace per km, "6:20".' },
+  paceMax: { type: 'string', description: 'Slowest pace per km, "6:30".' },
+  hrMax: { type: 'integer', description: 'Heart-rate cap in bpm.' },
+  powerWMin: { type: 'integer', description: 'Lower power target in watts.' },
+  powerWMax: { type: 'integer', description: 'Upper power target in watts.' },
+};
+const segmentJson = {
+  type: 'object',
+  description: 'warmup / work / recovery / cooldown with distanceKm or durationMin and targets; or { kind: "repeat", repeat: 3, segments: [...] } (one level).',
+  properties: { kind: { type: 'string', enum: SEGMENT_KINDS }, distanceKm: { type: 'number' }, repeat: { type: 'integer' }, segments: { type: 'array' }, notes: { type: 'string' }, ...targetProps },
+  required: ['kind'],
+};
+const runTargetJson = {
+  type: 'object',
+  description: 'Target for a running or cycling day (also allowed on a hybrid day). Every field is stored and shown in the app.',
+  properties: {
+    style: { type: 'string', enum: TARGET_STYLES },
+    distanceKm: { type: 'number' },
+    description: { type: 'string', maxLength: 500 },
+    indoor: { type: 'boolean' },
+    platform: { type: 'string', description: 'zwift, rouvy, outdoor, track…' },
+    structure: { type: 'array', items: segmentJson, maxItems: 20 },
+    ...targetProps,
+  },
+  required: ['style'],
+};
 const planDayJson = {
   type: 'object',
   properties: {
     week: { type: 'integer', minimum: 1, maximum: 24 },
+    weekday: { type: 'string', enum: WEEKDAYS, description: 'Training day; scheduling uses it.' },
     name: { type: 'string', maxLength: 60 },
     kind: { type: 'string', enum: ['strength', 'running', 'hybrid', 'cycling'] },
     notes: { type: 'string', maxLength: 500 },
-    runTarget: { type: 'object', properties: { distanceKm: { type: 'number' }, style: { type: 'string' } }, required: ['style'] },
+    runTarget: runTargetJson,
     exercises: { type: 'array', items: planExerciseJson, maxItems: 15 },
   },
   required: ['week', 'name'],
+};
+const planTemplateFormJson = {
+  templates: { type: 'object', description: 'Template form: named sessions { key: { name, kind, exercises?, runTarget?, notes? } }.', additionalProperties: true },
+  pattern: { type: 'array', description: 'Template form: [{ weekday, template, weeks?: "1-4" | [4,8] | "all", set?: { durationMin, name, … } }].', items: { type: 'object' } },
+  rules: {
+    type: 'array', items: { type: 'object' },
+    description: 'Template form: { kind: deload, weeks, setDelta: -1, set? } | { kind: capSets, template, weeks, max } | '
+      + '{ kind: series, template, field: distanceKm|durationMin|name|description|notes|powerWMin|powerWMax|hrMax, values: [per week from week 1] } | '
+      + '{ kind: set, template?, weeks, set } | { kind: skip, template, weeks }.',
+  },
+  overrides: { type: 'array', items: { type: 'object' }, description: 'Template form: [{ week, weekday, replace: templateKey | session } | { week, weekday, remove: true } | { week, weekday, set }].' },
+  startDate: { type: 'string', format: 'date', description: 'Monday the plan should start (YYYY-MM-DD); shown when scheduling.' },
+};
+
+const PLAN_SCHEMA_EXAMPLE = {
+  name: 'Half marathon – hybrid', type: 'hybrid', weeks: 2, startDate: '2026-12-21',
+  templates: {
+    push: { name: 'Push', kind: 'strength', exercises: [{ exercise: 'Chest Press', sets: 3, repMin: 8, repMax: 12, targetRIR: 2 }] },
+    ride: { name: 'Zwift Z2', kind: 'cycling', runTarget: { style: 'endurance', durationMin: 60, powerWMin: 85, powerWMax: 110, indoor: true, platform: 'zwift' } },
+    tempo: {
+      name: 'Tempo 3×1.5 km', kind: 'running',
+      runTarget: {
+        style: 'tempo', distanceKm: 7,
+        structure: [
+          { kind: 'warmup', distanceKm: 2 },
+          { kind: 'repeat', repeat: 3, segments: [{ kind: 'work', distanceKm: 1.5, paceMin: '6:20', paceMax: '6:30' }, { kind: 'recovery', durationMin: 2 }] },
+          { kind: 'cooldown', distanceKm: 1 },
+        ],
+      },
+    },
+    long: { name: 'Long run', kind: 'running', runTarget: { style: 'long', distanceKm: 8, hrMax: 150 } },
+  },
+  pattern: [{ weekday: 'mon', template: 'push' }, { weekday: 'wed', template: 'ride' }, { weekday: 'thu', template: 'tempo' }, { weekday: 'sun', template: 'long' }],
+  rules: [{ kind: 'series', template: 'long', field: 'distanceKm', values: [8, 9] }, { kind: 'deload', weeks: [2], setDelta: -1, set: { durationMin: 45 } }],
 };
 const planChangeJson = {
   type: 'object',
   description:
     'One edit. op is one of: rename_plan {name}; set_progression_note {note}; archive_plan; '
-    + 'update_day {target, name?, notes?, runTarget?}; add_day {weeks?, day}; remove_day {target}; '
+    + 'update_day {target, name?, notes?, runTarget?, weekday?, kind?}; add_day {weeks?, day}; remove_day {target}; '
     + 'add_exercise {target, exercise, position?}; remove_exercise {target, exercise}; '
     + 'update_exercise {target, exercise, sets?, repMin?, repMax?, targetRIR?, notes?}; '
     + 'replace_exercise {target, exercise, with, sets?, repMin?, repMax?, targetRIR?}; '
@@ -1219,9 +1296,10 @@ function planToolDefinitions() {
     },
     {
       name: 'get_plan', title: 'Get training plan', annotations: readOnly,
-      description: 'Get one training plan with every week, day, planned exercise, scheduled session, its revision (needed for update_plan) and the latest proposal status.',
-      inputSchema: { type: 'object', properties: { planId: { type: 'string' } }, required: ['planId'], additionalProperties: false },
-      zod: { planId: z.string() },
+      description: 'Get one training plan: its revision (needed for update_plan) and latest proposal status. view=summary gives per-week totals only; '
+        + 'view=full (default) every day, exercise and scheduled session; week limits full to one week.',
+      inputSchema: { type: 'object', properties: { planId: { type: 'string' }, view: { type: 'string', enum: ['summary', 'full'] }, week: { type: 'integer', minimum: 1 } }, required: ['planId'], additionalProperties: false },
+      zod: { planId: z.string(), view: z.enum(['summary', 'full']).optional(), week: z.number().int().min(1).optional() },
     },
     {
       name: 'list_exercises', title: 'List exercises', annotations: readOnly,
@@ -1232,25 +1310,44 @@ function planToolDefinitions() {
     {
       name: 'create_plan', title: 'Create training plan', annotations: write,
       description: `Create a training plan in Quantivita as a draft for the user to review. ${PLAN_CREATE_GUIDANCE} `
-        + 'Send every week\'s days explicitly (week 1..weeks), each with its own exercises or runTarget.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          name: { type: 'string', maxLength: 60 },
-          type: { type: 'string', enum: ['strength', 'running', 'hybrid', 'cycling'] },
-          weeks: { type: 'integer', minimum: 1, maximum: 24 },
-          sessionsPerWeek: { type: 'integer', minimum: 1, maximum: 7 },
-          progressionNote: { type: 'string', maxLength: 500 },
-          days: { type: 'array', items: planDayJson },
-          idempotencyKey: { type: 'string', description: 'Any unique string; retries with the same key do not create a second plan.' },
-        },
-        required: ['name', 'type', 'weeks', 'sessionsPerWeek', 'days'],
-        additionalProperties: false,
-      },
-      zod: {
-        name: z.string(), type: z.enum(['strength', 'running', 'hybrid', 'cycling']), weeks: z.number().int(), sessionsPerWeek: z.number().int(),
-        progressionNote: z.string().optional(), days: z.array(z.record(z.string(), z.unknown())), idempotencyKey: z.string().optional(),
-      },
+        + 'Call get_plan_schema once and validate_plan first. Prefer the template form (templates + pattern + rules + overrides): '
+        + 'the server expands it into every week. The explicit form (days with week + weekday) also works.',
+      inputSchema: planInputSchema(),
+      zod: planInputZod(),
+    },
+    {
+      name: 'validate_plan', title: 'Validate training plan (dry run)', annotations: readOnly,
+      description: 'Dry run of create_plan: same input, nothing is saved. Returns the expanded weeks (sessions, strength count, run km, ride minutes), '
+        + 'warnings, unmapped exercise names and every validation error at once. Show this preview to the user before create_plan.',
+      inputSchema: planInputSchema(),
+      zod: planInputZod(),
+    },
+    {
+      name: 'get_plan_schema', title: 'Training plan schema', annotations: readOnly,
+      description: 'JSON Schema, allowed values (kinds, styles, weekdays, segment kinds, rules) and a complete template-form example for create_plan / validate_plan.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      zod: {},
+    },
+    {
+      name: 'replace_plan', title: 'Replace training plans', annotations: write,
+      description: `Create a new draft that replaces existing plans. ${PLAN_CREATE_GUIDANCE} `
+        + 'Same input as create_plan plus replacesPlanIds. Nothing is archived yet: when the user keeps or schedules the new plan in Quantivita, '
+        + 'the replaced plans are archived (their upcoming sessions removed). If the user deletes the new draft, nothing changes.',
+      inputSchema: planInputSchema({ replacesPlanIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10 } }, ['replacesPlanIds']),
+      zod: { ...planInputZod(), replacesPlanIds: z.array(z.string()).min(1) },
+    },
+    {
+      name: 'get_plan_events', title: 'Training plan events', annotations: readOnly,
+      description: 'What happened to plans since a time: created, updated, proposals accepted or dismissed, kept, edited, scheduled or deleted by the user in the app, archived by a replacement. Newest last.',
+      inputSchema: { type: 'object', properties: { since: { type: 'string', description: 'ISO time; omit for the latest events' }, planId: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
+      zod: { since: z.string().optional(), planId: z.string().optional(), limit: z.number().int().min(1).max(200).optional() },
+    },
+    {
+      name: 'get_week_progress', title: 'Weekly training progress', annotations: readOnly,
+      description: 'Progress calendar per training week since trackingStart: seven day statuses (done, planned, rest, missed), strength sessions, runs (km), rides, '
+        + 'strengthOk (>= 2 strength), runOk (1 run >= 10 km or 2 runs >= 5 km), weekOk, and the strength streak. Duplicate copies of one activity count once.',
+      inputSchema: { type: 'object', properties: { trackingStart: { type: 'string', format: 'date' } }, additionalProperties: false },
+      zod: { trackingStart: z.string().optional() },
     },
     {
       name: 'update_plan', title: 'Edit training plan', annotations: write,
@@ -1312,6 +1409,53 @@ function planToolDefinitions() {
 
 const PLAN_TOOL_NAMES = new Set(planToolDefinitions().map((tool) => tool.name));
 
+function planInputSchema(extraProps = {}, extraRequired = []) {
+  return {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 60 },
+      type: { type: 'string', enum: ['strength', 'running', 'hybrid', 'cycling'] },
+      weeks: { type: 'integer', minimum: 1, maximum: 24 },
+      sessionsPerWeek: { type: 'integer', minimum: 1, maximum: 7, description: 'Optional; computed from the days when omitted.' },
+      progressionNote: { type: 'string', maxLength: 500 },
+      days: { type: 'array', items: planDayJson, description: 'Explicit form: every day of every week.' },
+      ...planTemplateFormJson,
+      idempotencyKey: { type: 'string', description: 'Any unique string; retries with the same key do not create a second plan.' },
+      ...extraProps,
+    },
+    required: ['name', 'type', 'weeks', ...extraRequired],
+    additionalProperties: false,
+  };
+}
+
+function planInputZod() {
+  const loose = z.record(z.string(), z.unknown());
+  return {
+    name: z.string(), type: z.enum(['strength', 'running', 'hybrid', 'cycling']), weeks: z.number().int(),
+    sessionsPerWeek: z.number().int().optional(), progressionNote: z.string().optional(),
+    days: z.array(loose).optional(), templates: loose.optional(), pattern: z.array(loose).optional(),
+    rules: z.array(loose).optional(), overrides: z.array(loose).optional(), startDate: z.string().optional(),
+    idempotencyKey: z.string().optional(),
+  };
+}
+
+function planSchemaDocument() {
+  return {
+    schema: planInputSchema(),
+    allowed: {
+      kinds: ['strength', 'running', 'hybrid', 'cycling'], styles: TARGET_STYLES, weekdays: WEEKDAYS, segmentKinds: SEGMENT_KINDS,
+      rules: ['deload', 'capSets', 'series', 'set', 'skip'],
+    },
+    notes: [
+      'Template form: templates + pattern (+ rules, overrides) is expanded into every week; prefer it over listing days.',
+      'Rides are kind "cycling" with runTarget.durationMin and powerWMin/powerWMax; runs are kind "running" with distanceKm, pace, hrMax or structure.',
+      'Weeks: "all", 7, "5-15", "1-4,6" or [4, 8, 12].',
+      'Always call validate_plan first and show its weeksOverview to the user.',
+    ],
+    example: PLAN_SCHEMA_EXAMPLE,
+  };
+}
+
 function planAppUrl(planId) {
   return `quantivita://plans/${encodeURIComponent(planId)}`;
 }
@@ -1326,7 +1470,28 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
     }
     case 'get_plan': {
       const library = await readPlanLibrary(accountId);
-      return { plan: planDetail(library, requirePlan(library, String(args.planId || ''))) };
+      return { plan: planDetail(library, requirePlan(library, String(args.planId || '')), { view: args.view, week: args.week }) };
+    }
+    case 'get_plan_schema':
+      return planSchemaDocument();
+    case 'validate_plan': {
+      const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
+      const { plan, warnings } = buildPlanFromInput(args, { sourceClient });
+      return {
+        valid: true, saved: false, name: plan.name, weeks: plan.weeksCount, totalSessions: plan.days.length,
+        sessionsPerWeek: plan.sessionsPerWeek, weeksOverview: planWeekOverview(plan),
+        unmappedExercises: unmappedExercises(plan, exercises), warnings,
+        message: 'Nothing was saved. Show this preview to the user; call create_plan (or replace_plan) with the same input after they agree.',
+      };
+    }
+    case 'get_plan_events': {
+      const library = await readPlanLibrary(accountId);
+      return { events: eventsSince(library, { since: args.since, planId: args.planId, limit: args.limit }) };
+    }
+    case 'get_week_progress': {
+      const [data, library] = await Promise.all([readUserData(accountId), readPlanLibrary(accountId)]);
+      const progress = weekProgress(data.workouts || [], { plannedByDate: plannedByDate(library), goals: goalsFromQuery(args) });
+      return { ...progress, goals: undefined, rules: { strength: '>= 2 sessions', run: '1 run >= 10 km or 2 runs >= 5 km' }, trackingStart: progress.goals.trackingStart };
     }
     case 'list_exercises': {
       const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
@@ -1334,15 +1499,22 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
       const matches = query ? exercises.filter((e) => e.name.toLowerCase().includes(query)) : exercises;
       return { exercises: matches.slice(0, Math.min(Number(args.limit) || 100, 200)), total: matches.length };
     }
-    case 'create_plan': {
+    case 'create_plan':
+    case 'replace_plan': {
+      if (name === 'replace_plan' && !(Array.isArray(args.replacesPlanIds) && args.replacesPlanIds.length)) {
+        throw new PlanError('replace_plan needs replacesPlanIds', { code: 'validation_failed', details: [{ field: 'replacesPlanIds', message: 'is required' }] });
+      }
+      const input = name === 'create_plan' ? { ...args, replacesPlanIds: undefined } : args;
       const exercises = exerciseLibrary(await readUserData(accountId), await readPlanLibrary(accountId));
       const result = await mutatePlanLibrary(accountId, (library) => {
-        const created = createPlanInLibrary(library, args, { sourceClient, exercises });
+        const created = createPlanInLibrary(library, input, { sourceClient, exercises });
         return created.duplicate ? { ...created, library: null } : created;
       });
       return {
         planId: result.plan.id, status: result.plan.status, revision: result.plan.revision, appUrl: planAppUrl(result.plan.id),
         unmappedExercises: result.plan.unmappedExercises || [], warnings: result.warnings,
+        totalSessions: result.plan.days.length, weeksOverview: planWeekOverview(result.plan).map((w) => ({ week: w.week, sessions: w.sessions.length, strength: w.strengthSessions, runKm: w.runKm, rideMin: w.rideMin })),
+        replacesPlanIds: result.plan.replacesPlanIds || [],
         message: 'Saved as a draft in Quantivita → Training → Plans. The user reviews it there before scheduling.',
       };
     }

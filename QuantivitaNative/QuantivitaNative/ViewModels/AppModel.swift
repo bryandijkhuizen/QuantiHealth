@@ -586,6 +586,12 @@ final class AppModel: ObservableObject {
         planStore.save(accountId: account.accountId, library: planLibrary)
     }
 
+    /// Weekly goals calendar from the server (Health, Strava and Progressa workouts, duplicates counted once).
+    func loadTrainingProgress() async -> TrainingProgress? {
+        guard let account else { return nil }
+        return try? await api.trainingProgress(account: account)
+    }
+
     /// "Keep plan" on an AI draft: the badge goes away, nothing else about the plan changes.
     func reviewPlan(_ planId: String) {
         guard var plan = planLibrary.plan(withId: planId) else { return }

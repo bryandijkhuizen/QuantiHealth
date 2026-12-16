@@ -19,6 +19,96 @@ enum PlanSource: String, Codable {
 struct RunTarget: Codable, Hashable {
     var distanceKm: Double?
     var style: String
+    /// Targets and structure from an AI plan (MCP). All optional so older plans still decode.
+    var durationMin: Double? = nil
+    var paceMin: String? = nil
+    var paceMax: String? = nil
+    var hrMax: Int? = nil
+    var powerWMin: Int? = nil
+    var powerWMax: Int? = nil
+    var description: String? = nil
+    var indoor: Bool? = nil
+    var platform: String? = nil
+    var structure: [PlanSegment]? = nil
+
+    /// "8 km · long", "60 min · endurance".
+    var shortSummary: String {
+        var parts: [String] = []
+        if let distanceKm {
+            parts.append(distanceKm.formatted(.number.precision(.fractionLength(0...1))) + " km")
+        } else if let durationMin {
+            parts.append(durationMin.formatted(.number.precision(.fractionLength(0))) + " min")
+        }
+        parts.append(style)
+        return parts.joined(separator: " · ")
+    }
+
+    /// "6:20–6:30 /km", "85–110 W", "HR < 150" — whichever targets are set.
+    var targetLabels: [String] {
+        var labels: [String] = []
+        if let pace = PlanSegment.range(paceMin, paceMax) { labels.append("\(pace) /km") }
+        if let power = PlanSegment.range(powerWMin.map(String.init), powerWMax.map(String.init)) { labels.append("\(power) W") }
+        if let hrMax { labels.append("HR < \(hrMax)") }
+        return labels
+    }
+}
+
+/// One step of a structured run or ride: warmup, work, recovery, cooldown, or a repeat of steps.
+struct PlanSegment: Codable, Hashable {
+    var kind: String
+    var distanceKm: Double?
+    var durationMin: Double?
+    var paceMin: String?
+    var paceMax: String?
+    var hrMax: Int?
+    var powerWMin: Int?
+    var powerWMax: Int?
+    var notes: String?
+    var repeatCount: Int?
+    var segments: [PlanSegment]?
+
+    enum CodingKeys: String, CodingKey {
+        case kind, distanceKm, durationMin, paceMin, paceMax, hrMax, powerWMin, powerWMax, notes, segments
+        case repeatCount = "repeat"
+    }
+
+    static func range(_ low: String?, _ high: String?) -> String? {
+        switch (low, high) {
+        case let (l?, h?) where l != h: return "\(l)–\(h)"
+        case let (l?, _): return l
+        case let (nil, h?): return h
+        default: return nil
+        }
+    }
+
+    var kindLabel: String {
+        switch kind {
+        case "warmup": return "Warming-up"
+        case "work": return "Werk"
+        case "recovery": return "Herstel"
+        case "cooldown": return "Cooling-down"
+        default: return kind.capitalized
+        }
+    }
+
+    /// "2 km", "2 min", plus targets.
+    var summary: String {
+        var parts: [String] = []
+        if let distanceKm { parts.append(distanceKm.formatted(.number.precision(.fractionLength(0...2))) + " km") }
+        if let durationMin { parts.append(durationMin.formatted(.number.precision(.fractionLength(0...1))) + " min") }
+        if let pace = Self.range(paceMin, paceMax) { parts.append("@ \(pace) /km") }
+        if let power = Self.range(powerWMin.map(String.init), powerWMax.map(String.init)) { parts.append("@ \(power) W") }
+        if let hrMax { parts.append("HR < \(hrMax)") }
+        return parts.joined(separator: " ")
+    }
+
+    /// Repeats flattened into plain steps, for drawing the bar and building a Watch workout.
+    static func flattened(_ segments: [PlanSegment]) -> [PlanSegment] {
+        segments.flatMap { segment -> [PlanSegment] in
+            guard segment.kind == "repeat", let inner = segment.segments else { return [segment] }
+            return Array(repeating: inner, count: max(1, segment.repeatCount ?? 1)).flatMap { $0 }
+        }
+    }
 }
 
 struct TrainingPlan: Codable, Identifiable, Hashable {
@@ -43,6 +133,9 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
     var editedByUserAt: Date?
     /// Exercise names an AI assistant used that aren't in the user's logged exercises.
     var unmappedExercises: [String]?
+    /// Monday the AI suggested starting on (YYYY-MM-DD), and plans this one replaces once kept or scheduled.
+    var startDate: String? = nil
+    var replacesPlanIds: [String]? = nil
 
     var isUnreviewedAIDraft: Bool { source == .mcp && reviewedAt == nil }
 
@@ -53,7 +146,8 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
     var hasIncompleteDays: Bool {
         days.contains { day in
             switch day.kind {
-            case .strength, .hybrid: return day.exercises.isEmpty
+            case .strength: return day.exercises.isEmpty
+            case .hybrid: return day.exercises.isEmpty && day.runTarget == nil
             case .running, .cycling: return day.runTarget == nil
             }
         }
@@ -73,6 +167,12 @@ struct PlanDay: Codable, Identifiable, Hashable {
     var runTarget: RunTarget?
     var notes: String?
     var exercises: [PlannedExercise]
+    /// mon…sun from an AI plan; scheduling puts the day on that weekday.
+    var weekday: String? = nil
+
+    static let weekdayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    /// 0 = Monday … 6 = Sunday.
+    var weekdayIndex: Int? { weekday.flatMap { Self.weekdayKeys.firstIndex(of: $0) } }
 }
 
 struct PlannedExercise: Codable, Identifiable, Hashable {
@@ -237,4 +337,32 @@ extension TrainingPlanLibrary {
             return ScheduledSessionDisplay(title: name, subtitle: target.style, kind: .running)
         }
     }
+}
+
+
+/// GET /api/users/:accountId/training-progress — weekly goals calendar (services/quantivita-mcp/server/src/week-progress.js).
+struct TrainingProgress: Codable {
+    struct Day: Codable, Hashable {
+        var weekday: String
+        var date: String
+        var status: String
+        var planned: String?
+    }
+    struct Week: Codable, Hashable, Identifiable {
+        var week: Int
+        var start: String
+        var current: Bool
+        var days: [Day]
+        var strengthSessions: Int
+        var runs: [Double]
+        var rideCount: Int
+        var strengthOk: Bool
+        var runOk: Bool
+        var weekOk: Bool
+        var id: Int { week }
+    }
+    var weeks: [Week]
+    var strengthStreak: Int
+    var weeksOk: Int
+    var weeksCompleted: Int
 }

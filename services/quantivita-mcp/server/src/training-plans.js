@@ -3,6 +3,7 @@
 // or Progressa. The JSON shape mirrors the Swift `TrainingPlanLibrary` Codable model (ISO-8601
 // dates), so the app can upload and download its library without a separate DTO.
 import crypto from 'node:crypto';
+import { expandTemplatePlan, isTemplateInput } from './plan-templates.js';
 
 export const LIMITS = Object.freeze({
   weeks: 24, sessionsPerWeek: 7, exercisesPerDay: 15, sets: 10, reps: 50, rir: 5,
@@ -33,7 +34,7 @@ const startOfDayMs = (value) => {
 };
 
 export function emptyLibrary() {
-  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [], deletedPlanIds: [], assistantMaySchedule: false };
+  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [], deletedPlanIds: [], assistantMaySchedule: false, events: [] };
 }
 
 export function normalizeLibrary(value) {
@@ -50,7 +51,25 @@ export function normalizeLibrary(value) {
     // "Assistant may schedule reviewed plans" (You > Connections). Off by default; only this lets
     // schedule_plan apply directly to a plan the user has already reviewed (see schedule_plan below).
     assistantMaySchedule: library.assistantMaySchedule === true,
+    // What happened to plans and proposals, newest last (get_plan_events). Never sent to the app.
+    events: Array.isArray(library.events) ? library.events : [],
   };
+}
+
+const MAX_EVENTS = 300;
+/** Appends events to a library copy; keeps the newest MAX_EVENTS. */
+export function withEvents(library, events, { now } = {}) {
+  const at = nowIso(now);
+  const added = events.filter(Boolean).map((event) => compact({ id: id(), at, ...event }));
+  if (!added.length) return library;
+  return { ...library, events: [...(library.events || []), ...added].slice(-MAX_EVENTS) };
+}
+
+export function eventsSince(library, { since, planId, limit = 50 } = {}) {
+  const from = since ? Date.parse(since) : Number.NEGATIVE_INFINITY;
+  return (library.events || [])
+    .filter((e) => Date.parse(e.at) > from && (!planId || e.planId === planId))
+    .slice(-Math.min(Math.max(Number(limit) || 50, 1), 200));
 }
 
 // --- Client name -------------------------------------------------------------------------------
@@ -85,31 +104,104 @@ function boundedInt(value, field, min, max, errors, { required = false } = {}) {
   return number;
 }
 
+// Run/ride styles accepted from MCP input. The app keeps any string it already has.
+export const TARGET_STYLES = ['easy', 'long', 'tempo', 'intervals', 'threshold', 'recovery', 'endurance', 'race', 'shakeout'];
+export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const SEGMENT_KINDS = ['warmup', 'work', 'recovery', 'cooldown', 'repeat'];
+const STYLE_ALIASES = {
+  z2: 'endurance', 'zone 2': 'endurance', zone2: 'endurance', 'zone two': 'endurance', duurloop: 'long',
+  rustig: 'easy', interval: 'intervals', 'long run': 'long', 'easy run': 'easy',
+};
+const PACE = /^\d{1,2}:[0-5]\d$/;
+
+function boundedNumber(value, field, min, max, errors, unit = '') {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < min || number > max) {
+    errors.push({ field, message: `must be a number from ${min} to ${max}${unit}`, received: value });
+    return null;
+  }
+  return Math.round(number * 100) / 100;
+}
+
+function paceText(value, field, errors) {
+  if (value === undefined || value === null || value === '') return null;
+  const result = text(value);
+  if (!PACE.test(result)) {
+    errors.push({ field, message: 'must be a pace per km like "6:20"', received: value });
+    return null;
+  }
+  return result;
+}
+
+/** Targets shared by a whole session and by each segment of its structure. */
+function parseTargets(value, field, errors) {
+  const powerWMin = boundedInt(value.powerWMin ?? value.powerW?.min, `${field}.powerWMin`, 1, 2000, errors);
+  const powerWMax = boundedInt(value.powerWMax ?? value.powerW?.max, `${field}.powerWMax`, 1, 2000, errors);
+  if (powerWMin !== null && powerWMax !== null && powerWMax < powerWMin) {
+    errors.push({ field: `${field}.powerWMax`, message: 'must be at least powerWMin' });
+  }
+  return {
+    durationMin: boundedNumber(value.durationMin, `${field}.durationMin`, 0.1, 600, errors, ' minutes'),
+    paceMin: paceText(value.paceMin ?? value.pace?.min, `${field}.paceMin`, errors),
+    paceMax: paceText(value.paceMax ?? value.pace?.max, `${field}.paceMax`, errors),
+    hrMax: boundedInt(value.hrMax, `${field}.hrMax`, 60, 230, errors),
+    powerWMin, powerWMax,
+  };
+}
+
+function parseSegment(input, field, errors, depth = 0) {
+  const value = input && typeof input === 'object' ? input : {};
+  const kind = SEGMENT_KINDS.includes(value.kind) ? value.kind : null;
+  if (!kind) errors.push({ field: `${field}.kind`, message: `must be one of ${SEGMENT_KINDS.join(', ')}`, received: value.kind });
+  if (kind === 'repeat') {
+    if (depth > 0) errors.push({ field, message: 'a repeat cannot contain another repeat' });
+    const repeat = boundedInt(value.repeat, `${field}.repeat`, 1, 50, errors, { required: true });
+    const inner = Array.isArray(value.segments) ? value.segments : [];
+    if (!inner.length) errors.push({ field: `${field}.segments`, message: 'must contain at least one segment' });
+    return compact({ kind, repeat, segments: inner.slice(0, 10).map((s, i) => parseSegment(s, `${field}.segments[${i}]`, errors, depth + 1)) });
+  }
+  return compact({
+    kind,
+    distanceKm: boundedNumber(value.distanceKm, `${field}.distanceKm`, 0.01, 100, errors, ' km'),
+    ...parseTargets(value, field, errors),
+    notes: boundedText(value.notes, `${field}.notes`, 120, errors),
+  });
+}
+
 function parseRunTarget(value, field, errors) {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'object') {
-    errors.push({ field, message: 'must be an object with style and optional distanceKm' });
+    errors.push({ field, message: 'must be an object with style and optional distanceKm, durationMin, targets and structure' });
     return null;
   }
-  const style = boundedText(value.style, `${field}.style`, LIMITS.name, errors, { required: true });
-  let distanceKm = null;
-  if (value.distanceKm !== undefined && value.distanceKm !== null) {
-    distanceKm = Number(value.distanceKm);
-    if (!Number.isFinite(distanceKm) || distanceKm <= 0 || distanceKm > 100) {
-      errors.push({ field: `${field}.distanceKm`, message: 'must be between 0 and 100 km' });
-      distanceKm = null;
-    }
+  const rawStyle = boundedText(value.style, `${field}.style`, LIMITS.name, errors, { required: true });
+  const style = rawStyle ? (STYLE_ALIASES[norm(rawStyle)] ?? norm(rawStyle)) : rawStyle;
+  if (style && !TARGET_STYLES.includes(style)) {
+    errors.push({ field: `${field}.style`, message: `must be one of ${TARGET_STYLES.join(', ')}`, received: value.style });
   }
-  return distanceKm === null ? { style } : { distanceKm, style };
+  const structureInput = Array.isArray(value.structure) ? value.structure : [];
+  if (structureInput.length > 20) errors.push({ field: `${field}.structure`, message: 'at most 20 segments' });
+  const structure = structureInput.slice(0, 20).map((s, i) => parseSegment(s, `${field}.structure[${i}]`, errors));
+  return compact({
+    distanceKm: boundedNumber(value.distanceKm, `${field}.distanceKm`, 0.01, 300, errors, ' km'),
+    style,
+    ...parseTargets(value, field, errors),
+    description: boundedText(value.description, `${field}.description`, LIMITS.notes, errors),
+    indoor: typeof value.indoor === 'boolean' ? value.indoor : null,
+    platform: boundedText(value.platform, `${field}.platform`, 30, errors),
+    structure: structure.length ? structure : null,
+  });
 }
 
 export function parseExercise(input, field, order, errors) {
   const value = input && typeof input === 'object' ? input : {};
-  const exerciseName = boundedText(value.exercise ?? value.exerciseName, `${field}.exercise`, LIMITS.name, errors, { required: true });
+  const reps = Array.isArray(value.reps) ? value.reps : (value.reps !== undefined ? [value.reps] : []);
+  const exerciseName = boundedText(value.exercise ?? value.exerciseName ?? value.name, `${field}.exercise`, LIMITS.name, errors, { required: true });
   const targetSets = boundedInt(value.sets ?? value.targetSets, `${field}.sets`, 1, LIMITS.sets, errors, { required: true });
-  const repRangeLow = boundedInt(value.repMin ?? value.repRangeLow, `${field}.repMin`, 1, LIMITS.reps, errors, { required: true });
-  const repRangeHigh = boundedInt(value.repMax ?? value.repRangeHigh, `${field}.repMax`, 1, LIMITS.reps, errors);
-  const targetRIR = boundedInt(value.targetRIR, `${field}.targetRIR`, 0, LIMITS.rir, errors);
+  const repRangeLow = boundedInt(value.repMin ?? value.repRangeLow ?? reps[0], `${field}.repMin`, 1, LIMITS.reps, errors, { required: true });
+  const repRangeHigh = boundedInt(value.repMax ?? value.repRangeHigh ?? reps[1], `${field}.repMax`, 1, LIMITS.reps, errors);
+  const targetRIR = boundedInt(value.targetRIR ?? value.rir, `${field}.targetRIR`, 0, LIMITS.rir, errors);
   const notes = boundedText(value.notes, `${field}.notes`, LIMITS.notes, errors);
   if (repRangeLow !== null && repRangeHigh !== null && repRangeHigh < repRangeLow) {
     errors.push({ field: `${field}.repMax`, message: 'must be at least repMin' });
@@ -119,22 +211,29 @@ export function parseExercise(input, field, order, errors) {
 
 function parseDay(input, field, defaults, errors) {
   const value = input && typeof input === 'object' ? input : {};
-  const kind = PLAN_TYPES.includes(value.kind) ? value.kind : defaults.kind;
-  if (value.kind !== undefined && !PLAN_TYPES.includes(value.kind)) {
-    errors.push({ field: `${field}.kind`, message: `must be one of ${PLAN_TYPES.join(', ')}` });
+  const kindInput = KIND_ALIASES[value.kind] ?? value.kind;
+  const kind = PLAN_TYPES.includes(kindInput) ? kindInput : defaults.kind;
+  if (value.kind !== undefined && !PLAN_TYPES.includes(kindInput)) {
+    errors.push({ field: `${field}.kind`, message: `must be one of ${PLAN_TYPES.join(', ')}`, received: value.kind });
   }
   const week = boundedInt(value.week ?? defaults.week, `${field}.week`, 1, LIMITS.weeks, errors, { required: true });
   const name = boundedText(value.name, `${field}.name`, LIMITS.name, errors, { required: true });
   const notes = boundedText(value.notes, `${field}.notes`, LIMITS.notes, errors);
   const runTarget = parseRunTarget(value.runTarget, `${field}.runTarget`, errors);
+  let weekday = null;
+  if (value.weekday !== undefined && value.weekday !== null) {
+    weekday = WEEKDAYS.includes(norm(value.weekday).slice(0, 3)) ? norm(value.weekday).slice(0, 3) : null;
+    if (!weekday) errors.push({ field: `${field}.weekday`, message: `must be one of ${WEEKDAYS.join(', ')}`, received: value.weekday });
+  }
   const exercisesInput = Array.isArray(value.exercises) ? value.exercises : [];
   if (exercisesInput.length > LIMITS.exercisesPerDay) {
     errors.push({ field: `${field}.exercises`, message: `at most ${LIMITS.exercisesPerDay} exercises per day` });
   }
   const exercises = exercisesInput.slice(0, LIMITS.exercisesPerDay)
     .map((exercise, index) => parseExercise(exercise, `${field}.exercises[${index}]`, index, errors));
-  return compact({ id: id(), week, index: defaults.index, name, kind, runTarget, notes, exercises });
+  return compact({ id: id(), week, index: defaults.index, weekday, name, kind, runTarget, notes, exercises });
 }
+const KIND_ALIASES = { run: 'running', ride: 'cycling', bike: 'cycling', fiets: 'cycling', kracht: 'strength' };
 
 function compact(object) {
   return Object.fromEntries(Object.entries(object).filter(([, value]) => value !== null && value !== undefined));
@@ -142,7 +241,8 @@ function compact(object) {
 
 function throwIfErrors(errors) {
   if (errors.length) {
-    throw new PlanError(`Invalid plan: ${errors.map((e) => `${e.field} ${e.message}`).join('; ')}`, {
+    const describe = (e) => `${e.field} ${e.message}${e.received !== undefined ? ` (got ${JSON.stringify(e.received)})` : ''}`;
+    throw new PlanError(`Invalid plan: ${errors.slice(0, 20).map(describe).join('; ')}${errors.length > 20 ? `; and ${errors.length - 20} more` : ''}`, {
       code: 'validation_failed', details: errors,
     });
   }
@@ -151,32 +251,42 @@ function throwIfErrors(errors) {
 export function incompleteDayWarnings(plan) {
   const isTargetKind = (kind) => kind === 'running' || kind === 'cycling';
   return plan.days
-    .filter((day) => (isTargetKind(day.kind) ? !day.runTarget : !(day.exercises || []).length))
+    .filter((day) => (isTargetKind(day.kind) ? !day.runTarget
+      : day.kind === 'hybrid' ? !(day.exercises || []).length && !day.runTarget
+        : !(day.exercises || []).length))
     .map((day) => `Week ${day.week} · ${day.name} has no ${isTargetKind(day.kind) ? 'target' : 'exercises'} yet.`);
 }
 
 /** Builds a new MCP draft from create_plan input. Throws PlanError with per-field details. */
 export function buildPlanFromInput(input, { sourceClient = null, now } = {}) {
-  const value = input && typeof input === 'object' ? input : {};
+  const raw = input && typeof input === 'object' ? input : {};
+  const templateForm = isTemplateInput(raw);
+  const expanded = templateForm ? expandTemplatePlan(raw) : null;
+  const value = expanded ? { ...raw, days: expanded.days, weeks: expanded.weeks } : raw;
   const errors = [];
   const name = boundedText(value.name, 'name', LIMITS.name, errors, { required: true });
   const type = PLAN_TYPES.includes(value.type) ? value.type : null;
-  if (!type) errors.push({ field: 'type', message: `must be one of ${PLAN_TYPES.join(', ')}` });
+  if (!type) errors.push({ field: 'type', message: `must be one of ${PLAN_TYPES.join(', ')}`, received: value.type });
   const weeksCount = boundedInt(value.weeks ?? value.weeksCount, 'weeks', 1, LIMITS.weeks, errors, { required: true });
-  const sessionsPerWeek = boundedInt(value.sessionsPerWeek, 'sessionsPerWeek', 1, LIMITS.sessionsPerWeek, errors, { required: true });
+  const givenPerWeek = boundedInt(value.sessionsPerWeek, 'sessionsPerWeek', 1, LIMITS.sessionsPerWeek, errors);
   const progressionNote = boundedText(value.progressionNote, 'progressionNote', LIMITS.notes, errors);
   const daysInput = Array.isArray(value.days) ? value.days : [];
-  if (!daysInput.length) errors.push({ field: 'days', message: 'must contain at least one day' });
+  if (!daysInput.length) errors.push({ field: 'days', message: 'must contain at least one day (or use templates + pattern)' });
+  let startDate = null;
+  if (value.startDate !== undefined && value.startDate !== null) {
+    if (isDateOnly(value.startDate)) startDate = value.startDate;
+    else errors.push({ field: 'startDate', message: 'must be YYYY-MM-DD', received: value.startDate });
+  }
+  const replacesPlanIds = Array.isArray(value.replacesPlanIds) ? value.replacesPlanIds.map(text).filter(Boolean).slice(0, 10) : [];
   throwIfErrors(errors);
 
   const perWeek = new Map();
-  const days = daysInput.map((day, index) => {
+  const parsed = daysInput.map((day, index) => {
     const week = Number(day?.week ?? 1);
-    const dayIndex = perWeek.get(week) ?? 0;
-    perWeek.set(week, dayIndex + 1);
-    return parseDay(day, `days[${index}]`, { kind: type === 'hybrid' ? 'strength' : type, week, index: dayIndex }, errors);
+    perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
+    return parseDay(day, `days[${index}]`, { kind: type === 'hybrid' ? 'strength' : type, week, index: 0 }, errors);
   });
-  for (const day of days) {
+  for (const day of parsed) {
     if (day.week > weeksCount) errors.push({ field: `days (week ${day.week})`, message: `is after the last week (${weeksCount})` });
   }
   for (const [week, count] of perWeek) {
@@ -184,17 +294,50 @@ export function buildPlanFromInput(input, { sourceClient = null, now } = {}) {
   }
   throwIfErrors(errors);
 
+  // 0-based index per week, in weekday order when weekdays are given, otherwise in input order.
+  const days = [];
+  for (let week = 1; week <= weeksCount; week += 1) {
+    const inWeek = parsed.filter((d) => d.week === week);
+    const sorted = inWeek.every((d) => d.weekday)
+      ? [...inWeek].sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday))
+      : inWeek;
+    sorted.forEach((day, index) => days.push({ ...day, index }));
+  }
+
+  const counts = [...perWeek.values()];
+  const sessionsPerWeek = givenPerWeek ?? Math.max(1, ...counts);
   const warnings = [];
-  if (days.length !== weeksCount * sessionsPerWeek) {
-    warnings.push(`Expected ${weeksCount * sessionsPerWeek} days (weeks × sessionsPerWeek), got ${days.length}.`);
+  if (!templateForm && givenPerWeek) {
+    const off = [...perWeek].filter(([, count]) => count > givenPerWeek).map(([week]) => week);
+    if (off.length) warnings.push(`Weeks ${off.join(', ')} have more days than sessionsPerWeek (${givenPerWeek}).`);
   }
   const plan = compact({
-    id: id(), name, type, weeksCount, sessionsPerWeek, progressionNote,
+    id: id(), name, type, weeksCount, sessionsPerWeek, progressionNote, startDate,
+    replacesPlanIds: replacesPlanIds.length ? replacesPlanIds : null,
     status: 'draft', source: 'mcp', sourceClient, createdAt: nowIso(now), revision: 1, updatedAt: nowIso(now), updatedBy: 'mcp',
     days,
   });
   warnings.push(...incompleteDayWarnings(plan));
   return { plan, warnings };
+}
+
+/** Per-week totals for previews (validate_plan, create_plan, get_plan view=summary). */
+export function planWeekOverview(plan) {
+  const weeks = [];
+  for (let week = 1; week <= plan.weeksCount; week += 1) {
+    const days = plan.days.filter((d) => d.week === week).sort((a, b) => a.index - b.index);
+    const strength = days.filter((d) => (d.exercises || []).length).length;
+    const runKm = days.filter((d) => d.kind === 'running').reduce((sum, d) => sum + Number(d.runTarget?.distanceKm || 0), 0);
+    const rideMin = days.filter((d) => d.kind === 'cycling').reduce((sum, d) => sum + Number(d.runTarget?.durationMin || 0), 0);
+    weeks.push({
+      week,
+      sessions: days.map((d) => [d.weekday, d.name].filter(Boolean).join(' ')),
+      strengthSessions: strength,
+      runKm: Math.round(runKm * 10) / 10,
+      rideMin: Math.round(rideMin),
+    });
+  }
+  return weeks;
 }
 
 // --- Exercise library --------------------------------------------------------------------------
@@ -371,25 +514,35 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
       }
       case 'schedule_plan': {
         if (!next.days.length) throw new PlanError(`${label}: plan has no days to schedule`, { code: 'validation_failed' });
+        // Defaults to the plan's own startDate (set at create_plan time) when given, else the next Monday.
+        const requestedStartDate = change.startDate !== undefined && change.startDate !== null ? change.startDate : next.startDate;
         let startMs;
-        if (change.startDate !== undefined && change.startDate !== null) {
-          if (!isDateOnly(change.startDate)) throw new PlanError(`${label}: startDate must be YYYY-MM-DD`, { code: 'validation_failed' });
-          startMs = Date.parse(`${change.startDate}T00:00:00Z`);
+        if (requestedStartDate) {
+          if (!isDateOnly(requestedStartDate)) throw new PlanError(`${label}: startDate must be YYYY-MM-DD`, { code: 'validation_failed' });
+          startMs = Date.parse(`${requestedStartDate}T00:00:00Z`);
           if (new Date(startMs).getUTCDay() !== 1) throw new PlanError(`${label}: startDate must be a Monday`, { code: 'validation_failed' });
         } else {
           startMs = nextMondayMs(now);
         }
         if (startMs < today) throw new PlanError(`${label}: startDate cannot be in the past`, { code: 'validation_failed' });
-        // One session per PlanDay: week/index become the date offset from startMs (a Monday), so
-        // index 0 = Monday, 1 = Tuesday, etc. — a deterministic placement, not the app's own
-        // interactive weekday-picker (RDSchedulePlanScreen), which stays a separate, app-only path.
-        const generated = next.days.map((day) => ({
-          id: id(),
-          date: isoSeconds(startMs + ((day.week - 1) * 7 + day.index) * DAY_MS),
-          weekNumber: day.week,
-          source: { plan: { planId: next.id, dayId: day.id } },
-        }));
-        const replaceIds = new Set(Array.isArray(change.replacesPlanIds) ? change.replacesPlanIds.map(String) : []);
+        // One session per PlanDay, placed at the date offset from startMs (a Monday): the day's own
+        // weekday when set (Mon=0..Sun=6), otherwise its index — a deterministic placement, not the
+        // app's own interactive weekday-picker (RDSchedulePlanScreen), which stays a separate, app-only path.
+        const generated = next.days.map((day) => {
+          const weekdayOffset = day.weekday ? WEEKDAYS.indexOf(day.weekday) : day.index;
+          return {
+            id: id(),
+            date: isoSeconds(startMs + ((day.week - 1) * 7 + weekdayOffset) * DAY_MS),
+            weekNumber: day.week,
+            source: { plan: { planId: next.id, dayId: day.id } },
+          };
+        });
+        // Falls back to the plan's own persisted replacesPlanIds (set at create_plan time) when the
+        // call doesn't pass one, so scheduling a plan created with it needs no extra argument.
+        const replaceIds = new Set(
+          (Array.isArray(change.replacesPlanIds) ? change.replacesPlanIds : next.replacesPlanIds || [])
+            .map(String).filter((pid) => pid !== next.id),
+        );
         const generatedDates = new Set(generated.map((s) => startOfDayMs(s.date)));
         const conflict = nextSessions.find((s) => s?.source?.plan && s.source.plan.planId !== next.id
           && !replaceIds.has(s.source.plan.planId) && generatedDates.has(startOfDayMs(s.date)));
@@ -417,6 +570,16 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
           if (change.name !== undefined) day.name = boundedText(change.name, `${label}.name`, LIMITS.name, errors, { required: true });
           if (change.notes !== undefined) day.notes = boundedText(change.notes, `${label}.notes`, LIMITS.notes, errors) ?? undefined;
           if (change.runTarget !== undefined) day.runTarget = parseRunTarget(change.runTarget, `${label}.runTarget`, errors) ?? undefined;
+          if (change.weekday !== undefined) {
+            const weekday = norm(change.weekday).slice(0, 3);
+            if (WEEKDAYS.includes(weekday)) day.weekday = weekday;
+            else errors.push({ field: `${label}.weekday`, message: `must be one of ${WEEKDAYS.join(', ')}`, received: change.weekday });
+          }
+          if (change.kind !== undefined) {
+            const kind = KIND_ALIASES[change.kind] ?? change.kind;
+            if (PLAN_TYPES.includes(kind)) day.kind = kind;
+            else errors.push({ field: `${label}.kind`, message: `must be one of ${PLAN_TYPES.join(', ')}`, received: change.kind });
+          }
           descriptions.push(`Week ${day.week} · ${day.name}: update day`);
         }
         throwIfErrors(errors);
@@ -570,13 +733,24 @@ export function planSummary(library, plan, { now } = {}) {
   });
 }
 
-export function planDetail(library, plan, options) {
+export function planDetail(library, plan, options = {}) {
   const latest = library.proposals.filter((p) => p.planId === plan.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  return {
+  const view = options.view || 'full';
+  const head = {
     ...planSummary(library, plan, options),
     progressionNote: plan.progressionNote ?? null,
-    days: [...plan.days].sort((a, b) => a.week - b.week || a.index - b.index),
+    startDate: plan.startDate ?? null,
+    replacesPlanIds: plan.replacesPlanIds ?? [],
+  };
+  if (view === 'summary') {
+    return { ...head, weeksOverview: planWeekOverview(plan), latestProposal: latest ? { id: latest.id, status: proposalState(library, latest), summary: latest.summary } : null };
+  }
+  const weekFilter = Number.isInteger(options.week) ? options.week : null;
+  return {
+    ...head,
+    days: [...plan.days].filter((d) => !weekFilter || d.week === weekFilter).sort((a, b) => a.week - b.week || a.index - b.index),
     scheduledSessions: sessionsForPlan(library.sessions, plan.id)
+      .filter((s) => !weekFilter || s.weekNumber === weekFilter)
       .map((s) => ({ id: s.id, date: s.date, weekNumber: s.weekNumber, dayId: s.source.plan.dayId }))
       .sort((a, b) => a.date.localeCompare(b.date)),
     latestProposal: latest ? { id: latest.id, status: proposalState(library, latest), summary: latest.summary, createdAt: latest.createdAt } : null,
@@ -605,8 +779,17 @@ export function createPlanInLibrary(library, input, { sourceClient, now, exercis
   if (unmapped.length) plan.unmappedExercises = unmapped;
   const recentTwin = library.plans.find((p) => norm(p.name) === norm(plan.name) && Date.parse(plan.createdAt) - Date.parse(p.createdAt) < 10 * 60 * 1000);
   if (recentTwin) warnings.push(`A plan named "${recentTwin.name}" was created less than 10 minutes ago (${recentTwin.id}).`);
+  for (const replacedId of plan.replacesPlanIds || []) {
+    const replaced = library.plans.find((p) => p.id === replacedId);
+    if (!replaced) throw new PlanError(`replacesPlanIds: no plan with id ${replacedId}`, { status: 404, code: 'plan_not_found' });
+  }
+  if (plan.replacesPlanIds) {
+    const names = plan.replacesPlanIds.map((pid) => library.plans.find((p) => p.id === pid).name);
+    warnings.push(`When the user keeps or schedules this plan, these plans are archived: ${names.join(', ')}.`);
+  }
+  const next = { ...library, revision: library.revision + 1, plans: [...library.plans, plan] };
   return {
-    library: { ...library, revision: library.revision + 1, plans: [...library.plans, plan] },
+    library: withEvents(next, [{ type: 'plan_created', planId: plan.id, planName: plan.name, by: 'mcp', replacesPlanIds: plan.replacesPlanIds }], { now }),
     plan, warnings, unmapped,
   };
 }
@@ -642,7 +825,11 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
     }
     return {
       mode: 'applied',
-      library: { ...library, revision: library.revision + 1, plans, sessions },
+      library: withEvents(
+        { ...library, revision: library.revision + 1, plans, sessions },
+        [{ type: 'plan_updated', planId, planName: updated.name, by: 'mcp', summary: result.descriptions.slice(0, 3).join('; ') }],
+        { now },
+      ),
       plan: plans.find((p) => p.id === planId), warnings: result.warnings, descriptions: result.descriptions, unmapped,
       scheduleInfo: result.scheduleInfo, archivedPlanIds,
     };
@@ -659,7 +846,8 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
   const proposals = library.proposals.map((p) => (p.planId === planId && p.status === 'open' ? { ...p, status: 'superseded' } : p));
   return {
     mode: 'proposed',
-    library: { ...library, revision: library.revision + 1, proposals: [...proposals, compact(proposal)] },
+    library: withEvents({ ...library, revision: library.revision + 1, proposals: [...proposals, compact(proposal)] },
+      [{ type: 'proposal_created', planId, planName: plan.name, proposalId: proposal.id, by: 'mcp', summary: proposal.summary }], { now }),
     plan, proposal, warnings: result.warnings, descriptions: result.descriptions, unmapped,
     scheduleInfo: result.scheduleInfo, archivedPlanIds: [],
   };
@@ -670,7 +858,7 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
  * the same boundary as updatePlanInLibrary's direct-apply case. Every other plan must be archived
  * (update_plan, op: archive_plan) or deleted by the user in the app.
  */
-export function deletePlanInLibrary(library, planId, baseRevision) {
+export function deletePlanInLibrary(library, planId, baseRevision, { now } = {}) {
   const plan = requirePlan(library, planId);
   if (!Number.isInteger(baseRevision) || baseRevision !== (plan.revision ?? 0)) {
     throw new PlanError(`Plan changed since revision ${baseRevision}; current revision is ${plan.revision ?? 0}. Call get_plan and try again.`, { status: 409, code: 'revision_conflict' });
@@ -683,14 +871,14 @@ export function deletePlanInLibrary(library, planId, baseRevision) {
     );
   }
   return {
-    library: {
+    library: withEvents({
       ...library,
       revision: library.revision + 1,
       plans: library.plans.filter((p) => p.id !== planId),
       sessions: library.sessions.filter((s) => s?.source?.plan?.planId !== planId),
       proposals: library.proposals.filter((p) => p.planId !== planId),
       deletedPlanIds: [...new Set([...(library.deletedPlanIds || []), planId])],
-    },
+    }, [{ type: 'plan_deleted', planId, planName: plan.name, by: 'mcp' }], { now }),
     planId,
   };
 }
@@ -716,49 +904,112 @@ function planContent(plan) {
  * based on the server's current revision; if the server moved on (Claude changed its draft), the
  * server's version wins and is returned in `conflicts`. Sessions and templates are the app's.
  */
+/**
+ * Fields an older app build does not know (runTarget targets/structure, weekday, startDate,
+ * replacesPlanIds) are taken from the server copy, so an app round-trip never drops them and is
+ * not mistaken for a user edit.
+ */
+function hydrateFromServer(appPlan, serverPlan) {
+  const serverDays = new Map((serverPlan.days || []).map((d) => [d.id, d]));
+  const days = appPlan.days.map((day) => {
+    const known = serverDays.get(day.id);
+    if (!known) return day;
+    const merged = { ...known, ...day };
+    if (known.runTarget && day.runTarget) merged.runTarget = { ...known.runTarget, ...day.runTarget };
+    return compact(merged);
+  });
+  const plan = { ...appPlan, days };
+  for (const key of ['startDate', 'replacesPlanIds']) if (plan[key] === undefined && serverPlan[key] !== undefined) plan[key] = serverPlan[key];
+  return plan;
+}
+
+/** Archives plans a kept/scheduled replacement plan says it replaces. */
+function archiveReplaced(plans, sessions, replacement, { now }) {
+  const ids = new Set(replacement.replacesPlanIds || []);
+  if (!ids.size) return { plans, sessions, events: [] };
+  const today = startOfDayMs(now ?? Date.now());
+  const events = [];
+  const nextPlans = plans.map((plan) => {
+    if (!ids.has(plan.id) || plan.status === 'archived') return plan;
+    events.push({ type: 'plan_archived', planId: plan.id, planName: plan.name, by: 'replacement', replacedBy: replacement.id });
+    return { ...plan, status: 'archived', revision: (plan.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'server' };
+  });
+  const nextSessions = sessions.filter((s) => !(ids.has(s?.source?.plan?.planId) && startOfDayMs(s.date) >= today));
+  return { plans: nextPlans, sessions: nextSessions, events };
+}
+
+/**
+ * Merges the app's library into the server copy. Per plan: the app's version wins when it was
+ * based on the server's current revision; if the server moved on (Claude changed its draft), the
+ * server's version wins and is returned in `conflicts`. Sessions and templates are the app's.
+ */
 export function mergeAppLibrary(server, incoming, { now } = {}) {
   const plansIn = Array.isArray(incoming?.plans) ? incoming.plans : [];
   // Union with the server's own tombstones so a plan deleted via MCP (delete_plan) since the app's
   // last pull is dropped rather than resurrected by this stale upload.
-  const deleted = new Set([
-    ...(Array.isArray(incoming?.deletedPlanIds) ? incoming.deletedPlanIds : []),
-    ...(server.deletedPlanIds || []),
-  ]);
+  const appDeleted = Array.isArray(incoming?.deletedPlanIds) ? incoming.deletedPlanIds : [];
+  const deleted = new Set([...appDeleted, ...(server.deletedPlanIds || [])]);
   const byId = new Map(server.plans.map((p) => [p.id, p]));
   const conflicts = [];
   const plans = [];
-  for (const plan of plansIn) {
-    if (!plan || typeof plan.id !== 'string' || !Array.isArray(plan.days)) continue;
-    if (deleted.has(plan.id)) continue;
-    const current = byId.get(plan.id);
-    byId.delete(plan.id);
-    if (!current) { plans.push({ ...plan, revision: Math.max(1, plan.revision ?? 1), updatedBy: 'app' }); continue; }
+  const events = [];
+  const activated = [];
+  for (const raw of plansIn) {
+    if (!raw || typeof raw.id !== 'string' || !Array.isArray(raw.days)) continue;
+    if (deleted.has(raw.id)) continue;
+    const current = byId.get(raw.id);
+    byId.delete(raw.id);
+    if (!current) { plans.push({ ...raw, revision: Math.max(1, raw.revision ?? 1), updatedBy: 'app' }); continue; }
+    const plan = hydrateFromServer(raw, current);
     if ((plan.revision ?? 0) < (current.revision ?? 0)) { conflicts.push(plan.id); plans.push(current); continue; }
     const contentChanged = planContent(plan) !== planContent(current);
     const metaChanged = plan.reviewedAt !== current.reviewedAt || plan.status !== current.status;
     if (!contentChanged && !metaChanged) { plans.push(current); continue; }
-    plans.push(compact({
+    const merged = compact({
       ...current, ...plan,
       unmappedExercises: contentChanged ? undefined : current.unmappedExercises,
       mcpIdempotencyKey: current.mcpIdempotencyKey,
       editedByUserAt: contentChanged ? nowIso(now) : current.editedByUserAt,
       revision: (current.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'app',
-    }));
+    });
+    plans.push(merged);
+    if (contentChanged) events.push({ type: 'plan_edited_by_user', planId: merged.id, planName: merged.name, by: 'user' });
+    if (plan.reviewedAt && !current.reviewedAt) events.push({ type: 'plan_kept', planId: merged.id, planName: merged.name, by: 'user' });
+    if (plan.status !== current.status) events.push({ type: 'plan_status_changed', planId: merged.id, planName: merged.name, by: 'user', status: merged.status });
+    const nowActive = (merged.reviewedAt || merged.status === 'scheduled') && !(current.reviewedAt || current.status === 'scheduled');
+    if (nowActive && merged.replacesPlanIds?.length) activated.push(merged);
   }
   // Plans only the server has: created by MCP since the app's last pull, unless the app deleted them.
-  for (const plan of byId.values()) if (!deleted.has(plan.id)) plans.push(plan);
-  const planIds = new Set(plans.map((p) => p.id));
+  for (const plan of byId.values()) {
+    if (!deleted.has(plan.id)) plans.push(plan);
+    else events.push({ type: 'plan_deleted_by_user', planId: plan.id, planName: plan.name, by: 'user' });
+  }
+  for (const planId of appDeleted) {
+    const known = server.plans.find((p) => p.id === planId);
+    if (known && !server.deletedPlanIds?.includes(planId) && !events.some((e) => e.planId === planId && e.type === 'plan_deleted_by_user')) {
+      events.push({ type: 'plan_deleted_by_user', planId, planName: known.name, by: 'user' });
+    }
+  }
+  let finalPlans = plans;
+  let sessions = (Array.isArray(incoming?.sessions) ? incoming.sessions : server.sessions);
+  for (const replacement of activated) {
+    const result = archiveReplaced(finalPlans, sessions, replacement, { now });
+    finalPlans = result.plans;
+    sessions = result.sessions;
+    events.push(...result.events);
+  }
+  const planIds = new Set(finalPlans.map((p) => p.id));
   return {
-    library: {
+    library: withEvents({
       revision: server.revision + 1,
-      plans,
-      sessions: (Array.isArray(incoming?.sessions) ? incoming.sessions : server.sessions)
-        .filter((s) => !s?.source?.plan || planIds.has(s.source.plan.planId)),
+      plans: finalPlans,
+      sessions: sessions.filter((s) => !s?.source?.plan || planIds.has(s.source.plan.planId)),
       templates: Array.isArray(incoming?.templates) ? incoming.templates : server.templates,
       proposals: server.proposals.filter((p) => planIds.has(p.planId)),
       deletedPlanIds: [...deleted],
       assistantMaySchedule: typeof incoming?.assistantMaySchedule === 'boolean' ? incoming.assistantMaySchedule : server.assistantMaySchedule,
-    },
+      events: server.events || [],
+    }, events, { now }),
     conflicts,
   };
 }
@@ -790,12 +1041,12 @@ export function acceptProposal(library, proposalId, { changeIndexes, now } = {})
     undo: { plan, sessions: library.sessions.filter((s) => s?.source?.plan?.planId === plan.id), resultRevision: updated.revision },
   };
   return {
-    library: {
+    library: withEvents({
       ...library, revision: library.revision + 1,
       plans,
       sessions,
       proposals: library.proposals.map((p) => (p.id === proposalId ? accepted : p)),
-    },
+    }, [{ type: `proposal_${accepted.status}`, planId: plan.id, planName: plan.name, proposalId, by: 'user' }], { now }),
     plan: plans.find((p) => p.id === plan.id),
   };
 }
@@ -805,10 +1056,10 @@ export function dismissProposal(library, proposalId, { now } = {}) {
   if (!proposal) throw new PlanError('Proposal not found', { status: 404, code: 'proposal_not_found' });
   if (proposal.status !== 'open') return { library };
   return {
-    library: {
+    library: withEvents({
       ...library, revision: library.revision + 1,
       proposals: library.proposals.map((p) => (p.id === proposalId ? { ...p, status: 'dismissed', dismissedAt: nowIso(now) } : p)),
-    },
+    }, [{ type: 'proposal_dismissed', planId: proposal.planId, proposalId, by: 'user' }], { now }),
   };
 }
 

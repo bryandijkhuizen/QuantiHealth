@@ -264,4 +264,38 @@ final class TrainingPlanSyncDecodingTests: XCTestCase {
         data = try JSONSerialization.data(withJSONObject: object)
         XCTAssertNoThrow(try JSONDecoder().decode(TrainingPlanLibrary.self, from: data))
     }
+
+    func testStructuredRunAndRideTargetsRoundTrip() throws {
+        let json = """
+        {"id":"D5","week":5,"index":3,"weekday":"thu","name":"Tempo","kind":"running","exercises":[],
+         "runTarget":{"style":"tempo","distanceKm":7,"description":"2 km in","structure":[
+           {"kind":"warmup","distanceKm":2},
+           {"kind":"repeat","repeat":3,"segments":[{"kind":"work","distanceKm":1.5,"paceMin":"6:20","paceMax":"6:30"},{"kind":"recovery","durationMin":2}]},
+           {"kind":"cooldown","distanceKm":1}]}}
+        """
+        let day = try JSONDecoder().decode(PlanDay.self, from: Data(json.utf8))
+        XCTAssertEqual(day.weekdayIndex, 3)
+        XCTAssertEqual(day.runTarget?.structure?[1].repeatCount, 3)
+        XCTAssertEqual(PlanSegment.flattened(day.runTarget?.structure ?? []).count, 8)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(day)) as? [String: Any]
+        let target = try XCTUnwrap(encoded?["runTarget"] as? [String: Any])
+        XCTAssertEqual(((target["structure"] as? [[String: Any]])?[1])?["repeat"] as? Int, 3)
+
+        let ride = PlanDay(id: "R", week: 1, index: 2, name: "Fiets Z2", kind: .cycling,
+                           runTarget: RunTarget(distanceKm: nil, style: "endurance", durationMin: 60, powerWMin: 85, powerWMax: 110, indoor: true),
+                           notes: nil, exercises: [], weekday: "wed")
+        XCTAssertEqual(ride.runTarget?.targetLabels, ["85–110 W"])
+        XCTAssertFalse(TrainingPlan(id: "P", name: "P", type: .hybrid, weeksCount: 1, sessionsPerWeek: 1, progressionNote: nil, status: .draft,
+                                    source: .mcp, sourceClient: nil, createdAt: .now, reviewedAt: nil,
+                                    days: [PlanDay(id: "H", week: 1, index: 0, name: "Ride", kind: .hybrid, runTarget: ride.runTarget, notes: nil, exercises: [])]).hasIncompleteDays)
+
+        guard #available(iOS 17.0, *) else { return }
+        let tempo = try XCTUnwrap(PlanWatchWorkout.customWorkout(for: day))
+        XCTAssertNotNil(tempo.warmup)
+        XCTAssertNotNil(tempo.cooldown)
+        XCTAssertEqual(tempo.blocks.first?.iterations, 3)
+        XCTAssertEqual(tempo.blocks.first?.steps.count, 2)
+        XCTAssertNotNil(PlanWatchWorkout.customWorkout(for: ride))
+        XCTAssertEqual(PlanWatchWorkout.speedKmh("6:00") ?? 0, 10, accuracy: 0.001)
+    }
 }

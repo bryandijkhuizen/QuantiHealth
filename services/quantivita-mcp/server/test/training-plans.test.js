@@ -180,7 +180,7 @@ test('cycling is a valid plan and day type', () => {
   }, { now: NOW });
   assert.equal(plan.type, 'cycling');
   assert.equal(plan.days[0].kind, 'cycling');
-  assert.deepEqual(plan.days[0].runTarget, { distanceKm: 40, style: 'Zone 2' });
+  assert.deepEqual(plan.days[0].runTarget, { distanceKm: 40, style: 'endurance' });
 });
 
 test('delete_plan removes its own unreviewed draft outright, but not any other plan', () => {

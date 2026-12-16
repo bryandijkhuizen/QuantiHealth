@@ -45,7 +45,24 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   };
 
   const tools = (await mcp('tools/list', {})).tools.map((t) => t.name);
-  for (const name of ['list_plans', 'get_plan', 'list_exercises', 'create_plan', 'update_plan', 'delete_plan', 'reschedule_sessions']) assert.ok(tools.includes(name), name);
+  for (const name of ['list_plans', 'get_plan', 'list_exercises', 'create_plan', 'update_plan', 'delete_plan', 'reschedule_sessions',
+    'validate_plan', 'get_plan_schema', 'replace_plan', 'get_plan_events', 'get_week_progress']) assert.ok(tools.includes(name), name);
+
+  const schema = (await tool('get_plan_schema', {})).data;
+  assert.ok(schema.allowed.styles.includes('endurance'));
+  const preview = await tool('validate_plan', schema.example);
+  assert.equal(preview.isError, undefined, JSON.stringify(preview.data));
+  assert.equal(preview.data.saved, false);
+  assert.equal(preview.data.weeksOverview.length, 2);
+  assert.equal((await tool('list_plans', {})).data.plans.length, 0, 'validate_plan saves nothing');
+  const badPreview = await tool('validate_plan', { ...schema.example, pattern: [{ weekday: 'xyz', template: 'push' }] });
+  assert.equal(badPreview.isError, true);
+  assert.match(badPreview.content[0].text, /xyz/);
+  const progress = await tool('get_week_progress', { trackingStart: '2026-11-30' });
+  assert.equal(progress.isError, undefined);
+  assert.ok(Array.isArray(progress.data.weeks));
+  const progressApi = await fetch(`${base}/api/users/alice/training-progress`, { headers: { authorization: 'Bearer alice-token' } });
+  assert.equal(progressApi.status, 200);
 
   assert.deepEqual((await tool('list_exercises', {})).data.exercises.map((e) => e.name), ['Back Squat', 'Bench Press']);
 

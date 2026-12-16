@@ -203,6 +203,86 @@ test('a plan deleted via MCP is never resurrected by a stale app upload', () => 
   assert.deepEqual(synced.library.deletedPlanIds, [plan.id]);
 });
 
+test('schedule_plan only applies directly once the plan is reviewed and the setting is on', () => {
+  const { library, plan } = libraryWithDraft();
+  // Never reviewed (Claude's own fresh draft): still a proposal, unlike every other op.
+  const onDraft = updatePlanInLibrary(library, plan.id, 1, [{ op: 'schedule_plan' }], { now: NOW });
+  assert.equal(onDraft.mode, 'proposed');
+  assert.equal(onDraft.library.plans[0].status, 'draft', 'nothing applied yet');
+
+  const reviewedLib = mergeAppLibrary(library, { plans: [{ ...plan, reviewedAt: '2026-12-15T12:05:00Z' }] }, { now: NOW }).library;
+  const reviewedPlan = reviewedLib.plans[0];
+  // Reviewed, but the setting is off: still a proposal.
+  const stillProposed = updatePlanInLibrary(reviewedLib, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan' }], { now: NOW });
+  assert.equal(stillProposed.mode, 'proposed');
+
+  // Reviewed AND "assistant may schedule reviewed plans" is on: applies directly.
+  const withSetting = { ...reviewedLib, assistantMaySchedule: true };
+  const applied = updatePlanInLibrary(withSetting, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan' }], { now: NOW });
+  assert.equal(applied.mode, 'applied');
+  assert.equal(applied.plan.status, 'scheduled');
+  assert.equal(applied.scheduleInfo.sessionsScheduled, 4);
+  // NOW is 2026-12-15 (Tuesday); no startDate given, so it falls back to the next Monday.
+  assert.equal(applied.scheduleInfo.scheduledFrom, '2026-12-21');
+  assert.equal(applied.scheduleInfo.scheduledTo, '2026-12-29');
+  assert.equal(applied.library.sessions.length, 4);
+});
+
+test('schedule_plan places one session per day (week + weekday) and is idempotent', () => {
+  const { library, plan } = libraryWithDraft();
+  const reviewedLib = { ...mergeAppLibrary(library, { plans: [{ ...plan, reviewedAt: '2026-12-15T12:05:00Z' }] }, { now: NOW }).library, assistantMaySchedule: true };
+  const reviewedPlan = reviewedLib.plans[0];
+  const first = updatePlanInLibrary(reviewedLib, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan' }], { now: NOW });
+  assert.deepEqual(first.library.sessions.map((s) => s.date.slice(0, 10)).sort(), ['2026-12-21', '2026-12-22', '2026-12-28', '2026-12-29']);
+
+  // Calling again (even with a different startDate) replaces this plan's own sessions, never duplicates them.
+  const updatedPlan = first.library.plans[0];
+  const second = updatePlanInLibrary(first.library, updatedPlan.id, updatedPlan.revision, [{ op: 'schedule_plan', startDate: '2026-12-28' }], { now: NOW });
+  assert.equal(second.library.sessions.filter((s) => s.source.plan.planId === plan.id).length, 4);
+  assert.deepEqual(second.library.sessions.map((s) => s.date.slice(0, 10)).sort(), ['2026-12-28', '2026-12-29', '2027-01-04', '2027-01-05']);
+});
+
+test('schedule_plan validates startDate, rejects overlap with another scheduled plan, and archives replacesPlanIds', () => {
+  const { library, plan } = libraryWithDraft();
+  const reviewedLib = { ...mergeAppLibrary(library, { plans: [{ ...plan, reviewedAt: '2026-12-15T12:05:00Z' }] }, { now: NOW }).library, assistantMaySchedule: true };
+  const reviewedPlan = reviewedLib.plans[0];
+
+  assert.throws(() => updatePlanInLibrary(reviewedLib, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan', startDate: '2026-12-22' }], { now: NOW }), /must be a Monday/);
+  assert.throws(() => updatePlanInLibrary(reviewedLib, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan', startDate: '2026-12-07' }], { now: NOW }), /cannot be in the past/);
+  assert.throws(() => updatePlanInLibrary(reviewedLib, reviewedPlan.id, reviewedPlan.revision,
+    [{ op: 'schedule_plan' }, { op: 'rename_plan', name: 'x' }], { now: NOW }), /must be the only change/);
+
+  const other = createPlanInLibrary(reviewedLib, planInput({ name: 'Other plan' }), { now: NOW });
+  const overlapDay = other.plan.days[0];
+  const libWithOtherScheduled = {
+    ...other.library,
+    sessions: [{ id: 'X1', date: '2026-12-21T07:00:00Z', weekNumber: 1, source: { plan: { planId: other.plan.id, dayId: overlapDay.id } } }],
+  };
+  assert.throws(() => updatePlanInLibrary(libWithOtherScheduled, reviewedPlan.id, reviewedPlan.revision, [{ op: 'schedule_plan' }], { now: NOW }),
+    (e) => e.code === 'schedule_overlap');
+
+  // replacesPlanIds exempts that plan from the overlap check and archives it once applied.
+  const withReplaces = updatePlanInLibrary(libWithOtherScheduled, reviewedPlan.id, reviewedPlan.revision,
+    [{ op: 'schedule_plan', replacesPlanIds: [other.plan.id] }], { now: NOW });
+  assert.equal(withReplaces.mode, 'applied');
+  assert.deepEqual(withReplaces.archivedPlanIds, [other.plan.id]);
+  assert.equal(withReplaces.library.plans.find((p) => p.id === other.plan.id).status, 'archived');
+  assert.equal(withReplaces.library.sessions.some((s) => s.source.plan.planId === other.plan.id), false);
+});
+
+test('unschedule_plan removes only future sessions and puts the plan back to draft', () => {
+  const { library, plan } = libraryWithDraft();
+  const sessions = [
+    { id: 'S1', date: '2026-12-14T07:00:00Z', weekNumber: 1, source: { plan: { planId: plan.id, dayId: plan.days[0].id } } }, // past
+    { id: 'S2', date: '2026-12-21T07:00:00Z', weekNumber: 1, source: { plan: { planId: plan.id, dayId: plan.days[1].id } } }, // future
+  ];
+  const scheduledLib = { ...library, sessions, plans: library.plans.map((p) => (p.id === plan.id ? { ...p, status: 'scheduled' } : p)) };
+  const result = updatePlanInLibrary(scheduledLib, plan.id, 1, [{ op: 'unschedule_plan' }], { now: NOW });
+  assert.equal(result.mode, 'applied', 'own unreviewed draft: direct, like any other op');
+  assert.equal(result.plan.status, 'draft');
+  assert.deepEqual(result.library.sessions.map((s) => s.id), ['S1'], 'the past session stays; the future one is removed');
+});
+
 test('client names and plan detail', () => {
   assert.equal(displayClientName({ name: 'claude-ai' }), 'Claude');
   assert.equal(displayClientName({ name: 'openai-mcp' }), 'ChatGPT');

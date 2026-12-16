@@ -131,6 +131,34 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   const cannotDelete = await tool('delete_plan', { planId, baseRevision: current.data.plan.revision });
   assert.equal(cannotDelete.isError, true);
   assert.match(cannotDelete.content[0].text, /not_directly_deletable/);
+
+  // schedule_plan: this plan is reviewed, but "assistant may schedule" is off by default, so it's a proposal.
+  const scheduleProposed = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: '2026-12-21' }] });
+  assert.equal(scheduleProposed.data.mode, 'proposed');
+  library = await (await api('')).json();
+  assert.equal(library.assistantMaySchedule, false);
+
+  // The user turns the setting on in Quantivita (You > Connections); now schedule_plan applies directly.
+  await api('', { method: 'PUT', body: { ...library, assistantMaySchedule: true } });
+  const scheduled = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: '2026-12-21' }] });
+  assert.equal(scheduled.data.mode, 'applied');
+  assert.equal(scheduled.data.status, 'scheduled');
+  assert.equal(scheduled.data.sessionsScheduled, 2);
+  assert.equal(scheduled.data.scheduledFrom, '2026-12-21');
+  library = await (await api('')).json();
+  assert.equal(library.assistantMaySchedule, true);
+  assert.equal(library.plans.find((p) => p.id === planId).status, 'scheduled');
+  assert.ok(library.sessions.some((s) => s.source?.plan?.planId === planId && s.date.startsWith('2026-12-21')));
+
+  // unschedule_plan follows the normal rule (not schedule_plan's special one): this plan has been
+  // reviewed, so it's a proposal like any other edit, regardless of the assistant-scheduling setting.
+  const unscheduled = await tool('update_plan', { planId, baseRevision: scheduled.data.revision, changes: [{ op: 'unschedule_plan' }] });
+  assert.equal(unscheduled.data.mode, 'proposed');
+  library = await (await api('')).json();
+  const unscheduleProposal = library.proposals.find((p) => p.status === 'open');
+  const afterUnschedule = await (await api(`/proposals/${unscheduleProposal.id}/accept`, { method: 'POST', body: {} })).json();
+  assert.equal(afterUnschedule.plans.find((p) => p.id === planId).status, 'draft');
+  assert.ok(!afterUnschedule.sessions.some((s) => s.source?.plan?.planId === planId), 'future sessions removed');
 });
 
 async function availablePort() {

@@ -33,7 +33,7 @@ const startOfDayMs = (value) => {
 };
 
 export function emptyLibrary() {
-  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [], deletedPlanIds: [] };
+  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [], deletedPlanIds: [], assistantMaySchedule: false };
 }
 
 export function normalizeLibrary(value) {
@@ -47,6 +47,9 @@ export function normalizeLibrary(value) {
     // Plan ids permanently gone (deleted via MCP, or confirmed deleted by the app): kept so a stale
     // app upload never resurrects them. Never sent to the app (see libraryForApp).
     deletedPlanIds: Array.isArray(library.deletedPlanIds) ? library.deletedPlanIds : [],
+    // "Assistant may schedule reviewed plans" (You > Connections). Off by default; only this lets
+    // schedule_plan apply directly to a plan the user has already reviewed (see schedule_plan below).
+    assistantMaySchedule: library.assistantMaySchedule === true,
   };
 }
 
@@ -268,11 +271,43 @@ function renumber(day) {
 }
 
 export const CHANGE_OPS = [
-  'rename_plan', 'set_progression_note', 'archive_plan',
+  'rename_plan', 'set_progression_note', 'archive_plan', 'schedule_plan', 'unschedule_plan',
   'update_day', 'add_day', 'remove_day',
   'add_exercise', 'remove_exercise', 'update_exercise', 'replace_exercise', 'reorder_exercises',
   'move_session',
 ];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The next Monday on/after `now` (or today itself, if it's already a Monday). */
+function nextMondayMs(now) {
+  const today = startOfDayMs(now ?? Date.now());
+  const weekday = new Date(today).getUTCDay(); // 0=Sun..6=Sat
+  return today + ((8 - weekday) % 7) * DAY_MS;
+}
+
+/**
+ * Archives each plan (future, not-yet-happened sessions removed, status set to 'archived'),
+ * skipping ids that don't exist or are already archived. Shared by updatePlanInLibrary's direct
+ * apply and acceptProposal, so schedule_plan's replacesPlanIds behaves the same whether it lands
+ * immediately or only once the user accepts the proposal later.
+ */
+function archivePlans(plans, sessions, planIds, now) {
+  const today = startOfDayMs(now ?? Date.now());
+  let nextPlans = plans;
+  let nextSessions = sessions;
+  const archivedPlanIds = [];
+  for (const planId of planIds) {
+    const target = nextPlans.find((p) => p.id === planId);
+    if (!target || target.status === 'archived') continue;
+    nextSessions = nextSessions.filter((s) => s?.source?.plan?.planId !== planId || startOfDayMs(s.date) < today);
+    nextPlans = nextPlans.map((p) => (p.id === planId
+      ? { ...p, status: 'archived', revision: (p.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'mcp' }
+      : p));
+    archivedPlanIds.push(planId);
+  }
+  return { plans: nextPlans, sessions: nextSessions, archivedPlanIds };
+}
 
 /**
  * Applies change operations to a copy of the plan (and its sessions). Days that already have a
@@ -282,12 +317,18 @@ export const CHANGE_OPS = [
 export function applyChanges(plan, sessions, changes, { now } = {}) {
   if (!Array.isArray(changes) || !changes.length) throw new PlanError('changes must contain at least one operation', { code: 'validation_failed' });
   if (changes.length > LIMITS.changesPerCall) throw new PlanError(`at most ${LIMITS.changesPerCall} changes per call`, { code: 'validation_failed' });
+  // schedule_plan has its own permission rule (see updatePlanInLibrary) that only makes sense when
+  // it's the only change in the call.
+  if (changes.length > 1 && changes.some((c) => c?.op === 'schedule_plan')) {
+    throw new PlanError('schedule_plan must be the only change in the call', { code: 'validation_failed' });
+  }
   const next = structuredClone(plan);
   let nextSessions = structuredClone(sessions);
   const past = pastDayIds(plan, sessions, now);
   const warnings = [];
   const descriptions = [];
   const today = startOfDayMs(now ?? Date.now());
+  let scheduleInfo = null;
 
   const editableDays = (days, label) => {
     const kept = days.filter((d) => !past.has(d.id));
@@ -302,7 +343,7 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
     applyOne(change, index);
     perChange.push(descriptions.slice(before).join('\n'));
   });
-  return { plan: next, sessions: nextSessions, warnings, descriptions, perChange };
+  return { plan: next, sessions: nextSessions, warnings, descriptions, perChange, scheduleInfo };
 
   function applyOne(change, index) {
     const label = `changes[${index}] (${change?.op})`;
@@ -326,6 +367,49 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
         nextSessions = nextSessions.filter((s) => !upcoming.includes(s));
         next.status = 'archived';
         descriptions.push(upcoming.length ? `Archive plan (${upcoming.length} upcoming sessions will be removed)` : 'Archive plan');
+        break;
+      }
+      case 'schedule_plan': {
+        if (!next.days.length) throw new PlanError(`${label}: plan has no days to schedule`, { code: 'validation_failed' });
+        let startMs;
+        if (change.startDate !== undefined && change.startDate !== null) {
+          if (!isDateOnly(change.startDate)) throw new PlanError(`${label}: startDate must be YYYY-MM-DD`, { code: 'validation_failed' });
+          startMs = Date.parse(`${change.startDate}T00:00:00Z`);
+          if (new Date(startMs).getUTCDay() !== 1) throw new PlanError(`${label}: startDate must be a Monday`, { code: 'validation_failed' });
+        } else {
+          startMs = nextMondayMs(now);
+        }
+        if (startMs < today) throw new PlanError(`${label}: startDate cannot be in the past`, { code: 'validation_failed' });
+        // One session per PlanDay: week/index become the date offset from startMs (a Monday), so
+        // index 0 = Monday, 1 = Tuesday, etc. — a deterministic placement, not the app's own
+        // interactive weekday-picker (RDSchedulePlanScreen), which stays a separate, app-only path.
+        const generated = next.days.map((day) => ({
+          id: id(),
+          date: isoSeconds(startMs + ((day.week - 1) * 7 + day.index) * DAY_MS),
+          weekNumber: day.week,
+          source: { plan: { planId: next.id, dayId: day.id } },
+        }));
+        const replaceIds = new Set(Array.isArray(change.replacesPlanIds) ? change.replacesPlanIds.map(String) : []);
+        const generatedDates = new Set(generated.map((s) => startOfDayMs(s.date)));
+        const conflict = nextSessions.find((s) => s?.source?.plan && s.source.plan.planId !== next.id
+          && !replaceIds.has(s.source.plan.planId) && generatedDates.has(startOfDayMs(s.date)));
+        if (conflict) throw new PlanError(`${label}: overlaps with an already-scheduled plan on ${conflict.date.slice(0, 10)}`, { code: 'schedule_overlap' });
+        // Idempotent: replace this plan's own future sessions instead of duplicating them, so a
+        // second schedule_plan call (same or different startDate) never leaves doubles behind.
+        nextSessions = nextSessions.filter((s) => s?.source?.plan?.planId !== next.id || startOfDayMs(s.date) < today);
+        nextSessions = [...nextSessions, ...generated];
+        next.status = 'scheduled';
+        const scheduledFrom = generated[0].date.slice(0, 10);
+        const scheduledTo = [...generated].sort((a, b) => a.date.localeCompare(b.date)).at(-1).date.slice(0, 10);
+        scheduleInfo = { sessionsScheduled: generated.length, scheduledFrom, scheduledTo, replacesPlanIds: [...replaceIds] };
+        descriptions.push(`Schedule ${generated.length} session(s) from ${scheduledFrom} to ${scheduledTo}`);
+        break;
+      }
+      case 'unschedule_plan': {
+        const upcoming = sessionsForPlan(nextSessions, next.id).filter((s) => startOfDayMs(s.date) >= today);
+        nextSessions = nextSessions.filter((s) => !upcoming.includes(s));
+        next.status = 'draft';
+        descriptions.push(upcoming.length ? `Unschedule plan (${upcoming.length} upcoming sessions removed)` : 'Unschedule plan');
         break;
       }
       case 'update_day': {
@@ -538,17 +622,29 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
   }
   const result = applyChanges(plan, library.sessions, changes, { now });
   const unmapped = unmappedExercises(result.plan, exercises);
-  if (!forceProposal && isDirectlyEditableByMcp(plan)) {
+  // schedule_plan has its own permission rule (see PLANS_HANDOFF.md): it only ever applies
+  // directly once the plan has been reviewed AND the user turned on "assistant may schedule
+  // reviewed plans" — a plan that was never reviewed is never scheduled directly, even if it's
+  // Claude's own draft. (applyChanges already rejects mixing schedule_plan with other changes.)
+  const scheduleChange = changes.length === 1 ? changes.find((c) => c?.op === 'schedule_plan') : null;
+  const canApplyDirect = scheduleChange
+    ? Boolean(plan.reviewedAt) && library.assistantMaySchedule === true
+    : isDirectlyEditableByMcp(plan);
+  if (!forceProposal && canApplyDirect) {
     const updated = { ...result.plan, revision: (plan.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'mcp' };
     if (unmapped.length) updated.unmappedExercises = unmapped; else delete updated.unmappedExercises;
+    let plans = library.plans.map((p) => (p.id === planId ? updated : p));
+    let sessions = result.sessions;
+    let archivedPlanIds = [];
+    if (result.scheduleInfo?.replacesPlanIds?.length) {
+      const archived = archivePlans(plans, sessions, result.scheduleInfo.replacesPlanIds, now);
+      plans = archived.plans; sessions = archived.sessions; archivedPlanIds = archived.archivedPlanIds;
+    }
     return {
       mode: 'applied',
-      library: {
-        ...library, revision: library.revision + 1,
-        plans: library.plans.map((p) => (p.id === planId ? updated : p)),
-        sessions: result.sessions,
-      },
-      plan: updated, warnings: result.warnings, descriptions: result.descriptions, unmapped,
+      library: { ...library, revision: library.revision + 1, plans, sessions },
+      plan: plans.find((p) => p.id === planId), warnings: result.warnings, descriptions: result.descriptions, unmapped,
+      scheduleInfo: result.scheduleInfo, archivedPlanIds,
     };
   }
   const proposal = {
@@ -565,6 +661,7 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
     mode: 'proposed',
     library: { ...library, revision: library.revision + 1, proposals: [...proposals, compact(proposal)] },
     plan, proposal, warnings: result.warnings, descriptions: result.descriptions, unmapped,
+    scheduleInfo: result.scheduleInfo, archivedPlanIds: [],
   };
 }
 
@@ -660,6 +757,7 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
       templates: Array.isArray(incoming?.templates) ? incoming.templates : server.templates,
       proposals: server.proposals.filter((p) => planIds.has(p.planId)),
       deletedPlanIds: [...deleted],
+      assistantMaySchedule: typeof incoming?.assistantMaySchedule === 'boolean' ? incoming.assistantMaySchedule : server.assistantMaySchedule,
     },
     conflicts,
   };
@@ -677,6 +775,15 @@ export function acceptProposal(library, proposalId, { changeIndexes, now } = {})
   const result = applyChanges(plan, library.sessions, chosen, { now });
   const updated = { ...result.plan, revision: (plan.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'mcp' };
   if (proposal.unmappedExercises) updated.unmappedExercises = proposal.unmappedExercises;
+  let plans = library.plans.map((p) => (p.id === plan.id ? updated : p));
+  let sessions = result.sessions;
+  // A schedule_plan proposal's replacesPlanIds is archived only now, on accept — never while the
+  // schedule itself is still pending. Note: undo below only restores this plan, not plans archived
+  // here; undoing a schedule-with-replacesPlanIds leaves the replaced plans archived.
+  if (result.scheduleInfo?.replacesPlanIds?.length) {
+    const archived = archivePlans(plans, sessions, result.scheduleInfo.replacesPlanIds, now);
+    plans = archived.plans; sessions = archived.sessions;
+  }
   const accepted = {
     ...proposal, status: chosen.length === proposal.changes.length ? 'accepted' : 'partially_accepted',
     acceptedAt: nowIso(now), acceptedChangeIndexes: indexes ? [...indexes] : proposal.changes.map((_, i) => i),
@@ -685,11 +792,11 @@ export function acceptProposal(library, proposalId, { changeIndexes, now } = {})
   return {
     library: {
       ...library, revision: library.revision + 1,
-      plans: library.plans.map((p) => (p.id === plan.id ? updated : p)),
-      sessions: result.sessions,
+      plans,
+      sessions,
       proposals: library.proposals.map((p) => (p.id === proposalId ? accepted : p)),
     },
-    plan: updated,
+    plan: plans.find((p) => p.id === plan.id),
   };
 }
 
@@ -737,5 +844,6 @@ export function libraryForApp(library) {
     proposals: library.proposals
       .filter((p) => proposalState(library, p) === 'open' || (p.undo && p.status !== 'undone'))
       .map(({ undo, changes, ...p }) => ({ ...p, status: proposalState(library, p), changeCount: changes.length, undoAvailable: Boolean(undo) })),
+    assistantMaySchedule: library.assistantMaySchedule === true,
   };
 }

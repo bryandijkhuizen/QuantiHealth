@@ -153,7 +153,7 @@ struct RDSchedulePlanScreen: View {
         return VStack(spacing: 4) {
             RDButton(title: "Add \(sessions.count) session\(sessions.count == 1 ? "" : "s") to calendar", style: .primary, size: .large) {
                 guard !sessions.isEmpty else { return }
-                model.addScheduledSessions(sessions)
+                model.schedulePlanSessions(sessions, planId: plan.id)
                 path.removeLast()
             }
             .disabled(sessions.isEmpty)

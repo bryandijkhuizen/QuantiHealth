@@ -14,6 +14,7 @@ struct RDPlanDetailScreen: View {
     @State private var expandedDayId: String?
     @State private var reviewingProposal: PlanChangeProposal?
     @State private var confirmDelete = false
+    @State private var confirmUnschedule = false
 
     private var plan: TrainingPlan? { model.planLibrary.plan(withId: planId) }
 
@@ -39,6 +40,11 @@ struct RDPlanDetailScreen: View {
                 model.deletePlan(planId)
                 path.removeLast()
             }
+        }
+        .confirmationDialog("Unschedule this plan?", isPresented: $confirmUnschedule, titleVisibility: .visible) {
+            Button("Unschedule", role: .destructive) { model.unschedulePlan(planId) }
+        } message: {
+            Text("Removes its upcoming sessions from your calendar. Sessions that already happened stay.")
         }
     }
 
@@ -187,6 +193,13 @@ struct RDPlanDetailScreen: View {
                     }
                 }
                 Spacer()
+                if !dates.isEmpty {
+                    Button {
+                        confirmUnschedule = true
+                    } label: {
+                        Text("Unschedule").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    }
+                }
                 Button {
                     path.append(RDTrainingRoute.schedulePlan(planId: plan.id))
                 } label: {

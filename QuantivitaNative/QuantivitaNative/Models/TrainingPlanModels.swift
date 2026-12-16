@@ -124,6 +124,10 @@ struct TrainingPlanLibrary: Codable {
     var proposals: [PlanChangeProposal]?
     /// Plans deleted on this device that the server still has to forget.
     var deletedPlanIds: [String]?
+    /// "Assistant may schedule reviewed plans" (You > Connections). Off by default; only this lets
+    /// an AI assistant's schedule_plan apply directly to a plan the user has already reviewed —
+    /// a plan that was never reviewed is never scheduled directly, regardless of this setting.
+    var assistantMaySchedule: Bool?
 }
 
 /// An edit an AI assistant proposed for a plan the user owns or already reviewed. Nothing in the
@@ -156,9 +160,10 @@ struct TrainingPlanSyncResponse: Codable {
     var templates: [TrainingPlanTemplate]
     var proposals: [PlanChangeProposal]
     var conflicts: [String]?
+    var assistantMaySchedule: Bool?
 
     var library: TrainingPlanLibrary {
-        TrainingPlanLibrary(plans: plans, sessions: sessions, templates: templates, proposals: proposals, deletedPlanIds: nil)
+        TrainingPlanLibrary(plans: plans, sessions: sessions, templates: templates, proposals: proposals, deletedPlanIds: nil, assistantMaySchedule: assistantMaySchedule)
     }
 }
 

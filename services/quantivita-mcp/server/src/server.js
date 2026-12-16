@@ -1044,7 +1044,7 @@ function createQuantivitaMcpServer(accountId) {
       capabilities: { tools: {} },
       instructions: 'Health and workout data is read-only. Training plans can be created as drafts (create_plan) and edited '
         + '(update_plan); edits to plans the user owns or reviewed become proposals they accept in the Quantivita app. '
-        + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan).',
+        + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft.',
     },
   );
 
@@ -1161,7 +1161,10 @@ function createQuantivitaMcpServer(accountId) {
 // --- Training plan MCP tools (docs/design/plans/PLANS_HANDOFF.md) -------------------------------
 // Claude may create drafts and edit or delete its own unreviewed drafts directly. Every other plan
 // change becomes a proposal the user accepts in the app, and every other plan can only be archived
-// (update_plan, op: archive_plan) over MCP — never deleted outright. No tool writes to the log.
+// (update_plan, op: archive_plan) over MCP — never deleted outright. schedule_plan is a further
+// exception on top of that: it only ever applies directly once a plan has been reviewed AND the
+// user turned on "assistant may schedule reviewed plans" — never on a plan that was never
+// reviewed, even Claude's own draft. No tool writes to the log.
 
 const PLAN_CREATE_GUIDANCE =
   'Before calling, show the plan to the user in the conversation and ask whether to put it in Quantivita. '
@@ -1196,12 +1199,17 @@ const planChangeJson = {
   type: 'object',
   description:
     'One edit. op is one of: rename_plan {name}; set_progression_note {note}; archive_plan; '
+    + 'schedule_plan {startDate?: YYYY-MM-DD (must be a Monday, defaults to next Monday), replacesPlanIds?: [planId]}; '
+    + 'unschedule_plan; '
     + 'update_day {target, name?, notes?, runTarget?}; add_day {weeks?, day}; remove_day {target}; '
     + 'add_exercise {target, exercise, position?}; remove_exercise {target, exercise}; '
     + 'update_exercise {target, exercise, sets?, repMin?, repMax?, targetRIR?, notes?}; '
     + 'replace_exercise {target, exercise, with, sets?, repMin?, repMax?, targetRIR?}; '
     + 'reorder_exercises {target, order: [names]}; move_session {sessionId, date: YYYY-MM-DD}. '
-    + 'target = dayId, or dayName with optional weeks: [3,4,5] (default all weeks).',
+    + 'target = dayId, or dayName with optional weeks: [3,4,5] (default all weeks). '
+    + 'schedule_plan must be the only change in the call, and only applies directly (mode=applied) when the plan has '
+    + 'already been reviewed AND the user turned on "assistant may schedule reviewed plans" in Quantivita — unlike every '
+    + 'other op, it is never applied directly on a plan that was never reviewed, even one this assistant created.',
   properties: { op: { type: 'string', enum: CHANGE_OPS } },
   required: ['op'],
   additionalProperties: true,
@@ -1258,6 +1266,8 @@ function planToolDefinitions() {
         'Edit any training plan with small operations. On a draft this assistant created that the user has not reviewed or edited, '
         + 'changes apply directly (mode=applied). On every other plan nothing changes yet: a proposal is created that the user accepts '
         + 'or dismisses in the app (mode=proposed); a newer proposal replaces an open one. Days that already happened are never changed. '
+        + 'schedule_plan is the exception: it only applies directly once the plan is reviewed and the user turned on '
+        + '"assistant may schedule reviewed plans" in Quantivita — never on a plan that was never reviewed, even one this assistant created. '
         + 'Pass baseRevision from get_plan. Confirm the edits with the user in the conversation first.',
       inputSchema: {
         type: 'object',
@@ -1322,7 +1332,7 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
     case 'list_plans': {
       const library = await readPlanLibrary(accountId);
       const plans = library.plans.filter((plan) => !args.status || plan.status === args.status);
-      return { plans: plans.map((plan) => planSummary(library, plan)) };
+      return { plans: plans.map((plan) => planSummary(library, plan)), assistantMaySchedule: library.assistantMaySchedule === true };
     }
     case 'get_plan': {
       const library = await readPlanLibrary(accountId);
@@ -1367,10 +1377,18 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
         return updatePlanInLibrary(library, planId, args.baseRevision, changes, { sourceClient, summary: args.summary, exercises });
       });
       return {
-        mode: result.mode, planId: result.plan.id,
+        mode: result.mode, planId: result.plan.id, status: result.plan.status,
         revision: result.plan.revision ?? 0,
         proposalId: result.proposal?.id ?? null, changes: result.descriptions, warnings: result.warnings,
         unmappedExercises: result.unmapped || [], appUrl: planAppUrl(result.plan.id),
+        ...(result.scheduleInfo
+          ? {
+            sessionsScheduled: result.scheduleInfo.sessionsScheduled,
+            scheduledFrom: result.scheduleInfo.scheduledFrom,
+            scheduledTo: result.scheduleInfo.scheduledTo,
+            archivedPlanIds: result.archivedPlanIds || [],
+          }
+          : {}),
         message: result.mode === 'applied'
           ? 'Draft updated in Quantivita.'
           : 'Proposal sent to Quantivita. Nothing changes until the user accepts it in the app.',
@@ -1538,7 +1556,7 @@ async function handleMcpMessage(message, accountId) {
             instructions:
               'Quantivita healthdata MCP. Health and workout data is read-only: use search to find relevant days or workouts, then fetch by id for full detail. '
               + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app. '
-              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan).',
+              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft.',
           }),
         };
       }

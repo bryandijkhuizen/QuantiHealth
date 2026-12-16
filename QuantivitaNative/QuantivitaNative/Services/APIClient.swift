@@ -515,6 +515,14 @@ final class APIClient {
         return try await planRequest("", method: "PUT", body: try Self.planEncoder.encode(upload), account: account)
     }
 
+    /// Weekly goals calendar: strength sessions, runs and the streak per training week.
+    func trainingProgress(account: QuantivitaAccount) async throws -> TrainingProgress {
+        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/training-progress"))
+        request.timeoutInterval = 12
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        return try JSONDecoder().decode(TrainingProgress.self, from: try await data(for: request))
+    }
+
     /// action: accept, dismiss or undo. `changeIndexes` nil accepts every change.
     func respondToPlanProposal(_ proposalId: String, action: String, changeIndexes: [Int]? = nil, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
         var body: [String: Any] = [:]

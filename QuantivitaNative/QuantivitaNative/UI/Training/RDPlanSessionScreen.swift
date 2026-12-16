@@ -22,7 +22,7 @@ struct RDPlanSessionScreen: View {
     private var planOptions: [(id: String, name: String, meta: String)] {
         model.planLibrary.plans.flatMap { plan in
             plan.days(inWeek: 1).sorted { $0.index < $1.index }.map { day in
-                let suffix = day.kind == .running ? "" : " · \(day.exercises.count) exercise\(day.exercises.count == 1 ? "" : "s")"
+                let suffix = day.kind == .running || day.kind == .cycling ? "" : " · \(day.exercises.count) exercise\(day.exercises.count == 1 ? "" : "s")"
                 return (id: "\(plan.id)|\(day.id)", name: day.name, meta: "\(plan.name)\(plan.status == .draft ? " (draft)" : "")\(suffix)")
             }
         }

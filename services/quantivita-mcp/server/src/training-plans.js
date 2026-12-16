@@ -8,7 +8,7 @@ export const LIMITS = Object.freeze({
   weeks: 24, sessionsPerWeek: 7, exercisesPerDay: 15, sets: 10, reps: 50, rir: 5,
   name: 60, notes: 500, openMcpDrafts: 20, changesPerCall: 50,
 });
-const PLAN_TYPES = ['strength', 'running', 'hybrid'];
+const PLAN_TYPES = ['strength', 'running', 'hybrid', 'cycling'];
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export class PlanError extends Error {
@@ -33,7 +33,7 @@ const startOfDayMs = (value) => {
 };
 
 export function emptyLibrary() {
-  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [] };
+  return { revision: 0, plans: [], sessions: [], templates: [], proposals: [], deletedPlanIds: [] };
 }
 
 export function normalizeLibrary(value) {
@@ -44,6 +44,9 @@ export function normalizeLibrary(value) {
     sessions: Array.isArray(library.sessions) ? library.sessions : [],
     templates: Array.isArray(library.templates) ? library.templates : [],
     proposals: Array.isArray(library.proposals) ? library.proposals : [],
+    // Plan ids permanently gone (deleted via MCP, or confirmed deleted by the app): kept so a stale
+    // app upload never resurrects them. Never sent to the app (see libraryForApp).
+    deletedPlanIds: Array.isArray(library.deletedPlanIds) ? library.deletedPlanIds : [],
   };
 }
 
@@ -143,9 +146,10 @@ function throwIfErrors(errors) {
 }
 
 export function incompleteDayWarnings(plan) {
+  const isTargetKind = (kind) => kind === 'running' || kind === 'cycling';
   return plan.days
-    .filter((day) => (day.kind === 'running' ? !day.runTarget : !(day.exercises || []).length))
-    .map((day) => `Week ${day.week} · ${day.name} has no ${day.kind === 'running' ? 'run target' : 'exercises'} yet.`);
+    .filter((day) => (isTargetKind(day.kind) ? !day.runTarget : !(day.exercises || []).length))
+    .map((day) => `Week ${day.week} · ${day.name} has no ${isTargetKind(day.kind) ? 'target' : 'exercises'} yet.`);
 }
 
 /** Builds a new MCP draft from create_plan input. Throws PlanError with per-field details. */
@@ -564,6 +568,36 @@ export function updatePlanInLibrary(library, planId, baseRevision, changes, { so
   };
 }
 
+/**
+ * delete_plan: only Claude's own unreviewed, unedited draft can be removed outright over MCP —
+ * the same boundary as updatePlanInLibrary's direct-apply case. Every other plan must be archived
+ * (update_plan, op: archive_plan) or deleted by the user in the app.
+ */
+export function deletePlanInLibrary(library, planId, baseRevision) {
+  const plan = requirePlan(library, planId);
+  if (!Number.isInteger(baseRevision) || baseRevision !== (plan.revision ?? 0)) {
+    throw new PlanError(`Plan changed since revision ${baseRevision}; current revision is ${plan.revision ?? 0}. Call get_plan and try again.`, { status: 409, code: 'revision_conflict' });
+  }
+  if (!isDirectlyEditableByMcp(plan)) {
+    throw new PlanError(
+      'Only an unreviewed draft this assistant created can be deleted over MCP. Archive it instead with update_plan '
+        + '(op: archive_plan), or ask the user to delete it in Quantivita.',
+      { code: 'not_directly_deletable', status: 409 },
+    );
+  }
+  return {
+    library: {
+      ...library,
+      revision: library.revision + 1,
+      plans: library.plans.filter((p) => p.id !== planId),
+      sessions: library.sessions.filter((s) => s?.source?.plan?.planId !== planId),
+      proposals: library.proposals.filter((p) => p.planId !== planId),
+      deletedPlanIds: [...new Set([...(library.deletedPlanIds || []), planId])],
+    },
+    planId,
+  };
+}
+
 // --- Library-level operations (app) ------------------------------------------------------------
 
 // What counts as the user editing a plan (Keep plan, status and bookkeeping fields do not).
@@ -587,12 +621,18 @@ function planContent(plan) {
  */
 export function mergeAppLibrary(server, incoming, { now } = {}) {
   const plansIn = Array.isArray(incoming?.plans) ? incoming.plans : [];
-  const deleted = new Set(Array.isArray(incoming?.deletedPlanIds) ? incoming.deletedPlanIds : []);
+  // Union with the server's own tombstones so a plan deleted via MCP (delete_plan) since the app's
+  // last pull is dropped rather than resurrected by this stale upload.
+  const deleted = new Set([
+    ...(Array.isArray(incoming?.deletedPlanIds) ? incoming.deletedPlanIds : []),
+    ...(server.deletedPlanIds || []),
+  ]);
   const byId = new Map(server.plans.map((p) => [p.id, p]));
   const conflicts = [];
   const plans = [];
   for (const plan of plansIn) {
     if (!plan || typeof plan.id !== 'string' || !Array.isArray(plan.days)) continue;
+    if (deleted.has(plan.id)) continue;
     const current = byId.get(plan.id);
     byId.delete(plan.id);
     if (!current) { plans.push({ ...plan, revision: Math.max(1, plan.revision ?? 1), updatedBy: 'app' }); continue; }
@@ -619,6 +659,7 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
         .filter((s) => !s?.source?.plan || planIds.has(s.source.plan.planId)),
       templates: Array.isArray(incoming?.templates) ? incoming.templates : server.templates,
       proposals: server.proposals.filter((p) => planIds.has(p.planId)),
+      deletedPlanIds: [...deleted],
     },
     conflicts,
   };

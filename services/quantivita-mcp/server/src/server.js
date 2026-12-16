@@ -2,7 +2,7 @@ import express from 'express';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import {
   PlanError, emptyLibrary, normalizeLibrary, displayClientName, exerciseLibrary, planSummary, planDetail,
-  requirePlan, createPlanInLibrary, updatePlanInLibrary, mergeAppLibrary, acceptProposal, dismissProposal,
+  requirePlan, createPlanInLibrary, updatePlanInLibrary, deletePlanInLibrary, mergeAppLibrary, acceptProposal, dismissProposal,
   undoProposal, libraryForApp, CHANGE_OPS,
 } from './training-plans.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
@@ -1043,7 +1043,8 @@ function createQuantivitaMcpServer(accountId) {
     {
       capabilities: { tools: {} },
       instructions: 'Health and workout data is read-only. Training plans can be created as drafts (create_plan) and edited '
-        + '(update_plan); edits to plans the user owns or reviewed become proposals they accept in the Quantivita app.',
+        + '(update_plan); edits to plans the user owns or reviewed become proposals they accept in the Quantivita app. '
+        + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan).',
     },
   );
 
@@ -1158,8 +1159,9 @@ function createQuantivitaMcpServer(accountId) {
 }
 
 // --- Training plan MCP tools (docs/design/plans/PLANS_HANDOFF.md) -------------------------------
-// Claude may create drafts and edit its own unreviewed drafts directly. Every other plan change
-// becomes a proposal the user accepts in the app. No tool deletes a plan or writes to the log.
+// Claude may create drafts and edit or delete its own unreviewed drafts directly. Every other plan
+// change becomes a proposal the user accepts in the app, and every other plan can only be archived
+// (update_plan, op: archive_plan) over MCP — never deleted outright. No tool writes to the log.
 
 const PLAN_CREATE_GUIDANCE =
   'Before calling, show the plan to the user in the conversation and ask whether to put it in Quantivita. '
@@ -1183,7 +1185,7 @@ const planDayJson = {
   properties: {
     week: { type: 'integer', minimum: 1, maximum: 24 },
     name: { type: 'string', maxLength: 60 },
-    kind: { type: 'string', enum: ['strength', 'running', 'hybrid'] },
+    kind: { type: 'string', enum: ['strength', 'running', 'hybrid', 'cycling'] },
     notes: { type: 'string', maxLength: 500 },
     runTarget: { type: 'object', properties: { distanceKm: { type: 'number' }, style: { type: 'string' } }, required: ['style'] },
     exercises: { type: 'array', items: planExerciseJson, maxItems: 15 },
@@ -1235,7 +1237,7 @@ function planToolDefinitions() {
         type: 'object',
         properties: {
           name: { type: 'string', maxLength: 60 },
-          type: { type: 'string', enum: ['strength', 'running', 'hybrid'] },
+          type: { type: 'string', enum: ['strength', 'running', 'hybrid', 'cycling'] },
           weeks: { type: 'integer', minimum: 1, maximum: 24 },
           sessionsPerWeek: { type: 'integer', minimum: 1, maximum: 7 },
           progressionNote: { type: 'string', maxLength: 500 },
@@ -1246,7 +1248,7 @@ function planToolDefinitions() {
         additionalProperties: false,
       },
       zod: {
-        name: z.string(), type: z.enum(['strength', 'running', 'hybrid']), weeks: z.number().int(), sessionsPerWeek: z.number().int(),
+        name: z.string(), type: z.enum(['strength', 'running', 'hybrid', 'cycling']), weeks: z.number().int(), sessionsPerWeek: z.number().int(),
         progressionNote: z.string().optional(), days: z.array(z.record(z.string(), z.unknown())), idempotencyKey: z.string().optional(),
       },
     },
@@ -1272,6 +1274,19 @@ function planToolDefinitions() {
         planId: z.string(), baseRevision: z.number().int(),
         changes: z.array(z.object({ op: z.string() }).passthrough()), summary: z.string().optional(),
       },
+    },
+    {
+      name: 'delete_plan', title: 'Delete training plan', annotations: { ...write, destructiveHint: true },
+      description: 'Permanently delete a training plan. Only works on a draft this assistant created that the user has not reviewed or '
+        + 'edited yet — every other plan must be archived instead (update_plan, op: archive_plan) or deleted by the user in Quantivita. '
+        + 'Pass baseRevision from get_plan. Confirm with the user first.',
+      inputSchema: {
+        type: 'object',
+        properties: { planId: { type: 'string' }, baseRevision: { type: 'integer' } },
+        required: ['planId', 'baseRevision'],
+        additionalProperties: false,
+      },
+      zod: { planId: z.string(), baseRevision: z.number().int() },
     },
     {
       name: 'reschedule_sessions', title: 'Move planned sessions', annotations: write,
@@ -1330,6 +1345,10 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
         unmappedExercises: result.plan.unmappedExercises || [], warnings: result.warnings,
         message: 'Saved as a draft in Quantivita → Training → Plans. The user reviews it there before scheduling.',
       };
+    }
+    case 'delete_plan': {
+      await mutatePlanLibrary(accountId, (library) => deletePlanInLibrary(library, String(args.planId || ''), Number(args.baseRevision)));
+      return { planId: String(args.planId || ''), message: 'Plan deleted.' };
     }
     case 'update_plan':
     case 'reschedule_sessions': {
@@ -1518,7 +1537,8 @@ async function handleMcpMessage(message, accountId) {
             },
             instructions:
               'Quantivita healthdata MCP. Health and workout data is read-only: use search to find relevant days or workouts, then fetch by id for full detail. '
-              + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app.',
+              + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app. '
+              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan).',
           }),
         };
       }

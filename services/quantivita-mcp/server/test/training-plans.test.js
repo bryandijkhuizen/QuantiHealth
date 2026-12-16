@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  PlanError, emptyLibrary, buildPlanFromInput, createPlanInLibrary, updatePlanInLibrary, mergeAppLibrary,
-  acceptProposal, dismissProposal, undoProposal, libraryForApp, exerciseLibrary, displayClientName, planDetail,
+  PlanError, emptyLibrary, buildPlanFromInput, createPlanInLibrary, updatePlanInLibrary, deletePlanInLibrary,
+  mergeAppLibrary, acceptProposal, dismissProposal, undoProposal, libraryForApp, exerciseLibrary, displayClientName, planDetail,
 } from '../src/training-plans.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
@@ -171,6 +171,36 @@ test('re-uploading an unchanged plan with other key order is not a user edit', (
   const merged = mergeAppLibrary(library, { plans: [reordered] }, { now: NOW }).library;
   assert.equal(merged.plans[0].revision, 1);
   assert.equal(merged.plans[0].editedByUserAt, undefined);
+});
+
+test('cycling is a valid plan and day type', () => {
+  const { plan } = createPlanInLibrary(emptyLibrary(), {
+    name: 'Base miles', type: 'cycling', weeks: 1, sessionsPerWeek: 1,
+    days: [{ week: 1, name: 'Zone 2 ride', kind: 'cycling', runTarget: { distanceKm: 40, style: 'Zone 2' } }],
+  }, { now: NOW });
+  assert.equal(plan.type, 'cycling');
+  assert.equal(plan.days[0].kind, 'cycling');
+  assert.deepEqual(plan.days[0].runTarget, { distanceKm: 40, style: 'Zone 2' });
+});
+
+test('delete_plan removes its own unreviewed draft outright, but not any other plan', () => {
+  const { library, plan } = libraryWithDraft();
+  const deleted = deletePlanInLibrary(library, plan.id, 1);
+  assert.deepEqual(deleted.library.plans, []);
+  assert.deepEqual(deleted.library.deletedPlanIds, [plan.id]);
+  assert.throws(() => deletePlanInLibrary(library, plan.id, 0), (e) => e.code === 'revision_conflict');
+
+  const reviewed = mergeAppLibrary(library, { plans: [{ ...plan, reviewedAt: '2026-12-15T12:05:00Z' }] }, { now: NOW }).library;
+  assert.throws(() => deletePlanInLibrary(reviewed, plan.id, reviewed.plans[0].revision), (e) => e.code === 'not_directly_deletable');
+});
+
+test('a plan deleted via MCP is never resurrected by a stale app upload', () => {
+  const { library, plan } = libraryWithDraft();
+  const { library: afterDelete } = deletePlanInLibrary(library, plan.id, 1);
+  // The app still has its old local copy and syncs before learning about the deletion.
+  const synced = mergeAppLibrary(afterDelete, { plans: [plan], sessions: [], templates: [] }, { now: NOW });
+  assert.deepEqual(synced.library.plans, []);
+  assert.deepEqual(synced.library.deletedPlanIds, [plan.id]);
 });
 
 test('client names and plan detail', () => {

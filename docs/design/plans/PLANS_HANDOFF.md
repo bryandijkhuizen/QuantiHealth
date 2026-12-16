@@ -24,7 +24,7 @@ All tokens dynamic (light/dark). Touch targets ≥ 44 pt. Primary buttons in a s
 Training tab bar becomes: **Today · Plans · Log · Index · You**.
 
 ## Data model (suggestion)
-- `Plan` — id, name, type (strength / running / hybrid), weeks, sessionsPerWeek, progressionNote, status (draft / scheduled / archived), source (app / mcp), sourceClient ("Claude", "ChatGPT", …), createdAt, reviewedAt.
+- `Plan` — id, name, type (strength / running / hybrid / cycling), weeks, sessionsPerWeek, progressionNote, status (draft / scheduled / archived), source (app / mcp), sourceClient ("Claude", "ChatGPT", …), createdAt, reviewedAt.
 - `PlanDay` — plan, index, name, notes, kind (strength / run), runTarget (optional: distance, type).
 - `PlannedExercise` — planDay, exercise (link to the user's exercise library), order, targetSets, repRange (min–max), targetRIR, notes.
 - `ScheduledSession` — date, planDay (or ad-hoc template / run), week number.
@@ -59,7 +59,7 @@ Users can ask an AI assistant (Claude, ChatGPT or any MCP client) to create a tr
 - In PlanDetail, an MCP plan shows a review banner at the top: "Created by Claude via MCP" with actions **Keep plan** (status stays draft, badge removed, reviewedAt set) and **Delete**. Everything is editable like a normal plan.
 - Exercises the AI names that are not in the user's library are flagged in review: "2 exercises aren't in your library" → map to an existing exercise (same searchable, muscle-grouped picker) or create a new one. A plan can't be scheduled while unmapped exercises remain.
 - Optional push/local notification: "Claude added a plan: Upper / Lower".
-- MCP never writes to the log, never schedules on its own by default, and never deletes or overwrites user-made plans.
+- MCP never writes to the log, never schedules on its own by default, and never deletes or overwrites a user-made or already-reviewed plan — it may only delete its own still-unreviewed draft outright (`delete_plan`); every other plan can just be archived (`update_plan`, op `archive_plan`) or deleted by the user in the app.
 
 **MCP tools (suggestion — add to the existing server next to get_workouts / get_workout_details / get_progress_index)**
 - `list_plans` — id, name, type, status, source, date range.
@@ -67,5 +67,6 @@ Users can ask an AI assistant (Claude, ChatGPT or any MCP client) to create a tr
 - `list_exercises(query?, muscleGroup?)` — the user's exercise library, so the AI uses existing names.
 - `create_plan({ name, type, weeks, sessionsPerWeek, progressionNote, days: [{ name, kind, notes, runTarget?, exercises: [{ exercise, sets, repMin, repMax, targetRIR, notes }] }] })` → creates a **draft** with `source = mcp` and returns its id plus any unmapped exercise names.
 - `update_plan(id, …)` — only allowed on drafts created via MCP that the user hasn't reviewed yet.
+- `delete_plan(id, baseRevision)` — same restriction: only an unreviewed MCP draft. Every other plan is archived instead (`update_plan`, op `archive_plan`) or deleted by the user in the app.
 - Optional, behind a setting "Allow AI to schedule plans" (off by default): `schedule_plan(id, startDate, weekdays)` → creates ScheduledSessions, marked as added via MCP.
 Validate everything server-side (week/day counts, rep ranges, max lengths) and record the client name from the MCP client info.

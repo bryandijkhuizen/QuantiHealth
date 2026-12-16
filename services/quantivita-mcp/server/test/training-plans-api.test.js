@@ -45,8 +45,7 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   };
 
   const tools = (await mcp('tools/list', {})).tools.map((t) => t.name);
-  for (const name of ['list_plans', 'get_plan', 'list_exercises', 'create_plan', 'update_plan', 'reschedule_sessions']) assert.ok(tools.includes(name), name);
-  assert.ok(!tools.some((name) => /delete/.test(name)), 'no MCP tool deletes plans');
+  for (const name of ['list_plans', 'get_plan', 'list_exercises', 'create_plan', 'update_plan', 'delete_plan', 'reschedule_sessions']) assert.ok(tools.includes(name), name);
 
   assert.deepEqual((await tool('list_exercises', {})).data.exercises.map((e) => e.name), ['Back Squat', 'Bench Press']);
 
@@ -65,6 +64,16 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   const invalid = await tool('create_plan', { name: 'Bad', type: 'yoga', weeks: 99, sessionsPerWeek: 2, days: [] });
   assert.equal(invalid.isError, true);
   assert.match(invalid.content[0].text, /validation_failed/);
+
+  // delete_plan: only works on this assistant's own unreviewed draft, and 'cycling' is a valid plan/day type.
+  const toDelete = await tool('create_plan', {
+    name: 'Scratch ride', type: 'cycling', weeks: 1, sessionsPerWeek: 1,
+    days: [{ week: 1, name: 'Ride', kind: 'cycling', runTarget: { distanceKm: 20, style: 'Zone 2' } }],
+  });
+  assert.equal(toDelete.isError, undefined);
+  const deleted = await tool('delete_plan', { planId: toDelete.data.planId, baseRevision: 1 });
+  assert.equal(deleted.isError, undefined);
+  assert.ok(!(await tool('list_plans', {})).data.plans.some((p) => p.id === toDelete.data.planId), 'deleted plan is gone');
 
   assert.equal((await api('', { token: 'bob-token' })).status, 401);
   let library = await (await api('')).json();
@@ -117,6 +126,11 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
 
   const undone = await (await api(`/proposals/${accepted.proposals[0].id}/undo`, { method: 'POST', body: {} })).json();
   assert.equal(undone.plans[0].days[1].exercises[0].exerciseName, 'Back Squat');
+
+  const current = await tool('get_plan', { planId });
+  const cannotDelete = await tool('delete_plan', { planId, baseRevision: current.data.plan.revision });
+  assert.equal(cannotDelete.isError, true);
+  assert.match(cannotDelete.content[0].text, /not_directly_deletable/);
 });
 
 async function availablePort() {

@@ -156,7 +156,7 @@ struct RDPlanCalendarScreen: View {
                         path.append(RDTrainingRoute.plannedSession(sessionId: session.id))
                     } label: {
                         HStack(spacing: RDSpacing.md) {
-                            Capsule().fill(display.kind == .running ? RDColor.run : RDColor.primary).frame(width: 10, height: 10)
+                            Capsule().fill(display.kind == .running || display.kind == .cycling ? RDColor.run : RDColor.primary).frame(width: 10, height: 10)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(display.title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                                 Text(display.subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)

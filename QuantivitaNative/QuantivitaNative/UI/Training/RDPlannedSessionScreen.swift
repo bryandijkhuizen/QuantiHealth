@@ -31,7 +31,7 @@ struct RDPlannedSessionScreen: View {
         VStack(alignment: .leading, spacing: RDSpacing.md) {
             header(session: session, plan: plan, day: day)
 
-            if day.kind == .running, let target = day.runTarget {
+            if day.kind == .running || day.kind == .cycling, let target = day.runTarget {
                 runTargetCard(target)
             } else {
                 ForEach(day.exercises.sorted { $0.order < $1.order }) { exercise in

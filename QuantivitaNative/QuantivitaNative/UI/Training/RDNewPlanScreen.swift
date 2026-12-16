@@ -119,7 +119,7 @@ struct RDNewPlanScreen: View {
             VStack(alignment: .leading, spacing: RDSpacing.sm) {
                 Text("Type").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                 RDSegmentedControl(
-                    options: [(value: TrainingPlanType.strength, title: "Strength"), (value: .running, title: "Running"), (value: .hybrid, title: "Hybrid")],
+                    options: [(value: TrainingPlanType.strength, title: "Strength"), (value: .running, title: "Running"), (value: .cycling, title: "Cycling"), (value: .hybrid, title: "Hybrid")],
                     selection: $type
                 )
             }

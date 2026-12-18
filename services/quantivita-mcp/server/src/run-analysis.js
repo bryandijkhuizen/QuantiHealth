@@ -9,6 +9,9 @@ export const DEFAULT_MIN_SEGMENT_SECONDS = 10;
 export const DEFAULT_MIN_START_SEGMENT_SECONDS = 15;
 // A distance left after the last full kilometre below this is GPS noise, not a split.
 const MIN_PARTIAL_SPLIT_METERS = 5;
+// A partial split shorter than this gets no pace: a few metres over a few seconds gives
+// nonsense like 29:25 min/km.
+export const MIN_PACE_SPLIT_METERS = 50;
 // A speed sample is never stretched further than this over a gap in the series.
 const MAX_SAMPLE_HOLD_SECONDS = 30;
 
@@ -202,7 +205,9 @@ export function analyzedSplits(workout, rawSplits, segments) {
   return splits.map((split) => {
     const seconds = Number(split.durationSeconds);
     const meters = Number(split.distanceMeters);
-    const pace = split.paceMinPerKm ?? (seconds > 0 && meters > 0 ? (seconds / 60) / (meters / 1000) : null);
+    const tooShort = meters > 0 && meters < MIN_PACE_SPLIT_METERS;
+    const pace = tooShort ? null : split.paceMinPerKm ?? (seconds > 0 && meters > 0 ? (seconds / 60) / (meters / 1000) : null);
+    const notes = tooShort ? [`Only ${round(meters, 1)} m: too short for a meaningful pace.`] : [];
     const result = {
       ...split,
       partial: split.partial === true || (Number(split.distanceMeters) > 0 && Number(split.distanceMeters) < 990),
@@ -221,11 +226,13 @@ export function analyzedSplits(workout, rawSplits, segments) {
       result.startTime = iso(start);
       result.endTime = iso(end);
       Object.assign(result, heartRateInWindow(hr, start, end));
+      if (result.avgHeartRate === null) notes.push('No heart-rate data in this split.');
       if (segments?.length) {
         result.walkSeconds = secondsIn(walks, start, end);
         result.stopSeconds = secondsIn(stops, start, end);
       }
     }
+    if (notes.length) result.note = notes.join(' ');
     return result;
   });
 }

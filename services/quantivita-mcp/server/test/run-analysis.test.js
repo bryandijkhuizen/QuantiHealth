@@ -77,7 +77,10 @@ test('the distance after the last full kilometre becomes a partial split up to t
     [6, true, 8.5, 14, workout.workoutEndTime.replace('Z', '.000Z')],
   );
   assert.equal(partial.startTime, splits[4].endTime);
-  assert.equal(partial.paceMinPerKm, 27.45);
+  // 8.5 m is too short for a pace: null plus a note, still partial.
+  assert.deepEqual([partial.paceMinPerKm, partial.pace], [null, null]);
+  assert.match(partial.note, /too short for a meaningful pace/);
+  assert.ok(splits.slice(0, 5).every((s) => s.note === undefined));
   // Splits now cover the full distance and duration.
   assert.equal(splits.reduce((sum, s) => sum + s.distanceMeters, 0), workout.distanceMeters);
   // No partial split when the workout distance is unknown or already covered.
@@ -117,4 +120,21 @@ test('a first segment shorter than 15 s joins the next one', () => {
   assert.equal(segments[0].type, 'run');
   assert.equal(segments[0].startTime, new Date(START).toISOString());
   assert.equal(runWalkSegments(workout, { minStartSegmentSeconds: 0 })[0].type, 'walk');
+});
+
+test('a partial split of 50 m or more keeps its pace', () => {
+  const workout = { ...runFixture(), distanceMeters: 5060 };
+  const partial = analyzedSplits(workout, rawSplits(workout), runWalkSegments(workout)).at(-1);
+  assert.deepEqual([partial.partial, partial.distanceMeters, partial.pace, partial.note], [true, 60, '3:53', undefined]);
+});
+
+test('a split without heart-rate samples says so instead of leaving a silent gap', () => {
+  const workout = runFixture();
+  // No HR during the first 7 minutes (like a strap that connects late).
+  workout.heartRateSamples = workout.heartRateSamples.filter((sample) => Date.parse(sample.time) - START >= 430_000);
+  const splits = analyzedSplits(workout, rawSplits(workout), runWalkSegments(workout));
+  assert.equal(splits[0].avgHeartRate, null);
+  assert.equal(splits[0].note, 'No heart-rate data in this split.');
+  assert.ok(splits[1].avgHeartRate > 0);
+  assert.equal(splits[1].note, undefined);
 });

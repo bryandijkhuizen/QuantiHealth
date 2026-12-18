@@ -7,6 +7,7 @@ import {
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
 import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
+import { normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
 import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
@@ -280,6 +281,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), { force: true });
+  await rm(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   response.status(204).end();
@@ -356,6 +358,27 @@ async function withPlanLock(accountId, operation) {
   try { return await pending; }
   finally { if (planLocks.get(accountId) === pending) planLocks.delete(accountId); }
 }
+// Per-account user settings (heart-rate zones). Separate file: ingest rewrites the data file.
+async function readUserSettings(accountId) {
+  try { return JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+}
+async function writeUserSettings(accountId, settings) {
+  await mkdir(dataDir, { recursive: true });
+  const file = path.join(dataDir, `${safeAccountId(accountId)}.settings.json`);
+  await writeFile(`${file}.tmp`, JSON.stringify(settings, null, 2));
+  await rename(`${file}.tmp`, file);
+}
+async function heartRateSettingsFor(accountId, data) {
+  const since = Date.now() - 365 * 86_400_000;
+  const observed = (data?.workouts || [])
+    .filter((workout) => numericTime(workout.startTime || workout.date) >= since)
+    .map((workout) => Number(workout.maxHeartRate))
+    .filter((value) => value > 0 && value < 230);
+  const stored = (await readUserSettings(accountId)).heartRate || {};
+  return resolveHeartRateSettings(stored, { observedMaxHeartRate: observed.length ? Math.max(...observed) : null });
+}
+
 async function readPlanLibrary(accountId) {
   try { return normalizeLibrary(JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), 'utf8'))); }
   catch (error) { if (error.code === 'ENOENT') return emptyLibrary(); throw error; }
@@ -965,6 +988,23 @@ app.get('/api/users/:accountId/integrations/strava/athlete', async (request, res
   }
 });
 
+app.get('/api/users/:accountId/settings/heart-rate', async (request, response) => {
+  const data = await readUserData(request.params.accountId);
+  response.json(await heartRateSettingsFor(request.params.accountId, data));
+});
+
+app.put('/api/users/:accountId/settings/heart-rate', async (request, response) => {
+  const accountId = request.params.accountId;
+  try {
+    const settings = await readUserSettings(accountId);
+    settings.heartRate = normalizeHeartRateSettings(request.body || {}, settings.heartRate || {});
+    await writeUserSettings(accountId, settings);
+    response.json(await heartRateSettingsFor(accountId, await readUserData(accountId)));
+  } catch (error) {
+    response.status(400).json({ error: error.message });
+  }
+});
+
 app.get('/api/users/:accountId/export.csv', async (request, response) => {
   const data = withCalibratedStrain(await readUserData(request.params.accountId));
   response.type('text/csv').send(csvFor(data));
@@ -1157,6 +1197,22 @@ function createQuantivitaMcpServer(accountId) {
         workoutId,
         accountId,
       ));
+    },
+  );
+
+  server.registerTool(
+    'get_heart_rate_zones',
+    {
+      title: 'Get heart-rate zones',
+      description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
+        + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
+        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async () => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
     },
   );
 
@@ -1800,6 +1856,9 @@ async function callMcpTool(accountId, params) {
     const data = withCalibratedStrain(await readUserData(accountId));
     return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
+  if (name === 'get_heart_rate_zones') {
+    return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
+  }
   if (name === 'get_metric_history') {
     return mcpToolOutput(metricHistory(withCalibratedStrain(await readUserData(accountId)).daily, args));
   }
@@ -1907,6 +1966,15 @@ function mcpTools() {
         required: ['workout'],
         additionalProperties: false,
       },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_heart_rate_zones',
+      title: 'Get heart-rate zones',
+      description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
+        + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
+        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     {
@@ -2430,7 +2498,26 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
     workout: {
       ...enriched,
       stravaEnrichment: strava,
-      quantivitaDerived: withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
+      quantivitaDerived: {
+        ...withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
+        ...heartRateZoneFields(workout, accountId ? await heartRateSettingsFor(accountId, data) : null),
+      },
+    },
+  };
+}
+
+function heartRateZoneFields(workout, settings) {
+  const result = settings ? timeInZones(workout, settings) : null;
+  if (!result) return { timeInZonesSeconds: null, timeAboveEasyCeilingSeconds: null };
+  return {
+    timeInZonesSeconds: result.timeInZonesSeconds,
+    timeAboveEasyCeilingSeconds: result.timeAboveEasyCeilingSeconds,
+    heartRateZoneContext: {
+      easyCeilingBpm: result.easyCeilingBpm,
+      zoneBasis: result.zoneBasis,
+      maxHeartRateSource: result.maxHeartRateSource,
+      zones: settings.zones.map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
+      source: 'heartRateSamples',
     },
   };
 }

@@ -67,6 +67,22 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
     ['2026-11-30', 41.52, 2], ['2026-12-07', 42.1, 1],
   ]);
 
+  const zonesBefore = (await callMcpTool(endpoint, 'get_heart_rate_zones', {})).structuredContent;
+  assert.equal(zonesBefore.maxHeartRateSource, 'observed');
+  assert.equal(zonesBefore.easyCeilingBpm, 150);
+  const put = await fetch(`${endpoint}/api/users/${accountId}/settings/heart-rate`, {
+    method: 'PUT', headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ maxHeartRate: 190, lactateThresholdHeartRate: 170, easyCeilingBpm: 150 }),
+  });
+  assert.equal(put.status, 200);
+  const badPut = await fetch(`${endpoint}/api/users/${accountId}/settings/heart-rate`, {
+    method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ maxHeartRate: 20 }),
+  });
+  assert.equal(badPut.status, 400);
+  const zones = (await callMcpTool(endpoint, 'get_heart_rate_zones', {})).structuredContent;
+  assert.equal(zones.maxHeartRateSource, 'settings');
+  assert.equal(zones.basis, 'lactateThresholdHeartRate');
+
   const details = await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID });
   const derived = details.structuredContent.workout.quantivitaDerived;
   assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20']);
@@ -75,6 +91,9 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.equal(derived.segments.filter((s) => s.type === 'walk').length, 8);
   assert.equal(derived.segmentSummary.walkSeconds, 450);
   assert.equal(derived.segmentSummary.walkSpeedThresholdMps, 1.9);
+  assert.equal(derived.timeAboveEasyCeilingSeconds, 891);
+  assert.equal(Object.values(derived.timeInZonesSeconds).reduce((a, b) => a + b, 0), 2231);
+  assert.equal(derived.heartRateZoneContext.zoneBasis, 'lactateThresholdHeartRate');
 
 
   const list = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18' })).structuredContent;

@@ -1188,7 +1188,7 @@ function createQuantivitaMcpServer(accountId) {
     async ({ query }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         { query },
       )));
     },
@@ -1207,7 +1207,7 @@ function createQuantivitaMcpServer(accountId) {
     async ({ id }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         id,
       )));
     },
@@ -1237,7 +1237,7 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(workoutsForMcp(withCalibratedStrain(await readUserData(accountId)), args, await stravaLinksFor(accountId)));
+      return mcpToolOutput(workoutsForMcp(await mcpData(accountId), args, await stravaLinksFor(accountId)));
     },
   );
 
@@ -1264,7 +1264,7 @@ function createQuantivitaMcpServer(accountId) {
     async ({ workoutId }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(await workoutDetailsForMcp(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         workoutId,
         accountId,
       ));
@@ -1302,7 +1302,7 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(metricHistory(withCalibratedStrain(await readUserData(accountId)).daily, args));
+      return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
     },
   );
 
@@ -1323,7 +1323,7 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(weightHistoryForMcp(withCalibratedStrain(await readUserData(accountId)), args));
+      return mcpToolOutput(weightHistoryForMcp(await mcpData(accountId), args));
     },
   );
 
@@ -1902,39 +1902,39 @@ async function callMcpTool(accountId, params) {
   const name = String(params.name || '');
   const args = params.arguments || {};
   if (['search', 'quantivita_search', 'search_healthdata'].includes(name)) {
-    return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(withCalibratedStrain(await readUserData(accountId)), args)));
+    return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(await mcpData(accountId), args)));
   }
   if (['fetch', 'quantivita_fetch', 'fetch_healthdata'].includes(name)) {
     return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(
-      withCalibratedStrain(await readUserData(accountId)),
+      await mcpData(accountId),
       String(args.id || ''),
     )));
   }
   if (name === 'get_latest_summary') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(normalizeFetchDocument(healthSummaryDocument(data)));
   }
   if (name === 'get_daily_health') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(data, `daily:${String(args.date || '').slice(0, 10)}`)));
   }
   if (name === 'get_workouts') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(workoutsForMcp(data, args, await stravaLinksFor(accountId)));
   }
   if (name === 'get_progress_index') return mcpToolOutput(await progressIndex(accountId, args));
   if (name === 'get_workout_details') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
   if (name === 'get_heart_rate_zones') {
     return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
   }
   if (name === 'get_metric_history') {
-    return mcpToolOutput(metricHistory(withCalibratedStrain(await readUserData(accountId)).daily, args));
+    return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
   }
   if (name === 'get_weight_history') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(weightHistoryForMcp(data, args));
   }
   if (PLAN_TOOL_NAMES.has(name)) return planToolResult(accountId, name, args, null);
@@ -2106,7 +2106,7 @@ function mcpTools() {
 }
 
 async function mcpResources(accountId) {
-  const data = withCalibratedStrain(await readUserData(accountId));
+  const data = await mcpData(accountId);
   const latestDate = latestDaily(data)?.date;
   return [
     {
@@ -2127,7 +2127,7 @@ async function mcpResources(accountId) {
 }
 
 async function readMcpResource(accountId, uri) {
-  const data = withCalibratedStrain(await readUserData(accountId));
+  const data = await mcpData(accountId);
   if (uri === 'healthdata://summary/latest') {
     return {
       uri,
@@ -2371,9 +2371,10 @@ function workoutDocuments(data, args) {
         workoutType: workout.workoutType || workout.type || workout.typeCode || null,
         durationMinutes: workout.durationMinutes ?? null,
         energyKcal: workout.energyKcal ?? null,
-        avgPowerWatts: workout.avgPowerWatts ?? null,
-        avgCadenceRpm: workout.avgCadenceRpm ?? null,
-        averageHeartRate: Number(workout.averageHeartRate) > 0 ? Number(workout.averageHeartRate) : null,
+        avgPowerWatts: measuredOrStrava(workout, 'avgPowerWatts').value,
+        avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value,
+        averageHeartRate: measuredOrStrava(workout, 'averageHeartRate').value,
+        metricsSource: metricsSourceFor(workout),
         combinedSourceCount: workout.merge?.sources.length ?? null,
         progressaSetCount: workout.progressaDetails?.totalSets ?? null,
         progressaVolumeKg: workout.progressaDetails?.totalVolumeKg ?? null,
@@ -2533,11 +2534,12 @@ function compactWorkout(workout) {
     effectiveDurationMinutes: roundToOneDecimal(effectiveDurationMinutes),
     effectiveEnergyKcal: workout.energyAvailable === false ? null : roundToOneDecimal(effectiveEnergyKcal),
     distanceMeters: workout.distanceAvailable === false || workout.distanceMeters == null ? null : Number(workout.distanceMeters),
-    averageHeartRate: Number(workout.averageHeartRate) > 0 ? Number(workout.averageHeartRate) : null,
-    maxHeartRate: Number(workout.maxHeartRate) > 0 ? Number(workout.maxHeartRate) : null,
-    avgPowerWatts: workout.avgPowerWatts ?? null, maxPowerWatts: workout.maxPowerWatts ?? null,
-    avgCadenceRpm: workout.avgCadenceRpm ?? null, maxCadenceRpm: workout.maxCadenceRpm ?? null,
-    normalizedPowerWatts: workout.normalizedPowerWatts ?? null,
+    averageHeartRate: measuredOrStrava(workout, 'averageHeartRate').value,
+    maxHeartRate: measuredOrStrava(workout, 'maxHeartRate').value,
+    avgPowerWatts: measuredOrStrava(workout, 'avgPowerWatts').value, maxPowerWatts: measuredOrStrava(workout, 'maxPowerWatts').value,
+    avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value, maxCadenceRpm: workout.maxCadenceRpm ?? null,
+    normalizedPowerWatts: measuredOrStrava(workout, 'normalizedPowerWatts').value,
+    metricsSource: metricsSourceFor(workout),
     merge: workout.merge ?? null, duplicateSources: workout.duplicateSources ?? [],
     metricsNote: workout.metricsNote ?? null, elapsedDurationMinutes: workout.elapsedDurationMinutes ?? null,
     progressaDetails: workout.progressaDetails
@@ -2698,6 +2700,50 @@ function heartRateSamplesForMcp(computed) {
 
 // Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag, raw per-second
 // streams) lives in its own cache file, not in the main workout store — attach it for MCP tools.
+// MCP view of the account: calibrated strain plus, for workouts linked to Strava, the Strava
+// summary metrics (stravaMetrics). HealthKit copies written by the Strava app (e.g. Zwift
+// rides) carry no HR/power samples, so list and daily views fall back to these.
+async function mcpData(accountId) {
+  const data = withCalibratedStrain(await readUserData(accountId));
+  if (!accountId) return data;
+  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  if (!Object.keys(cache.links).length) return data;
+  return {
+    ...data,
+    workouts: (data.workouts || []).map((workout) => {
+      const link = cache.links[workout?.id];
+      if (link?.status !== 'matched') return workout;
+      const activity = cache.activities[link.stravaActivityId];
+      const detail = activity?.detail;
+      const metrics = {
+        stravaActivityId: String(link.stravaActivityId),
+        averageHeartRate: detail?.averageHeartrate ?? null,
+        maxHeartRate: detail?.maxHeartrate ?? null,
+        avgPowerWatts: activity?.computed?.hasPowerMeter ? detail?.averageWatts ?? null : null,
+        maxPowerWatts: activity?.computed?.hasPowerMeter ? detail?.maxWatts ?? null : null,
+        normalizedPowerWatts: activity?.computed?.normalizedPowerWatts ?? null,
+        avgCadenceRpm: detail?.averageCadence ?? null,
+      };
+      return { ...workout, stravaMetrics: metrics };
+    }),
+  };
+}
+
+/** HealthKit value when present, else the linked Strava value; source says which. */
+function measuredOrStrava(workout, field) {
+  const own = Number(workout?.[field]);
+  if (own > 0) return { value: own, source: 'healthkit' };
+  const strava = Number(workout?.stravaMetrics?.[field]);
+  if (strava > 0) return { value: strava, source: 'strava' };
+  return { value: null, source: null };
+}
+
+function metricsSourceFor(workout) {
+  const used = ['averageHeartRate', 'avgPowerWatts'].map((field) => measuredOrStrava(workout, field).source).filter(Boolean);
+  if (!used.length) return null;
+  return used.every((source) => source === used[0]) ? used[0] : 'mixed';
+}
+
 async function stravaLinksFor(accountId) {
   return accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
 }

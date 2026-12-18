@@ -20,7 +20,7 @@ import {
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import {
-  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, fetchAndBuildEnrichment,
+  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
 } from './strava-enrichment.js';
 import crypto from 'node:crypto';
@@ -1035,7 +1035,78 @@ app.post('/api/users/:accountId/ingest', async (request, response) => {
     },
   });
   response.status(202).json({ ok: true, summary: summaryFor(await readUserData(request.params.accountId)) });
+  // After responding: link new Watch runs to their Strava activity (best effort, rate-limited).
+  linkStravaRuns(request.params.accountId).catch((error) => {
+    observability.log('warn', 'strava_run_link_failed', 'Linking runs to Strava failed', {
+      error_code: 'STRAVA-ENRICH-004', user_id_hash: userHash(request.params.accountId), metadata: { cause: error.message },
+    });
+  });
 });
+
+const STRAVA_RUN_LINK_DAYS = 60;
+const STRAVA_RUN_RETRY_MS = 6 * 3_600_000;
+const STRAVA_RUN_MAX_ATTEMPTS = 3;
+const stravaRunLinksInFlight = new Set();
+
+/**
+ * Links runs that Strava did not write (e.g. Apple Watch runs) to the Strava activity with the
+ * same start (±2 min) and distance (±3%). Writes only link entries in the enrichment cache;
+ * health data is untouched. One activities list call covers all pending runs.
+ */
+async function linkStravaRuns(accountId) {
+  const key = safeAccountId(accountId);
+  if (stravaRunLinksInFlight.has(key)) return;
+  stravaRunLinksInFlight.add(key);
+  try {
+    const accessToken = await validStravaAccessToken(accountId);
+    if (!accessToken) return;
+    const data = await readRawUserData(accountId);
+    const cache = await readEnrichmentCache(dataDir, key);
+    const since = Date.now() - STRAVA_RUN_LINK_DAYS * 86_400_000;
+    const pending = (data.workouts || []).filter((workout) => {
+      if (Number(workout?.typeCode) !== 1 || !(Number(workout.distanceMeters) > 0)) return false;
+      if (workout.sourceBundleIdentifier === 'com.strava.stravaride') return false;
+      const start = Date.parse(workout.startTime);
+      if (!Number.isFinite(start) || start < since) return false;
+      const link = cache.links[workout.id];
+      if (!link) return true;
+      return link.status === 'unmatched' && link.matchedBy === 'run-sync'
+        && Number(link.attempts || 0) < STRAVA_RUN_MAX_ATTEMPTS
+        && Date.now() - Date.parse(link.lastAttemptAt || 0) > STRAVA_RUN_RETRY_MS;
+    });
+    if (!pending.length) return;
+    const starts = pending.map((workout) => Math.floor(Date.parse(workout.startTime) / 1000));
+    const activities = [];
+    for (let page = 1; page <= 3; page += 1) {
+      const url = new URL('/api/v3/athlete/activities', stravaApiBaseUrl);
+      url.searchParams.set('after', String(Math.min(...starts) - 7200));
+      url.searchParams.set('before', String(Math.max(...starts) + 4 * 3600));
+      url.searchParams.set('per_page', '100');
+      url.searchParams.set('page', String(page));
+      const batch = await fetchStravaJson(stravaRateLimiter, fetch, url, { headers: { authorization: `Bearer ${accessToken}` } });
+      if (!Array.isArray(batch) || !batch.length) break;
+      activities.push(...batch);
+      if (batch.length < 100) break;
+    }
+    const now = new Date().toISOString();
+    const updates = {};
+    for (const workout of pending) {
+      const match = findRunMatch(activities, Math.floor(Date.parse(workout.startTime) / 1000), Number(workout.distanceMeters));
+      updates[workout.id] = match
+        ? { stravaActivityId: String(match.id), status: 'matched', matchedBy: 'run-sync', lastAttemptAt: now }
+        : { status: 'unmatched', matchedBy: 'run-sync', attempts: Number(cache.links[workout.id]?.attempts || 0) + 1, lastAttemptAt: now };
+    }
+    // Re-read so a concurrent /strava/enrich write isn't lost.
+    const latest = await readEnrichmentCache(dataDir, key);
+    for (const [id, link] of Object.entries(updates)) {
+      if (latest.links[id]?.status === 'matched') continue;
+      latest.links[id] = link;
+    }
+    await writeEnrichmentCache(dataDir, key, latest);
+  } finally {
+    stravaRunLinksInFlight.delete(key);
+  }
+}
 
 app.post('/api/users/:accountId/observability/logs', (request, response) => {
   request.body = {
@@ -1166,7 +1237,7 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(workoutsForMcp(withCalibratedStrain(await readUserData(accountId)), args));
+      return mcpToolOutput(workoutsForMcp(withCalibratedStrain(await readUserData(accountId)), args, await stravaLinksFor(accountId)));
     },
   );
 
@@ -1849,7 +1920,7 @@ async function callMcpTool(accountId, params) {
   }
   if (name === 'get_workouts') {
     const data = withCalibratedStrain(await readUserData(accountId));
-    return mcpToolOutput(workoutsForMcp(data, args));
+    return mcpToolOutput(workoutsForMcp(data, args, await stravaLinksFor(accountId)));
   }
   if (name === 'get_progress_index') return mcpToolOutput(await progressIndex(accountId, args));
   if (name === 'get_workout_details') {
@@ -2360,7 +2431,7 @@ function duplicateSourceSummary(workout) {
   };
 }
 
-function workoutsForMcp(data, args = {}) {
+function workoutsForMcp(data, args = {}, stravaLinks = {}) {
   const minMinutes = args.minDurationMinutes === undefined ? DEFAULT_MIN_WORKOUT_MINUTES : Number(args.minDurationMinutes);
   const includeDuplicates = args.includeDuplicates === true || String(args.includeDuplicates) === 'true';
   const inRange = workoutsInRange(data.workouts || [], args);
@@ -2384,7 +2455,8 @@ function workoutsForMcp(data, args = {}) {
       if (donor) { merged[field] = donor[field]; filled.push(field); }
     }
     const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
-    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: doc.metadata };
+    const stravaActivityId = members.map((workout) => stravaActivityIdFor(stravaLinks, workout.id)).find(Boolean) ?? null;
+    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId } };
     if (duplicates.length) {
       item.duplicateSources = duplicates.map(duplicateSourceSummary);
       if (filled.length) item.metadata = { ...item.metadata, filledFromDuplicates: filled };
@@ -2517,9 +2589,11 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
   const strava = await stravaEnrichmentSummaryForMcp(accountId, workout.id);
   const enriched = enrichedWorkoutForMcp(workout);
+  const stravaLinks = accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
   return {
     workout: {
       ...enriched,
+      stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, workout.id),
       stravaEnrichment: strava,
       quantivitaDerived: {
         ...withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
@@ -2527,6 +2601,11 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
       },
     },
   };
+}
+
+function stravaActivityIdFor(links, workoutId) {
+  const link = links?.[workoutId];
+  return link?.status === 'matched' ? String(link.stravaActivityId) : null;
 }
 
 function heartRateZoneFields(workout, settings) {
@@ -2619,6 +2698,10 @@ function heartRateSamplesForMcp(computed) {
 
 // Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag, raw per-second
 // streams) lives in its own cache file, not in the main workout store — attach it for MCP tools.
+async function stravaLinksFor(accountId) {
+  return accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
+}
+
 async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   if (!accountId || !healthKitId) return null;
   const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));

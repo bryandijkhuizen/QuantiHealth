@@ -40,6 +40,28 @@ export function findBestMatch(activities, startEpochSeconds, elapsedSeconds) {
   return best ? best.activity : null;
 }
 
+const RUN_SPORT_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun']);
+const RUN_DISTANCE_TOLERANCE = 0.03;
+
+/// For runs recorded on the Watch (not written by Strava): a Strava run starting within 2 min
+/// whose distance is within 3%. Elapsed time is not compared — auto-pause differs per device.
+export function findRunMatch(activities, startEpochSeconds, distanceMeters) {
+  if (!(distanceMeters > 0)) return null;
+  let best = null;
+  for (const activity of Array.isArray(activities) ? activities : []) {
+    if (!RUN_SPORT_TYPES.has(activity?.sport_type || activity?.type)) continue;
+    const activityStart = Date.parse(activity?.start_date) / 1000;
+    if (!Number.isFinite(activityStart)) continue;
+    const startDiff = Math.abs(activityStart - startEpochSeconds);
+    if (startDiff > MATCH_START_TOLERANCE_SECONDS) continue;
+    const distanceDiff = Math.abs(Number(activity.distance || 0) - distanceMeters) / distanceMeters;
+    if (distanceDiff > RUN_DISTANCE_TOLERANCE) continue;
+    const score = startDiff / MATCH_START_TOLERANCE_SECONDS + distanceDiff / RUN_DISTANCE_TOLERANCE;
+    if (!best || score < best.score) best = { activity, score };
+  }
+  return best ? best.activity : null;
+}
+
 /// 30s rolling average of watts, raised to the 4th power, averaged, 4th-rooted — the
 /// standard Normalized Power algorithm (Coggan). Returns null when there's less than
 /// one rolling window of (irregularly-spaced) samples to work with.

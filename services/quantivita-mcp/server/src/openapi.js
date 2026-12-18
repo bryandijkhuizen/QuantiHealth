@@ -113,6 +113,10 @@ export function openapiDocument(baseUrl) {
           tags: ['Health'],
         },
       },
+      '/api/users/{accountId}/settings/heart-rate': {
+        get: { ...operation('Get heart-rate zone settings (effective, with estimates)', { parameters: [accountParameter] }), tags: ['Health'] },
+        put: { ...operation('Set max HR, lactate threshold HR and easy ceiling (bpm, or null to clear)', { parameters: [accountParameter], requestBody: { type: 'object', properties: { maxHeartRate: { type: ['integer', 'null'] }, lactateThresholdHeartRate: { type: ['integer', 'null'] }, easyCeilingBpm: { type: ['integer', 'null'] } }, additionalProperties: false } }), tags: ['Health'] },
+      },
       '/api/users/{accountId}/export.csv': {
         get: { ...operation('Export account data as CSV', { parameters: [accountParameter] }), tags: ['Health'] },
       },

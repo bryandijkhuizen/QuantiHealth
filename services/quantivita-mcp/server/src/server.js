@@ -6,7 +6,10 @@ import {
   undoProposal, libraryForApp, CHANGE_OPS, buildPlanFromInput, planWeekOverview, unmappedExercises, eventsSince,
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
-import { weekProgress, plannedByDate } from './week-progress.js';
+import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
+import { normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
+import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
+import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
@@ -17,7 +20,7 @@ import {
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import {
-  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, fetchAndBuildEnrichment,
+  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
 } from './strava-enrichment.js';
 import crypto from 'node:crypto';
@@ -278,6 +281,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), { force: true });
+  await rm(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   response.status(204).end();
@@ -354,6 +358,27 @@ async function withPlanLock(accountId, operation) {
   try { return await pending; }
   finally { if (planLocks.get(accountId) === pending) planLocks.delete(accountId); }
 }
+// Per-account user settings (heart-rate zones). Separate file: ingest rewrites the data file.
+async function readUserSettings(accountId) {
+  try { return JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
+}
+async function writeUserSettings(accountId, settings) {
+  await mkdir(dataDir, { recursive: true });
+  const file = path.join(dataDir, `${safeAccountId(accountId)}.settings.json`);
+  await writeFile(`${file}.tmp`, JSON.stringify(settings, null, 2));
+  await rename(`${file}.tmp`, file);
+}
+async function heartRateSettingsFor(accountId, data) {
+  const since = Date.now() - 365 * 86_400_000;
+  const observed = (data?.workouts || [])
+    .filter((workout) => numericTime(workout.startTime || workout.date) >= since)
+    .map((workout) => Number(workout.maxHeartRate))
+    .filter((value) => value > 0 && value < 230);
+  const stored = (await readUserSettings(accountId)).heartRate || {};
+  return resolveHeartRateSettings(stored, { observedMaxHeartRate: observed.length ? Math.max(...observed) : null });
+}
+
 async function readPlanLibrary(accountId) {
   try { return normalizeLibrary(JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), 'utf8'))); }
   catch (error) { if (error.code === 'ENOENT') return emptyLibrary(); throw error; }
@@ -963,6 +988,23 @@ app.get('/api/users/:accountId/integrations/strava/athlete', async (request, res
   }
 });
 
+app.get('/api/users/:accountId/settings/heart-rate', async (request, response) => {
+  const data = await readUserData(request.params.accountId);
+  response.json(await heartRateSettingsFor(request.params.accountId, data));
+});
+
+app.put('/api/users/:accountId/settings/heart-rate', async (request, response) => {
+  const accountId = request.params.accountId;
+  try {
+    const settings = await readUserSettings(accountId);
+    settings.heartRate = normalizeHeartRateSettings(request.body || {}, settings.heartRate || {});
+    await writeUserSettings(accountId, settings);
+    response.json(await heartRateSettingsFor(accountId, await readUserData(accountId)));
+  } catch (error) {
+    response.status(400).json({ error: error.message });
+  }
+});
+
 app.get('/api/users/:accountId/export.csv', async (request, response) => {
   const data = withCalibratedStrain(await readUserData(request.params.accountId));
   response.type('text/csv').send(csvFor(data));
@@ -993,7 +1035,78 @@ app.post('/api/users/:accountId/ingest', async (request, response) => {
     },
   });
   response.status(202).json({ ok: true, summary: summaryFor(await readUserData(request.params.accountId)) });
+  // After responding: link new Watch runs to their Strava activity (best effort, rate-limited).
+  linkStravaRuns(request.params.accountId).catch((error) => {
+    observability.log('warn', 'strava_run_link_failed', 'Linking runs to Strava failed', {
+      error_code: 'STRAVA-ENRICH-004', user_id_hash: userHash(request.params.accountId), metadata: { cause: error.message },
+    });
+  });
 });
+
+const STRAVA_RUN_LINK_DAYS = 60;
+const STRAVA_RUN_RETRY_MS = 6 * 3_600_000;
+const STRAVA_RUN_MAX_ATTEMPTS = 3;
+const stravaRunLinksInFlight = new Set();
+
+/**
+ * Links runs that Strava did not write (e.g. Apple Watch runs) to the Strava activity with the
+ * same start (±2 min) and distance (±3%). Writes only link entries in the enrichment cache;
+ * health data is untouched. One activities list call covers all pending runs.
+ */
+async function linkStravaRuns(accountId) {
+  const key = safeAccountId(accountId);
+  if (stravaRunLinksInFlight.has(key)) return;
+  stravaRunLinksInFlight.add(key);
+  try {
+    const accessToken = await validStravaAccessToken(accountId);
+    if (!accessToken) return;
+    const data = await readRawUserData(accountId);
+    const cache = await readEnrichmentCache(dataDir, key);
+    const since = Date.now() - STRAVA_RUN_LINK_DAYS * 86_400_000;
+    const pending = (data.workouts || []).filter((workout) => {
+      if (Number(workout?.typeCode) !== 1 || !(Number(workout.distanceMeters) > 0)) return false;
+      if (workout.sourceBundleIdentifier === 'com.strava.stravaride') return false;
+      const start = Date.parse(workout.startTime);
+      if (!Number.isFinite(start) || start < since) return false;
+      const link = cache.links[workout.id];
+      if (!link) return true;
+      return link.status === 'unmatched' && link.matchedBy === 'run-sync'
+        && Number(link.attempts || 0) < STRAVA_RUN_MAX_ATTEMPTS
+        && Date.now() - Date.parse(link.lastAttemptAt || 0) > STRAVA_RUN_RETRY_MS;
+    });
+    if (!pending.length) return;
+    const starts = pending.map((workout) => Math.floor(Date.parse(workout.startTime) / 1000));
+    const activities = [];
+    for (let page = 1; page <= 3; page += 1) {
+      const url = new URL('/api/v3/athlete/activities', stravaApiBaseUrl);
+      url.searchParams.set('after', String(Math.min(...starts) - 7200));
+      url.searchParams.set('before', String(Math.max(...starts) + 4 * 3600));
+      url.searchParams.set('per_page', '100');
+      url.searchParams.set('page', String(page));
+      const batch = await fetchStravaJson(stravaRateLimiter, fetch, url, { headers: { authorization: `Bearer ${accessToken}` } });
+      if (!Array.isArray(batch) || !batch.length) break;
+      activities.push(...batch);
+      if (batch.length < 100) break;
+    }
+    const now = new Date().toISOString();
+    const updates = {};
+    for (const workout of pending) {
+      const match = findRunMatch(activities, Math.floor(Date.parse(workout.startTime) / 1000), Number(workout.distanceMeters));
+      updates[workout.id] = match
+        ? { stravaActivityId: String(match.id), status: 'matched', matchedBy: 'run-sync', lastAttemptAt: now }
+        : { status: 'unmatched', matchedBy: 'run-sync', attempts: Number(cache.links[workout.id]?.attempts || 0) + 1, lastAttemptAt: now };
+    }
+    // Re-read so a concurrent /strava/enrich write isn't lost.
+    const latest = await readEnrichmentCache(dataDir, key);
+    for (const [id, link] of Object.entries(updates)) {
+      if (latest.links[id]?.status === 'matched') continue;
+      latest.links[id] = link;
+    }
+    await writeEnrichmentCache(dataDir, key, latest);
+  } finally {
+    stravaRunLinksInFlight.delete(key);
+  }
+}
 
 app.post('/api/users/:accountId/observability/logs', (request, response) => {
   request.body = {
@@ -1075,7 +1188,7 @@ function createQuantivitaMcpServer(accountId) {
     async ({ query }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         { query },
       )));
     },
@@ -1085,7 +1198,8 @@ function createQuantivitaMcpServer(accountId) {
     'fetch',
     {
       title: 'Fetch Quantivita health document',
-      description: 'Fetch a full Quantivita health document by id returned from search.',
+      description: 'Fetch a full Quantivita health document by id returned from search. daily:YYYY-MM-DD is one day; '
+        + 'summary:latest is very large (a year of rows, several MB): for a metric trend use get_metric_history instead.',
       inputSchema: { id: z.string() },
       outputSchema: fetchOutputZodSchema(),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -1093,7 +1207,7 @@ function createQuantivitaMcpServer(accountId) {
     async ({ id }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         id,
       )));
     },
@@ -1103,19 +1217,27 @@ function createQuantivitaMcpServer(accountId) {
     'get_workouts',
     {
       title: 'Get workouts',
-      description: 'Get workouts from the last 30 days by default. Set all=true or provide from/to to retrieve older history.',
+      description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
+        + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         from: z.string().optional(),
         to: z.string().optional(),
         all: z.boolean().optional(),
         limit: z.number().int().positive().optional(),
+        minDurationMinutes: z.number().min(0).optional().describe('Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs without a duration are kept.'),
+        includeDuplicates: z.boolean().optional().describe('Debugging: list every stored copy instead of collapsing duplicates (default false).'),
       },
-      outputSchema: { workouts: z.array(z.record(z.string(), z.unknown())) },
+      outputSchema: {
+        workouts: z.array(z.record(z.string(), z.unknown())),
+        filtered: z.record(z.string(), z.unknown()).optional(),
+      },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(workoutsForMcp(withCalibratedStrain(await readUserData(accountId)), args));
+      return mcpToolOutput(workoutsForMcp(await mcpData(accountId), args, await stravaLinksFor(accountId)));
     },
   );
 
@@ -1131,7 +1253,10 @@ function createQuantivitaMcpServer(accountId) {
     {
       title: 'Get workout details',
       description:
-        'Get one complete Quantivita or Progressa workout, including exercises, sets, reps, weight, RIR, side, warm-up status, and volume.',
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
+        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: { workoutId: z.string() },
       outputSchema: { workout: z.record(z.string(), z.unknown()) },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -1139,10 +1264,45 @@ function createQuantivitaMcpServer(accountId) {
     async ({ workoutId }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(await workoutDetailsForMcp(
-        withCalibratedStrain(await readUserData(accountId)),
+        await mcpData(accountId),
         workoutId,
         accountId,
       ));
+    },
+  );
+
+  server.registerTool(
+    'get_heart_rate_zones',
+    {
+      title: 'Get heart-rate zones',
+      description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
+        + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
+        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async () => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
+    },
+  );
+
+  server.registerTool(
+    'get_metric_history',
+    {
+      title: 'Get metric history',
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      inputSchema: {
+        metric: z.enum(Object.keys(METRIC_HISTORY_METRICS)),
+        from: z.string().optional().describe('Inclusive start date, YYYY-MM-DD. Default: 90 days before to.'),
+        to: z.string().optional().describe('Inclusive end date, YYYY-MM-DD. Default: today.'),
+        aggregate: z.enum(METRIC_HISTORY_AGGREGATES).optional().describe('none (daily values, default), week or month.'),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
     },
   );
 
@@ -1163,7 +1323,7 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(weightHistoryForMcp(withCalibratedStrain(await readUserData(accountId)), args));
+      return mcpToolOutput(weightHistoryForMcp(await mcpData(accountId), args));
     },
   );
 
@@ -1742,33 +1902,39 @@ async function callMcpTool(accountId, params) {
   const name = String(params.name || '');
   const args = params.arguments || {};
   if (['search', 'quantivita_search', 'search_healthdata'].includes(name)) {
-    return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(withCalibratedStrain(await readUserData(accountId)), args)));
+    return mcpToolOutput(normalizeSearchResult(searchHealthDocuments(await mcpData(accountId), args)));
   }
   if (['fetch', 'quantivita_fetch', 'fetch_healthdata'].includes(name)) {
     return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(
-      withCalibratedStrain(await readUserData(accountId)),
+      await mcpData(accountId),
       String(args.id || ''),
     )));
   }
   if (name === 'get_latest_summary') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(normalizeFetchDocument(healthSummaryDocument(data)));
   }
   if (name === 'get_daily_health') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(normalizeFetchDocument(fetchHealthDocument(data, `daily:${String(args.date || '').slice(0, 10)}`)));
   }
   if (name === 'get_workouts') {
-    const data = withCalibratedStrain(await readUserData(accountId));
-    return mcpToolOutput(workoutsForMcp(data, args));
+    const data = await mcpData(accountId);
+    return mcpToolOutput(workoutsForMcp(data, args, await stravaLinksFor(accountId)));
   }
   if (name === 'get_progress_index') return mcpToolOutput(await progressIndex(accountId, args));
   if (name === 'get_workout_details') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
+  if (name === 'get_heart_rate_zones') {
+    return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
+  }
+  if (name === 'get_metric_history') {
+    return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
+  }
   if (name === 'get_weight_history') {
-    const data = withCalibratedStrain(await readUserData(accountId));
+    const data = await mcpData(accountId);
     return mcpToolOutput(weightHistoryForMcp(data, args));
   }
   if (PLAN_TOOL_NAMES.has(name)) return planToolResult(accountId, name, args, null);
@@ -1797,7 +1963,8 @@ function mcpTools() {
     {
       name: 'fetch',
       title: 'Fetch Quantivita health document',
-      description: 'Fetch a full Quantivita health document by id returned from search.',
+      description: 'Fetch a full Quantivita health document by id returned from search. daily:YYYY-MM-DD is one day; '
+        + 'summary:latest is very large (a year of rows, several MB): for a metric trend use get_metric_history instead.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1812,7 +1979,10 @@ function mcpTools() {
     {
       name: 'get_workouts',
       title: 'Get workouts',
-      description: 'Get workouts from the last 30 days by default. Set all=true or provide from/to to retrieve older history.',
+      description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
+        + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1820,12 +1990,17 @@ function mcpTools() {
           to: { type: 'string', format: 'date-time' },
           all: { type: 'boolean', description: 'Return all stored workouts, regardless of age.' },
           limit: { type: 'integer', minimum: 1 },
+          minDurationMinutes: { type: 'number', minimum: 0, description: 'Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs without a duration are kept.' },
+          includeDuplicates: { type: 'boolean', description: 'Debugging: list every stored copy instead of collapsing duplicates (default false).' },
         },
         additionalProperties: false,
       },
       outputSchema: {
         type: 'object',
-        properties: { workouts: { type: 'array', items: { type: 'object', additionalProperties: true } } },
+        properties: {
+          workouts: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          filtered: { type: 'object', additionalProperties: true },
+        },
         required: ['workouts'],
         additionalProperties: false,
       },
@@ -1841,7 +2016,10 @@ function mcpTools() {
       name: 'get_workout_details',
       title: 'Get workout details',
       description:
-        'Get one complete Quantivita or Progressa workout, including exercises, sets, reps, weight, RIR, side, warm-up status, and volume.',
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
+        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1857,6 +2035,32 @@ function mcpTools() {
         type: 'object',
         properties: { workout: { type: 'object', additionalProperties: true } },
         required: ['workout'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_heart_rate_zones',
+      title: 'Get heart-rate zones',
+      description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
+        + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
+        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_metric_history',
+      title: 'Get metric history',
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          metric: { type: 'string', enum: Object.keys(METRIC_HISTORY_METRICS) },
+          from: { type: 'string', format: 'date', description: 'Inclusive start date. Default: 90 days before to.' },
+          to: { type: 'string', format: 'date', description: 'Inclusive end date. Default: today.' },
+          aggregate: { type: 'string', enum: [...METRIC_HISTORY_AGGREGATES], description: 'none (default), week or month.' },
+        },
+        required: ['metric'],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -1902,7 +2106,7 @@ function mcpTools() {
 }
 
 async function mcpResources(accountId) {
-  const data = withCalibratedStrain(await readUserData(accountId));
+  const data = await mcpData(accountId);
   const latestDate = latestDaily(data)?.date;
   return [
     {
@@ -1923,7 +2127,7 @@ async function mcpResources(accountId) {
 }
 
 async function readMcpResource(accountId, uri) {
-  const data = withCalibratedStrain(await readUserData(accountId));
+  const data = await mcpData(accountId);
   if (uri === 'healthdata://summary/latest') {
     return {
       uri,
@@ -2013,7 +2217,7 @@ function healthSummaryDocument(data) {
     title: 'Latest Quantivita health summary',
     text: JSON.stringify({
       updatedAt: data.updatedAt,
-      profile: data.profile || {},
+      profile: profileForMcp(data),
       latestDaily: daily || null,
       recentDaily,
       quantivitaCoverage: quantivitaCoverageFor(data, daily),
@@ -2030,6 +2234,27 @@ function healthSummaryDocument(data) {
       latestDate: daily?.date || null,
       workoutCount: Array.isArray(data.workouts) ? data.workouts.length : 0,
     },
+  };
+}
+
+// The ingest merges profile objects, so a key an older app version sent (e.g. weightKg) can
+// linger. Add the latest measured body mass and when it was measured; existing keys stay.
+function profileForMcp(data) {
+  const profile = data.profile || {};
+  const latest = [...(data.daily || [])]
+    .filter((day) => day?.date && Number(day.bodyMassKg) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!latest) return profile;
+  const latestKg = Math.round(Number(latest.bodyMassKg) * 10) / 10;
+  const stale = ['weightKg', 'bodyMassKg']
+    .filter((key) => Number(profile[key]) > 0 && Math.abs(Number(profile[key]) - latestKg) >= 0.1);
+  return {
+    ...profile,
+    latestBodyMassKg: latestKg,
+    weightMeasuredAt: latest.bodyMassMeasuredAt || latest.date,
+    weightNote: stale.length
+      ? `${stale.join(', ')} differs from the latest measurement; use latestBodyMassKg (measured ${latest.date}).`
+      : null,
   };
 }
 
@@ -2146,9 +2371,10 @@ function workoutDocuments(data, args) {
         workoutType: workout.workoutType || workout.type || workout.typeCode || null,
         durationMinutes: workout.durationMinutes ?? null,
         energyKcal: workout.energyKcal ?? null,
-        avgPowerWatts: workout.avgPowerWatts ?? null,
-        avgCadenceRpm: workout.avgCadenceRpm ?? null,
-        averageHeartRate: Number(workout.averageHeartRate) > 0 ? Number(workout.averageHeartRate) : null,
+        avgPowerWatts: measuredOrStrava(workout, 'avgPowerWatts').value,
+        avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value,
+        averageHeartRate: measuredOrStrava(workout, 'averageHeartRate').value,
+        metricsSource: metricsSourceFor(workout),
         combinedSourceCount: workout.merge?.sources.length ?? null,
         progressaSetCount: workout.progressaDetails?.totalSets ?? null,
         progressaVolumeKg: workout.progressaDetails?.totalVolumeKg ?? null,
@@ -2169,16 +2395,84 @@ function workoutsInRange(workouts, args = {}) {
     .sort((a, b) => numericTime(b.startTime || b.date || '') - numericTime(a.startTime || a.date || ''));
 }
 
-function workoutsForMcp(data, args = {}) {
-  const docs = workoutDocuments(data, args);
-  const selected = args.limit ? docs.slice(0, Number(args.limit)) : docs;
+const DEFAULT_MIN_WORKOUT_MINUTES = 2;
+// Fields a duplicate may fill in when the kept copy lacks them (e.g. the Watch copy of a Zwift
+// ride has heart rate, the Zwift copy has power).
+const DUPLICATE_FILL_FIELDS = ['averageHeartRate', 'avgPowerWatts', 'avgCadenceRpm', 'energyKcal', 'durationMinutes'];
+
+function isProgressaWorkout(workout) {
+  return workout?.source === 'progressa' || Boolean(workout?.progressaDetails);
+}
+
+/** Below minDurationMinutes is noise (test recordings, single sets). Progressa-only logs carry no duration and stay. */
+function isNoiseWorkout(workout, minMinutes) {
+  if (!(minMinutes > 0)) return false;
+  const minutes = Number(workout.durationMinutes || 0);
+  if (minutes <= 0 && isProgressaWorkout(workout)) return false;
+  return minutes < minMinutes;
+}
+
+function workoutRichness(workout) {
+  return (isUntypedWorkout(workout) ? 0 : 1000)
+    + (isProgressaWorkout(workout) ? 100 : 0)
+    + (Array.isArray(workout.heartRateSamples) && workout.heartRateSamples.length ? 10 : 0)
+    + (Number(workout.averageHeartRate) > 0 ? 5 : 0)
+    + Number(workout.durationMinutes || 0) / 1000;
+}
+
+function duplicateSourceSummary(workout) {
   return {
-    workouts: selected.map((doc) => ({
-      id: doc.id,
-      title: doc.title,
-      url: doc.url,
-      metadata: doc.metadata,
-    })),
+    id: `workout:${workout.id}`,
+    title: workoutDisplayTitle(workout),
+    source: workout.source || 'quantivita',
+    sourceName: workout.sourceName ?? null,
+    startTime: workout.startTime || workout.date || null,
+    durationMinutes: numericOrNull(workout.durationMinutes),
+    workoutType: workout.workoutType || workout.type || workout.typeCode || null,
+  };
+}
+
+function workoutsForMcp(data, args = {}, stravaLinks = {}) {
+  const minMinutes = args.minDurationMinutes === undefined ? DEFAULT_MIN_WORKOUT_MINUTES : Number(args.minDurationMinutes);
+  const includeDuplicates = args.includeDuplicates === true || String(args.includeDuplicates) === 'true';
+  const inRange = workoutsInRange(data.workouts || [], args);
+  const kept = inRange.filter((workout) => !isNoiseWorkout(workout, minMinutes));
+  const groups = includeDuplicates
+    ? kept.map((workout) => ({ members: [workout] }))
+    : [
+        ...groupDuplicateWorkouts(kept),
+        // Rows without a parseable start can't be matched; list them as they are.
+        ...kept.filter((workout) => !Number.isFinite(Date.parse(workout.startTime || workout.date))).map((workout) => ({ members: [workout] })),
+      ];
+  const items = groups.map(({ members }) => {
+    const ranked = [...members].sort((a, b) => workoutRichness(b) - workoutRichness(a));
+    const primary = ranked[0];
+    const duplicates = ranked.slice(1);
+    const filled = [];
+    const merged = { ...primary };
+    for (const field of DUPLICATE_FILL_FIELDS) {
+      if (Number(merged[field]) > 0) continue;
+      const donor = duplicates.find((workout) => Number(workout[field]) > 0);
+      if (donor) { merged[field] = donor[field]; filled.push(field); }
+    }
+    const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
+    const stravaActivityId = members.map((workout) => stravaActivityIdFor(stravaLinks, workout.id)).find(Boolean) ?? null;
+    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId } };
+    if (duplicates.length) {
+      item.duplicateSources = duplicates.map(duplicateSourceSummary);
+      if (filled.length) item.metadata = { ...item.metadata, filledFromDuplicates: filled };
+    }
+    return { item, time: numericTime(primary.startTime || primary.date || '') };
+  }).sort((a, b) => b.time - a.time).map(({ item }) => item);
+  const selected = args.limit ? items.slice(0, Number(args.limit)) : items;
+  return {
+    workouts: selected,
+    filtered: {
+      belowMinDuration: inRange.length - kept.length,
+      duplicatesCollapsed: kept.length - groups.length,
+      minDurationMinutes: minMinutes,
+      includeDuplicates,
+    },
   };
 }
 
@@ -2240,11 +2534,12 @@ function compactWorkout(workout) {
     effectiveDurationMinutes: roundToOneDecimal(effectiveDurationMinutes),
     effectiveEnergyKcal: workout.energyAvailable === false ? null : roundToOneDecimal(effectiveEnergyKcal),
     distanceMeters: workout.distanceAvailable === false || workout.distanceMeters == null ? null : Number(workout.distanceMeters),
-    averageHeartRate: Number(workout.averageHeartRate) > 0 ? Number(workout.averageHeartRate) : null,
-    maxHeartRate: Number(workout.maxHeartRate) > 0 ? Number(workout.maxHeartRate) : null,
-    avgPowerWatts: workout.avgPowerWatts ?? null, maxPowerWatts: workout.maxPowerWatts ?? null,
-    avgCadenceRpm: workout.avgCadenceRpm ?? null, maxCadenceRpm: workout.maxCadenceRpm ?? null,
-    normalizedPowerWatts: workout.normalizedPowerWatts ?? null,
+    averageHeartRate: measuredOrStrava(workout, 'averageHeartRate').value,
+    maxHeartRate: measuredOrStrava(workout, 'maxHeartRate').value,
+    avgPowerWatts: measuredOrStrava(workout, 'avgPowerWatts').value, maxPowerWatts: measuredOrStrava(workout, 'maxPowerWatts').value,
+    avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value, maxCadenceRpm: workout.maxCadenceRpm ?? null,
+    normalizedPowerWatts: measuredOrStrava(workout, 'normalizedPowerWatts').value,
+    metricsSource: metricsSourceFor(workout),
     merge: workout.merge ?? null, duplicateSources: workout.duplicateSources ?? [],
     metricsNote: workout.metricsNote ?? null, elapsedDurationMinutes: workout.elapsedDurationMinutes ?? null,
     progressaDetails: workout.progressaDetails
@@ -2296,12 +2591,73 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
   const strava = await stravaEnrichmentSummaryForMcp(accountId, workout.id);
   const enriched = enrichedWorkoutForMcp(workout);
+  const stravaLinks = accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
   return {
     workout: {
       ...enriched,
+      stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, workout.id),
       stravaEnrichment: strava,
-      quantivitaDerived: withStravaFallback(enriched.quantivitaDerived, strava),
+      quantivitaDerived: {
+        ...withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
+        ...heartRateZoneFields(workout, accountId ? await heartRateSettingsFor(accountId, data) : null),
+      },
     },
+  };
+}
+
+function stravaActivityIdFor(links, workoutId) {
+  const link = links?.[workoutId];
+  return link?.status === 'matched' ? String(link.stravaActivityId) : null;
+}
+
+function heartRateZoneFields(workout, settings) {
+  const result = settings ? timeInZones(workout, settings) : null;
+  if (!result) return { timeInZonesSeconds: null, timeAboveEasyCeilingSeconds: null };
+  return {
+    timeInZonesSeconds: result.timeInZonesSeconds,
+    timeAboveEasyCeilingSeconds: result.timeAboveEasyCeilingSeconds,
+    heartRateZoneContext: {
+      easyCeilingBpm: result.easyCeilingBpm,
+      zoneBasis: result.zoneBasis,
+      maxHeartRateSource: result.maxHeartRateSource,
+      zones: settings.zones.map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
+      source: 'heartRateSamples',
+    },
+  };
+}
+
+// Detail-only analysis (kept out of the daily/summary documents to keep those small):
+// per-split heart rate and walk time, plus contiguous run/walk segments from speedSamples.
+function withRunAnalysis(derived, workout) {
+  const walkSpeedMps = walkSpeedThresholdMps();
+  const segments = runWalkSegments(workout, { walkSpeedMps });
+  const kilometerSplits = derived.kilometerSplits;
+  const splits = kilometerSplits?.available
+    ? analyzedSplits(workout, kilometerSplits.splits, segments)
+    : kilometerSplits?.splits || [];
+  const walkSegments = segments.filter((segment) => segment.type === 'walk');
+  return {
+    ...derived,
+    kilometerSplits: kilometerSplits
+      ? {
+          ...kilometerSplits,
+          splits,
+          elevationNote: splits.some((split) => split.elevationGainMeters !== null)
+            ? null
+            : 'Per-split elevation is not synced (no altitude series); only the workout total elevationGainMeters is available.',
+        }
+      : kilometerSplits,
+    segments,
+    segmentSummary: segments.length
+      ? {
+          walkSpeedThresholdMps: walkSpeedMps,
+          minSegmentSeconds: DEFAULT_MIN_SEGMENT_SECONDS,
+          runSegments: segments.length - walkSegments.length,
+          walkSegments: walkSegments.length,
+          walkSeconds: walkSegments.reduce((sum, segment) => sum + segment.durationSeconds, 0),
+          source: 'speedSamples',
+        }
+      : null,
   };
 }
 
@@ -2344,6 +2700,54 @@ function heartRateSamplesForMcp(computed) {
 
 // Strava enrichment (power, zones, NP/IF-friendly metrics, virtual-ride flag, raw per-second
 // streams) lives in its own cache file, not in the main workout store — attach it for MCP tools.
+// MCP view of the account: calibrated strain plus, for workouts linked to Strava, the Strava
+// summary metrics (stravaMetrics). HealthKit copies written by the Strava app (e.g. Zwift
+// rides) carry no HR/power samples, so list and daily views fall back to these.
+async function mcpData(accountId) {
+  const data = withCalibratedStrain(await readUserData(accountId));
+  if (!accountId) return data;
+  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  if (!Object.keys(cache.links).length) return data;
+  return {
+    ...data,
+    workouts: (data.workouts || []).map((workout) => {
+      const link = cache.links[workout?.id];
+      if (link?.status !== 'matched') return workout;
+      const activity = cache.activities[link.stravaActivityId];
+      const detail = activity?.detail;
+      const metrics = {
+        stravaActivityId: String(link.stravaActivityId),
+        averageHeartRate: detail?.averageHeartrate ?? null,
+        maxHeartRate: detail?.maxHeartrate ?? null,
+        avgPowerWatts: activity?.computed?.hasPowerMeter ? detail?.averageWatts ?? null : null,
+        maxPowerWatts: activity?.computed?.hasPowerMeter ? detail?.maxWatts ?? null : null,
+        normalizedPowerWatts: activity?.computed?.normalizedPowerWatts ?? null,
+        avgCadenceRpm: detail?.averageCadence ?? null,
+      };
+      return { ...workout, stravaMetrics: metrics };
+    }),
+  };
+}
+
+/** HealthKit value when present, else the linked Strava value; source says which. */
+function measuredOrStrava(workout, field) {
+  const own = Number(workout?.[field]);
+  if (own > 0) return { value: own, source: 'healthkit' };
+  const strava = Number(workout?.stravaMetrics?.[field]);
+  if (strava > 0) return { value: strava, source: 'strava' };
+  return { value: null, source: null };
+}
+
+function metricsSourceFor(workout) {
+  const used = ['averageHeartRate', 'avgPowerWatts'].map((field) => measuredOrStrava(workout, field).source).filter(Boolean);
+  if (!used.length) return null;
+  return used.every((source) => source === used[0]) ? used[0] : 'mixed';
+}
+
+async function stravaLinksFor(accountId) {
+  return accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
+}
+
 async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   if (!accountId || !healthKitId) return null;
   const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
@@ -2721,12 +3125,19 @@ function kilometerSplitsForWorkout(workout) {
       : Array.isArray(workout.laps)
         ? workout.laps
         : [];
-  const splits = explicit.map((split, index) => ({
-    kilometer: Number(split.kilometer ?? split.km ?? index + 1),
-    durationSeconds: numericOrNull(split.durationSeconds ?? split.seconds ?? split.elapsedSeconds),
-    paceMinPerKm: numericOrNull(split.paceMinPerKm ?? split.pace),
-    distanceMeters: numericOrNull(split.distanceMeters ?? split.distance_m ?? split.distance),
-  }));
+  const splits = explicit.map((split, index) => {
+    const durationSeconds = numericOrNull(split.durationSeconds ?? split.seconds ?? split.elapsedSeconds);
+    const distanceMeters = numericOrNull(split.distanceMeters ?? split.distance_m ?? split.distance);
+    const derivedPace = durationSeconds > 0 && distanceMeters > 0
+      ? Math.round((durationSeconds / 60 / (distanceMeters / 1000)) * 100) / 100
+      : null;
+    return {
+      kilometer: Number(split.kilometer ?? split.km ?? index + 1),
+      durationSeconds,
+      paceMinPerKm: numericOrNull(split.paceMinPerKm ?? split.pace) ?? derivedPace,
+      distanceMeters,
+    };
+  });
   const hasRoute = Boolean(workout.hasRoute || workout.routePointCount || workout.routeSegments);
   return {
     workoutId: String(workout.id || ''),

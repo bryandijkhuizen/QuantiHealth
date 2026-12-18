@@ -1364,6 +1364,23 @@ function createQuantivitaMcpServer(accountId) {
   );
 
   server.registerTool(
+    'get_profile',
+    {
+      title: 'Get profile',
+      description: 'Profile basics with the source of each field: weightKg and weightMeasuredAt (latest weight-history entry, profile value as fallback), '
+        + 'heightCm, birthYear, age, biologicalSex, bmi, and maxHeartRate with maxHeartRateSource/maxHeartRateWorkoutId/maxHeartRateDate (same values as get_heart_rate_zones). '
+        + "Use this instead of fetch('summary:latest') for weight, height, age or max heart rate.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async () => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      const data = await mcpData(accountId);
+      return mcpToolOutput(profileSummaryForMcp(data, await heartRateSettingsFor(accountId, data)));
+    },
+  );
+
+  server.registerTool(
     'get_heart_rate_zones',
     {
       title: 'Get heart-rate zones',
@@ -2019,6 +2036,10 @@ async function callMcpTool(accountId, params) {
     const data = await mcpData(accountId);
     return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
+  if (name === 'get_profile') {
+    const data = await mcpData(accountId);
+    return mcpToolOutput(profileSummaryForMcp(data, await heartRateSettingsFor(accountId, data)));
+  }
   if (name === 'get_heart_rate_zones') {
     return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
   }
@@ -2129,6 +2150,15 @@ function mcpTools() {
         required: ['workout'],
         additionalProperties: false,
       },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_profile',
+      title: 'Get profile',
+      description: 'Profile basics with the source of each field: weightKg and weightMeasuredAt (latest weight-history entry, profile value as fallback), '
+        + 'heightCm, birthYear, age, biologicalSex, bmi, and maxHeartRate with maxHeartRateSource/maxHeartRateWorkoutId/maxHeartRateDate (same values as get_heart_rate_zones). '
+        + "Use this instead of fetch('summary:latest') for weight, height, age or max heart rate.",
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     {
@@ -2347,6 +2377,50 @@ function profileForMcp(data) {
     weightNote: stale.length
       ? `${stale.join(', ')} differs from the latest measurement; use latestBodyMassKg (measured ${latest.date}).`
       : null,
+  };
+}
+
+// get_profile: body and heart-rate basics in one small response, each with its source, so a
+// client never needs fetch('summary:latest') for them. Weight prefers the latest weight-history
+// entry (daily bodyMassKg) over the profile value, which an older app version may have left.
+function profileSummaryForMcp(data, heartRate, now = new Date()) {
+  const profile = data.profile || {};
+  const latest = [...(data.daily || [])]
+    .filter((day) => day?.date && Number(day.bodyMassKg) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const profileKg = [profile.bodyMassKg, profile.weightKg].map(Number).find((value) => value > 0);
+  const weightKg = latest ? roundToOneDecimal(Number(latest.bodyMassKg)) : profileKg ? roundToOneDecimal(profileKg) : null;
+  const heightCm = Number(profile.heightCm) > 0 ? Math.round(Number(profile.heightCm)) : null;
+  const birthYear = Number.isInteger(Number(profile.birthYear)) && Number(profile.birthYear) > 1900 ? Number(profile.birthYear) : null;
+  let age = null;
+  if (birthYear) {
+    age = now.getUTCFullYear() - birthYear;
+    const month = Number(profile.birthMonth);
+    const day = Number(profile.birthDay) || 1;
+    if (month >= 1 && month <= 12) {
+      const beforeBirthday = now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day);
+      if (beforeBirthday) age -= 1;
+    }
+  }
+  const sex = typeof profile.biologicalSex === 'string' && profile.biologicalSex ? profile.biologicalSex : null;
+  return {
+    weightKg,
+    weightMeasuredAt: latest ? (latest.bodyMassMeasuredAt || latest.date) : null,
+    weightSource: latest ? 'weight-history' : weightKg ? 'profile' : null,
+    heightCm,
+    heightSource: heightCm ? 'profile' : null,
+    birthYear,
+    age,
+    ageSource: age === null ? null : (Number(profile.birthMonth) >= 1 ? 'profile-birth-date' : 'profile-birth-year'),
+    biologicalSex: sex,
+    bmi: weightKg && heightCm ? roundToOneDecimal(weightKg / (heightCm / 100) ** 2) : null,
+    maxHeartRate: heartRate.maxHeartRate ?? null,
+    maxHeartRateSource: heartRate.maxHeartRateSource ?? null,
+    maxHeartRateWorkoutId: heartRate.maxHeartRateWorkoutId ?? null,
+    maxHeartRateDate: heartRate.maxHeartRateDate ?? null,
+    lactateThresholdHeartRate: heartRate.lactateThresholdHeartRate ?? null,
+    easyCeilingBpm: heartRate.easyCeilingBpm ?? null,
+    note: !latest && weightKg ? 'No weight-history entry; weightKg is the profile value from the app.' : null,
   };
 }
 

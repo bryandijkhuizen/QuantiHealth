@@ -37,7 +37,7 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   const auth = { authorization: `Bearer ${syncToken}` };
   assert.equal((await postJson(`${endpoint}/api/accounts/register`, { accountId, syncToken })).status, 202);
   assert.equal((await postJson(`${endpoint}/api/users/${accountId}/ingest`, {
-    profile: { weightKg: 71.4 },
+    profile: { weightKg: 71.4, heightCm: 183.4, birthYear: 1990, birthMonth: 6, birthDay: 1, biologicalSex: 'male' },
     daily: [
       { date: '2026-11-28', bodyMassKg: 77.2 },
       { date: '2026-12-01', vo2Max: 41.234, vo2MaxSource: 'healthkit' },
@@ -74,6 +74,19 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.equal(summary.profile.weightMeasuredAt, '2026-11-28');
   assert.match(summary.profile.weightNote, /weightKg/);
 
+  assert.ok(listed.some((item) => item.name === 'get_profile'), 'get_profile is listed');
+  const profile = (await callMcpTool(endpoint, 'get_profile', {})).structuredContent;
+  const today = new Date();
+  const expectedAge = today.getUTCFullYear() - 1990 - (today.getUTCMonth() + 1 < 6 ? 1 : 0);
+  assert.deepEqual(
+    [profile.weightKg, profile.weightMeasuredAt, profile.weightSource, profile.heightCm, profile.birthYear, profile.age, profile.ageSource],
+    [77.2, '2026-11-28', 'weight-history', 183, 1990, expectedAge, 'profile-birth-date'],
+  );
+  assert.equal(profile.bmi, 23.1);
+  assert.ok(profile.maxHeartRate > 0);
+  assert.equal(profile.maxHeartRateSource, 'observed');
+  assert.equal(profile.maxHeartRateWorkoutId, RUN_ID);
+
   const zonesBefore = (await callMcpTool(endpoint, 'get_heart_rate_zones', {})).structuredContent;
   assert.equal(zonesBefore.maxHeartRateSource, 'observed');
   assert.equal(zonesBefore.easyCeilingBpm, 150);
@@ -89,6 +102,8 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   const zones = (await callMcpTool(endpoint, 'get_heart_rate_zones', {})).structuredContent;
   assert.equal(zones.maxHeartRateSource, 'settings');
   assert.equal(zones.basis, 'lactateThresholdHeartRate');
+  const profileAfter = (await callMcpTool(endpoint, 'get_profile', {})).structuredContent;
+  assert.deepEqual([profileAfter.maxHeartRate, profileAfter.maxHeartRateSource, profileAfter.maxHeartRateWorkoutId], [190, 'settings', null]);
 
   const details = await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID });
   const derived = details.structuredContent.workout.quantivitaDerived;

@@ -188,7 +188,10 @@ test('app enrichment and the post-sync run linker no longer overwrite each other
   const run = { id: 'watch-run', typeCode: 1, source: 'healthkit', startTime: isoAt(0), durationMinutes: 37.2, distanceMeters: 5008.5, sourceBundleIdentifier: 'com.apple.health.watch' };
   const ride = { id: 'strava-ride', typeCode: 3, source: 'healthkit', startTime: rideStart, durationMinutes: 60, elapsedDurationMinutes: 60, distanceMeters: 30000, sourceBundleIdentifier: 'com.strava.stravaride' };
   const ride2 = { id: 'outdoor-ride', typeCode: 3, source: 'healthkit', startTime: isoAt(-2 * 86_400), durationMinutes: 50, elapsedDurationMinutes: 50, distanceMeters: 20000, sourceBundleIdentifier: 'com.strava.stravaride' };
-  assert.equal((await postJson(`${endpoint}/api/users/${accountId}/ingest`, { profile: {}, daily: [], workouts: [run, ride, ride2] }, auth)).status, 202);
+  // The Strava app writes rides to HealthKit more than once; only one copy gets the link. This
+  // unlinked copy is a hair longer, so get_workouts picks it as the primary of the group.
+  const rideCopy = { ...ride, id: 'strava-ride-copy', durationMinutes: 60.01 };
+  assert.equal((await postJson(`${endpoint}/api/users/${accountId}/ingest`, { profile: {}, daily: [], workouts: [run, ride, rideCopy, ride2] }, auth)).status, 202);
   // Like the app: enrich the Strava-written rides right after the sync, but never fetch details.
   const enrich = await postJson(`${endpoint}/api/users/${accountId}/integrations/strava/enrich`, {
     workouts: [
@@ -208,15 +211,23 @@ test('app enrichment and the post-sync run linker no longer overwrite each other
   // Both ride links survived, and the server fetched the details the app never asked for.
   const list = await waitFor(async () => {
     const workouts = (await callMcpTool(endpoint, 'get_workouts', { all: true })).structuredContent.workouts;
-    const zwift = workouts.find((w) => w.id === 'workout:strava-ride');
+    const zwift = workouts.find((w) => w.id === 'workout:strava-ride-copy');
     return zwift?.metadata.averageHeartRate ? workouts : null;
   });
-  const zwift = list.find((w) => w.id === 'workout:strava-ride').metadata;
+  const zwiftItem = list.find((w) => w.id === 'workout:strava-ride-copy');
+  assert.deepEqual(zwiftItem.duplicateSources.map((d) => d.id), ['workout:strava-ride']);
+  const zwift = zwiftItem.metadata;
   assert.equal(zwift.stravaActivityId, '900');
   assert.equal(zwift.averageHeartRate, 121);
   assert.equal(zwift.avgPowerWatts, 98);
   assert.equal(zwift.metricsSource, 'strava');
   assert.equal(zwift.metricsNote, null);
+  // Details of the unlinked copy use the linked copy's Strava data.
+  const copy = (await callMcpTool(endpoint, 'get_workout_details', { workoutId: 'strava-ride-copy' })).structuredContent.workout;
+  assert.equal(copy.stravaActivityId, '900');
+  assert.equal(copy.stravaLink.viaDuplicateId, 'strava-ride');
+  assert.equal(copy.quantivitaDerived.averageHeartRate, 121);
+  assert.equal(copy.quantivitaDerived.avgPowerWatts, 98);
   const outdoor = list.find((w) => w.id === 'workout:outdoor-ride').metadata;
   assert.equal(outdoor.stravaActivityId, '901');
   assert.equal(outdoor.averageHeartRate, null);

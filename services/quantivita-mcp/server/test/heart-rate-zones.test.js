@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildZones, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from '../src/heart-rate-zones.js';
+import { buildZones, estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, sustainedMaxHeartRate, timeInZones } from '../src/heart-rate-zones.js';
 import { runFixture } from './fixtures/run-2026-12-18.js';
 
 test('zones from max heart rate are contiguous', () => {
@@ -43,4 +43,32 @@ test('time in zones and above the easy ceiling for the 18 Dec run', () => {
   // >150 bpm: the 170 spike, the 155 block (1350–1800 s) and the 160 block (1800–2231 s).
   assert.equal(result.timeAboveEasyCeilingSeconds, 10 + 450 + 431);
   assert.equal(timeInZones({ startTime: '2026-12-18T09:00:00Z' }, resolved), null);
+});
+
+const series = (start, values, stepSeconds = 5) => values.map((bpm, i) => ({ time: new Date(Date.parse(start) + i * stepSeconds * 1000).toISOString(), bpm }));
+
+test('a single optical spike does not set the sustained max', () => {
+  // 182 bpm held for 20 s, then one 201 spike.
+  const samples = series('2026-12-06T10:00:00Z', [170, 180, 182, 183, 182, 184, 201, 175, 170]);
+  assert.equal(sustainedMaxHeartRate(samples), 182);
+  assert.equal(sustainedMaxHeartRate(series('2026-12-06T10:00:00Z', [150, 201])), null);
+});
+
+test('max HR estimate: cardio only, plausible values, with the source workout', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  const workouts = [
+    { id: 'run-6', typeCode: 1, startTime: '2026-12-06T09:57:31Z', heartRateSamples: series('2026-12-06T10:30:00Z', [180, 184, 185, 186, 185, 201, 170]) },
+    { id: 'strength', typeCode: 5, startTime: '2026-12-10T08:35:58Z', heartRateSamples: series('2026-12-10T09:00:00Z', [195, 196, 197, 196, 195]) },
+    { id: 'glitch-ride', typeCode: 3, startTime: '2026-12-02T11:22:03Z', heartRateSamples: series('2026-12-02T11:30:00Z', [215, 216, 217, 216, 215]) },
+    { id: 'old-run', typeCode: 1, startTime: '2025-06-01T09:00:00Z', heartRateSamples: series('2025-06-01T09:10:00Z', [190, 191, 192, 191, 190]) },
+  ];
+  const estimate = estimateMaxHeartRate(workouts, { now });
+  assert.deepEqual(estimate, { value: 185, workoutId: 'run-6', date: '2026-12-06', method: 'sustained-15s', ceilingBpm: 210 });
+  // Age-based ceiling: born 1996 → 30 → 220 − 30 + 15 = 205.
+  assert.equal(estimateMaxHeartRate(workouts, { now, birthYear: 1996 }).ceilingBpm, 205);
+  const resolved = resolveHeartRateSettings({}, { observed: estimate });
+  assert.equal(resolved.maxHeartRate, 185);
+  assert.equal(resolved.maxHeartRateWorkoutId, 'run-6');
+  assert.equal(resolved.maxHeartRateDate, '2026-12-06');
+  assert.equal(resolveHeartRateSettings({ maxHeartRate: 190 }, { observed: estimate }).maxHeartRateWorkoutId, null);
 });

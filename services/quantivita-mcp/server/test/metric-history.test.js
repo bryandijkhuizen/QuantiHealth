@@ -38,8 +38,8 @@ test('ISO weeks start on Monday', () => {
 test('week aggregation: mean, min, max and count per ISO week', () => {
   const result = metricHistory(daily, { metric: 'vo2Max', aggregate: 'week' }, NOW);
   assert.deepEqual(result.points, [
-    { periodStart: '2026-11-30', value: 41.5, min: 41, max: 42, count: 3, source: 'healthkit' },
-    { periodStart: '2026-12-07', value: 42.5, min: 42.5, max: 42.5, count: 1, source: 'healthkit' },
+    { periodStart: '2026-11-30', periodEnd: '2026-12-06', partial: false, coveredFrom: '2026-11-30', coveredTo: '2026-12-06', value: 41.5, min: 41, max: 42, count: 3, source: 'healthkit' },
+    { periodStart: '2026-12-07', periodEnd: '2026-12-13', partial: false, coveredFrom: '2026-12-07', coveredTo: '2026-12-13', value: 42.5, min: 42.5, max: 42.5, count: 1, source: 'healthkit' },
   ]);
 });
 
@@ -47,6 +47,19 @@ test('month aggregation over an explicit range', () => {
   const result = metricHistory(daily, { metric: 'vo2Max', aggregate: 'month', from: '2026-01-01', to: '2026-12-31' }, NOW);
   assert.deepEqual(result.points.map((p) => [p.periodStart, p.value, p.count]), [
     ['2026-08-01', 40.12, 1], ['2026-11-01', 41, 1], ['2026-12-01', 42, 3],
+  ]);
+});
+
+test('periods cut by from/to are marked partial with the dates they cover', () => {
+  // from on a Wednesday: the first ISO week starts two days earlier.
+  const week = metricHistory(daily, { metric: 'vo2Max', aggregate: 'week', from: '2026-12-02', to: '2026-12-09' }, NOW);
+  assert.deepEqual(week.points.map((p) => [p.periodStart, p.partial, p.coveredFrom, p.coveredTo]), [
+    ['2026-11-30', true, '2026-12-02', '2026-12-06'],
+    ['2026-12-07', true, '2026-12-07', '2026-12-09'],
+  ]);
+  const month = metricHistory(daily, { metric: 'vo2Max', aggregate: 'month', from: '2026-01-01', to: '2026-12-18' }, NOW);
+  assert.deepEqual(month.points.map((p) => [p.periodStart, p.periodEnd, p.partial]), [
+    ['2026-08-01', '2026-08-31', false], ['2026-11-01', '2026-11-30', false], ['2026-12-01', '2026-12-31', true],
   ]);
 });
 

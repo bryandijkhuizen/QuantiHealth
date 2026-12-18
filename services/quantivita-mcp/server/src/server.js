@@ -1314,7 +1314,7 @@ function createQuantivitaMcpServer(accountId) {
       title: 'Get workouts',
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
-        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration, with emptyLog: true for a 1-set 0 kg log. '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration. Any Progressa log without real sets (0 kg volume and no set with reps or weight) is marked emptyLog: true with a logNote, whatever its duration; the Quantivita app does not list such logs. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         from: z.string().optional(),
@@ -1353,6 +1353,7 @@ function createQuantivitaMcpServer(accountId) {
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
+        + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: { workoutId: z.string() },
       outputSchema: { workout: z.record(z.string(), z.unknown()) },
@@ -2099,7 +2100,7 @@ function mcpTools() {
       title: 'Get workouts',
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
-        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration, with emptyLog: true for a 1-set 0 kg log. '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration. Any Progressa log without real sets (0 kg volume and no set with reps or weight) is marked emptyLog: true with a logNote, whatever its duration; the Quantivita app does not list such logs. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         type: 'object',
@@ -2139,6 +2140,7 @@ function mcpTools() {
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
+        + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: {
         type: 'object',
@@ -2595,18 +2597,37 @@ function progressaSetCountOf(workout) {
   return Number(workout?.progressaDetails?.totalSets || 0);
 }
 
-/** Marks a kept Progressa log that is shorter than the noise threshold, and whether it is empty. */
-function shortProgressaLogFields(workout, minMinutes) {
+/**
+ * A Progressa log without real training in it: no volume, and no set with reps or weight
+ * above 0 (e.g. the placeholder "Exercise" set the app creates when a log is started and
+ * left). Without per-set details only a log with 0 sets counts as empty.
+ */
+function isEmptyProgressaLog(workout) {
+  const details = workout?.progressaDetails;
+  if (!details) return false;
+  if (Number(details.totalVolumeKg || 0) > 0) return false;
+  if (!Array.isArray(details.exercises)) return Number(details.totalSets || 0) === 0;
+  return !details.exercises.some((exercise) => (exercise?.sets || []).some((set) =>
+    Number(set?.reps) > 0 || Number(set?.weightKg ?? set?.totalWeightKg) > 0 || Number(set?.addedWeightKg) > 0));
+}
+
+/**
+ * get_workouts flags for Progressa logs: emptyLog (+ logNote) for a log without real sets,
+ * whatever its duration; belowMinDuration only for a log kept although shorter than the minimum.
+ */
+function progressaLogFields(workout, minMinutes) {
+  if (!isProgressaWorkout(workout)) return {};
   const minutes = Number(workout.durationMinutes || 0);
-  if (!(minMinutes > 0) || minutes <= 0 || minutes >= minMinutes || !isProgressaWorkout(workout)) return {};
+  const below = minMinutes > 0 && minutes > 0 && minutes < minMinutes;
+  const emptyLog = isEmptyProgressaLog(workout);
+  if (!below && !emptyLog) return {};
   const sets = progressaSetCountOf(workout);
-  const volume = Number(workout.progressaDetails?.totalVolumeKg || 0);
-  const emptyLog = sets <= 1 && volume <= 0;
+  const duration = minutes >= 1 ? `${roundToOneDecimal(minutes)} min` : `${Math.round(minutes * 60)} s`;
   return {
-    belowMinDuration: true,
+    ...(below ? { belowMinDuration: true } : {}),
     emptyLog,
     logNote: emptyLog
-      ? `Progressa log with ${sets} set and 0 kg volume (${roundToOneDecimal(minutes * 60)} s): likely a test or unfinished log, not a training session.`
+      ? `Progressa log with ${sets} set(s), 0 kg volume and no reps or weight (${duration}): an empty or unfinished log, not a training session.`
       : `Progressa log shorter than ${minMinutes} min, kept because it has ${sets} logged set(s).`,
   };
 }
@@ -2661,7 +2682,7 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
     }
     const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
     const stravaActivityId = members.map((workout) => stravaActivityIdFor(stravaLinks, workout.id)).find(Boolean) ?? null;
-    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId, ...shortProgressaLogFields(primary, minMinutes) } };
+    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId, ...progressaLogFields(primary, minMinutes) } };
     if (duplicates.length) {
       item.duplicateSources = duplicates.map(duplicateSourceSummary);
       if (filled.length) item.metadata = { ...item.metadata, filledFromDuplicates: filled };
@@ -2673,7 +2694,7 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
     workouts: selected,
     filtered: {
       belowMinDuration: inRange.length - kept.length,
-      shortProgressaLogsKept: kept.filter((workout) => shortProgressaLogFields(workout, minMinutes).belowMinDuration).length,
+      shortProgressaLogsKept: kept.filter((workout) => progressaLogFields(workout, minMinutes).belowMinDuration).length,
       duplicatesCollapsed: kept.length - groups.length,
       minDurationMinutes: minMinutes,
       includeDuplicates,

@@ -42,6 +42,12 @@ function periodStartFor(date, aggregate) {
   return date;
 }
 
+function periodEndFor(periodStart, aggregate) {
+  if (aggregate === 'week') return ymd(Date.parse(`${periodStart}T00:00:00Z`) + 6 * DAY_MS);
+  const [year, month] = periodStart.split('-').map(Number);
+  return ymd(Date.UTC(year, month, 0)); // day 0 of the next month = last day of this one
+}
+
 export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = {}, now = Date.now()) {
   const spec = METRIC_HISTORY_METRICS[metric];
   if (!spec) throw new Error(`Unknown metric: ${metric}. Use one of ${Object.keys(METRIC_HISTORY_METRICS).join(', ')}.`);
@@ -74,14 +80,25 @@ export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = 
       bucket.sources.add(point.source);
       buckets.set(key, bucket);
     }
-    points = [...buckets.entries()].map(([periodStart, { values, sources }]) => ({
-      periodStart,
-      value: round2(values.reduce((sum, value) => sum + value, 0) / values.length),
-      min: round2(Math.min(...values)),
-      max: round2(Math.max(...values)),
-      count: values.length,
-      source: [...sources].join('+'),
-    }));
+    // periodStart stays the calendar start of the week/month; a period cut by from/to is
+    // marked partial, with coveredFrom/coveredTo giving the dates it actually spans.
+    points = [...buckets.entries()].map(([periodStart, { values, sources }]) => {
+      const periodEnd = periodEndFor(periodStart, aggregate);
+      const coveredFrom = periodStart < fromDate ? fromDate : periodStart;
+      const coveredTo = periodEnd > toDate ? toDate : periodEnd;
+      return {
+        periodStart,
+        periodEnd,
+        partial: coveredFrom !== periodStart || coveredTo !== periodEnd,
+        coveredFrom,
+        coveredTo,
+        value: round2(values.reduce((sum, value) => sum + value, 0) / values.length),
+        min: round2(Math.min(...values)),
+        max: round2(Math.max(...values)),
+        count: values.length,
+        source: [...sources].join('+'),
+      };
+    });
   }
 
   const values = measured.map((point) => point.value);

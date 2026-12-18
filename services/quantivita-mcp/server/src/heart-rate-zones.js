@@ -2,6 +2,61 @@
 // data; the settings file is the only thing written, through its own REST endpoint.
 
 export const DEFAULT_EASY_CEILING_BPM = 150;
+// Cardio sports whose heart rate says something about max HR: running, walking, cycling, hiking,
+// elliptical, rowing, stair climbing, HIIT, swimming, cross-country skiing.
+const CARDIO_TYPE_CODES = new Set([1, 2, 3, 8, 9, 10, 11, 12, 13, 18]);
+const SUSTAINED_SECONDS = 15;
+const ABSOLUTE_MAX_BPM = 210;
+const MIN_PLAUSIBLE_MAX_BPM = 120;
+
+/**
+ * Highest heart rate held for at least 15 s in one workout: for every run of samples spanning
+ * ≥15 s, its lowest value; the best of those. A single optical spike can't set it.
+ */
+export function sustainedMaxHeartRate(samples, minSeconds = SUSTAINED_SECONDS) {
+  const series = (Array.isArray(samples) ? samples : [])
+    .map((sample) => ({ t: Date.parse(sample.time), bpm: Number(sample.bpm) }))
+    .filter((sample) => Number.isFinite(sample.t) && sample.bpm > 0)
+    .sort((a, b) => a.t - b.t);
+  let best = null;
+  let end = 0;
+  for (let start = 0; start < series.length; start += 1) {
+    if (end < start) end = start;
+    while (end < series.length && series[end].t - series[start].t < minSeconds * 1000) end += 1;
+    if (end >= series.length) break;
+    // Samples more than 30 s apart are a gap, not a sustained effort.
+    let held = Infinity;
+    let gap = false;
+    for (let i = start; i <= end; i += 1) {
+      held = Math.min(held, series[i].bpm);
+      if (i > start && series[i].t - series[i - 1].t > 30_000) gap = true;
+    }
+    if (!gap && (best === null || held > best)) best = held;
+  }
+  return best;
+}
+
+/**
+ * Max HR estimate from the last year of cardio workouts: the best 15-s sustained value,
+ * ignoring values above min(210, 220 − age + 15). Returns which workout it came from.
+ */
+export function estimateMaxHeartRate(workouts, { birthYear = null, now = Date.now(), days = 365 } = {}) {
+  const age = Number(birthYear) > 1900 ? new Date(now).getUTCFullYear() - Number(birthYear) : null;
+  const ceiling = Math.min(ABSOLUTE_MAX_BPM, age ? 220 - age + 15 : ABSOLUTE_MAX_BPM);
+  const since = now - days * 86_400_000;
+  let best = null;
+  for (const workout of workouts || []) {
+    const start = Date.parse(workout?.startTime || workout?.date || '');
+    if (!Number.isFinite(start) || start < since) continue;
+    if (!CARDIO_TYPE_CODES.has(Math.round(Number(workout.typeCode ?? workout.workoutType)))) continue;
+    const value = sustainedMaxHeartRate(workout.heartRateSamples);
+    if (value === null || value > ceiling || value < MIN_PLAUSIBLE_MAX_BPM) continue;
+    if (!best || value > best.value) {
+      best = { value: Math.round(value), workoutId: String(workout.id), date: String(workout.startTime || workout.date).slice(0, 10) };
+    }
+  }
+  return best ? { ...best, method: `sustained-${SUSTAINED_SECONDS}s`, ceilingBpm: ceiling } : null;
+}
 const MAX_SAMPLE_HOLD_MS = 30_000;
 
 const bpmOrNull = (value) => {
@@ -63,11 +118,12 @@ export function buildZones({ maxHeartRate, lactateThresholdHeartRate }) {
  * Effective settings: what the user set, otherwise the highest heart rate seen in a workout
  * in the last year. `source` says which was used for maxHeartRate.
  */
-export function resolveHeartRateSettings(stored = {}, { observedMaxHeartRate = null } = {}) {
+export function resolveHeartRateSettings(stored = {}, { observedMaxHeartRate = null, observed = null } = {}) {
   let maxHeartRate = stored.maxHeartRate ?? null;
   let source = maxHeartRate ? 'settings' : null;
-  if (!maxHeartRate && observedMaxHeartRate > 0) {
-    maxHeartRate = Math.round(observedMaxHeartRate);
+  const estimate = observed ?? (observedMaxHeartRate > 0 ? { value: observedMaxHeartRate } : null);
+  if (!maxHeartRate && estimate?.value > 0) {
+    maxHeartRate = Math.round(estimate.value);
     source = 'observed';
   }
   const settings = {
@@ -78,6 +134,9 @@ export function resolveHeartRateSettings(stored = {}, { observedMaxHeartRate = n
   return {
     ...settings,
     maxHeartRateSource: source,
+    maxHeartRateWorkoutId: source === 'observed' ? estimate?.workoutId ?? null : null,
+    maxHeartRateDate: source === 'observed' ? estimate?.date ?? null : null,
+    maxHeartRateMethod: source === 'observed' ? estimate?.method ?? null : null,
     easyCeilingSource: stored.easyCeilingBpm ? 'settings' : 'default',
     updatedAt: stored.updatedAt ?? null,
     ...buildZones(settings),

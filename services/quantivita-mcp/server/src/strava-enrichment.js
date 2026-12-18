@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const MATCH_START_TOLERANCE_SECONDS = 120;
@@ -18,8 +18,13 @@ export async function readEnrichmentCache(dataDir, safeAccountId) {
   }
 }
 
+/// Atomic (temp file + rename): a reader never sees a half-written file, which it would parse
+/// as an empty cache — and a writer working from that empty copy would wipe every link.
 export async function writeEnrichmentCache(dataDir, safeAccountId, cache) {
-  await writeFile(enrichmentCacheFile(dataDir, safeAccountId), `${JSON.stringify(cache, null, 2)}\n`);
+  const file = enrichmentCacheFile(dataDir, safeAccountId);
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(temp, `${JSON.stringify(cache, null, 2)}\n`);
+  await rename(temp, file);
 }
 
 /// Strava doesn't filter by elapsed time, so the caller narrows with `after`/`before`

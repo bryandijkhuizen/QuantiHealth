@@ -1,0 +1,108 @@
+// get_metric_history: one daily metric over time, read straight from the daily rows so a
+// trend never needs the multi-megabyte summary:latest document. Read-only.
+
+export const METRIC_HISTORY_METRICS = Object.freeze({
+  vo2Max: { unit: 'ml/kg/min', keys: ['vo2Max', 'vo2max', 'vo2MaxMlKgMin'], source: (day) => day.vo2MaxSource || 'healthkit' },
+  restingHeartBpm: { unit: 'bpm', keys: ['restingHeartBpm', 'restingHeartRate'], source: () => 'healthkit' },
+  hrvMs: { unit: 'ms', keys: ['hrvMs', 'hrv'], source: () => 'healthkit' },
+  bodyMassKg: { unit: 'kg', keys: ['bodyMassKg'], source: () => 'healthkit' },
+  sleepMinutes: { unit: 'min', keys: ['sleepMinutes'], source: () => 'healthkit' },
+  recoveryScore: { unit: 'score', keys: ['recoveryScore'], source: () => 'quantivita' },
+  strainScore: { unit: 'percent', keys: ['strainScore'], source: () => 'quantivita', allowZero: true },
+});
+
+export const METRIC_HISTORY_AGGREGATES = Object.freeze(['none', 'week', 'month']);
+export const METRIC_HISTORY_DEFAULT_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+const round2 = (value) => Math.round(value * 100) / 100;
+const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+const ymd = (time) => new Date(time).toISOString().slice(0, 10);
+
+function valueFor(day, keys, allowZero = false) {
+  for (const key of keys) {
+    const raw = day?.[key];
+    if (raw === null || raw === undefined || raw === '') continue;
+    const number = Number(raw);
+    if (Number.isFinite(number) && (number > 0 || (allowZero && number === 0))) return { key, value: number };
+  }
+  return null;
+}
+
+/** ISO week start (Monday) for a YYYY-MM-DD date. */
+export function isoWeekStart(date) {
+  const time = Date.parse(`${date}T00:00:00Z`);
+  const weekday = (new Date(time).getUTCDay() + 6) % 7;
+  return ymd(time - weekday * DAY_MS);
+}
+
+function periodStartFor(date, aggregate) {
+  if (aggregate === 'week') return isoWeekStart(date);
+  if (aggregate === 'month') return `${date.slice(0, 7)}-01`;
+  return date;
+}
+
+export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = {}, now = Date.now()) {
+  const spec = METRIC_HISTORY_METRICS[metric];
+  if (!spec) throw new Error(`Unknown metric: ${metric}. Use one of ${Object.keys(METRIC_HISTORY_METRICS).join(', ')}.`);
+  if (!METRIC_HISTORY_AGGREGATES.includes(aggregate)) throw new Error(`Unknown aggregate: ${aggregate}. Use none, week or month.`);
+  const toDate = isYmd(to) ? to : String(to || '').slice(0, 10) || ymd(now);
+  const fromDate = isYmd(from)
+    ? from
+    : String(from || '').slice(0, 10) || ymd(Date.parse(`${toDate}T00:00:00Z`) - (METRIC_HISTORY_DEFAULT_DAYS - 1) * DAY_MS);
+  if (!isYmd(fromDate) || !isYmd(toDate)) throw new Error('from/to must be dates (YYYY-MM-DD).');
+
+  const measured = [];
+  for (const day of daily || []) {
+    if (!isYmd(day?.date) || day.date < fromDate || day.date > toDate) continue;
+    const hit = valueFor(day, spec.keys, spec.allowZero);
+    if (!hit) continue;
+    const point = { date: day.date, value: round2(hit.value), source: spec.source(day) };
+    const measuredAt = day[`${hit.key}MeasuredAt`] ?? day[`${metric}MeasuredAt`];
+    if (measuredAt) point.measuredAt = measuredAt;
+    measured.push(point);
+  }
+  measured.sort((a, b) => a.date.localeCompare(b.date));
+
+  let points = measured;
+  if (aggregate !== 'none') {
+    const buckets = new Map();
+    for (const point of measured) {
+      const key = periodStartFor(point.date, aggregate);
+      const bucket = buckets.get(key) || { values: [], sources: new Set() };
+      bucket.values.push(point.value);
+      bucket.sources.add(point.source);
+      buckets.set(key, bucket);
+    }
+    points = [...buckets.entries()].map(([periodStart, { values, sources }]) => ({
+      periodStart,
+      value: round2(values.reduce((sum, value) => sum + value, 0) / values.length),
+      min: round2(Math.min(...values)),
+      max: round2(Math.max(...values)),
+      count: values.length,
+      source: [...sources].join('+'),
+    }));
+  }
+
+  const values = measured.map((point) => point.value);
+  return {
+    metric,
+    unit: spec.unit,
+    aggregate,
+    from: fromDate,
+    to: toDate,
+    count: points.length,
+    measuredDays: measured.length,
+    summary: values.length
+      ? {
+          first: values[0],
+          latest: values.at(-1),
+          change: round2(values.at(-1) - values[0]),
+          min: round2(Math.min(...values)),
+          max: round2(Math.max(...values)),
+          mean: round2(values.reduce((sum, value) => sum + value, 0) / values.length),
+        }
+      : null,
+    points,
+  };
+}

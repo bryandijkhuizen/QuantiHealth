@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { runFixture, RUN_ID } from './fixtures/run-2026-12-18.js';
+
+test('MCP get_metric_history and run analysis in get_workout_details', async (t) => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-mcp-analysis-'));
+  const port = await availablePort();
+  const server = spawn(process.execPath, ['src/server.js'], {
+    cwd: path.resolve(import.meta.dirname, '..'),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      QUANTIVITA_DATA_DIR: dataDir,
+      QUANTIVITA_SESSION_SECRET: 'mcp-analysis-test-secret',
+      QUANTIVITA_MCP_TOKENS: 'mcp-coverage-token:mcp-analysis-account',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  server.stdout.on('data', (chunk) => { output += chunk; });
+  server.stderr.on('data', (chunk) => { output += chunk; });
+  t.after(async () => {
+    server.kill('SIGTERM');
+    if (server.exitCode === null) await once(server, 'exit');
+    await rm(dataDir, { recursive: true, force: true });
+  });
+  await waitUntilHealthy(port, server, () => output);
+  const endpoint = `http://127.0.0.1:${port}`;
+  const accountId = 'mcp-analysis-account';
+  const syncToken = 'mcp-analysis-sync-token';
+  const auth = { authorization: `Bearer ${syncToken}` };
+  assert.equal((await postJson(`${endpoint}/api/accounts/register`, { accountId, syncToken })).status, 202);
+  assert.equal((await postJson(`${endpoint}/api/users/${accountId}/ingest`, {
+    profile: {},
+    daily: [
+      { date: '2026-12-01', vo2Max: 41.234, vo2MaxSource: 'healthkit' },
+      { date: '2026-12-03', vo2Max: 41.8 },
+      { date: '2026-12-08', vo2Max: 42.1 },
+    ],
+    workouts: [runFixture()],
+  }, auth)).status, 202);
+
+  const listed = await listTools(endpoint);
+  const tool = listed.find((item) => item.name === 'get_metric_history');
+  assert.ok(tool, 'get_metric_history is listed');
+  assert.match(tool.description, /summary:latest/);
+
+  const history = await callMcpTool(endpoint, 'get_metric_history', {
+    metric: 'vo2Max', from: '2026-11-01', to: '2026-12-31', aggregate: 'week',
+  });
+  assert.deepEqual(history.structuredContent.points.map((p) => [p.periodStart, p.value, p.count]), [
+    ['2026-11-30', 41.52, 2], ['2026-12-07', 42.1, 1],
+  ]);
+
+  const details = await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID });
+  const derived = details.structuredContent.workout.quantivitaDerived;
+  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20']);
+  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.walkSeconds), [0, 60, 117, 120, 153]);
+  assert.ok(derived.kilometerSplits.splits.every((s) => s.avgHeartRate > 0));
+  assert.equal(derived.segments.filter((s) => s.type === 'walk').length, 8);
+  assert.equal(derived.segmentSummary.walkSeconds, 450);
+  assert.equal(derived.segmentSummary.walkSpeedThresholdMps, 1.9);
+
+});
+
+async function listTools(endpoint, token = 'mcp-coverage-token') {
+  const response = await fetch(`${endpoint}/mcp`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+  });
+  const text = await response.text();
+  const payload = text.startsWith('event:')
+    ? JSON.parse(text.split('\n').find((line) => line.startsWith('data: ')).slice(6))
+    : JSON.parse(text);
+  return payload.result.tools;
+}
+
+async function callMcpTool(endpoint, name, args, token = 'mcp-coverage-token') {
+  const response = await fetch(`${endpoint}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: cryptoRandomId(),
+      method: 'tools/call',
+      params: { name, arguments: args },
+    }),
+  });
+  assert.equal(response.status, 200);
+  const text = await response.text();
+  const payload = text.startsWith('event:')
+    ? JSON.parse(text.split('\n').find((line) => line.startsWith('data: ')).slice(6))
+    : JSON.parse(text);
+  return payload.result;
+}
+
+function postJson(url, body, headers = {}) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+async function availablePort() {
+  const socket = net.createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const { port } = socket.address();
+  socket.close();
+  await once(socket, 'close');
+  return port;
+}
+
+async function waitUntilHealthy(port, server, output) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`Server exited early:\n${output()}`);
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/healthz`);
+      if (response.ok) return;
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Server did not become healthy:\n${output()}`);
+}
+
+function cryptoRandomId() {
+  return Math.floor(Math.random() * 1_000_000);
+}

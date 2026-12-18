@@ -7,6 +7,8 @@ import {
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
 import { weekProgress, plannedByDate } from './week-progress.js';
+import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
+import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
@@ -1085,7 +1087,8 @@ function createQuantivitaMcpServer(accountId) {
     'fetch',
     {
       title: 'Fetch Quantivita health document',
-      description: 'Fetch a full Quantivita health document by id returned from search.',
+      description: 'Fetch a full Quantivita health document by id returned from search. daily:YYYY-MM-DD is one day; '
+        + 'summary:latest is very large (a year of rows, several MB): for a metric trend use get_metric_history instead.',
       inputSchema: { id: z.string() },
       outputSchema: fetchOutputZodSchema(),
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -1131,7 +1134,10 @@ function createQuantivitaMcpServer(accountId) {
     {
       title: 'Get workout details',
       description:
-        'Get one complete Quantivita or Progressa workout, including exercises, sets, reps, weight, RIR, side, warm-up status, and volume.',
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
+        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: { workoutId: z.string() },
       outputSchema: { workout: z.record(z.string(), z.unknown()) },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -1143,6 +1149,25 @@ function createQuantivitaMcpServer(accountId) {
         workoutId,
         accountId,
       ));
+    },
+  );
+
+  server.registerTool(
+    'get_metric_history',
+    {
+      title: 'Get metric history',
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      inputSchema: {
+        metric: z.enum(Object.keys(METRIC_HISTORY_METRICS)),
+        from: z.string().optional().describe('Inclusive start date, YYYY-MM-DD. Default: 90 days before to.'),
+        to: z.string().optional().describe('Inclusive end date, YYYY-MM-DD. Default: today.'),
+        aggregate: z.enum(METRIC_HISTORY_AGGREGATES).optional().describe('none (daily values, default), week or month.'),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      return mcpToolOutput(metricHistory(withCalibratedStrain(await readUserData(accountId)).daily, args));
     },
   );
 
@@ -1767,6 +1792,9 @@ async function callMcpTool(accountId, params) {
     const data = withCalibratedStrain(await readUserData(accountId));
     return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
   }
+  if (name === 'get_metric_history') {
+    return mcpToolOutput(metricHistory(withCalibratedStrain(await readUserData(accountId)).daily, args));
+  }
   if (name === 'get_weight_history') {
     const data = withCalibratedStrain(await readUserData(accountId));
     return mcpToolOutput(weightHistoryForMcp(data, args));
@@ -1797,7 +1825,8 @@ function mcpTools() {
     {
       name: 'fetch',
       title: 'Fetch Quantivita health document',
-      description: 'Fetch a full Quantivita health document by id returned from search.',
+      description: 'Fetch a full Quantivita health document by id returned from search. daily:YYYY-MM-DD is one day; '
+        + 'summary:latest is very large (a year of rows, several MB): for a metric trend use get_metric_history instead.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1841,7 +1870,10 @@ function mcpTools() {
       name: 'get_workout_details',
       title: 'Get workout details',
       description:
-        'Get one complete Quantivita or Progressa workout, including exercises, sets, reps, weight, RIR, side, warm-up status, and volume.',
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
+        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1857,6 +1889,23 @@ function mcpTools() {
         type: 'object',
         properties: { workout: { type: 'object', additionalProperties: true } },
         required: ['workout'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_metric_history',
+      title: 'Get metric history',
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      inputSchema: {
+        type: 'object',
+        properties: {
+          metric: { type: 'string', enum: Object.keys(METRIC_HISTORY_METRICS) },
+          from: { type: 'string', format: 'date', description: 'Inclusive start date. Default: 90 days before to.' },
+          to: { type: 'string', format: 'date', description: 'Inclusive end date. Default: today.' },
+          aggregate: { type: 'string', enum: [...METRIC_HISTORY_AGGREGATES], description: 'none (default), week or month.' },
+        },
+        required: ['metric'],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -2300,8 +2349,43 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
     workout: {
       ...enriched,
       stravaEnrichment: strava,
-      quantivitaDerived: withStravaFallback(enriched.quantivitaDerived, strava),
+      quantivitaDerived: withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
     },
+  };
+}
+
+// Detail-only analysis (kept out of the daily/summary documents to keep those small):
+// per-split heart rate and walk time, plus contiguous run/walk segments from speedSamples.
+function withRunAnalysis(derived, workout) {
+  const walkSpeedMps = walkSpeedThresholdMps();
+  const segments = runWalkSegments(workout, { walkSpeedMps });
+  const kilometerSplits = derived.kilometerSplits;
+  const splits = kilometerSplits?.available
+    ? analyzedSplits(workout, kilometerSplits.splits, segments)
+    : kilometerSplits?.splits || [];
+  const walkSegments = segments.filter((segment) => segment.type === 'walk');
+  return {
+    ...derived,
+    kilometerSplits: kilometerSplits
+      ? {
+          ...kilometerSplits,
+          splits,
+          elevationNote: splits.some((split) => split.elevationGainMeters !== null)
+            ? null
+            : 'Per-split elevation is not synced (no altitude series); only the workout total elevationGainMeters is available.',
+        }
+      : kilometerSplits,
+    segments,
+    segmentSummary: segments.length
+      ? {
+          walkSpeedThresholdMps: walkSpeedMps,
+          minSegmentSeconds: DEFAULT_MIN_SEGMENT_SECONDS,
+          runSegments: segments.length - walkSegments.length,
+          walkSegments: walkSegments.length,
+          walkSeconds: walkSegments.reduce((sum, segment) => sum + segment.durationSeconds, 0),
+          source: 'speedSamples',
+        }
+      : null,
   };
 }
 
@@ -2721,12 +2805,19 @@ function kilometerSplitsForWorkout(workout) {
       : Array.isArray(workout.laps)
         ? workout.laps
         : [];
-  const splits = explicit.map((split, index) => ({
-    kilometer: Number(split.kilometer ?? split.km ?? index + 1),
-    durationSeconds: numericOrNull(split.durationSeconds ?? split.seconds ?? split.elapsedSeconds),
-    paceMinPerKm: numericOrNull(split.paceMinPerKm ?? split.pace),
-    distanceMeters: numericOrNull(split.distanceMeters ?? split.distance_m ?? split.distance),
-  }));
+  const splits = explicit.map((split, index) => {
+    const durationSeconds = numericOrNull(split.durationSeconds ?? split.seconds ?? split.elapsedSeconds);
+    const distanceMeters = numericOrNull(split.distanceMeters ?? split.distance_m ?? split.distance);
+    const derivedPace = durationSeconds > 0 && distanceMeters > 0
+      ? Math.round((durationSeconds / 60 / (distanceMeters / 1000)) * 100) / 100
+      : null;
+    return {
+      kilometer: Number(split.kilometer ?? split.km ?? index + 1),
+      durationSeconds,
+      paceMinPerKm: numericOrNull(split.paceMinPerKm ?? split.pace) ?? derivedPace,
+      distanceMeters,
+    };
+  });
   const hasRoute = Boolean(workout.hasRoute || workout.routePointCount || workout.routeSegments);
   return {
     workoutId: String(workout.id || ''),

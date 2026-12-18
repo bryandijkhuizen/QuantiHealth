@@ -52,6 +52,10 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
       { id: 'watch-ride', typeCode: 3, title: 'Cycling', startTime: '2026-12-15T18:00:30Z', durationMinutes: 60, averageHeartRate: 121 },
       { id: 'set-1', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:00:00Z', durationMinutes: 0.08 },
       { id: 'strength', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:10:00Z', durationMinutes: 45 },
+      { id: 'set-log', typeCode: 5, title: 'Strength', startTime: '2026-12-14T17:00:00Z', durationMinutes: 0.08,
+        progressaDetails: { exerciseCount: 1, totalSets: 1, totalVolumeKg: 0 } },
+      { id: 'no-samples', typeCode: 5, title: 'Strength', sourceName: 'Quantivita', startTime: '2026-12-17T15:39:06Z', durationMinutes: 8.8,
+        energyAvailable: false, energyKcal: null, heartRateSamples: [] },
       { id: 'bare', typeCode: null, title: 'Workout', startTime: '2026-12-16T17:10:10Z', durationMinutes: 45 },
     ],
   }, auth)).status, 202);
@@ -124,17 +128,24 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
 
   const list = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18' })).structuredContent;
-  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:strength', 'workout:watch-ride']);
+  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:no-samples', 'workout:strength', 'workout:watch-ride', 'workout:set-log']);
+  const setLog = list.workouts.find((w) => w.id === 'workout:set-log').metadata;
+  assert.deepEqual([setLog.belowMinDuration, setLog.emptyLog, setLog.progressaSetCount], [true, true, 1]);
+  assert.match(setLog.logNote, /1 set and 0 kg/);
+  const noSamples = list.workouts.find((w) => w.id === 'workout:no-samples').metadata;
+  assert.deepEqual([noSamples.energyKcal, noSamples.averageHeartRate], [null, null]);
+  assert.match(noSamples.metricsNote, /Quantivita saved this workout to Apple Health without heart-rate or energy samples/);
+  assert.equal(list.workouts.find((w) => w.id === 'workout:strength').metadata.belowMinDuration, undefined);
   const rideItem = list.workouts.find((w) => w.id === 'workout:watch-ride');
   assert.deepEqual(rideItem.duplicateSources.map((d) => d.id).sort(), ['workout:zwift-1', 'workout:zwift-2']);
   assert.equal(rideItem.metadata.averageHeartRate, 121);
   assert.equal(rideItem.metadata.avgPowerWatts, 98);
   assert.deepEqual(rideItem.metadata.filledFromDuplicates, ['avgPowerWatts']);
   assert.deepEqual(list.workouts.find((w) => w.id === 'workout:strength').duplicateSources.map((d) => d.id), ['workout:bare']);
-  assert.deepEqual(list.filtered, { belowMinDuration: 1, duplicatesCollapsed: 4, minDurationMinutes: 2, includeDuplicates: false });
+  assert.deepEqual(list.filtered, { belowMinDuration: 1, shortProgressaLogsKept: 1, duplicatesCollapsed: 4, minDurationMinutes: 2, includeDuplicates: false });
 
   const raw = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18', includeDuplicates: true, minDurationMinutes: 0 })).structuredContent;
-  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 8);
+  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 10);
 });
 
 async function listTools(endpoint, token = 'mcp-coverage-token') {

@@ -1314,7 +1314,7 @@ function createQuantivitaMcpServer(accountId) {
       title: 'Get workouts',
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
-        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration, with emptyLog: true for a 1-set 0 kg log. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         from: z.string().optional(),
@@ -2099,7 +2099,7 @@ function mcpTools() {
       title: 'Get workouts',
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
-        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration, with emptyLog: true for a 1-set 0 kg log. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         type: 'object',
@@ -2578,12 +2578,37 @@ function isProgressaWorkout(workout) {
   return workout?.source === 'progressa' || Boolean(workout?.progressaDetails);
 }
 
-/** Below minDurationMinutes is noise (test recordings, single sets). Progressa-only logs carry no duration and stay. */
+/**
+ * Below minDurationMinutes is noise (test recordings, stray HealthKit entries). A Progressa log
+ * with at least one set stays, however short: it is the user's logged training, and dropping it
+ * can make a training day look empty. Progressa-only logs without a duration stay as well.
+ */
 function isNoiseWorkout(workout, minMinutes) {
   if (!(minMinutes > 0)) return false;
   const minutes = Number(workout.durationMinutes || 0);
-  if (minutes <= 0 && isProgressaWorkout(workout)) return false;
-  return minutes < minMinutes;
+  if (minutes >= minMinutes) return false;
+  if (isProgressaWorkout(workout) && (minutes <= 0 || progressaSetCountOf(workout) > 0)) return false;
+  return true;
+}
+
+function progressaSetCountOf(workout) {
+  return Number(workout?.progressaDetails?.totalSets || 0);
+}
+
+/** Marks a kept Progressa log that is shorter than the noise threshold, and whether it is empty. */
+function shortProgressaLogFields(workout, minMinutes) {
+  const minutes = Number(workout.durationMinutes || 0);
+  if (!(minMinutes > 0) || minutes <= 0 || minutes >= minMinutes || !isProgressaWorkout(workout)) return {};
+  const sets = progressaSetCountOf(workout);
+  const volume = Number(workout.progressaDetails?.totalVolumeKg || 0);
+  const emptyLog = sets <= 1 && volume <= 0;
+  return {
+    belowMinDuration: true,
+    emptyLog,
+    logNote: emptyLog
+      ? `Progressa log with ${sets} set and 0 kg volume (${roundToOneDecimal(minutes * 60)} s): likely a test or unfinished log, not a training session.`
+      : `Progressa log shorter than ${minMinutes} min, kept because it has ${sets} logged set(s).`,
+  };
 }
 
 function workoutRichness(workout) {
@@ -2631,7 +2656,7 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
     }
     const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
     const stravaActivityId = members.map((workout) => stravaActivityIdFor(stravaLinks, workout.id)).find(Boolean) ?? null;
-    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId } };
+    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId, ...shortProgressaLogFields(primary, minMinutes) } };
     if (duplicates.length) {
       item.duplicateSources = duplicates.map(duplicateSourceSummary);
       if (filled.length) item.metadata = { ...item.metadata, filledFromDuplicates: filled };
@@ -2643,6 +2668,7 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
     workouts: selected,
     filtered: {
       belowMinDuration: inRange.length - kept.length,
+      shortProgressaLogsKept: kept.filter((workout) => shortProgressaLogFields(workout, minMinutes).belowMinDuration).length,
       duplicatesCollapsed: kept.length - groups.length,
       minDurationMinutes: minMinutes,
       includeDuplicates,
@@ -2952,7 +2978,16 @@ function metricsNoteFor(workout) {
   const missingHr = measuredOrStrava(workout, 'averageHeartRate').value === null;
   const missingPower = Number(workout?.typeCode) === 3 && measuredOrStrava(workout, 'avgPowerWatts').value === null;
   if (!missingHr && !missingPower) return null;
-  return workout?.stravaMetrics?.note ?? workout?.metricsNote ?? null;
+  return workout?.stravaMetrics?.note ?? workout?.metricsNote ?? noSamplesNote(workout);
+}
+
+// A workout saved to HealthKit without any heart-rate or energy samples (e.g. started on the
+// phone with no Watch recording) has nothing to recover; say so instead of leaving bare nulls.
+function noSamplesNote(workout) {
+  const noHrSamples = !(Array.isArray(workout?.heartRateSamples) && workout.heartRateSamples.length);
+  const noEnergy = workout?.energyAvailable === false || !(Number(workout?.energyKcal) > 0);
+  if (!noHrSamples || !noEnergy || workout?.source === 'progressa') return null;
+  return `${workout?.sourceName || 'The recording app'} saved this workout to Apple Health without heart-rate or energy samples, so there are no measured values for it.`;
 }
 
 function metricsSourceFor(workout) {

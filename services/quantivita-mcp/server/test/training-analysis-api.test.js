@@ -8,6 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { runFixture, RUN_ID } from './fixtures/run-2026-12-18.js';
 
+const placeholderExercise = { id: 'unknown', name: 'Exercise', sets: [{ weightKg: null, totalWeightKg: null, baseWeightKg: 0, reps: null }] };
+
 test('MCP get_metric_history and run analysis in get_workout_details', async (t) => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-mcp-analysis-'));
   const port = await availablePort();
@@ -53,7 +55,14 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
       { id: 'set-1', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:00:00Z', durationMinutes: 0.08 },
       { id: 'strength', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:10:00Z', durationMinutes: 45 },
       { id: 'set-log', typeCode: 5, title: 'Strength', startTime: '2026-12-14T17:00:00Z', durationMinutes: 0.08,
-        progressaDetails: { exerciseCount: 1, totalSets: 1, totalVolumeKg: 0 } },
+        progressaDetails: { exerciseCount: 1, totalSets: 1, totalVolumeKg: 0, exercises: [placeholderExercise] } },
+      // Empty log longer than the minimum: same placeholder set, 18 min.
+      { id: 'empty-long', typeCode: 5, title: 'Strength', startTime: '2026-12-15T07:00:00Z', durationMinutes: 18,
+        progressaDetails: { exerciseCount: 1, totalSets: 1, totalVolumeKg: 0, exercises: [placeholderExercise] } },
+      // Bodyweight log: 0 kg volume but real reps, so not empty.
+      { id: 'real-log', typeCode: 5, title: 'Strength', startTime: '2026-12-17T07:00:00Z', durationMinutes: 30,
+        progressaDetails: { exerciseCount: 1, totalSets: 2, totalVolumeKg: 0,
+          exercises: [{ id: 'pull-up', name: 'Pull-up', sets: [{ reps: 8, weightKg: null }, { reps: 7, weightKg: 0 }] }] } },
       { id: 'no-samples', typeCode: 5, title: 'Strength', sourceName: 'Quantivita', startTime: '2026-12-17T15:39:06Z', durationMinutes: 8.8,
         energyAvailable: false, energyKcal: null, heartRateSamples: [] },
       { id: 'bare', typeCode: null, title: 'Workout', startTime: '2026-12-16T17:10:10Z', durationMinutes: 45 },
@@ -128,10 +137,17 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
 
   const list = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18' })).structuredContent;
-  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:no-samples', 'workout:strength', 'workout:watch-ride', 'workout:set-log']);
+  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:no-samples', 'workout:real-log', 'workout:strength', 'workout:watch-ride', 'workout:empty-long', 'workout:set-log']);
   const setLog = list.workouts.find((w) => w.id === 'workout:set-log').metadata;
   assert.deepEqual([setLog.belowMinDuration, setLog.emptyLog, setLog.progressaSetCount], [true, true, 1]);
-  assert.match(setLog.logNote, /1 set and 0 kg/);
+  assert.match(setLog.logNote, /0 kg volume and no reps or weight \(5 s\)/);
+  // An empty log above the minimum duration is flagged too, without belowMinDuration.
+  const emptyLong = list.workouts.find((w) => w.id === 'workout:empty-long').metadata;
+  assert.deepEqual([emptyLong.belowMinDuration, emptyLong.emptyLog], [undefined, true]);
+  assert.match(emptyLong.logNote, /\(18 min\)/);
+  // A log with real sets gets no log flags at all.
+  const realLog = list.workouts.find((w) => w.id === 'workout:real-log').metadata;
+  assert.deepEqual([realLog.belowMinDuration, realLog.emptyLog, realLog.logNote], [undefined, undefined, undefined]);
   const noSamples = list.workouts.find((w) => w.id === 'workout:no-samples').metadata;
   assert.deepEqual([noSamples.energyKcal, noSamples.averageHeartRate], [null, null]);
   assert.match(noSamples.metricsNote, /Quantivita saved this workout to Apple Health without heart-rate or energy samples/);
@@ -145,7 +161,7 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.deepEqual(list.filtered, { belowMinDuration: 1, shortProgressaLogsKept: 1, duplicatesCollapsed: 4, minDurationMinutes: 2, includeDuplicates: false });
 
   const raw = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18', includeDuplicates: true, minDurationMinutes: 0 })).structuredContent;
-  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 10);
+  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 12);
 });
 
 async function listTools(endpoint, token = 'mcp-coverage-token') {

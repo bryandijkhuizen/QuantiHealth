@@ -7,7 +7,7 @@ import {
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
 import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
-import { normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
+import { estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
 import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
@@ -370,13 +370,9 @@ async function writeUserSettings(accountId, settings) {
   await rename(`${file}.tmp`, file);
 }
 async function heartRateSettingsFor(accountId, data) {
-  const since = Date.now() - 365 * 86_400_000;
-  const observed = (data?.workouts || [])
-    .filter((workout) => numericTime(workout.startTime || workout.date) >= since)
-    .map((workout) => Number(workout.maxHeartRate))
-    .filter((value) => value > 0 && value < 230);
   const stored = (await readUserSettings(accountId)).heartRate || {};
-  return resolveHeartRateSettings(stored, { observedMaxHeartRate: observed.length ? Math.max(...observed) : null });
+  const observed = estimateMaxHeartRate(data?.workouts || [], { birthYear: data?.profile?.birthYear });
+  return resolveHeartRateSettings(stored, { observed });
 }
 
 async function readPlanLibrary(accountId) {
@@ -871,6 +867,25 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
 // activity:read_all, profile:read_all) — matching, raw activity/stream/zone caching and
 // derived metrics (NP, best powers, decoupling). No write-scope request, no upload, and
 // it never touches the Merge Center.
+// Every writer of the Strava enrichment cache goes through this per-account lock and re-reads
+// the file inside it. Before, the app's /strava/enrich call and the post-sync run linker each
+// wrote back their own stale copy, so whichever finished last silently dropped the other's
+// links and fetched activities.
+const enrichmentCacheLocks = new Map();
+async function mutateEnrichmentCache(accountId, change) {
+  const key = safeAccountId(accountId);
+  const previous = enrichmentCacheLocks.get(key) || Promise.resolve();
+  const pending = previous.catch(() => {}).then(async () => {
+    const cache = await readEnrichmentCache(dataDir, key);
+    const result = change(cache);
+    await writeEnrichmentCache(dataDir, key, cache);
+    return result;
+  });
+  enrichmentCacheLocks.set(key, pending);
+  try { return await pending; }
+  finally { if (enrichmentCacheLocks.get(key) === pending) enrichmentCacheLocks.delete(key); }
+}
+
 app.post('/api/users/:accountId/integrations/strava/enrich', async (request, response) => {
   const accountId = request.params.accountId;
   const accessToken = await validStravaAccessToken(accountId);
@@ -882,6 +897,7 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
   const key = safeAccountId(accountId);
   const cache = await readEnrichmentCache(dataDir, key);
   const results = [];
+  const updates = {};
   for (const item of items) {
     const healthKitId = String(item?.healthKitId || '');
     const startEpoch = Math.floor(Date.parse(item?.startTime) / 1000);
@@ -902,10 +918,10 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
       const activities = await fetchStravaJson(stravaRateLimiter, fetch, url, { headers: { authorization: `Bearer ${accessToken}` } });
       const match = findBestMatch(activities, startEpoch, elapsedSeconds);
       if (match) {
-        cache.links[healthKitId] = { stravaActivityId: String(match.id), status: 'matched', lastAttemptAt: new Date().toISOString() };
+        updates[healthKitId] = { stravaActivityId: String(match.id), status: 'matched', lastAttemptAt: new Date().toISOString() };
         results.push({ healthKitId, status: 'matched', stravaActivityId: String(match.id) });
       } else {
-        cache.links[healthKitId] = { status: 'unmatched', lastAttemptAt: new Date().toISOString() };
+        updates[healthKitId] = { status: 'unmatched', lastAttemptAt: new Date().toISOString() };
         results.push({ healthKitId, status: 'unmatched' });
         observability.log('info', 'strava_enrichment_no_match', 'No Strava activity matched a HealthKit workout', {
           user_id_hash: userHash(accountId), metadata: { healthKitId },
@@ -918,8 +934,16 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
       });
     }
   }
-  await writeEnrichmentCache(dataDir, key, cache);
+  await mutateEnrichmentCache(accountId, (latest) => {
+    for (const [id, link] of Object.entries(updates)) {
+      if (latest.links[id]?.status !== 'matched') latest.links[id] = link;
+    }
+  });
   response.json({ results });
+  // New links: fetch their details server-side too, so MCP has them even if the app never asks.
+  if (Object.values(updates).some((link) => link.status === 'matched')) {
+    scheduleStravaSync(accountId, { force: true });
+  }
 });
 
 app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', async (request, response) => {
@@ -939,9 +963,7 @@ app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', asy
       return;
     }
     try {
-      record = await fetchAndBuildEnrichment(stravaRateLimiter, fetch, stravaApiBaseUrl, accessToken, link.stravaActivityId);
-      cache.activities[link.stravaActivityId] = record;
-      await writeEnrichmentCache(dataDir, key, cache);
+      record = await fetchStravaDetailsOnce(accountId, accessToken, link.stravaActivityId);
     } catch (error) {
       observability.log('warn', 'strava_enrichment_fetch_failed', 'Fetching Strava activity enrichment failed', {
         error_code: 'STRAVA-ENRICH-002', user_id_hash: userHash(accountId), metadata: { cause: error.message },
@@ -977,8 +999,7 @@ app.get('/api/users/:accountId/integrations/strava/athlete', async (request, res
       powerZones: zones?.power?.zones ?? null,
       fetchedAt: new Date().toISOString(),
     };
-    cache.athlete = result;
-    await writeEnrichmentCache(dataDir, key, cache);
+    await mutateEnrichmentCache(accountId, (latest) => { latest.athlete = result; });
     response.json(result);
   } catch (error) {
     observability.log('warn', 'strava_athlete_fetch_failed', 'Fetching Strava athlete profile failed', {
@@ -1035,18 +1056,90 @@ app.post('/api/users/:accountId/ingest', async (request, response) => {
     },
   });
   response.status(202).json({ ok: true, summary: summaryFor(await readUserData(request.params.accountId)) });
-  // After responding: link new Watch runs to their Strava activity (best effort, rate-limited).
-  linkStravaRuns(request.params.accountId).catch((error) => {
-    observability.log('warn', 'strava_run_link_failed', 'Linking runs to Strava failed', {
-      error_code: 'STRAVA-ENRICH-004', user_id_hash: userHash(request.params.accountId), metadata: { cause: error.message },
-    });
-  });
+  // After responding: link new Watch runs and fetch missing Strava details (best effort, rate-limited).
+  scheduleStravaSync(request.params.accountId, { force: true });
 });
 
 const STRAVA_RUN_LINK_DAYS = 60;
-const STRAVA_RUN_RETRY_MS = 6 * 3_600_000;
-const STRAVA_RUN_MAX_ATTEMPTS = 3;
+const STRAVA_RUN_RETRY_MS = 3_600_000;
+const STRAVA_RUN_MAX_ATTEMPTS = 6;
+const STRAVA_SYNC_INTERVAL_MS = 10 * 60_000;
+const STRAVA_DETAILS_PER_PASS = 10;
 const stravaRunLinksInFlight = new Set();
+const stravaSyncs = new Map();
+
+/**
+ * Server-side Strava upkeep: link Watch runs, then fetch the details of matched activities
+ * the cache lacks. Runs after each sync and, at most every 10 minutes, on MCP reads, so
+ * links and details also get backfilled when the app hasn't asked for them.
+ */
+function scheduleStravaSync(accountId, { force = false } = {}) {
+  if (!accountId) return Promise.resolve();
+  const key = safeAccountId(accountId);
+  const previous = stravaSyncs.get(key);
+  if (previous?.running) {
+    // A forced request during a pass (e.g. new links from the app) gets one more pass after it.
+    if (force) previous.again = true;
+    return previous.promise;
+  }
+  if (!force && previous && Date.now() - previous.startedAt < STRAVA_SYNC_INTERVAL_MS) return Promise.resolve();
+  const entry = { startedAt: Date.now(), running: true, again: false };
+  entry.promise = (async () => {
+    try {
+      do {
+        entry.again = false;
+        try {
+          await linkStravaRuns(accountId);
+          await fetchMissingStravaDetails(accountId);
+        } catch (error) {
+          observability.log('warn', 'strava_run_link_failed', 'Strava sync for runs/details failed', {
+            error_code: 'STRAVA-ENRICH-004', user_id_hash: userHash(accountId), metadata: { cause: error.message },
+          });
+        }
+      } while (entry.again);
+    } finally {
+      entry.running = false;
+    }
+  })();
+  stravaSyncs.set(key, entry);
+  return entry.promise;
+}
+
+// One fetch per activity at a time, shared by the app's request and the background backfill.
+const stravaDetailFetches = new Map();
+function fetchStravaDetailsOnce(accountId, accessToken, activityId) {
+  const key = `${safeAccountId(accountId)}:${activityId}`;
+  if (stravaDetailFetches.has(key)) return stravaDetailFetches.get(key);
+  const pending = (async () => {
+    const existing = (await readEnrichmentCache(dataDir, safeAccountId(accountId))).activities[activityId];
+    if (existing) return existing;
+    const record = await fetchAndBuildEnrichment(stravaRateLimiter, fetch, stravaApiBaseUrl, accessToken, activityId);
+    await mutateEnrichmentCache(accountId, (latest) => { latest.activities[activityId] = record; });
+    return record;
+  })().finally(() => stravaDetailFetches.delete(key));
+  stravaDetailFetches.set(key, pending);
+  return pending;
+}
+
+async function fetchMissingStravaDetails(accountId) {
+  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  const missing = [...new Set(Object.values(cache.links)
+    .filter((link) => link?.status === 'matched' && link.stravaActivityId && !cache.activities[link.stravaActivityId])
+    .sort((a, b) => String(b.lastAttemptAt || '').localeCompare(String(a.lastAttemptAt || '')))
+    .map((link) => String(link.stravaActivityId)))].slice(0, STRAVA_DETAILS_PER_PASS);
+  if (!missing.length) return;
+  const accessToken = await validStravaAccessToken(accountId);
+  if (!accessToken) return;
+  for (const activityId of missing) {
+    try {
+      await fetchStravaDetailsOnce(accountId, accessToken, activityId);
+    } catch (error) {
+      observability.log('warn', 'strava_enrichment_fetch_failed', 'Fetching Strava activity enrichment failed', {
+        error_code: 'STRAVA-ENRICH-002', user_id_hash: userHash(accountId), metadata: { cause: error.message },
+      });
+    }
+  }
+}
 
 /**
  * Links runs that Strava did not write (e.g. Apple Watch runs) to the Strava activity with the
@@ -1084,7 +1177,8 @@ async function linkStravaRuns(accountId) {
       url.searchParams.set('per_page', '100');
       url.searchParams.set('page', String(page));
       const batch = await fetchStravaJson(stravaRateLimiter, fetch, url, { headers: { authorization: `Bearer ${accessToken}` } });
-      if (!Array.isArray(batch) || !batch.length) break;
+      if (!Array.isArray(batch)) throw new Error('Strava activities list was not an array');
+      if (!batch.length) break;
       activities.push(...batch);
       if (batch.length < 100) break;
     }
@@ -1096,13 +1190,11 @@ async function linkStravaRuns(accountId) {
         ? { stravaActivityId: String(match.id), status: 'matched', matchedBy: 'run-sync', lastAttemptAt: now }
         : { status: 'unmatched', matchedBy: 'run-sync', attempts: Number(cache.links[workout.id]?.attempts || 0) + 1, lastAttemptAt: now };
     }
-    // Re-read so a concurrent /strava/enrich write isn't lost.
-    const latest = await readEnrichmentCache(dataDir, key);
-    for (const [id, link] of Object.entries(updates)) {
-      if (latest.links[id]?.status === 'matched') continue;
-      latest.links[id] = link;
-    }
-    await writeEnrichmentCache(dataDir, key, latest);
+    await mutateEnrichmentCache(accountId, (latest) => {
+      for (const [id, link] of Object.entries(updates)) {
+        if (latest.links[id]?.status !== 'matched') latest.links[id] = link;
+      }
+    });
   } finally {
     stravaRunLinksInFlight.delete(key);
   }
@@ -1277,7 +1369,7 @@ function createQuantivitaMcpServer(accountId) {
       title: 'Get heart-rate zones',
       description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
         + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
-        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+        + 'maxHeartRateSource says whether max HR was set by the user or estimated (highest heart rate held 15 s in a cardio workout of the last year; maxHeartRateWorkoutId/maxHeartRateDate name that workout).',
       inputSchema: {},
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
@@ -2044,7 +2136,7 @@ function mcpTools() {
       title: 'Get heart-rate zones',
       description: 'Heart-rate zones (5 zones), max heart rate, lactate threshold HR and easy ceiling (default 150 bpm). '
         + 'Use with get_workout_details, whose timeInZonesSeconds and timeAboveEasyCeilingSeconds use these zones. '
-        + 'maxHeartRateSource says whether the values were set by the user or estimated from the highest workout heart rate.',
+        + 'maxHeartRateSource says whether max HR was set by the user or estimated (highest heart rate held 15 s in a cardio workout of the last year; maxHeartRateWorkoutId/maxHeartRateDate name that workout).',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
@@ -2375,6 +2467,7 @@ function workoutDocuments(data, args) {
         avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value,
         averageHeartRate: measuredOrStrava(workout, 'averageHeartRate').value,
         metricsSource: metricsSourceFor(workout),
+        metricsNote: metricsNoteFor(workout),
         combinedSourceCount: workout.merge?.sources.length ?? null,
         progressaSetCount: workout.progressaDetails?.totalSets ?? null,
         progressaVolumeKg: workout.progressaDetails?.totalVolumeKg ?? null,
@@ -2541,7 +2634,7 @@ function compactWorkout(workout) {
     normalizedPowerWatts: measuredOrStrava(workout, 'normalizedPowerWatts').value,
     metricsSource: metricsSourceFor(workout),
     merge: workout.merge ?? null, duplicateSources: workout.duplicateSources ?? [],
-    metricsNote: workout.metricsNote ?? null, elapsedDurationMinutes: workout.elapsedDurationMinutes ?? null,
+    metricsNote: workout.metricsNote ?? metricsNoteFor(workout), elapsedDurationMinutes: workout.elapsedDurationMinutes ?? null,
     progressaDetails: workout.progressaDetails
       ? {
           exerciseCount: progressaExerciseCount,
@@ -2596,6 +2689,9 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
     workout: {
       ...enriched,
       stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, workout.id),
+      stravaLink: stravaLinks[workout.id]
+        ? { status: stravaLinks[workout.id].status, matchedBy: stravaLinks[workout.id].matchedBy ?? 'app', lastAttemptAt: stravaLinks[workout.id].lastAttemptAt ?? null }
+        : { status: 'not-attempted' },
       stravaEnrichment: strava,
       quantivitaDerived: {
         ...withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
@@ -2704,6 +2800,10 @@ function heartRateSamplesForMcp(computed) {
 // summary metrics (stravaMetrics). HealthKit copies written by the Strava app (e.g. Zwift
 // rides) carry no HR/power samples, so list and daily views fall back to these.
 async function mcpData(accountId) {
+  if (accountId) {
+    // Give a due Strava backfill a few seconds so this answer can include it; never block longer.
+    await Promise.race([scheduleStravaSync(accountId), new Promise((resolve) => setTimeout(resolve, 4000).unref())]);
+  }
   const data = withCalibratedStrain(await readUserData(accountId));
   if (!accountId) return data;
   const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
@@ -2724,9 +2824,23 @@ async function mcpData(accountId) {
         normalizedPowerWatts: activity?.computed?.normalizedPowerWatts ?? null,
         avgCadenceRpm: detail?.averageCadence ?? null,
       };
+      metrics.note = stravaMetricsNote(activity, metrics);
       return { ...workout, stravaMetrics: metrics };
     }),
   };
+}
+
+/** Why the linked Strava activity can't supply HR or power, or null when it does. */
+function stravaMetricsNote(activity, metrics) {
+  if (!activity) return 'Linked to Strava, but the activity details have not been fetched yet (retried in the background).';
+  const reasons = [];
+  if (!(metrics.averageHeartRate > 0)) reasons.push('Strava has no heart-rate data for this activity (no HR sensor recorded)');
+  if (!(metrics.avgPowerWatts > 0)) {
+    reasons.push(activity.computed?.hasPowerMeter === false || activity.detail?.deviceWatts === false
+      ? 'Strava has no measured power (no power meter; Strava estimates are not used)'
+      : 'Strava has no power data for this activity');
+  }
+  return reasons.length ? `${reasons.join('; ')}.` : null;
 }
 
 /** HealthKit value when present, else the linked Strava value; source says which. */
@@ -2736,6 +2850,14 @@ function measuredOrStrava(workout, field) {
   const strava = Number(workout?.stravaMetrics?.[field]);
   if (strava > 0) return { value: strava, source: 'strava' };
   return { value: null, source: null };
+}
+
+/** Only when HR or power is still missing after the Strava fallback. */
+function metricsNoteFor(workout) {
+  const missingHr = measuredOrStrava(workout, 'averageHeartRate').value === null;
+  const missingPower = Number(workout?.typeCode) === 3 && measuredOrStrava(workout, 'avgPowerWatts').value === null;
+  if (!missingHr && !missingPower) return null;
+  return workout?.stravaMetrics?.note ?? workout?.metricsNote ?? null;
 }
 
 function metricsSourceFor(workout) {

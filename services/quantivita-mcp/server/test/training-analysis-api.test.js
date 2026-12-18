@@ -37,8 +37,9 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   const auth = { authorization: `Bearer ${syncToken}` };
   assert.equal((await postJson(`${endpoint}/api/accounts/register`, { accountId, syncToken })).status, 202);
   assert.equal((await postJson(`${endpoint}/api/users/${accountId}/ingest`, {
-    profile: {},
+    profile: { weightKg: 71.4 },
     daily: [
+      { date: '2026-11-28', bodyMassKg: 77.2 },
       { date: '2026-12-01', vo2Max: 41.234, vo2MaxSource: 'healthkit' },
       { date: '2026-12-03', vo2Max: 41.8 },
       { date: '2026-12-08', vo2Max: 42.1 },
@@ -66,6 +67,12 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.deepEqual(history.structuredContent.points.map((p) => [p.periodStart, p.value, p.count]), [
     ['2026-11-30', 41.52, 2], ['2026-12-07', 42.1, 1],
   ]);
+
+  const summary = JSON.parse((await callMcpTool(endpoint, 'fetch', { id: 'summary:latest' })).structuredContent.text);
+  assert.equal(summary.profile.weightKg, 71.4);
+  assert.equal(summary.profile.latestBodyMassKg, 77.2);
+  assert.equal(summary.profile.weightMeasuredAt, '2026-11-28');
+  assert.match(summary.profile.weightNote, /weightKg/);
 
   const zonesBefore = (await callMcpTool(endpoint, 'get_heart_rate_zones', {})).structuredContent;
   assert.equal(zonesBefore.maxHeartRateSource, 'observed');

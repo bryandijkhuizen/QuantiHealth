@@ -1155,7 +1155,7 @@ function createQuantivitaMcpServer(accountId) {
         to: z.string().optional(),
         all: z.boolean().optional(),
         limit: z.number().int().positive().optional(),
-        minDurationMinutes: z.number().min(0).optional().describe('Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs are always kept.'),
+        minDurationMinutes: z.number().min(0).optional().describe('Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs without a duration are kept.'),
         includeDuplicates: z.boolean().optional().describe('Debugging: list every stored copy instead of collapsing duplicates (default false).'),
       },
       outputSchema: {
@@ -1919,7 +1919,7 @@ function mcpTools() {
           to: { type: 'string', format: 'date-time' },
           all: { type: 'boolean', description: 'Return all stored workouts, regardless of age.' },
           limit: { type: 'integer', minimum: 1 },
-          minDurationMinutes: { type: 'number', minimum: 0, description: 'Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs are always kept.' },
+          minDurationMinutes: { type: 'number', minimum: 0, description: 'Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs without a duration are kept.' },
           includeDuplicates: { type: 'boolean', description: 'Debugging: list every stored copy instead of collapsing duplicates (default false).' },
         },
         additionalProperties: false,
@@ -2146,7 +2146,7 @@ function healthSummaryDocument(data) {
     title: 'Latest Quantivita health summary',
     text: JSON.stringify({
       updatedAt: data.updatedAt,
-      profile: data.profile || {},
+      profile: profileForMcp(data),
       latestDaily: daily || null,
       recentDaily,
       quantivitaCoverage: quantivitaCoverageFor(data, daily),
@@ -2163,6 +2163,27 @@ function healthSummaryDocument(data) {
       latestDate: daily?.date || null,
       workoutCount: Array.isArray(data.workouts) ? data.workouts.length : 0,
     },
+  };
+}
+
+// The ingest merges profile objects, so a key an older app version sent (e.g. weightKg) can
+// linger. Add the latest measured body mass and when it was measured; existing keys stay.
+function profileForMcp(data) {
+  const profile = data.profile || {};
+  const latest = [...(data.daily || [])]
+    .filter((day) => day?.date && Number(day.bodyMassKg) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!latest) return profile;
+  const latestKg = Math.round(Number(latest.bodyMassKg) * 10) / 10;
+  const stale = ['weightKg', 'bodyMassKg']
+    .filter((key) => Number(profile[key]) > 0 && Math.abs(Number(profile[key]) - latestKg) >= 0.1);
+  return {
+    ...profile,
+    latestBodyMassKg: latestKg,
+    weightMeasuredAt: latest.bodyMassMeasuredAt || latest.date,
+    weightNote: stale.length
+      ? `${stale.join(', ')} differs from the latest measurement; use latestBodyMassKg (measured ${latest.date}).`
+      : null,
   };
 }
 
@@ -2311,10 +2332,12 @@ function isProgressaWorkout(workout) {
   return workout?.source === 'progressa' || Boolean(workout?.progressaDetails);
 }
 
-/** Below minDurationMinutes is noise (test recordings, single sets). Progressa logs carry no duration and stay. */
+/** Below minDurationMinutes is noise (test recordings, single sets). Progressa-only logs carry no duration and stay. */
 function isNoiseWorkout(workout, minMinutes) {
-  if (!(minMinutes > 0) || isProgressaWorkout(workout)) return false;
-  return Number(workout.durationMinutes || 0) < minMinutes;
+  if (!(minMinutes > 0)) return false;
+  const minutes = Number(workout.durationMinutes || 0);
+  if (minutes <= 0 && isProgressaWorkout(workout)) return false;
+  return minutes < minMinutes;
 }
 
 function workoutRichness(workout) {

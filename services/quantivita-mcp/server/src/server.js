@@ -1405,7 +1405,7 @@ function createQuantivitaMcpServer(accountId) {
     'get_metric_history',
     {
       title: 'Get metric history',
-      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
       inputSchema: {
         metric: z.enum(Object.keys(METRIC_HISTORY_METRICS)),
         from: z.string().optional().describe('Inclusive start date, YYYY-MM-DD. Default: 90 days before to.'),
@@ -2180,7 +2180,7 @@ function mcpTools() {
     {
       name: 'get_metric_history',
       title: 'Get metric history',
-      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period; days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
       inputSchema: {
         type: 'object',
         properties: {

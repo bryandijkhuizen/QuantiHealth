@@ -38,31 +38,68 @@ function typeOf(workout) {
   return Math.round(Number(workout?.typeCode ?? workout?.workoutType ?? workout?.type ?? 0));
 }
 
+const DUPLICATE_START_MS = 3 * 60_000;
+const UNTYPED_MATCH_MS = 60_000;
+
+function startMs(workout) {
+  return Date.parse(workout.startTime || workout.date);
+}
+
+function endMs(workout) {
+  const end = Date.parse(workout.workoutEndTime || '');
+  if (Number.isFinite(end)) return end;
+  const minutes = Number(workout.elapsedDurationMinutes || workout.durationMinutes || 0);
+  return startMs(workout) + minutes * 60_000;
+}
+
+/** A workout with no sport ("Workout", type 0/null) — e.g. a bare HealthKit copy of a strength session. */
+export function isUntypedWorkout(workout) {
+  return typeOf(workout) === 0;
+}
+
 /**
- * Collapses duplicate copies of one activity (Health + Strava + Progressa) by sport and start
- * within 3 minutes, keeping the longest distance/duration and any Progressa detail.
+ * Groups copies of one activity (Health + Strava + Progressa, or a device writing it twice):
+ * same sport and start within 3 minutes. An untyped workout joins a typed group whose start and
+ * end both lie within a minute of its own. Groups keep chronological order.
  */
-export function distinctActivities(workouts) {
+export function groupDuplicateWorkouts(workouts) {
   const sorted = [...(workouts || [])]
-    .filter((w) => w && (w.startTime || w.date))
-    .sort((a, b) => Date.parse(a.startTime || a.date) - Date.parse(b.startTime || b.date));
-  const result = [];
+    .filter((w) => w && Number.isFinite(startMs(w)))
+    .sort((a, b) => startMs(a) - startMs(b));
+  const groups = [];
   for (const workout of sorted) {
     const type = typeOf(workout);
-    const start = Date.parse(workout.startTime || workout.date);
-    const twin = result.find((r) => r.type === type && Math.abs(r.start - start) < 3 * 60_000);
-    const distanceKm = Number(workout.distanceMeters || 0) / 1000 || Number(workout.distanceKm || 0);
-    const minutes = Number(workout.durationMinutes || 0);
-    const sets = Number(workout.progressaDetails?.totalSets || 0);
-    if (twin) {
-      twin.distanceKm = Math.max(twin.distanceKm, distanceKm);
-      twin.minutes = Math.max(twin.minutes, minutes);
-      twin.sets = Math.max(twin.sets, sets);
-      continue;
+    const start = startMs(workout);
+    let group = groups.find((g) => g.type === type && Math.abs(g.start - start) < DUPLICATE_START_MS);
+    if (!group && type !== 0) {
+      // A typed copy can still adopt an earlier untyped group that has the same span.
+      group = groups.find((g) => g.type === 0 && g.members.every((m) => Math.abs(startMs(m) - start) <= UNTYPED_MATCH_MS
+        && Math.abs(endMs(m) - endMs(workout)) <= UNTYPED_MATCH_MS));
+      if (group) group.type = type;
     }
-    result.push({ type, start, iso: workout.startTime || workout.date, distanceKm, minutes, sets });
+    if (!group && type === 0) {
+      group = groups.find((g) => g.type !== 0 && g.members.some((m) => Math.abs(startMs(m) - start) <= UNTYPED_MATCH_MS
+        && Math.abs(endMs(m) - endMs(workout)) <= UNTYPED_MATCH_MS));
+    }
+    if (group) group.members.push(workout);
+    else groups.push({ type, start, members: [workout] });
   }
-  return result;
+  return groups;
+}
+
+/**
+ * Collapses duplicate copies of one activity (see groupDuplicateWorkouts), keeping the longest
+ * distance/duration and any Progressa detail.
+ */
+export function distinctActivities(workouts) {
+  return groupDuplicateWorkouts(workouts).map(({ type, start, members }) => ({
+    type,
+    start,
+    iso: members[0].startTime || members[0].date,
+    distanceKm: Math.max(...members.map((w) => Number(w.distanceMeters || 0) / 1000 || Number(w.distanceKm || 0))),
+    minutes: Math.max(...members.map((w) => Number(w.durationMinutes || 0))),
+    sets: Math.max(...members.map((w) => Number(w.progressaDetails?.totalSets || 0))),
+  }));
 }
 
 export function weekProgress(workouts, { goals = {}, now = Date.now(), plannedByDate = new Map() } = {}) {

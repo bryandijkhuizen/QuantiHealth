@@ -6,7 +6,7 @@ import {
   undoProposal, libraryForApp, CHANGE_OPS, buildPlanFromInput, planWeekOverview, unmappedExercises, eventsSince,
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
-import { weekProgress, plannedByDate } from './week-progress.js';
+import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
 import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
@@ -1106,14 +1106,22 @@ function createQuantivitaMcpServer(accountId) {
     'get_workouts',
     {
       title: 'Get workouts',
-      description: 'Get workouts from the last 30 days by default. Set all=true or provide from/to to retrieve older history.',
+      description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
+        + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         from: z.string().optional(),
         to: z.string().optional(),
         all: z.boolean().optional(),
         limit: z.number().int().positive().optional(),
+        minDurationMinutes: z.number().min(0).optional().describe('Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs are always kept.'),
+        includeDuplicates: z.boolean().optional().describe('Debugging: list every stored copy instead of collapsing duplicates (default false).'),
       },
-      outputSchema: { workouts: z.array(z.record(z.string(), z.unknown())) },
+      outputSchema: {
+        workouts: z.array(z.record(z.string(), z.unknown())),
+        filtered: z.record(z.string(), z.unknown()).optional(),
+      },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (args) => {
@@ -1841,7 +1849,10 @@ function mcpTools() {
     {
       name: 'get_workouts',
       title: 'Get workouts',
-      description: 'Get workouts from the last 30 days by default. Set all=true or provide from/to to retrieve older history.',
+      description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
+        + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
+        + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise. '
+        + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1849,12 +1860,17 @@ function mcpTools() {
           to: { type: 'string', format: 'date-time' },
           all: { type: 'boolean', description: 'Return all stored workouts, regardless of age.' },
           limit: { type: 'integer', minimum: 1 },
+          minDurationMinutes: { type: 'number', minimum: 0, description: 'Leave out workouts shorter than this (default 2; 0 keeps all). Progressa logs are always kept.' },
+          includeDuplicates: { type: 'boolean', description: 'Debugging: list every stored copy instead of collapsing duplicates (default false).' },
         },
         additionalProperties: false,
       },
       outputSchema: {
         type: 'object',
-        properties: { workouts: { type: 'array', items: { type: 'object', additionalProperties: true } } },
+        properties: {
+          workouts: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          filtered: { type: 'object', additionalProperties: true },
+        },
         required: ['workouts'],
         additionalProperties: false,
       },
@@ -2218,16 +2234,81 @@ function workoutsInRange(workouts, args = {}) {
     .sort((a, b) => numericTime(b.startTime || b.date || '') - numericTime(a.startTime || a.date || ''));
 }
 
-function workoutsForMcp(data, args = {}) {
-  const docs = workoutDocuments(data, args);
-  const selected = args.limit ? docs.slice(0, Number(args.limit)) : docs;
+const DEFAULT_MIN_WORKOUT_MINUTES = 2;
+// Fields a duplicate may fill in when the kept copy lacks them (e.g. the Watch copy of a Zwift
+// ride has heart rate, the Zwift copy has power).
+const DUPLICATE_FILL_FIELDS = ['averageHeartRate', 'avgPowerWatts', 'avgCadenceRpm', 'energyKcal', 'durationMinutes'];
+
+function isProgressaWorkout(workout) {
+  return workout?.source === 'progressa' || Boolean(workout?.progressaDetails);
+}
+
+/** Below minDurationMinutes is noise (test recordings, single sets). Progressa logs carry no duration and stay. */
+function isNoiseWorkout(workout, minMinutes) {
+  if (!(minMinutes > 0) || isProgressaWorkout(workout)) return false;
+  return Number(workout.durationMinutes || 0) < minMinutes;
+}
+
+function workoutRichness(workout) {
+  return (isUntypedWorkout(workout) ? 0 : 1000)
+    + (isProgressaWorkout(workout) ? 100 : 0)
+    + (Array.isArray(workout.heartRateSamples) && workout.heartRateSamples.length ? 10 : 0)
+    + (Number(workout.averageHeartRate) > 0 ? 5 : 0)
+    + Number(workout.durationMinutes || 0) / 1000;
+}
+
+function duplicateSourceSummary(workout) {
   return {
-    workouts: selected.map((doc) => ({
-      id: doc.id,
-      title: doc.title,
-      url: doc.url,
-      metadata: doc.metadata,
-    })),
+    id: `workout:${workout.id}`,
+    title: workoutDisplayTitle(workout),
+    source: workout.source || 'quantivita',
+    sourceName: workout.sourceName ?? null,
+    startTime: workout.startTime || workout.date || null,
+    durationMinutes: numericOrNull(workout.durationMinutes),
+    workoutType: workout.workoutType || workout.type || workout.typeCode || null,
+  };
+}
+
+function workoutsForMcp(data, args = {}) {
+  const minMinutes = args.minDurationMinutes === undefined ? DEFAULT_MIN_WORKOUT_MINUTES : Number(args.minDurationMinutes);
+  const includeDuplicates = args.includeDuplicates === true || String(args.includeDuplicates) === 'true';
+  const inRange = workoutsInRange(data.workouts || [], args);
+  const kept = inRange.filter((workout) => !isNoiseWorkout(workout, minMinutes));
+  const groups = includeDuplicates
+    ? kept.map((workout) => ({ members: [workout] }))
+    : [
+        ...groupDuplicateWorkouts(kept),
+        // Rows without a parseable start can't be matched; list them as they are.
+        ...kept.filter((workout) => !Number.isFinite(Date.parse(workout.startTime || workout.date))).map((workout) => ({ members: [workout] })),
+      ];
+  const items = groups.map(({ members }) => {
+    const ranked = [...members].sort((a, b) => workoutRichness(b) - workoutRichness(a));
+    const primary = ranked[0];
+    const duplicates = ranked.slice(1);
+    const filled = [];
+    const merged = { ...primary };
+    for (const field of DUPLICATE_FILL_FIELDS) {
+      if (Number(merged[field]) > 0) continue;
+      const donor = duplicates.find((workout) => Number(workout[field]) > 0);
+      if (donor) { merged[field] = donor[field]; filled.push(field); }
+    }
+    const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
+    const item = { id: doc.id, title: doc.title, url: doc.url, metadata: doc.metadata };
+    if (duplicates.length) {
+      item.duplicateSources = duplicates.map(duplicateSourceSummary);
+      if (filled.length) item.metadata = { ...item.metadata, filledFromDuplicates: filled };
+    }
+    return { item, time: numericTime(primary.startTime || primary.date || '') };
+  }).sort((a, b) => b.time - a.time).map(({ item }) => item);
+  const selected = args.limit ? items.slice(0, Number(args.limit)) : items;
+  return {
+    workouts: selected,
+    filtered: {
+      belowMinDuration: inRange.length - kept.length,
+      duplicatesCollapsed: kept.length - groups.length,
+      minDurationMinutes: minMinutes,
+      includeDuplicates,
+    },
   };
 }
 

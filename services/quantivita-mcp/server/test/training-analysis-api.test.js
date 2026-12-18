@@ -43,7 +43,16 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
       { date: '2026-12-03', vo2Max: 41.8 },
       { date: '2026-12-08', vo2Max: 42.1 },
     ],
-    workouts: [runFixture()],
+    workouts: [
+      runFixture(),
+      { id: 'strava-run', typeCode: 1, title: 'Morning Run', startTime: '2026-12-18T09:39:12Z', durationMinutes: 37.1, distanceMeters: 5010 },
+      { id: 'zwift-1', typeCode: 3, title: 'Zwift', startTime: '2026-12-15T18:00:00Z', durationMinutes: 60, avgPowerWatts: 98 },
+      { id: 'zwift-2', typeCode: 3, title: 'Zwift', startTime: '2026-12-15T18:00:00Z', durationMinutes: 60 },
+      { id: 'watch-ride', typeCode: 3, title: 'Cycling', startTime: '2026-12-15T18:00:30Z', durationMinutes: 60, averageHeartRate: 121 },
+      { id: 'set-1', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:00:00Z', durationMinutes: 0.08 },
+      { id: 'strength', typeCode: 5, title: 'Strength', startTime: '2026-12-16T17:10:00Z', durationMinutes: 45 },
+      { id: 'bare', typeCode: null, title: 'Workout', startTime: '2026-12-16T17:10:10Z', durationMinutes: 45 },
+    ],
   }, auth)).status, 202);
 
   const listed = await listTools(endpoint);
@@ -67,6 +76,19 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.equal(derived.segmentSummary.walkSeconds, 450);
   assert.equal(derived.segmentSummary.walkSpeedThresholdMps, 1.9);
 
+
+  const list = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18' })).structuredContent;
+  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:strength', 'workout:watch-ride']);
+  const rideItem = list.workouts.find((w) => w.id === 'workout:watch-ride');
+  assert.deepEqual(rideItem.duplicateSources.map((d) => d.id).sort(), ['workout:zwift-1', 'workout:zwift-2']);
+  assert.equal(rideItem.metadata.averageHeartRate, 121);
+  assert.equal(rideItem.metadata.avgPowerWatts, 98);
+  assert.deepEqual(rideItem.metadata.filledFromDuplicates, ['avgPowerWatts']);
+  assert.deepEqual(list.workouts.find((w) => w.id === 'workout:strength').duplicateSources.map((d) => d.id), ['workout:bare']);
+  assert.deepEqual(list.filtered, { belowMinDuration: 1, duplicatesCollapsed: 4, minDurationMinutes: 2, includeDuplicates: false });
+
+  const raw = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18', includeDuplicates: true, minDurationMinutes: 0 })).structuredContent;
+  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 8);
 });
 
 async function listTools(endpoint, token = 'mcp-coverage-token') {

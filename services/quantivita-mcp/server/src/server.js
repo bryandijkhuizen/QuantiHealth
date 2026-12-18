@@ -2654,6 +2654,11 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
       const donor = duplicates.find((workout) => Number(workout[field]) > 0);
       if (donor) { merged[field] = donor[field]; filled.push(field); }
     }
+    // Only one HealthKit copy of a Strava-written ride carries the Strava link and its metrics.
+    if (!merged.stravaMetrics) {
+      const linked = duplicates.find((workout) => workout.stravaMetrics);
+      if (linked) { merged.stravaMetrics = linked.stravaMetrics; filled.push('stravaMetrics'); }
+    }
     const [doc] = workoutDocuments({ workouts: [merged] }, { all: true });
     const stravaActivityId = members.map((workout) => stravaActivityIdFor(stravaLinks, workout.id)).find(Boolean) ?? null;
     const item = { id: doc.id, title: doc.title, url: doc.url, metadata: { ...doc.metadata, stravaActivityId, ...shortProgressaLogFields(primary, minMinutes) } };
@@ -2789,16 +2794,24 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
     String(candidate.id || '').replace(/^progressa:/, '') === comparableId,
   );
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
-  const strava = await stravaEnrichmentSummaryForMcp(accountId, workout.id);
-  const enriched = enrichedWorkoutForMcp(workout);
   const stravaLinks = accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
+  // The Strava app often writes a ride to HealthKit several times and only one copy is linked:
+  // a copy without its own link uses the linked copy of the same session.
+  const linkHolder = stravaLinks[workout.id]?.status === 'matched'
+    ? workout
+    : groupDuplicateWorkouts(data.workouts || []).find(({ members }) => members.includes(workout))
+      ?.members.find((member) => stravaLinks[member.id]?.status === 'matched') ?? workout;
+  const viaCopy = linkHolder !== workout;
+  const strava = await stravaEnrichmentSummaryForMcp(accountId, linkHolder.id);
+  const enriched = enrichedWorkoutForMcp(viaCopy ? { ...workout, stravaMetrics: linkHolder.stravaMetrics } : workout);
+  const link = stravaLinks[linkHolder.id];
   return {
     workout: {
       ...enriched,
       ...(Array.isArray(workout.duplicateSources) ? { duplicateSources: otherDuplicateSources(workout) } : {}),
-      stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, workout.id),
-      stravaLink: stravaLinks[workout.id]
-        ? { status: stravaLinks[workout.id].status, matchedBy: stravaLinks[workout.id].matchedBy ?? 'app', lastAttemptAt: stravaLinks[workout.id].lastAttemptAt ?? null }
+      stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, linkHolder.id),
+      stravaLink: link
+        ? { status: link.status, matchedBy: link.matchedBy ?? 'app', lastAttemptAt: link.lastAttemptAt ?? null, ...(viaCopy ? { viaDuplicateId: linkHolder.id } : {}) }
         : { status: 'not-attempted' },
       stravaEnrichment: strava,
       quantivitaDerived: {

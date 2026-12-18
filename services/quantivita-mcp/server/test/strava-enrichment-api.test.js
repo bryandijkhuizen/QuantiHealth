@@ -167,6 +167,26 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
   assert.ok(derived.heartRateSamples.zoneMinutes);
   assert.deepEqual(mcpBody.workout.stravaEnrichment.streams.watts.data.slice(0, 3), [100, 100, 100]);
 
+  // The workout list and daily document fall back to Strava's HR/power for this ride too.
+  const list = await postJson(`${endpoint}/mcp`, {
+    jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_workouts', arguments: { all: true } },
+  }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
+  const listText = await list.text();
+  const listBody = JSON.parse(listText.startsWith('event:') ? listText.split('\n').find((line) => line.startsWith('data: ')).slice(6) : listText);
+  const rideMeta = listBody.result.structuredContent.workouts.find((item) => item.id === 'workout:hk-1').metadata;
+  assert.equal(rideMeta.averageHeartRate, 140);
+  assert.equal(rideMeta.avgPowerWatts, 180);
+  assert.equal(rideMeta.metricsSource, 'strava');
+  assert.equal(rideMeta.stravaActivityId, '999');
+  const day = await postJson(`${endpoint}/mcp`, {
+    jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fetch', arguments: { id: `daily:${isoAt(0).slice(0, 10)}` } },
+  }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
+  const dayText = await day.text();
+  const dayBody = JSON.parse(dayText.startsWith('event:') ? dayText.split('\n').find((line) => line.startsWith('data: ')).slice(6) : dayText);
+  const dayWorkout = JSON.parse(dayBody.result.structuredContent.text).workouts.find((item) => item.id === 'hk-1');
+  assert.equal(dayWorkout.quantivitaDerived.avgPowerWatts, 180);
+  assert.equal(dayWorkout.quantivitaDerived.metricsSource, 'strava');
+
   const noMatch = await postJson(
     `${endpoint}/api/users/${accountId}/integrations/strava/enrich`,
     { workouts: [{ healthKitId: 'hk-2', startTime: isoAt(600), elapsedSeconds: 1800 }] },

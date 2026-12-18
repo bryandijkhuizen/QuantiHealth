@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyzedSplits, formatPace, runWalkSegments, walkSpeedThresholdMps } from '../src/run-analysis.js';
+import { analyzedSplits, formatPace, runWalkSegments, stopSpeedThresholdMps, walkSpeedThresholdMps } from '../src/run-analysis.js';
 import { runFixture, WALKS, START } from './fixtures/run-2026-12-18.js';
 
 const rawSplits = (workout) => workout.kilometerSplits.map((split, index) => ({ kilometer: index + 1, ...split }));
@@ -40,9 +40,10 @@ test('walk threshold is configurable', () => {
 test('splits get pace, heart rate and walk seconds from their own time window', () => {
   const workout = runFixture();
   const splits = analyzedSplits(workout, rawSplits(workout), runWalkSegments(workout));
-  assert.deepEqual(splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20']);
-  assert.deepEqual(splits.map((s) => s.paceMinPerKm), [7.03, 7.17, 7.92, 7.5, 7.33]);
-  assert.deepEqual(splits.map((s) => s.walkSeconds), [0, 60, 117, 120, 153]);
+  const full = splits.slice(0, 5);
+  assert.deepEqual(full.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20']);
+  assert.deepEqual(full.map((s) => s.paceMinPerKm), [7.03, 7.17, 7.92, 7.5, 7.33]);
+  assert.deepEqual(splits.map((s) => s.walkSeconds), [0, 60, 117, 120, 153, 0]);
   assert.equal(splits.reduce((sum, s) => sum + s.walkSeconds, 0), 450);
   assert.equal(splits[0].maxHeartRate, 170);
   assert.equal(splits[1].maxHeartRate, 145);
@@ -63,4 +64,57 @@ test('formatPace rounds seconds and carries into minutes', () => {
   assert.equal(formatPace(7.0333), '7:02');
   assert.equal(formatPace(6.999), '7:00');
   assert.equal(formatPace(null), null);
+});
+
+test('the distance after the last full kilometre becomes a partial split up to the workout end', () => {
+  const workout = runFixture();
+  const splits = analyzedSplits(workout, rawSplits(workout), runWalkSegments(workout));
+  assert.equal(splits.length, 6);
+  assert.ok(splits.slice(0, 5).every((s) => s.partial === false));
+  const partial = splits[5];
+  assert.deepEqual(
+    [partial.kilometer, partial.partial, partial.distanceMeters, partial.durationSeconds, partial.endTime],
+    [6, true, 8.5, 14, workout.workoutEndTime.replace('Z', '.000Z')],
+  );
+  assert.equal(partial.startTime, splits[4].endTime);
+  assert.equal(partial.paceMinPerKm, 27.45);
+  // Splits now cover the full distance and duration.
+  assert.equal(splits.reduce((sum, s) => sum + s.distanceMeters, 0), workout.distanceMeters);
+  // No partial split when the workout distance is unknown or already covered.
+  assert.equal(analyzedSplits({ ...workout, distanceMeters: 5000 }, rawSplits(workout), []).length, 5);
+  assert.equal(analyzedSplits({ ...workout, distanceMeters: undefined }, rawSplits(workout), []).length, 5);
+});
+
+test('standing still is a stop segment, not a walk', () => {
+  const workout = runFixture();
+  // Replace the 60 s walk break at 640 s with a 30 s stop followed by 30 s walking.
+  workout.speedSamples = workout.speedSamples.map((sample) => {
+    const offset = (Date.parse(sample.time) - START) / 1000;
+    return offset >= 640 && offset < 670 ? { ...sample, metersPerSecond: 0.3 } : sample;
+  });
+  const segments = runWalkSegments(workout);
+  const stop = segments.filter((s) => s.type === 'stop');
+  assert.equal(stop.length, 1);
+  assert.equal(stop[0].durationSeconds, 30);
+  assert.equal(stop[0].startTime, new Date(START + 640_000).toISOString());
+  assert.equal(segments.filter((s) => s.type === 'walk').length, 8);
+  const splits = analyzedSplits(workout, rawSplits(workout), segments);
+  assert.deepEqual(splits.map((s) => s.stopSeconds), [0, 30, 0, 0, 0, 0]);
+  assert.deepEqual(splits.map((s) => s.walkSeconds), [0, 30, 117, 120, 153, 0]);
+  assert.equal(stopSpeedThresholdMps({}), 0.8);
+  assert.equal(stopSpeedThresholdMps({ QV_STOP_SPEED_MPS: '0.5' }), 0.5);
+});
+
+test('a first segment shorter than 15 s joins the next one', () => {
+  const workout = runFixture();
+  // 12 s of walking at the very start (GPS settling) before the run begins.
+  workout.speedSamples = [
+    { time: workout.startTime, metersPerSecond: 1.2 },
+    ...workout.speedSamples.filter((sample) => Date.parse(sample.time) - START >= 12_000)
+      .map((sample, index) => (index === 0 ? { ...sample, time: new Date(START + 12_000).toISOString() } : sample)),
+  ];
+  const segments = runWalkSegments(workout);
+  assert.equal(segments[0].type, 'run');
+  assert.equal(segments[0].startTime, new Date(START).toISOString());
+  assert.equal(runWalkSegments(workout, { minStartSegmentSeconds: 0 })[0].type, 'walk');
 });

@@ -107,8 +107,13 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
   const details = await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID });
   const derived = details.structuredContent.workout.quantivitaDerived;
-  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20']);
-  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.walkSeconds), [0, 60, 117, 120, 153]);
+  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20', '27:27']);
+  // The server's canonical workouts list themselves as their own provenance; MCP drops that.
+  assert.deepEqual(details.structuredContent.workout.duplicateSources, []);
+  assert.deepEqual(derived.duplicateSources, []);
+  const lastSplit = derived.kilometerSplits.splits.at(-1);
+  assert.deepEqual([lastSplit.partial, lastSplit.distanceMeters, lastSplit.endTime], [true, 8.5, '2026-12-18T10:16:21.000Z']);
+  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.walkSeconds), [0, 60, 117, 120, 153, 0]);
   assert.ok(derived.kilometerSplits.splits.every((s) => s.avgHeartRate > 0));
   assert.equal(derived.segments.filter((s) => s.type === 'walk').length, 8);
   assert.equal(derived.segmentSummary.walkSeconds, 450);

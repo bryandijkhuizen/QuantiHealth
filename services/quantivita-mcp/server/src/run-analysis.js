@@ -3,13 +3,23 @@
 // speedSamples). Nothing here writes data.
 
 export const DEFAULT_WALK_SPEED_MPS = 1.9; // ~8:45 min/km
+export const DEFAULT_STOP_SPEED_MPS = 0.8; // standing still, waiting at a crossing
 export const DEFAULT_MIN_SEGMENT_SECONDS = 10;
+// A first segment shorter than this (GPS settling, pressing start) joins the next one.
+export const DEFAULT_MIN_START_SEGMENT_SECONDS = 15;
+// A distance left after the last full kilometre below this is GPS noise, not a split.
+const MIN_PARTIAL_SPLIT_METERS = 5;
 // A speed sample is never stretched further than this over a gap in the series.
 const MAX_SAMPLE_HOLD_SECONDS = 30;
 
 export function walkSpeedThresholdMps(env = process.env) {
   const value = Number(env.QV_WALK_SPEED_MPS);
   return Number.isFinite(value) && value > 0 ? value : DEFAULT_WALK_SPEED_MPS;
+}
+
+export function stopSpeedThresholdMps(env = process.env) {
+  const value = Number(env.QV_STOP_SPEED_MPS);
+  return Number.isFinite(value) && value >= 0 ? value : DEFAULT_STOP_SPEED_MPS;
 }
 
 const round = (value, digits = 2) => {
@@ -77,12 +87,15 @@ function speedIntervals(workout, bounds) {
 }
 
 /**
- * Contiguous run/walk stretches. Intervals below the walk threshold are "walk"; stretches
- * shorter than minSegmentSeconds are folded into their neighbours.
+ * Contiguous run/walk/stop stretches. Intervals below the stop threshold are "stop", below the
+ * walk threshold "walk"; stretches shorter than minSegmentSeconds are folded into their
+ * neighbours, and a first stretch shorter than minStartSegmentSeconds joins the next one.
  */
 export function runWalkSegments(workout, {
   walkSpeedMps = DEFAULT_WALK_SPEED_MPS,
+  stopSpeedMps = DEFAULT_STOP_SPEED_MPS,
   minSegmentSeconds = DEFAULT_MIN_SEGMENT_SECONDS,
+  minStartSegmentSeconds = DEFAULT_MIN_START_SEGMENT_SECONDS,
 } = {}) {
   const bounds = workoutBounds(workout);
   if (!bounds) return [];
@@ -91,7 +104,7 @@ export function runWalkSegments(workout, {
 
   let segments = [];
   for (const interval of intervals) {
-    const type = interval.v < walkSpeedMps ? 'walk' : 'run';
+    const type = interval.v < Math.min(stopSpeedMps, walkSpeedMps) ? 'stop' : interval.v < walkSpeedMps ? 'walk' : 'run';
     const last = segments.at(-1);
     if (last && last.type === type) last.parts.push(interval);
     else segments.push({ type, start: interval.start, end: interval.end, parts: [interval] });
@@ -128,6 +141,13 @@ export function runWalkSegments(workout, {
     }, []);
   }
 
+  if (segments.length > 1 && duration(segments[0]) < minStartSegmentSeconds * 1000) {
+    const [first, next] = segments;
+    next.parts.unshift(...first.parts);
+    next.start = first.start;
+    segments.shift();
+  }
+
   const hr = heartRateSeries(workout);
   return segments.map((segment) => {
     const distance = segment.parts.reduce((sum, part) => sum + part.v * (part.end - part.start) / 1000, 0);
@@ -156,20 +176,42 @@ function overlapSeconds(aStart, aEnd, bStart, bEnd) {
 export function analyzedSplits(workout, rawSplits, segments) {
   const bounds = workoutBounds(workout);
   const hr = heartRateSeries(workout);
-  const walks = (segments || []).filter((segment) => segment.type === 'walk')
+  const windows = (type) => (segments || []).filter((segment) => segment.type === type)
     .map((segment) => ({ start: toMs(segment.startTime), end: toMs(segment.endTime) }));
+  const walks = windows('walk');
+  const stops = windows('stop');
+  const secondsIn = (list, start, end) => round(list.reduce((sum, item) => sum + overlapSeconds(start, end, item.start, item.end), 0), 0);
   let cursor = bounds?.start ?? null;
-  return rawSplits.map((split) => {
+  const splits = [...rawSplits];
+  // The app only syncs whole kilometres; the distance after the last one gets its own split
+  // up to the workout end, so the splits cover the full run.
+  const last = splits.at(-1);
+  const coveredMeters = splits.reduce((sum, split) => sum + (Number(split.distanceMeters) || 0), 0);
+  const coveredSeconds = splits.reduce((sum, split) => sum + (Number(split.durationSeconds) || 0), 0);
+  const remainingMeters = Number(workout.distanceMeters) - coveredMeters;
+  const remainingSeconds = bounds ? (bounds.end - bounds.start) / 1000 - coveredSeconds : 0;
+  if (last && Number(last.distanceMeters) >= 990 && remainingMeters >= MIN_PARTIAL_SPLIT_METERS && remainingSeconds >= 1) {
+    splits.push({
+      kilometer: Number(last.kilometer ?? splits.length) + 1,
+      durationSeconds: round(remainingSeconds, 0),
+      paceMinPerKm: null,
+      distanceMeters: round(remainingMeters, 1),
+      partial: true,
+    });
+  }
+  return splits.map((split) => {
     const seconds = Number(split.durationSeconds);
     const meters = Number(split.distanceMeters);
     const pace = split.paceMinPerKm ?? (seconds > 0 && meters > 0 ? (seconds / 60) / (meters / 1000) : null);
     const result = {
       ...split,
+      partial: split.partial === true || (Number(split.distanceMeters) > 0 && Number(split.distanceMeters) < 990),
       paceMinPerKm: round(pace, 2),
       pace: formatPace(pace),
       avgHeartRate: null,
       maxHeartRate: null,
       walkSeconds: null,
+      stopSeconds: null,
       elevationGainMeters: numberOrNull(split.elevationGainMeters),
     };
     if (cursor !== null && seconds > 0) {
@@ -180,7 +222,8 @@ export function analyzedSplits(workout, rawSplits, segments) {
       result.endTime = iso(end);
       Object.assign(result, heartRateInWindow(hr, start, end));
       if (segments?.length) {
-        result.walkSeconds = round(walks.reduce((sum, walk) => sum + overlapSeconds(start, end, walk.start, walk.end), 0), 0);
+        result.walkSeconds = secondsIn(walks, start, end);
+        result.stopSeconds = secondsIn(stops, start, end);
       }
     }
     return result;

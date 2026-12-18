@@ -9,7 +9,10 @@ import {
 import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
 import { estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
-import { analyzedSplits, runWalkSegments, walkSpeedThresholdMps, DEFAULT_MIN_SEGMENT_SECONDS } from './run-analysis.js';
+import {
+  analyzedSplits, runWalkSegments, walkSpeedThresholdMps, stopSpeedThresholdMps,
+  DEFAULT_MIN_SEGMENT_SECONDS, DEFAULT_MIN_START_SEGMENT_SECONDS,
+} from './run-analysis.js';
 import { normalizeProgressaWorkouts } from './progressa-normalize.js';
 import {
   backfillOnLink, isSharedDbConfigured, isProgressaLinked, writeIntegrationTokens, deleteIntegrationTokens,
@@ -1346,8 +1349,10 @@ function createQuantivitaMcpServer(accountId) {
       title: 'Get workout details',
       description:
         'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
-        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
-        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
+        + 'the distance after the last full km is a final split with partial: true. '
+        + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
+        + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: { workoutId: z.string() },
       outputSchema: { workout: z.record(z.string(), z.unknown()) },
@@ -2130,8 +2135,10 @@ function mcpTools() {
       title: 'Get workout details',
       description:
         'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
-        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate and walkSeconds per km; '
-        + 'quantivitaDerived.segments lists contiguous run and walk stretches (speed below the walk threshold, default 1.9 m/s) with distance, speed and heart rate. '
+        + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
+        + 'the distance after the last full km is a final split with partial: true. '
+        + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
+        + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: {
         type: 'object',
@@ -2707,7 +2714,7 @@ function compactWorkout(workout) {
     avgCadenceRpm: measuredOrStrava(workout, 'avgCadenceRpm').value, maxCadenceRpm: workout.maxCadenceRpm ?? null,
     normalizedPowerWatts: measuredOrStrava(workout, 'normalizedPowerWatts').value,
     metricsSource: metricsSourceFor(workout),
-    merge: workout.merge ?? null, duplicateSources: workout.duplicateSources ?? [],
+    merge: workout.merge ?? null, duplicateSources: otherDuplicateSources(workout),
     metricsNote: workout.metricsNote ?? metricsNoteFor(workout), elapsedDurationMinutes: workout.elapsedDurationMinutes ?? null,
     progressaDetails: workout.progressaDetails
       ? {
@@ -2762,6 +2769,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
   return {
     workout: {
       ...enriched,
+      ...(Array.isArray(workout.duplicateSources) ? { duplicateSources: otherDuplicateSources(workout) } : {}),
       stravaActivityId: strava?.stravaActivityId ?? stravaActivityIdFor(stravaLinks, workout.id),
       stravaLink: stravaLinks[workout.id]
         ? { status: stravaLinks[workout.id].status, matchedBy: stravaLinks[workout.id].matchedBy ?? 'app', lastAttemptAt: stravaLinks[workout.id].lastAttemptAt ?? null }
@@ -2773,6 +2781,12 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
       },
     },
   };
+}
+
+// The app stores a merged workout's duplicateSources including the workout itself; MCP lists only the others.
+function otherDuplicateSources(workout) {
+  return (Array.isArray(workout.duplicateSources) ? workout.duplicateSources : [])
+    .filter((source) => String(source?.id ?? source) !== String(workout.id));
 }
 
 function stravaActivityIdFor(links, workoutId) {
@@ -2800,12 +2814,15 @@ function heartRateZoneFields(workout, settings) {
 // per-split heart rate and walk time, plus contiguous run/walk segments from speedSamples.
 function withRunAnalysis(derived, workout) {
   const walkSpeedMps = walkSpeedThresholdMps();
-  const segments = runWalkSegments(workout, { walkSpeedMps });
+  const stopSpeedMps = stopSpeedThresholdMps();
+  const segments = runWalkSegments(workout, { walkSpeedMps, stopSpeedMps });
   const kilometerSplits = derived.kilometerSplits;
   const splits = kilometerSplits?.available
     ? analyzedSplits(workout, kilometerSplits.splits, segments)
     : kilometerSplits?.splits || [];
-  const walkSegments = segments.filter((segment) => segment.type === 'walk');
+  const ofType = (type) => segments.filter((segment) => segment.type === type);
+  const walkSegments = ofType('walk');
+  const stopSegments = ofType('stop');
   return {
     ...derived,
     kilometerSplits: kilometerSplits
@@ -2821,10 +2838,14 @@ function withRunAnalysis(derived, workout) {
     segmentSummary: segments.length
       ? {
           walkSpeedThresholdMps: walkSpeedMps,
+          stopSpeedThresholdMps: stopSpeedMps,
           minSegmentSeconds: DEFAULT_MIN_SEGMENT_SECONDS,
-          runSegments: segments.length - walkSegments.length,
+          minStartSegmentSeconds: DEFAULT_MIN_START_SEGMENT_SECONDS,
+          runSegments: ofType('run').length,
           walkSegments: walkSegments.length,
           walkSeconds: walkSegments.reduce((sum, segment) => sum + segment.durationSeconds, 0),
+          stopSegments: stopSegments.length,
+          stopSeconds: stopSegments.reduce((sum, segment) => sum + segment.durationSeconds, 0),
           source: 'speedSamples',
         }
       : null,

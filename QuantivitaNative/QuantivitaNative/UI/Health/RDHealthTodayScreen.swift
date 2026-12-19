@@ -8,6 +8,7 @@ struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @State private var todayMindfulMinutes: Double?
+    @State private var todayActivity = TodayActivity()
 
     var body: some View {
         ScrollView {
@@ -36,7 +37,7 @@ struct RDHealthTodayScreen: View {
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)
-            .padding(.bottom, 110)
+            .padding(.bottom, 130)
             .rdReportScrollOffset()
         }
         .coordinateSpace(name: "rdScroll")
@@ -224,23 +225,36 @@ struct RDHealthTodayScreen: View {
         .buttonStyle(.plain)
     }
 
+    /// Steps, distance, energy (active, resting, total), exercise and flights, each opening
+    /// its own detail screen.
     private var activityCard: some View {
-        HStack(spacing: RDSpacing.md) {
-            activityCell(title: "Steps", value: model.summary.steps.formatted(.number.precision(.fractionLength(0))), metric: .steps)
-            activityCell(title: "Active energy", value: "\(Int(model.summary.activeEnergyKcal)) kcal", metric: .activeEnergy)
+        let summary = model.summary
+        let total = summary.activeEnergyKcal + summary.basalEnergyKcal
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
+            activityCell(title: "Steps", value: summary.steps.formatted(.number.precision(.fractionLength(0))), metric: .steps)
+            activityCell(title: "Distance", value: todayActivity.distanceKm.formatted(.number.precision(.fractionLength(1))) + " km", metric: .distance)
+            activityCell(title: "Active energy", value: "\(Int(summary.activeEnergyKcal)) kcal", metric: .activeEnergy)
+            activityCell(title: "Resting energy", value: summary.basalEnergyKcal > 0 ? "\(Int(summary.basalEnergyKcal)) kcal" : "—", metric: .restingEnergy)
+            activityCell(title: "Total energy", value: total > 0 ? "\(Int(total)) kcal" : "—", metric: .totalEnergy)
+            activityCell(title: "Exercise", value: "\(Int(todayActivity.exerciseMinutes)) min", metric: .exerciseMinutes)
+            activityCell(title: "Flights climbed", value: "\(Int(todayActivity.flightsClimbed))", metric: .flightsClimbed)
         }
+        .task { todayActivity = await model.todayActivity() }
     }
 
     private func activityCell(title: String, value: String, metric: HealthMetric) -> some View {
         NavigationLink(value: RDHealthRoute.metric(metric)) {
-            RDCard {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted).lineLimit(1)
+                    Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.inactiveBorder)
                 }
                 Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.7)
             }
+            .padding(RDSpacing.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))
         }
         .buttonStyle(.plain)
     }

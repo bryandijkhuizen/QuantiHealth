@@ -399,9 +399,26 @@ final class AppModel: ObservableObject {
         case .oxygenSaturation: return baselineHistory.oxygenSaturation
         case .steps: return await health.dailyTotals(.stepCount, unit: .count(), since: since)
         case .activeEnergy: return await health.dailyTotals(.activeEnergyBurned, unit: .kilocalorie(), since: since)
+        case .restingEnergy: return await health.dailyTotals(.basalEnergyBurned, unit: .kilocalorie(), since: since)
+        case .totalEnergy:
+            async let active = health.dailyTotals(.activeEnergyBurned, unit: .kilocalorie(), since: since)
+            async let resting = health.dailyTotals(.basalEnergyBurned, unit: .kilocalorie(), since: since)
+            return HealthMetric.summedByDay(await active, await resting)
+        case .exerciseMinutes: return await health.dailyTotals(.appleExerciseTime, unit: .minute(), since: since)
+        case .distance: return await health.dailyTotals(.distanceWalkingRunning, unit: .meterUnit(with: .kilo), since: since)
+        case .flightsClimbed: return await health.dailyTotals(.flightsClimbed, unit: .count(), since: since)
         case .dietaryEnergy: return await health.dailyTotals(.dietaryEnergyConsumed, unit: .kilocalorie(), since: since)
         case .water: return await health.dailyTotals(.dietaryWater, unit: .literUnit(with: .milli), since: since)
         }
+    }
+
+    /// Today's extra activity totals for Today's activity grid (not part of HealthSummary,
+    /// so cached summaries keep decoding).
+    func todayActivity() async -> TodayActivity {
+        async let exercise = health.todayTotal(.appleExerciseTime, unit: .minute())
+        async let distance = health.todayTotal(.distanceWalkingRunning, unit: .meterUnit(with: .kilo))
+        async let flights = health.todayTotal(.flightsClimbed, unit: .count())
+        return await TodayActivity(exerciseMinutes: exercise, distanceKm: distance, flightsClimbed: flights)
     }
 
     /// Nights with stages and bed/wake times for the sleep screen.

@@ -8,6 +8,7 @@ struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @State private var todayMindfulMinutes: Double?
+    @State private var showsBatteryFactors = false
 
     var body: some View {
         ScrollView {
@@ -21,21 +22,15 @@ struct RDHealthTodayScreen: View {
                     resumeWorkoutCard(resume)
                 }
                 bodyBatteryCard
+                baselineCalibrationCard
                 mindCard
-                RDCard {
-                    // RDStatGrid takes a fixed [RDStatTile] array, so it can't host a
-                    // NavigationLink in just one cell; the grid is inlined here (same
-                    // 2-column/RDSpacing.lg layout) so the HRV tile alone can link to Heart.
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: 2), alignment: .leading, spacing: RDSpacing.lg) {
-                        RDStatTile(value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", label: "Recovery", valueSuffix: hasEnoughRecoveryData ? "%" : nil)
-                        RDStatTile(value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), label: "Strain", valueSuffix: "/ 21")
-                        RDStatTile(value: model.summary.hasSleepData ? "\(model.dailyScores.sleep.score)" : "No data", label: "Sleep", valueSuffix: model.summary.hasSleepData ? "%" : nil)
-                        NavigationLink(value: RDHealthRoute.heart(.trend(metric: .hrv, period: .week, selected: nil))) {
-                            RDStatTile(value: model.summary.hrvMs > 0 ? "\(Int(model.summary.hrvMs))" : "No data", label: "HRV", valueSuffix: model.summary.hrvMs > 0 ? "ms" : nil)
-                        }
-                        .buttonStyle(.plain)
-                    }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
+                    insightTile(title: "Recovery", value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", unit: hasEnoughRecoveryData ? "%" : nil, status: recoveryStatusText, chart: recoveryInsight, color: RDColor.mind)
+                    insightTile(title: "Strain", value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), unit: "/ 21", status: model.dailyScores.strain.label, chart: strainInsight, color: RDColor.primary)
+                    insightTile(title: "HRV", value: hrvInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: hrvInsight.latest == nil ? nil : "ms", status: Self.statusText(hrvInsight, unit: "ms", goodDirection: .higherIsBetter), chart: hrvInsight, color: RDColor.health)
+                    insightTile(title: "Resting HR", value: rhrInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: rhrInsight.latest == nil ? nil : "bpm", status: Self.statusText(rhrInsight, unit: "bpm", goodDirection: .lowerIsBetter), chart: rhrInsight, color: RDColor.health)
                 }
+                lastNightCard
                 activityCard
                 nutritionCard
                 if let latest = model.displayWorkouts.first { latestWorkoutCard(latest) }
@@ -83,6 +78,164 @@ struct RDHealthTodayScreen: View {
                     Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
                     Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.title : "Not enough data yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.summary : "No sleep or heart-rate data from last night.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+            }
+            if hasEnoughRecoveryData {
+                RDRowDivider()
+                DisclosureGroup(isExpanded: $showsBatteryFactors) {
+                    RDContributionBars(
+                        factors: model.dailyScores.bodyBattery.factors,
+                        total: model.dailyScores.bodyBattery.score,
+                        footnote: model.dailyScores.bodyBattery.factors.contains { $0.label == "Stress drain" } ? nil : "Stress: not measured yet, left out"
+                    )
+                    .padding(.top, RDSpacing.sm)
+                } label: {
+                    Text("Why \(model.dailyScores.bodyBattery.score)?").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                }
+                .tint(RDColor.muted)
+            }
+        }
+    }
+
+    // MARK: - Insights (docs/design/insights/screens/HealthTodayV2.dc.html)
+
+    private var hrvInsight: MetricInsight { MetricInsight.make(model.baselineHistory.hrv, days: 14, latest: model.summary.hrvMs, logScale: true) }
+    private var rhrInsight: MetricInsight { MetricInsight.make(model.baselineHistory.restingHeartRate, days: 14, latest: model.summary.restingHeartBpm) }
+    private var scorePoints: [DailyScorePoint] { model.scoreHistory(days: 14) }
+    private var recoveryInsight: MetricInsight {
+        let series = scorePoints.compactMap { point in point.recovery.map { BiomarkerSample(date: point.date, value: Double($0)) } }
+        return MetricInsight.make(series, days: 14)
+    }
+    private var strainInsight: MetricInsight {
+        MetricInsight.make(scorePoints.map { BiomarkerSample(date: $0.date, value: $0.strain) }, days: 14)
+    }
+    private var recoveryStatusText: String {
+        switch model.recovery.calibrationStatus {
+        case .ready: return model.recovery.label
+        default: return "Still learning your baseline"
+        }
+    }
+
+    static func statusText(_ insight: MetricInsight, unit: String, goodDirection: BiomarkerGoodDirection) -> String {
+        switch insight.status {
+        case .noData: return "No reading yet"
+        case .calibrating(let collected, let needed): return "Baseline \(collected)/\(needed) days"
+        case .withinNormal:
+            guard let range = insight.range else { return "Within your normal" }
+            return "Normal \(Int(range.lower.rounded()))–\(Int(range.upper.rounded())) \(unit)"
+        case .above, .below:
+            guard let range = insight.range, let latest = insight.latest else { return "Outside your normal" }
+            let edge = insight.status == .above ? range.upper : range.lower
+            let delta = latest - edge
+            let good = goodDirection.isImprovement(change: delta)
+            return "\(delta > 0 ? "↑" : "↓") \(Int(abs(delta).rounded())) \(insight.status == .above ? "above" : "below") normal\(good ? " · good" : "")"
+        }
+    }
+
+    private func insightTile(title: String, value: String, unit: String?, status: String, chart: MetricInsight, color: Color) -> some View {
+        NavigationLink(value: RDHealthRoute.recovery) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(value).font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
+                    if let unit { Text(unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted) }
+                }
+                if chart.daily.count > 1 {
+                    RDBaselineBandChart(title: title, unit: unit ?? "", daily: chart.daily, range: chart.range, color: color, compact: true)
+                } else {
+                    Spacer(minLength: 44)
+                }
+                Text(status).font(.system(size: 12, weight: .semibold)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            .padding(.horizontal, RDSpacing.lg).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Shown while HRV or resting heart rate is still short of a ready baseline.
+    @ViewBuilder private var baselineCalibrationCard: some View {
+        let collected = min(hrvInsight.daysCollected, rhrInsight.daysCollected)
+        if collected < BaselineEngine.readyDays {
+            VStack(alignment: .leading, spacing: RDSpacing.sm) {
+                HStack {
+                    Text("Building your personal baseline").font(RDFont.captionBold())
+                    Spacer()
+                    Text("\(collected) / \(BaselineEngine.readyDays) days").font(RDFont.captionBold())
+                }
+                ProgressView(value: Double(collected), total: Double(BaselineEngine.readyDays)).tint(RDColor.primary)
+                Text(collected < BaselineEngine.minimumDays
+                     ? "Scores are rough until \(BaselineEngine.minimumDays) nights of HRV and resting heart rate are in."
+                     : "Scores already use your own HRV and resting heart rate. They get steadier as more nights come in.")
+                    .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(RDColor.primaryTintText)
+            .padding(RDSpacing.md)
+            .background(RDColor.primaryTint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+
+    private struct VitalRow: Identifiable {
+        let name: String
+        let insight: MetricInsight
+        let valueText: String
+        var id: String { name }
+    }
+
+    private var vitalRows: [VitalRow] {
+        let history = model.baselineHistory
+        let respiratory = MetricInsight.make(history.respiratoryRate, days: 1, latest: model.summary.respiratoryRate)
+        let wrist = MetricInsight.make(history.wristTemperature, days: 1, latest: model.summary.wristTemperatureC)
+        let oxygen = MetricInsight.make(history.oxygenSaturation, days: 1, latest: model.summary.oxygenSaturation)
+        let sleep = MetricInsight.make(history.sleepMinutes, days: 1, latest: model.summary.sleepMinutes)
+        var wristText = ""
+        if let value = wrist.latest {
+            if let center = wrist.range?.center {
+                let delta = value - center
+                wristText = (delta >= 0 ? "+" : "−") + abs(delta).formatted(.number.precision(.fractionLength(1))) + " °C"
+            } else {
+                wristText = value.formatted(.number.precision(.fractionLength(1))) + " °C"
+            }
+        }
+        let sleepMinutes = Int(sleep.latest ?? 0)
+        return [
+            VitalRow(name: "HRV", insight: hrvInsight, valueText: "\(Int((hrvInsight.latest ?? 0).rounded())) ms"),
+            VitalRow(name: "Resting HR", insight: rhrInsight, valueText: "\(Int((rhrInsight.latest ?? 0).rounded())) bpm"),
+            VitalRow(name: "Respiratory", insight: respiratory, valueText: (respiratory.latest ?? 0).formatted(.number.precision(.fractionLength(1))) + " /min"),
+            VitalRow(name: "Wrist temp", insight: wrist, valueText: wristText),
+            VitalRow(name: "Oxygen", insight: oxygen, valueText: "\(Int((oxygen.latest ?? 0).rounded())) %"),
+            VitalRow(name: "Sleep", insight: sleep, valueText: "\(sleepMinutes / 60)h \(String(format: "%02d", sleepMinutes % 60))"),
+        ]
+    }
+
+    private var lastNightCard: some View {
+        let rows = vitalRows
+        let measured = rows.filter { $0.insight.latest != nil && $0.insight.range != nil }
+        let within = measured.filter { row in
+            guard let value = row.insight.latest, let range = row.insight.range else { return false }
+            return range.contains(value)
+        }.count
+        let headline: String
+        if measured.isEmpty { headline = "Your normal ranges appear after a few nights of data." }
+        else if within == measured.count { headline = "All \(measured.count) within your normal range." }
+        else { headline = "\(within) of \(measured.count) within your normal range." }
+        return RDCard {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Last night").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                Spacer()
+                Text("vs your 60-day range").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+            Text(headline).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            VStack(spacing: 2) {
+                ForEach(rows) { row in
+                    RDRangeDotRow(name: row.name, valueText: row.valueText, value: row.insight.latest, range: row.insight.range)
+                }
+            }
+            NavigationLink(value: RDHealthRoute.sleep) {
+                HStack {
+                    Text("Sleep stages and schedule").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.primary)
                 }
             }
         }

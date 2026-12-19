@@ -118,6 +118,18 @@ struct RDYouScreen: View {
                 status: "Weight unit, Crown step, rest timer & haptics", statusColor: RDColor.muted, chevron: true
             ) { showWatchSettings = true }
             RDRowDivider()
+            Toggle(isOn: Binding(
+                get: { model.planLibrary.assistantMaySchedule ?? false },
+                set: { model.setAssistantMaySchedule($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Assistant may schedule reviewed plans").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text("Lets Claude or ChatGPT put a plan you've reviewed straight on your calendar, instead of asking first").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+            }
+            .tint(RDColor.mcp)
+            .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
+            RDRowDivider()
             HStack {
                 connectionRow(
                     title: "Progressa", icon: "figure.strengthtraining.traditional", tint: RDColor.progressa, tintBackground: RDColor.progressaTint,

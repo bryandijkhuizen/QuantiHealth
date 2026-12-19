@@ -129,6 +129,35 @@ struct WatchStartRestEvent: Codable {
     }
 }
 
+/// Sent by the watch the moment it saves a workout, so the iPhone can put it in the log and
+/// on the backend right away instead of waiting for the HKWorkout to sync over to the
+/// phone's Health store. `hkWorkoutUUID` is the saved HKWorkout's UUID — the same id the
+/// HealthKit anchored sync uses later, so the later full row replaces this one.
+struct WatchFinishedWorkoutEvent: Codable, Equatable {
+    static let kind = "workoutFinished"
+    var hkWorkoutUUID: String
+    var externalId: String?
+    var title: String?
+    var activityTypeRaw: UInt
+    var start: Date
+    var end: Date
+    var durationSeconds: Double
+    var energyKcal: Double
+    var distanceMeters: Double
+    var averageHeartRate: Double?
+    var maxHeartRate: Double?
+    var finishedAt: Date
+
+    var asEventPayload: [String: Any] {
+        ["kind": Self.kind, "payload": (try? JSONEncoder().encode(self)) ?? Data()]
+    }
+
+    static func decode(from event: [String: Any]) -> WatchFinishedWorkoutEvent? {
+        guard event["kind"] as? String == kind, let data = event["payload"] as? Data else { return nil }
+        return try? JSONDecoder().decode(WatchFinishedWorkoutEvent.self, from: data)
+    }
+}
+
 final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     static let shared = WorkoutLinkMessenger()
 
@@ -205,6 +234,23 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     func sendEvent(_ event: [String: Any]) {
         guard WCSession.isSupported() else { return }
         WCSession.default.transferUserInfo(event)
+    }
+
+    /// For an event that should reach the iPhone *now*: sendMessage wakes the iOS app in the
+    /// background when it's reachable; otherwise (or if that fails) it falls back to the
+    /// queued transferUserInfo, delivered the next time the iPhone app runs. Handlers must be
+    /// idempotent — a failed sendMessage may still have been delivered.
+    func sendUrgentEvent(_ event: [String: Any]) {
+        guard WCSession.isSupported() else { return }
+        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
+            sendEvent(event)
+            return
+        }
+        WCSession.default.sendMessage(event, replyHandler: nil) { [weak self] _ in self?.sendEvent(event) }
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        for handler in eventHandlers { handler(message) }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}

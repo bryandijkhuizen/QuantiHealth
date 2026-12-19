@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>com.apple.developer.healthkit</key><true/>
+    <key>com.apple.developer.healthkit.background-delivery</key><true/>
     <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
 </dict>
 </plist>

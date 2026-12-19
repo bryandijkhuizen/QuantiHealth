@@ -189,11 +189,34 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
                     "hkWorkoutUUID": saved.uuid.uuidString,
                 ])
             }
+            // Straight to the iPhone (which uploads it), without waiting for this HKWorkout
+            // to sync to the phone's Health store.
+            if let saved { sendFinishedWorkout(saved) }
             if saved != nil { justFinished = true }
         } catch {
             lastError = error.localizedDescription
         }
         stopTimer()
+    }
+
+    private func sendFinishedWorkout(_ workout: HKWorkout) {
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let heartRate = workout.statistics(for: HKQuantityType(.heartRate))
+        let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        let event = WatchFinishedWorkoutEvent(
+            hkWorkoutUUID: workout.uuid.uuidString,
+            externalId: externalId,
+            title: snapshot.workoutTitle,
+            activityTypeRaw: workout.workoutActivityType.rawValue,
+            start: workout.startDate, end: workout.endDate,
+            durationSeconds: workout.duration,
+            energyKcal: energy ?? activeEnergyKcal,
+            distanceMeters: workout.totalDistance?.doubleValue(for: .meter()) ?? 0,
+            averageHeartRate: heartRate?.averageQuantity()?.doubleValue(for: bpm),
+            maxHeartRate: heartRate?.maximumQuantity()?.doubleValue(for: bpm),
+            finishedAt: .now
+        )
+        WorkoutLinkMessenger.shared.sendUrgentEvent(event.asEventPayload)
     }
 
     /// Dismisses the just-finished summary and resets the stats it showed, so the next

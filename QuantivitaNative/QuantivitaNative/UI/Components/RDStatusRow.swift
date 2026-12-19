@@ -67,7 +67,7 @@ struct RDInlineStatusChip: View {
                     Circle().fill(color).frame(width: 8, height: 8)
                 }
             }
-            Text(text)
+            Text(text).lineLimit(1).minimumScaleFactor(0.8)
         }
         .font(RDFont.captionBold())
         .foregroundStyle(color)
@@ -87,8 +87,11 @@ struct RDWorkoutStatusFooter: View {
 
     var body: some View {
         HStack(spacing: RDSpacing.sm) {
-            HStack(spacing: RDSpacing.md) { ForEach(chips.indices, id: \.self) { chips[$0] } }
-            Spacer()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: RDSpacing.md) { ForEach(chips.indices, id: \.self) { chips[$0] } }
+                VStack(alignment: .leading, spacing: 4) { ForEach(chips.indices, id: \.self) { chips[$0] } }
+            }
+            Spacer(minLength: RDSpacing.sm)
             if let actionTitle, let action {
                 RDButton(title: actionTitle, style: actionStyle, size: .small, fillWidth: false, action: action)
             }

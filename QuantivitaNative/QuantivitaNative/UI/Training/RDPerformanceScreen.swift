@@ -105,7 +105,7 @@ struct RDPerformanceScreen: View {
                         RuleMark(y: .value("FTP", ftp))
                             .foregroundStyle(RDColor.muted)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                            .annotation(position: .top, alignment: .leading) {
+                            .annotation(position: .top, alignment: .leading, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                                 Text("FTP \(Int(ftp.rounded())) W").font(.system(size: 10)).foregroundStyle(RDColor.muted)
                             }
                     }

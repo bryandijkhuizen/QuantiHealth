@@ -11,6 +11,8 @@ enum RDHealthRoute: Hashable {
     case trainingLoad
     case sleep
     case report
+    case bodyBattery
+    case metric(HealthMetric)
 }
 
 /// Mind's own push destinations (docs/design/mind/PROMPT.md) — a second Hashable type on
@@ -138,6 +140,10 @@ private struct RDHealthTabs: View {
                     RDSleepScreen()
                 case .report:
                     RDPeriodReportScreen()
+                case .bodyBattery:
+                    RDBodyBatteryScreen()
+                case .metric(let metric):
+                    RDMetricDetailScreen(metric: metric)
                 }
             }
             .navigationDestination(for: RDMindRoute.self) { route in
@@ -254,6 +260,10 @@ private struct RDTrainingTabs: View {
                     RDSleepScreen()
                 case .report:
                     RDPeriodReportScreen()
+                case .bodyBattery:
+                    RDBodyBatteryScreen()
+                case .metric(let metric):
+                    RDMetricDetailScreen(metric: metric)
                 }
             }
         }

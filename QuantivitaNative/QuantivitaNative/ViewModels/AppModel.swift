@@ -427,6 +427,21 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
     }
 
+    /// Daily values for the shared metric detail screen: nightly vitals from the baseline
+    /// history, daily totals straight from HealthKit.
+    func metricHistory(_ metric: HealthMetric, days: Int) async -> [BiomarkerSample] {
+        let since = Calendar.current.date(byAdding: .day, value: -(days - 1), to: .now) ?? .distantPast
+        switch metric {
+        case .respiratoryRate: return baselineHistory.respiratoryRate
+        case .wristTemperature: return baselineHistory.wristTemperature
+        case .oxygenSaturation: return baselineHistory.oxygenSaturation
+        case .steps: return await health.dailyTotals(.stepCount, unit: .count(), since: since)
+        case .activeEnergy: return await health.dailyTotals(.activeEnergyBurned, unit: .kilocalorie(), since: since)
+        case .dietaryEnergy: return await health.dailyTotals(.dietaryEnergyConsumed, unit: .kilocalorie(), since: since)
+        case .water: return await health.dailyTotals(.dietaryWater, unit: .literUnit(with: .milli), since: since)
+        }
+    }
+
     /// Nights with stages and bed/wake times for the sleep screen.
     func sleepNights(days: Int) async -> [SleepNight] {
         let since = Calendar.current.date(byAdding: .day, value: -(days + 1), to: .now) ?? .distantPast

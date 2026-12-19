@@ -39,13 +39,13 @@ struct RDTrendsScreen: View {
                  route: .heart(.trend(metric: .hrv, period: .month, selected: nil))),
             tile("Resting HR", unit: "bpm", series: history.restingHeartRate, latest: model.summary.restingHeartBpm, goodDirection: .lowerIsBetter, color: RDColor.health,
                  route: .heart(.trend(metric: .restingHeartRate, period: .month, selected: nil))),
-            tile("Respiratory rate", unit: "/min", series: history.respiratoryRate, latest: model.summary.respiratoryRate, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary),
-            tile("Wrist temperature", unit: "°C", series: history.wristTemperature, latest: model.summary.wristTemperatureC, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary) { value in
+            tile("Respiratory rate", unit: "/min", series: history.respiratoryRate, latest: model.summary.respiratoryRate, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary, route: .metric(.respiratoryRate)),
+            tile("Wrist temperature", unit: "°C", series: history.wristTemperature, latest: model.summary.wristTemperatureC, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary, route: .metric(.wristTemperature)) { value in
                 guard let wristCenter else { return value.formatted(.number.precision(.fractionLength(1))) }
                 let delta = value - wristCenter
                 return (delta >= 0 ? "+" : "−") + abs(delta).formatted(.number.precision(.fractionLength(1)))
             },
-            tile("Oxygen saturation", unit: "%", series: history.oxygenSaturation, latest: model.summary.oxygenSaturation, goodDirection: .higherIsBetter, color: RDColor.primary),
+            tile("Oxygen saturation", unit: "%", series: history.oxygenSaturation, latest: model.summary.oxygenSaturation, goodDirection: .higherIsBetter, color: RDColor.primary, route: .metric(.oxygenSaturation)),
             tile("Sleep", unit: "", series: history.sleepMinutes, latest: model.summary.sleepMinutes, goodDirection: .higherIsBetter, color: RDColor.primary, route: .sleep) { minutes in
                 "\(Int(minutes) / 60)h \(String(format: "%02d", Int(minutes) % 60))"
             },
@@ -141,7 +141,7 @@ struct RDTrendsScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(tile.title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(tile.valueText).font(.system(size: 24, weight: .heavy)).foregroundStyle(RDColor.ink)
+                Text(tile.valueText).font(.system(size: 24, weight: .heavy)).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.6)
                 if tile.insight.latest != nil, !tile.unit.isEmpty { Text(tile.unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted) }
             }
             if tile.insight.daily.count > 1 {

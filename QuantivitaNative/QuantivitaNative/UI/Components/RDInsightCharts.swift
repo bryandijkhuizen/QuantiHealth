@@ -15,6 +15,8 @@ struct RDStatusChip: View {
     var body: some View {
         Text(text)
             .font(RDFont.captionBold())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .foregroundStyle(foreground)
             .background(background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -67,10 +69,10 @@ struct RDContributionBars: View {
             ForEach(factors, id: \.label) { factor in
                 HStack(spacing: RDSpacing.sm) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(factor.label).font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
-                        Text(factor.detail).font(.system(size: 12)).foregroundStyle(RDColor.muted).lineLimit(1)
+                        Text(factor.label).font(RDFont.captionBold()).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(factor.detail).font(.system(size: 12)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    .frame(width: 128, alignment: .leading)
+                    .frame(width: 120, alignment: .leading)
                     bar(for: factor.points)
                     Text("\(factor.points >= 0 ? "+" : "−")\(Int(abs(factor.points).rounded()))")
                         .font(RDFont.captionBold())
@@ -125,7 +127,8 @@ struct RDRangeDotRow: View {
     var body: some View {
         HStack(spacing: RDSpacing.sm) {
             Text(name).font(RDFont.captionBold()).foregroundStyle(value == nil ? RDColor.muted : RDColor.ink)
-                .frame(width: 112, alignment: .leading)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(width: 96, alignment: .leading)
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(RDColor.separator).frame(height: 6)
@@ -150,6 +153,7 @@ struct RDRangeDotRow: View {
             Text(value == nil ? "No data" : valueText)
                 .font(RDFont.captionBold())
                 .foregroundStyle(value == nil ? RDColor.muted : RDColor.ink)
+                .lineLimit(1).minimumScaleFactor(0.75)
                 .frame(width: 72, alignment: .trailing)
         }
         .frame(minHeight: 34)
@@ -233,7 +237,7 @@ struct RDBaselineBandChart: View {
                 RuleMark(x: .value("Selected", selected.date))
                     .foregroundStyle(RDColor.ink.opacity(0.5))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                    .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text("\(selected.date.formatted(.dateTime.day().month(.abbreviated))) · \(format(selected.value)) \(unit)")
                             .font(RDFont.captionBold())
                             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -295,11 +299,14 @@ struct RDRecoveryStrainCharts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: RDSpacing.sm) {
             if let selected {
-                HStack(spacing: RDSpacing.md) {
-                    Text(selected.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))).font(RDFont.captionBold())
-                    Text(selected.recovery.map { "Recovery \($0)%" } ?? "No recovery").font(RDFont.captionBold()).foregroundStyle(RDColor.mind)
-                    Text("Strain \(selected.strain.formatted(.number.precision(.fractionLength(1))))").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
-                    Text("\(selected.workoutCount) workout\(selected.workoutCount == 1 ? "" : "s")").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(selected.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))).font(RDFont.captionBold())
+                    HStack(spacing: RDSpacing.md) {
+                        Text(selected.recovery.map { "Recovery \($0)%" } ?? "No recovery").font(RDFont.captionBold()).foregroundStyle(RDColor.mind)
+                        Text("Strain \(selected.strain.formatted(.number.precision(.fractionLength(1))))").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                        Text("\(selected.workoutCount) workout\(selected.workoutCount == 1 ? "" : "s")").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .padding(.horizontal, RDSpacing.md).padding(.vertical, RDSpacing.sm)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -370,6 +377,19 @@ struct RDInsightLinkCard: View {
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
             }
+        }
+    }
+}
+
+/// "See more ›" line at the bottom of a tappable card, so it reads as a link.
+struct RDDetailHint: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.primary).lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.primary)
         }
     }
 }

@@ -14,6 +14,7 @@ struct RootView: View {
             }
         }
         .tint(QuantivitaAppearance.color(accentColor))
+        .whatsNewSheet(appName: "Quantivita", isEligible: model.stage == .dashboard, isReturningUser: model.launchedWithSavedAccount)
         .alert("Quantivita", isPresented: Binding(
             get: { model.message != nil },
             set: { if !$0 { model.message = nil } }

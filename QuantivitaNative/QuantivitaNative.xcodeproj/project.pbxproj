@@ -163,6 +163,9 @@
 		FAE2365EA6B419E468295A8A /* TrainingLoadMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */; };
 		C812FEE046E457710805ED3B /* RDTrainingLoadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A915CFA04147F15E57620472 /* RDTrainingLoadScreen.swift */; };
 		1363762820DDA830FFF26F79 /* SleepMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6B8A585904443B3CDC5B677 /* SleepMath.swift */; };
+		88FF43F3AEF46B6F4653D073 /* WhatsNewStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A5D346D460342A190B2BAE8 /* WhatsNewStoreTests.swift */; };
+		DBA837794B7FFB6D9BF8A5EB /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8D5BF70D519EB9D494E5172 /* WhatsNewSheet.swift */; };
+		DF6DF4681705C0C2E9EA386F /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F0DD01C36950E22058B1699 /* WhatsNew.swift */; };
 		BE233BCF30BA0F2364495CEE /* RDSleepScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ED6A1BDC9CC64442DE0721C /* RDSleepScreen.swift */; };
 		D40EA2689FBC5205F501F33E /* PerformanceMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 330DB25F8AE56EB4EB7E6B95 /* PerformanceMath.swift */; };
 		B2668D03228FF62BBE7F186A /* RDPerformanceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412B35DAB6DF40FF5858C358 /* RDPerformanceScreen.swift */; };
@@ -393,6 +396,9 @@
 		8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLoadMath.swift; path = Models/TrainingLoadMath.swift; sourceTree = "<group>"; };
 		A915CFA04147F15E57620472 /* RDTrainingLoadScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingLoadScreen.swift; path = UI/Health/RDTrainingLoadScreen.swift; sourceTree = "<group>"; };
 		D6B8A585904443B3CDC5B677 /* SleepMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SleepMath.swift; path = Models/SleepMath.swift; sourceTree = "<group>"; };
+		2A5D346D460342A190B2BAE8 /* WhatsNewStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WhatsNewStoreTests.swift; sourceTree = "<group>"; };
+		7F0DD01C36950E22058B1699 /* WhatsNew.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNew.swift; path = Models/WhatsNew.swift; sourceTree = "<group>"; };
+		A8D5BF70D519EB9D494E5172 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNewSheet.swift; path = Views/WhatsNewSheet.swift; sourceTree = "<group>"; };
 		3ED6A1BDC9CC64442DE0721C /* RDSleepScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDSleepScreen.swift; path = UI/Health/RDSleepScreen.swift; sourceTree = "<group>"; };
 		330DB25F8AE56EB4EB7E6B95 /* PerformanceMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PerformanceMath.swift; path = Models/PerformanceMath.swift; sourceTree = "<group>"; };
 		412B35DAB6DF40FF5858C358 /* RDPerformanceScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPerformanceScreen.swift; path = UI/Training/RDPerformanceScreen.swift; sourceTree = "<group>"; };
@@ -561,6 +567,8 @@
 				8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */,
 				A915CFA04147F15E57620472 /* RDTrainingLoadScreen.swift */,
 				D6B8A585904443B3CDC5B677 /* SleepMath.swift */,
+				7F0DD01C36950E22058B1699 /* WhatsNew.swift */,
+				A8D5BF70D519EB9D494E5172 /* WhatsNewSheet.swift */,
 				3ED6A1BDC9CC64442DE0721C /* RDSleepScreen.swift */,
 				330DB25F8AE56EB4EB7E6B95 /* PerformanceMath.swift */,
 				412B35DAB6DF40FF5858C358 /* RDPerformanceScreen.swift */,
@@ -665,6 +673,7 @@
 				36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */,
 				7927C4F20D3843C295981092 /* StravaEnrichmentRouteTests.swift */,
 				DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */,
+				2A5D346D460342A190B2BAE8 /* WhatsNewStoreTests.swift */,
 				1FE2D707F7EFC40D69480C88 /* WorkoutEditSessionTests.swift */,
 				D1263A4810CC6242A541CB2C /* MergeValidationTests.swift */,
 				E4C997C9DD855C9BDA0588FE /* StravaScopeLintTests.swift */,
@@ -942,6 +951,7 @@
 				A82BEFB3F024E6F5D99F6224 /* StravaMetricsCalculatorTests.swift in Sources */,
 				3BC30CAF06F449A48CD7193E /* StravaEnrichmentRouteTests.swift in Sources */,
 				C45E2C195962CD7132B21926 /* LogOverviewTests.swift in Sources */,
+				88FF43F3AEF46B6F4653D073 /* WhatsNewStoreTests.swift in Sources */,
 				489A043D03501B2231B30810 /* WorkoutEditSessionTests.swift in Sources */,
 				C92120C3DAD0273B7E8AD395 /* MergeValidationTests.swift in Sources */,
 				680D17F1C87917EF221BA569 /* StravaScopeLintTests.swift in Sources */,
@@ -1063,6 +1073,8 @@
 				FAE2365EA6B419E468295A8A /* TrainingLoadMath.swift in Sources */,
 				C812FEE046E457710805ED3B /* RDTrainingLoadScreen.swift in Sources */,
 				1363762820DDA830FFF26F79 /* SleepMath.swift in Sources */,
+				DF6DF4681705C0C2E9EA386F /* WhatsNew.swift in Sources */,
+				DBA837794B7FFB6D9BF8A5EB /* WhatsNewSheet.swift in Sources */,
 				BE233BCF30BA0F2364495CEE /* RDSleepScreen.swift in Sources */,
 				D40EA2689FBC5205F501F33E /* PerformanceMath.swift in Sources */,
 				B2668D03228FF62BBE7F186A /* RDPerformanceScreen.swift in Sources */,

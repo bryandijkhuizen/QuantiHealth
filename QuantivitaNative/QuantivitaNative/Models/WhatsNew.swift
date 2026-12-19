@@ -1,0 +1,97 @@
+import Foundation
+
+/// One line in the "What's New" sheet shown once after an update.
+struct WhatsNewItem: Identifiable, Equatable {
+    let symbol: String
+    let title: String
+    let detail: String
+    var id: String { title }
+}
+
+/// Release notes for one marketing version (CFBundleShortVersionString).
+struct WhatsNewRelease: Equatable {
+    let version: String
+    let items: [WhatsNewItem]
+}
+
+/// Plain-language release notes, newest first. Add an entry for every version that ships
+/// to TestFlight / the App Store; a version without an entry shows no sheet.
+enum WhatsNewCatalog {
+    static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.7.0", items: [
+            WhatsNewItem(
+                symbol: "person.crop.circle.badge.checkmark",
+                title: "Scores built around you",
+                detail: "Recovery and your daily scores now compare against your own normal from the last two months, not a generic average."
+            ),
+            WhatsNewItem(
+                symbol: "chart.xyaxis.line",
+                title: "New insight screens",
+                detail: "Training load, sleep, performance, recovery and strength progress each have their own screen with clear charts."
+            ),
+            WhatsNewItem(
+                symbol: "calendar",
+                title: "Weekly and monthly reports",
+                detail: "See how this week or month compares to the one before, and share it as an image."
+            ),
+            WhatsNewItem(
+                symbol: "applewatch",
+                title: "Workouts show up faster",
+                detail: "Workouts from Apple Health and your Apple Watch now appear in Quantivita almost right away."
+            ),
+            WhatsNewItem(
+                symbol: "hand.tap",
+                title: "Tap to see more",
+                detail: "Cards on Today, like Body Battery, steps and energy, now open a detailed view."
+            ),
+            WhatsNewItem(
+                symbol: "wrench.and.screwdriver",
+                title: "Fixes and polish",
+                detail: "Text and charts fit better on smaller iPhones, plus lots of small fixes."
+            )
+        ])
+    ]
+
+    static func release(for version: String) -> WhatsNewRelease? {
+        releases.first { $0.version == version }
+    }
+}
+
+/// Decides whether the "What's New" sheet should appear and remembers that it was seen.
+/// Shown once per version, only to people who already used the app before this launch.
+struct WhatsNewStore {
+    static let lastSeenKey = "whatsNew.lastSeenVersion"
+
+    let defaults: UserDefaults
+    let currentVersion: String
+    let releases: [WhatsNewRelease]
+
+    init(
+        defaults: UserDefaults = .standard,
+        currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+        releases: [WhatsNewRelease] = WhatsNewCatalog.releases
+    ) {
+        self.defaults = defaults
+        self.currentVersion = currentVersion
+        self.releases = releases
+    }
+
+    var lastSeenVersion: String? { defaults.string(forKey: Self.lastSeenKey) }
+
+    /// Returns the notes to show now, or nil. A brand-new install (no saved account at launch
+    /// and nothing recorded yet) and a version without notes are marked seen silently.
+    func pendingRelease(isReturningUser: Bool) -> WhatsNewRelease? {
+        guard lastSeenVersion != currentVersion else { return nil }
+        guard lastSeenVersion != nil || isReturningUser,
+              let release = releases.first(where: { $0.version == currentVersion }),
+              !release.items.isEmpty else {
+            markSeen()
+            return nil
+        }
+        return release
+    }
+
+    func markSeen() {
+        defaults.set(currentVersion, forKey: Self.lastSeenKey)
+    }
+}

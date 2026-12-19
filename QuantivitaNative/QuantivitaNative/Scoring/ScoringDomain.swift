@@ -242,8 +242,8 @@ enum RecoveryDomainScorer {
 enum DailyScoringEngine {
     /// `history` gives real personal baselines (BaselineEngine). Without it HRV, resting
     /// heart rate and respiratory rate have no baseline (robust z = 0) instead of the old
-    /// synthetic series seeded around today's own value. `stressScore` stays nil until
-    /// there is a real stress source, so Body Battery no longer drains on a made-up 14.
+    /// synthetic series seeded around today's own value. `stressScore` is today's
+    /// `StressScorer` average, nil when not enough still, awake time was measured.
     static func calculate(summary: HealthSummary, workouts: [Workout], history: BaselineHistory? = nil, day: Date = .now, calendar: Calendar = .current, stressScore: Int? = nil) -> DailyScores {
         let today = workouts.filter { calendar.isDate($0.startTime, inSameDayAs: day) }
         let strain = StrainScorer.calculate(workouts: today, restingHeartRate: summary.restingHeartBpm)
@@ -272,12 +272,13 @@ enum DailyScoringEngine {
     static func bodyBattery(recovery: Int, sleep: Int, strain: Double, stress: Int?, activeEnergy: Double, steps: Double) -> BodyBatteryResult {
         let activityDrain = ScoringMath.clamp(activeEnergy / 18, 0, 28), stepDrain = ScoringMath.clamp(steps / 12000 * 8, 0, 10), strainDrain = ScoringMath.clamp(strain * 0.32, 0, 34)
         let stressDrain = stress.map { ScoringMath.clamp(Double($0) * 0.22, 0, 24) } ?? 0
-        let rest: Double = stress.map { $0 <= 12 ? 8.0 : $0 <= 20 ? 3 : 0 } ?? 0
+        // StressScorer's scale: 0–25 is Garmin's "rest" band, 26–35 the calm end of "low".
+        let rest: Double = stress.map { $0 <= 25 ? 8.0 : $0 <= 35 ? 3 : 0 } ?? 0
         let score = ScoringMath.score(Double(recovery) * 0.7 + Double(sleep) * 0.3 - activityDrain - stepDrain - strainDrain - stressDrain + rest)
         let title = score >= 75 ? "Strong energy reserve" : score >= 50 ? "Steady energy reserve" : "Low energy reserve"
         let band = score >= 75 ? "Recovery and sleep are supporting the day so far." : score >= 50 ? "You have usable capacity, but strain and stress still matter." : score >= 30 ? "Keep intensity modest and protect recovery windows." : "The day is asking for rest, food, sleep, or a gentler load."
         var factors = [BodyBatteryFactor(label: "Recovery charge", points: Double(recovery) * 0.7, detail: "\(recovery)% recovery × 0.70"), BodyBatteryFactor(label: "Sleep charge", points: Double(sleep) * 0.3, detail: "\(sleep) sleep score × 0.30"), BodyBatteryFactor(label: "Active burn drain", points: -activityDrain, detail: "\(Int(activeEnergy.rounded())) active kcal"), BodyBatteryFactor(label: "Movement drain", points: -stepDrain, detail: "\(Int(steps.rounded())) steps today"), BodyBatteryFactor(label: "Strain drain", points: -strainDrain, detail: "\(Int(strain.rounded()))% daily strain")]
-        if let stress { factors.append(BodyBatteryFactor(label: "Stress drain", points: -stressDrain, detail: "\(stress) stress score")) }
+        if let stress { factors.append(BodyBatteryFactor(label: "Stress drain", points: -stressDrain, detail: "\(stress) average stress (\(StressLevel(score: stress).label.lowercased()))")) }
         if rest > 0 { factors.append(BodyBatteryFactor(label: "Low-stress recharge", points: rest, detail: "Quiet periods add reserve back")) }
         return BodyBatteryResult(score: score, title: title, summary: "\(score)/100 energy reserve. \(band)", factors: factors)
     }

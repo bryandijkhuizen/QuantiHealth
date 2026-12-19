@@ -55,6 +55,24 @@ final class HeartMetricsService {
         )
     }
 
+    /// Today's stress (StressScorer) from awake, still heart rate and awake HRV readings.
+    /// `hrvReadings` are raw SDNN samples (AppModel.hrvHistory); readings during sleep or a
+    /// workout are left out, the same way those heart-rate samples are.
+    func todayStress(workouts: [Workout], hrvReadings: [BiomarkerSample], restingHeartRate: Double?, now: Date = .now, calendar: Calendar = .current) async -> StressResult? {
+        let start = calendar.startOfDay(for: now)
+        let interval = DateInterval(start: start, end: max(start, now))
+        async let heart = classifiedSamples(in: interval, workouts: workouts, calendar: calendar)
+        async let sleep = asleepIntervals(start: calendar.date(byAdding: .hour, value: -12, to: start) ?? start, end: interval.end)
+        let (samples, sleepIntervals) = await (heart, sleep)
+        let workoutIntervals = workouts.map { DateInterval(start: $0.startTime, duration: max(60, $0.effectiveDurationMinutes * 60)) }
+        let today = hrvReadings.filter { $0.date >= interval.start && $0.date <= interval.end }
+        return StressScorer.calculate(
+            heart: samples, hrv: today, restingHeartRate: restingHeartRate,
+            hrvBaseline: StressScorer.hrvBaseline(hrvReadings, before: now, calendar: calendar),
+            excluded: sleepIntervals + workoutIntervals
+        )
+    }
+
     private func motionContextActive(_ sample: HKQuantitySample) -> Bool? {
         guard let value = sample.metadata?[HKMetadataKeyHeartRateMotionContext] as? NSNumber else { return nil }
         return HKHeartRateMotionContext(rawValue: value.intValue) == .active

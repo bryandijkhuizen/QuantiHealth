@@ -70,7 +70,8 @@ final class ScoringParityTests: XCTestCase {
         XCTAssertEqual(need.debtMinutes, 30)
 
         let battery = DailyScoringEngine.bodyBattery(recovery: 80, sleep: 85, strain: 50, stress: 14, activeEnergy: 360, steps: 6000)
-        XCTAssertEqual(battery.score, 41)
+        // Stress 14 is in StressScorer's rest band (0–25): +8 low-stress recharge (was +3 on the old scale).
+        XCTAssertEqual(battery.score, 46)
         XCTAssertEqual(battery.title, "Low energy reserve")
     }
 

@@ -153,6 +153,10 @@
 		4FDE03B5499185F330339C3A /* RDRecoveryDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68CCC7734E5EFEAE8BEF3B9D /* RDRecoveryDetailScreen.swift */; };
 		B0A4CCF8BFAB275E00180503 /* RDInsightCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6110D4E54639C0928C68AD36 /* RDInsightCharts.swift */; };
 		2ECDDBC68322F8A58AB53A29 /* BaselineEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081E9E80ED091AD0AFDC576E /* BaselineEngine.swift */; };
+		E07D00A79F0B278424243300 /* HealthMetricCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73A8C14E4BB496E66F8A82B /* HealthMetricCatalog.swift */; };
+		6166954A20A5B6DE12C62E63 /* RDBatteryRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2859BE3229BBE8F0D4610B3C /* RDBatteryRing.swift */; };
+		350DA39E6990829530E985B8 /* RDBodyBatteryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871EAA05F6742592872A5F33 /* RDBodyBatteryScreen.swift */; };
+		4F9BE9C18632C1A4AE340861 /* RDMetricDetailScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 730DB5BAAD956C4F1184F08E /* RDMetricDetailScreen.swift */; };
 		E0C94B5710DE5B94B016AAD6 /* WorkoutSeriesMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F96A2A9D82610BCF0A0727 /* WorkoutSeriesMath.swift */; };
 		EB693073E1ADF7096FFEE4DC /* RDLinkedWorkoutCharts.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC5FC0BA717AB6D8AF83E6E3 /* RDLinkedWorkoutCharts.swift */; };
 		FAE2365EA6B419E468295A8A /* TrainingLoadMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */; };
@@ -378,6 +382,10 @@
 		68CCC7734E5EFEAE8BEF3B9D /* RDRecoveryDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDRecoveryDetailScreen.swift; path = UI/Health/RDRecoveryDetailScreen.swift; sourceTree = "<group>"; };
 		6110D4E54639C0928C68AD36 /* RDInsightCharts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDInsightCharts.swift; path = UI/Components/RDInsightCharts.swift; sourceTree = "<group>"; };
 		081E9E80ED091AD0AFDC576E /* BaselineEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BaselineEngine.swift; path = Scoring/BaselineEngine.swift; sourceTree = "<group>"; };
+		D73A8C14E4BB496E66F8A82B /* HealthMetricCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthMetricCatalog.swift; path = Models/HealthMetricCatalog.swift; sourceTree = "<group>"; };
+		2859BE3229BBE8F0D4610B3C /* RDBatteryRing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDBatteryRing.swift; path = UI/Components/RDBatteryRing.swift; sourceTree = "<group>"; };
+		871EAA05F6742592872A5F33 /* RDBodyBatteryScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDBodyBatteryScreen.swift; path = UI/Health/RDBodyBatteryScreen.swift; sourceTree = "<group>"; };
+		730DB5BAAD956C4F1184F08E /* RDMetricDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMetricDetailScreen.swift; path = UI/Health/RDMetricDetailScreen.swift; sourceTree = "<group>"; };
 		42F96A2A9D82610BCF0A0727 /* WorkoutSeriesMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkoutSeriesMath.swift; path = Models/WorkoutSeriesMath.swift; sourceTree = "<group>"; };
 		DC5FC0BA717AB6D8AF83E6E3 /* RDLinkedWorkoutCharts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDLinkedWorkoutCharts.swift; path = UI/Components/RDLinkedWorkoutCharts.swift; sourceTree = "<group>"; };
 		8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLoadMath.swift; path = Models/TrainingLoadMath.swift; sourceTree = "<group>"; };
@@ -541,6 +549,10 @@
 				68CCC7734E5EFEAE8BEF3B9D /* RDRecoveryDetailScreen.swift */,
 				6110D4E54639C0928C68AD36 /* RDInsightCharts.swift */,
 				081E9E80ED091AD0AFDC576E /* BaselineEngine.swift */,
+				D73A8C14E4BB496E66F8A82B /* HealthMetricCatalog.swift */,
+				2859BE3229BBE8F0D4610B3C /* RDBatteryRing.swift */,
+				871EAA05F6742592872A5F33 /* RDBodyBatteryScreen.swift */,
+				730DB5BAAD956C4F1184F08E /* RDMetricDetailScreen.swift */,
 				42F96A2A9D82610BCF0A0727 /* WorkoutSeriesMath.swift */,
 				DC5FC0BA717AB6D8AF83E6E3 /* RDLinkedWorkoutCharts.swift */,
 				8578B15CCE6FA2B8DD4F09EA /* TrainingLoadMath.swift */,
@@ -1038,6 +1050,10 @@
 				4FDE03B5499185F330339C3A /* RDRecoveryDetailScreen.swift in Sources */,
 				B0A4CCF8BFAB275E00180503 /* RDInsightCharts.swift in Sources */,
 				2ECDDBC68322F8A58AB53A29 /* BaselineEngine.swift in Sources */,
+				E07D00A79F0B278424243300 /* HealthMetricCatalog.swift in Sources */,
+				6166954A20A5B6DE12C62E63 /* RDBatteryRing.swift in Sources */,
+				350DA39E6990829530E985B8 /* RDBodyBatteryScreen.swift in Sources */,
+				4F9BE9C18632C1A4AE340861 /* RDMetricDetailScreen.swift in Sources */,
 				E0C94B5710DE5B94B016AAD6 /* WorkoutSeriesMath.swift in Sources */,
 				EB693073E1ADF7096FFEE4DC /* RDLinkedWorkoutCharts.swift in Sources */,
 				FAE2365EA6B419E468295A8A /* TrainingLoadMath.swift in Sources */,

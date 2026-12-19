@@ -109,7 +109,7 @@ struct RDMindSummaryScreen: View {
     private var scaleRow: some View {
         HStack(spacing: 6) {
             ForEach(0..<MindCheckIn.scaleLabels.count, id: \.self) { index in
-                let size: CGFloat = [44, 40, 36, 32, 36, 40, 44][index]
+                let size: CGFloat = [38, 34, 31, 28, 31, 34, 38][index]
                 Button { scalePosition = index } label: {
                     Circle()
                         .fill(scaleDotColor(index))

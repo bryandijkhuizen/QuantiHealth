@@ -36,6 +36,7 @@
 		063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */; };
 		0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */; };
 		EE534922980B6BC420347346 /* StravaEnrichmentService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC01971B1CBB2AE7A020B250 /* StravaEnrichmentService.swift */; };
+		A1C0FFEE4EA17B5E0C0D0001 /* HealthWorkoutSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE4EA17B5E0C0D0002 /* HealthWorkoutSync.swift */; };
 		7EDEAEDF2174CA3C4E2A0E0F /* StravaMetricsCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD886D0266C69A47463CDFEC /* StravaMetricsCalculator.swift */; };
 		FB0CB1EF46041241BF4DBE52 /* TrainingSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D66C9E9C20699DE0A679EBC /* TrainingSettingsStore.swift */; };
 		A82BEFB3F024E6F5D99F6224 /* StravaMetricsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */; };
@@ -300,6 +301,7 @@
 		3C019F8A30FF43A0AFB3F3CD /* RDNewPlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDNewPlanScreen.swift; path = UI/Training/RDNewPlanScreen.swift; sourceTree = "<group>"; };
 		3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaAuthService.swift; path = Services/StravaAuthService.swift; sourceTree = "<group>"; };
 		CC01971B1CBB2AE7A020B250 /* StravaEnrichmentService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaEnrichmentService.swift; path = Services/StravaEnrichmentService.swift; sourceTree = "<group>"; };
+		A1C0FFEE4EA17B5E0C0D0002 /* HealthWorkoutSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthWorkoutSync.swift; path = Services/HealthWorkoutSync.swift; sourceTree = "<group>"; };
 		FD886D0266C69A47463CDFEC /* StravaMetricsCalculator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StravaMetricsCalculator.swift; path = Services/StravaMetricsCalculator.swift; sourceTree = "<group>"; };
 		4D66C9E9C20699DE0A679EBC /* TrainingSettingsStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingSettingsStore.swift; path = Services/TrainingSettingsStore.swift; sourceTree = "<group>"; };
 		3F9E114F35834C4C8BDE3CA5 /* APIClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = APIClient.swift; path = Services/APIClient.swift; sourceTree = "<group>"; };
@@ -479,6 +481,7 @@
 				B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */,
 				3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */,
 				CC01971B1CBB2AE7A020B250 /* StravaEnrichmentService.swift */,
+				A1C0FFEE4EA17B5E0C0D0002 /* HealthWorkoutSync.swift */,
 				FD886D0266C69A47463CDFEC /* StravaMetricsCalculator.swift */,
 				4D66C9E9C20699DE0A679EBC /* TrainingSettingsStore.swift */,
 				B926A1620C6B6A0D6D66984D /* WorkoutFidelity.swift */,
@@ -1022,6 +1025,7 @@
 				A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */,
 				063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */,
 				EE534922980B6BC420347346 /* StravaEnrichmentService.swift in Sources */,
+				A1C0FFEE4EA17B5E0C0D0001 /* HealthWorkoutSync.swift in Sources */,
 				7EDEAEDF2174CA3C4E2A0E0F /* StravaMetricsCalculator.swift in Sources */,
 				FB0CB1EF46041241BF4DBE52 /* TrainingSettingsStore.swift in Sources */,
 				CC4300C994ACA973F25B4194 /* WorkoutFidelity.swift in Sources */,

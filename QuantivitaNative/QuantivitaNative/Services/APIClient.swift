@@ -389,6 +389,21 @@ final class APIClient {
         }
     }
 
+    /// POST target for HealthWorkoutSync's incremental uploads. Returned as a request (not
+    /// sent here) because the body may go out through a background URLSession upload task.
+    func healthKitChangesRequest(account: QuantivitaAccount) -> URLRequest {
+        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/healthkit/workouts"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    /// Per-workout Health/Strava/Progressa status for the log, plus the server's last Health sync.
+    func healthSyncStatus(account: QuantivitaAccount) async throws -> HealthSyncStatusResponse {
+        try await request(path: "/api/users/\(escaped(account.accountId))/healthkit/sync-status", token: account.syncToken)
+    }
+
     /// Count each row once. Keep comfortably below Express's 2 MB body limit.
     static func workoutBatches(_ rows: [[String: Any]], base: [String: Any], limit: Int = 1_500_000) throws -> [[[String: Any]]] {
         let overhead = try JSONSerialization.data(withJSONObject: base).count

@@ -17,6 +17,8 @@
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads selected Apple Health data to calculate recovery, sleep and workout insights.</string>
     <key>NSHealthUpdateUsageDescription</key><string>So your Quantivita workouts show up in Apple Fitness and count towards your rings.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>To draw your route on the map.</string>
+    <key>UIBackgroundModes</key><array><string>fetch</string></array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.bryandijkh.quantivita.health-sync</string></array>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
     <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

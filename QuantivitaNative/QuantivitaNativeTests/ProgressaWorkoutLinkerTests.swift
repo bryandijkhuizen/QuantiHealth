@@ -61,6 +61,39 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
         XCTAssertEqual(result[0].externalWorkoutId, "a-workout")
     }
 
+    func testEmptyProgressaLogDoesNotLabelHealthActivity() {
+        var empty = progressaWorkout(id: "empty-log", linked: true)
+        empty.progressaDetails = emptyDetails
+
+        let result = ProgressaWorkoutLinker.attach([empty], to: [healthWorkout(id: "ride")], keepUnmatched: true)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].id, "ride")
+        XCTAssertNil(result[0].progressaDetails)
+        XCTAssertNil(result[0].externalWorkoutId)
+    }
+
+    func testCachedEmptyLogLinkIsNotPreserved() {
+        var cached = healthWorkout(id: "ride")
+        cached.externalWorkoutId = "empty-log"
+        cached.progressaDetails = emptyDetails
+
+        let result = ProgressaWorkoutLinker.preserveLinks(from: [cached], on: [healthWorkout(id: "ride")])
+
+        XCTAssertNil(result[0].progressaDetails)
+        XCTAssertNil(result[0].externalWorkoutId)
+    }
+
+    private var emptyDetails: ProgressaDetails {
+        ProgressaDetails(
+            exerciseCount: 1, totalSets: 1, totalVolumeKg: 0, hasVolumeData: false,
+            exercises: [ProgressaExercise(
+                id: "ride", name: "Cycling", muscleGroup: nil,
+                sets: [ProgressaSet(weightKg: nil, reps: nil, rir: nil, side: nil, isWarmup: false, createdAt: nil)]
+            )]
+        )
+    }
+
     private func healthWorkout(id: String, start: Date? = nil) -> Workout {
         Workout(id: id, title: "Strength Training", startTime: start ?? self.start, durationMinutes: 60, energyKcal: 300, typeCode: 50)
     }

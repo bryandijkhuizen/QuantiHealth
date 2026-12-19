@@ -299,3 +299,58 @@ final class TrainingPlanSyncDecodingTests: XCTestCase {
         XCTAssertEqual(PlanWatchWorkout.speedKmh("6:00") ?? 0, 10, accuracy: 0.001)
     }
 }
+
+final class HealthWorkoutSyncTests: XCTestCase {
+    func testSyncLabelShowsEachSourceState() {
+        let state = WorkoutSyncState(id: "a", health: "synced", strava: "pending", progressa: "pending")
+        XCTAssertEqual(WorkoutSyncLabel.text(state: state, pendingUpload: false), "Health ✓ · Strava ⏳ · Progressa ⏳")
+        XCTAssertFalse(WorkoutSyncLabel.isComplete(state: state, pendingUpload: false))
+        let done = WorkoutSyncState(id: "a", health: "synced", strava: "linked", progressa: nil)
+        XCTAssertEqual(WorkoutSyncLabel.text(state: done, pendingUpload: false), "Health ✓ · Strava ✓")
+        XCTAssertTrue(WorkoutSyncLabel.isComplete(state: done, pendingUpload: false))
+        XCTAssertEqual(WorkoutSyncLabel.text(state: nil, pendingUpload: true), "Health ⏳")
+        XCTAssertEqual(WorkoutSyncLabel.text(state: WorkoutSyncState(id: "a", health: "synced", strava: "none"), pendingUpload: false), "Health ✓ · Strava –")
+        XCTAssertNil(WorkoutSyncLabel.text(state: nil, pendingUpload: false))
+    }
+
+    func testSyncStatusResponseParsesServerTimestamp() throws {
+        let json = #"{"lastHealthSyncAt":"2026-12-19T10:00:00.123Z","workouts":[{"id":"x","health":"synced","healthReceivedAt":null,"strava":null,"progressa":"pending"}]}"#
+        let response = try JSONDecoder().decode(HealthSyncStatusResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.workouts.first?.progressa, "pending")
+        XCTAssertEqual(response.lastHealthSyncDate?.timeIntervalSince1970 ?? 0, 1_797_674_400.123, accuracy: 0.01)
+    }
+
+    func testUploadItemRoundTripsThroughTheQueueFile() throws {
+        let item = HealthWorkoutSync.UploadItem(
+            accountId: "acc", trigger: "observer", observedAt: Date(timeIntervalSince1970: 1_000),
+            upserts: [["id": "HK-1", "distanceMeters": 5000.5, "averageHeartRate": NSNull()]], deletedIds: ["HK-0"]
+        )
+        let decoded = try JSONDecoder().decode(HealthWorkoutSync.UploadItem.self, from: JSONEncoder().encode(item))
+        XCTAssertEqual(decoded.workoutIds, ["HK-1"])
+        XCTAssertEqual(decoded.deletedIds, ["HK-0"])
+        XCTAssertEqual(decoded.accountId, "acc")
+        let body = try JSONSerialization.jsonObject(with: decoded.body()) as? [String: Any]
+        XCTAssertEqual((body?["upserts"] as? [[String: Any]])?.first?["distanceMeters"] as? Double, 5000.5)
+        XCTAssertEqual(body?["deletedIds"] as? [String], ["HK-0"])
+        XCTAssertEqual(body?["trigger"] as? String, "observer")
+    }
+
+    func testWatchFinishedEventBecomesALogRowWithTheHealthKitId() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = WatchFinishedWorkoutEvent(
+            hkWorkoutUUID: "5A3F-UUID", externalId: "q-1", title: "Push day",
+            activityTypeRaw: HKWorkoutActivityType.traditionalStrengthTraining.rawValue,
+            start: start, end: start.addingTimeInterval(3000), durationSeconds: 2700,
+            energyKcal: 320, distanceMeters: 0, averageHeartRate: 118, maxHeartRate: 160, finishedAt: start.addingTimeInterval(3001)
+        )
+        XCTAssertEqual(WatchFinishedWorkoutEvent.decode(from: event.asEventPayload), event)
+        let workout = HealthKitService.watchFinishedWorkout(event)
+        XCTAssertEqual(workout.id, "5A3F-UUID")
+        XCTAssertEqual(workout.typeCode, 5)
+        XCTAssertEqual(workout.durationMinutes, 45)
+        XCTAssertEqual(workout.elapsedDurationMinutes, 50)
+        XCTAssertEqual(workout.importedVia, "watch-direct")
+        XCTAssertEqual(workout.distanceAvailable, false)
+        XCTAssertEqual(APIClient().workoutPayload(workout)["id"] as? String, "5A3F-UUID")
+    }
+}

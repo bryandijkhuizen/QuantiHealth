@@ -2,6 +2,7 @@ import CoreLocation
 import Foundation
 import HealthKit
 import os
+import UIKit
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -33,6 +34,12 @@ final class AppModel: ObservableObject {
     @Published var stravaFTPWatts: Double?
     @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
+    /// Log status per Health workout ("Health ✓ · Strava ⏳ · Progressa ⏳"), from the
+    /// server's /healthkit/sync-status plus this device's not-yet-uploaded queue.
+    @Published var healthSyncStates: [String: WorkoutSyncState] = [:]
+    @Published var pendingHealthUploadIds: Set<String> = []
+    /// Latest of the server's last Health sync and this device's last accepted upload.
+    @Published var lastHealthSyncAt: Date?
     @Published var message: String?
     /// Set when exercise search/catalog fetches fail (e.g. a backend misconfiguration). Shown
     /// as a small inline notice where exercises are listed, not the app-wide blocking alert —
@@ -56,7 +63,7 @@ final class AppModel: ObservableObject {
     private var sessionGeneration = 0
     private var stravaGeneration = 0
     private var loadedWorkoutDays = 30
-    private var workoutObserverQuery: HKObserverQuery?
+    private var healthSyncObservers: [NSObjectProtocol] = []
 
     func bootstrap() async {
 #if DEBUG
@@ -151,8 +158,6 @@ final class AppModel: ObservableObject {
     func signOut() {
         sessionGeneration += 1
         account = nil
-        if let workoutObserverQuery { health.stopObserving(workoutObserverQuery) }
-        workoutObserverQuery = nil
         resetSessionState()
         stage = .authentication
         message = "Signed out. Your cached data stays on this device."
@@ -200,6 +205,9 @@ final class AppModel: ObservableObject {
         stravaConnected = false
         stravaFTPWatts = nil
         healthConnectionLabel = "Not connected"
+        healthSyncStates = [:]
+        pendingHealthUploadIds = []
+        lastHealthSyncAt = nil
         isLoading = false
         isSyncingProgressa = false
         isLoadingMoreWorkouts = false
@@ -227,6 +235,9 @@ final class AppModel: ObservableObject {
 
     func refreshAll(showErrors: Bool = true) async {
         guard !isLoading else { return }
+        // Pull-to-refresh and every other full refresh also run the incremental Health
+        // upload, so a workout the background observer missed still lands right away.
+        HealthWorkoutSync.shared.syncSoon(trigger: .refresh)
         let generation = sessionGeneration
         isLoading = true
         defer { isLoading = false }
@@ -235,7 +246,9 @@ final class AppModel: ObservableObject {
             guard generation == sessionGeneration, account != nil else { return }
             summary = result.0
             healthConnectionLabel = result.0.hasAnyHealthData ? "Data available" : "Permission reviewed"
-            var fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
+            // Watch-direct rows only fill the gap until HealthKit's own copy (same id) arrives.
+            var fresh = merge(HealthWorkoutSync.shared.recentWatchWorkouts(), with: result.1)
+            fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
             fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
             workouts = fresh
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
@@ -248,8 +261,23 @@ final class AppModel: ObservableObject {
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
         await syncHomeserver()
         startObservingWorkoutsIfNeeded()
+        await refreshHealthSyncStatus()
         triggerStravaEnrichment(for: workouts)
         triggerStravaBackfillIfNeeded()
+    }
+
+    /// Reloads the log's per-workout sync status and "last sync" time.
+    func refreshHealthSyncStatus() async {
+        pendingHealthUploadIds = HealthWorkoutSync.shared.pendingWorkoutIds()
+        let localUpload = HealthWorkoutSync.shared.lastUploadAt
+        guard let account else { lastHealthSyncAt = localUpload; return }
+        let generation = sessionGeneration
+        let response = try? await api.healthSyncStatus(account: account)
+        guard generation == sessionGeneration else { return }
+        if let response {
+            healthSyncStates = Dictionary(response.workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        lastHealthSyncAt = [response?.lastHealthSyncDate, localUpload].compactMap { $0 }.max()
     }
 
     func loadMoreWorkouts() async {
@@ -295,13 +323,23 @@ final class AppModel: ObservableObject {
         catch {}
     }
 
-    /// Foreground-only, same scope limit as MindKitService's observer — covers the app
-    /// being open, which is when the one-time backfill and everyday refreshes run anyway.
+    /// HealthWorkoutSync owns the (background-capable) workout observer and uploads changes
+    /// itself; the model only follows along: a Health change refreshes the visible log
+    /// while the app is in front, and queue changes refresh the per-workout status.
     private func startObservingWorkoutsIfNeeded() {
-        guard workoutObserverQuery == nil else { return }
-        workoutObserverQuery = health.observeWorkoutChanges { [weak self] in
-            Task { await self?.refreshAll(showErrors: false) }
-        }
+        guard healthSyncObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        healthSyncObservers = [
+            center.addObserver(forName: .healthWorkoutsDidChange, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.stage == .dashboard, UIApplication.shared.applicationState == .active else { return }
+                    await self.refreshAll(showErrors: false)
+                }
+            },
+            center.addObserver(forName: .healthWorkoutUploadsDidChange, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in await self?.refreshHealthSyncStatus() }
+            },
+        ]
     }
 
     private func stravaBackfillCompletedKey(for accountId: String) -> String { "strava.enrichmentBackfillCompleted.\(accountId)" }

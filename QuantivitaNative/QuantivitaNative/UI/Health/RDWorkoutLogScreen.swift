@@ -17,6 +17,7 @@ struct RDWorkoutLogScreen: View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
                 filterChips
+                lastSyncLabel
                 if weeks.isEmpty {
                     RDUnavailableNotice(text: "No activities yet.")
                 }
@@ -40,6 +41,23 @@ struct RDWorkoutLogScreen: View {
             }
         }
         .sheet(isPresented: $showMergeCenter) { RDMergeCenterScreen() }
+    }
+
+    private var lastSyncLabel: some View {
+        HStack {
+            Text(model.lastHealthSyncAt.map { "Last sync \(lastSyncText($0))" } ?? "Not synced yet")
+            if !model.pendingHealthUploadIds.isEmpty {
+                Text("· \(model.pendingHealthUploadIds.count) waiting to upload")
+            }
+            Spacer()
+        }
+        .font(RDFont.caption())
+        .foregroundStyle(RDColor.muted)
+    }
+
+    private func lastSyncText(_ date: Date) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        return Calendar.current.isDateInToday(date) ? "today \(time)" : "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
     }
 
     private var filterChips: some View {
@@ -150,6 +168,12 @@ struct RDWorkoutLogScreen: View {
     }
 
     private func statusFooter(_ workout: Workout) -> some View {
-        RDWorkoutStatusFooter(chips: [RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)])
+        let ids = [workout.id] + (workout.duplicateSources ?? []).map(\.id)
+        let state = ids.lazy.compactMap { model.healthSyncStates[$0] }.first
+        let pending = ids.contains { model.pendingHealthUploadIds.contains($0) }
+        let chip = WorkoutSyncLabel.text(state: state, pendingUpload: pending).map {
+            RDInlineStatusChip(text: $0, tone: WorkoutSyncLabel.isComplete(state: state, pendingUpload: pending) ? .success : .neutral, showMarker: false)
+        } ?? RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)
+        return RDWorkoutStatusFooter(chips: [chip])
     }
 }

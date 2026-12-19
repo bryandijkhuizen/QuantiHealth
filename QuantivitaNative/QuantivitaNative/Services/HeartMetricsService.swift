@@ -179,7 +179,7 @@ final class HeartMetricsService {
 
     // MARK: - Live updates
 
-    /// Same observer shape as `HealthKitService.observeWorkoutChanges` — a new heart-rate
+    /// Same observer shape as `HealthKitService.observeWorkoutsInBackground` — a new heart-rate
     /// sample drops today's cached raw samples so the next read re-fetches it instead of
     /// serving stale data for the rest of the day.
     @discardableResult

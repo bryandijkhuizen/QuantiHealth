@@ -113,6 +113,24 @@ export function openapiDocument(baseUrl) {
           tags: ['Health'],
         },
       },
+      '/api/users/{accountId}/healthkit/workouts': {
+        post: {
+          ...operation('Store HealthKit workout changes (new/updated workouts and deleted ids) right away; enrichment runs afterwards', {
+            parameters: [accountParameter],
+            requestBody: { type: 'object', properties: {
+              upserts: { type: 'array', maxItems: 500, items: { type: 'object' } },
+              deletedIds: { type: 'array', maxItems: 5000, items: { type: 'string' } },
+              trigger: { type: 'string', description: 'observer | foreground | refresh | bg-refresh | unlock | watch' },
+              observedAt: { type: 'string', format: 'date-time', description: 'When the app saw the change (for latency logging).' },
+            } },
+            responses: { 202: { description: 'Changes stored', content: json } },
+          }),
+          tags: ['Health'],
+        },
+      },
+      '/api/users/{accountId}/healthkit/sync-status': {
+        get: { ...operation('Per-workout Health/Strava/Progressa status and last Health sync time', { parameters: [accountParameter, { name: 'days', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 90, default: 14 } }] }), tags: ['Health'] },
+      },
       '/api/users/{accountId}/settings/heart-rate': {
         get: { ...operation('Get heart-rate zone settings (effective, with estimates)', { parameters: [accountParameter] }), tags: ['Health'] },
         put: { ...operation('Set max HR, lactate threshold HR and easy ceiling (bpm, or null to clear)', { parameters: [accountParameter], requestBody: { type: 'object', properties: { maxHeartRate: { type: ['integer', 'null'] }, lactateThresholdHeartRate: { type: ['integer', 'null'] }, easyCeilingBpm: { type: ['integer', 'null'] } }, additionalProperties: false } }), tags: ['Health'] },

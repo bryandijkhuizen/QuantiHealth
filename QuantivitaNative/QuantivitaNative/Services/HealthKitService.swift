@@ -73,25 +73,77 @@ final class HealthKitService {
         try await store.requestAuthorization(toShare: shares, read: reads)
     }
 
-    /// Fires `onChange` whenever a new or updated workout sample appears — the trigger for
-    /// Strava-enrichment (StravaEnrichmentService), same observer shape as
-    /// MindKitService.observeMindfulSessionChanges. Foreground-only, like that one: good
-    /// enough for "while the app is running", which covers the one-time backfill plus
-    /// ordinary use. True background delivery (HealthKit's background-delivery entitlement,
-    /// for new Strava rides to enrich while the app isn't open) is a separate app-capability
-    /// change, not added here.
+    func stopObserving(_ query: HKObserverQuery) {
+        store.stop(query)
+    }
+
+    /// Background-capable workout observer for HealthWorkoutSync (which also triggers
+    /// Strava enrichment via AppModel's refresh). `onChange` receives HealthKit's completion handler and must
+    /// call it once the change is uploaded or its upload is scheduled — HealthKit only stops
+    /// redelivering (with backoff) after that. Register at launch (also background launches)
+    /// before the app finishes launching, or background deliveries are dropped.
     @discardableResult
-    func observeWorkoutChanges(onChange: @escaping () -> Void) -> HKObserverQuery {
-        let query = HKObserverQuery(sampleType: .workoutType(), predicate: nil) { _, completionHandler, _ in
-            onChange()
-            completionHandler()
+    func observeWorkoutsInBackground(onChange: @escaping (_ completion: @escaping () -> Void, _ error: Error?) -> Void) -> HKObserverQuery {
+        let query = HKObserverQuery(sampleType: .workoutType(), predicate: nil) { _, completionHandler, error in
+            onChange(completionHandler, error)
         }
         store.execute(query)
         return query
     }
 
-    func stopObserving(_ query: HKObserverQuery) {
-        store.stop(query)
+    /// Asks HealthKit to wake the app as soon as a workout is saved (Watch, iPhone, Zwift…).
+    /// Needs the com.apple.developer.healthkit.background-delivery entitlement.
+    func enableWorkoutBackgroundDelivery() async throws {
+        try await store.enableBackgroundDelivery(for: .workoutType(), frequency: .immediate)
+    }
+
+    struct WorkoutChanges {
+        var added: [HKWorkout]
+        var deletedIds: [String]
+        var anchor: HKQueryAnchor?
+    }
+
+    /// New/updated and deleted workouts since `anchor` (nil = everything matching `since`).
+    /// `limit` bounds one pass so a background wake finishes in time; call again with the
+    /// returned anchor while it returns a full page.
+    func workoutChanges(after anchor: HKQueryAnchor?, since: Date, limit: Int) async throws -> WorkoutChanges {
+        try await withCheckedThrowingContinuation { continuation in
+            let query = HKAnchoredObjectQuery(
+                type: .workoutType(), predicate: HKQuery.predicateForSamples(withStart: since, end: nil),
+                anchor: anchor, limit: limit
+            ) { _, samples, deleted, newAnchor, error in
+                if let error { continuation.resume(throwing: error); return }
+                continuation.resume(returning: WorkoutChanges(
+                    added: (samples as? [HKWorkout]) ?? [],
+                    deletedIds: (deleted ?? []).map(\.uuid.uuidString),
+                    anchor: newAnchor
+                ))
+            }
+            store.execute(query)
+        }
+    }
+
+    /// Preliminary log row for a workout the Quantivita Watch app just saved, built from the
+    /// summary it sends over WatchConnectivity. Same id as the HKWorkout (its UUID), so the
+    /// full row from HealthKit sync later replaces it on the server instead of duplicating it.
+    static func watchFinishedWorkout(_ event: WatchFinishedWorkoutEvent) -> Workout {
+        let type = HKWorkoutActivityType(rawValue: event.activityTypeRaw) ?? .other
+        var workout = Workout(
+            id: event.hkWorkoutUUID, title: event.title ?? type.displayName,
+            startTime: event.start, durationMinutes: event.durationSeconds / 60,
+            energyKcal: event.energyKcal, totalEnergyKcal: event.energyKcal,
+            distanceMeters: event.distanceMeters,
+            averageHeartRate: event.averageHeartRate ?? 0, maxHeartRate: event.maxHeartRate ?? 0,
+            typeCode: type.quantivitaCode, sourceName: "Quantivita Watch",
+            sourceBundleIdentifier: "com.bryandijkh.quantivita.watchkitapp"
+        )
+        workout.elapsedDurationMinutes = event.end.timeIntervalSince(event.start) / 60
+        workout.importedVia = "watch-direct"
+        workout.provider = "com.bryandijkh.quantivita.watchkitapp"
+        workout.externalWorkoutId = event.externalId
+        workout.distanceAvailable = event.distanceMeters > 0
+        workout.energyAvailable = event.energyKcal > 0
+        return workout
     }
 
     func load(days: Int? = 30) async throws -> (HealthSummary, [Workout]) {
@@ -592,6 +644,13 @@ final class HealthKitService {
             }
             store.execute(query)
         }
+        return await detailedWorkouts(healthKitWorkouts)
+    }
+
+    /// Full log representation of HealthKit workouts (heart rate, route, splits, telemetry) —
+    /// shared by the 30-day load and HealthWorkoutSync's incremental anchored uploads, so a
+    /// workout uploaded from the background observer is the same row a full sync would send.
+    func detailedWorkouts(_ healthKitWorkouts: [HKWorkout]) async -> [Workout] {
         var result: [Workout] = []
         for workout in healthKitWorkouts {
             async let heartRate = heartRateMetrics(for: workout)

@@ -37,6 +37,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createObservability, userHash } from './observability.js';
 import { openapiDocument, swaggerHtml } from './openapi.js';
+import { applyHealthKitChanges, withoutTombstoned, workoutSyncStatus } from './healthkit-sync.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -1034,19 +1035,38 @@ app.get('/api/users/:accountId/export.csv', async (request, response) => {
   response.type('text/csv').send(csvFor(data));
 });
 
+// Every read-modify-write of <account>.json goes through this per-account lock. The app now
+// posts HealthKit changes from its background observer while a foreground full ingest or a
+// Progressa fetch may be running; without the lock the last writer drops the other's rows.
+const userDataLocks = new Map();
+async function withUserDataLock(accountId, change) {
+  const key = safeAccountId(accountId);
+  const previous = userDataLocks.get(key) || Promise.resolve();
+  const pending = previous.catch(() => {}).then(change);
+  userDataLocks.set(key, pending);
+  try { return await pending; }
+  finally { if (userDataLocks.get(key) === pending) userDataLocks.delete(key); }
+}
+
 app.post('/api/users/:accountId/ingest', async (request, response) => {
   const started = performance.now();
-  const current = await readRawUserData(request.params.accountId);
   const incoming = normalizePayload(request.body);
-  const next = {
-    accountId: request.params.accountId,
-    updatedAt: new Date().toISOString(),
-    profile: { ...current.profile, ...incoming.profile },
-    daily: mergeByDate(current.daily, incoming.daily),
-    workouts: mergeById(current.workouts, incoming.workouts),
-    integrations: { ...current.integrations, ...incoming.integrations },
-  };
-  await writeUserData(request.params.accountId, next);
+  await withUserDataLock(request.params.accountId, async () => {
+    const current = await readRawUserData(request.params.accountId);
+    const now = new Date().toISOString();
+    const next = {
+      ...current,
+      accountId: request.params.accountId,
+      updatedAt: now,
+      profile: { ...current.profile, ...incoming.profile },
+      daily: mergeByDate(current.daily, incoming.daily),
+      // A workout HealthKit reported deleted never comes back through a (stale) full sync.
+      workouts: mergeById(current.workouts, withoutTombstoned(incoming.workouts, current)),
+      integrations: { ...current.integrations, ...incoming.integrations },
+      ...(incoming.workouts.some((workout) => workout?.source !== 'progressa') ? { lastHealthSyncAt: now } : {}),
+    };
+    await writeUserData(request.params.accountId, next);
+  });
   observability.log('info', 'sync_job_completed', 'Quantivita ingest completed', {
     correlation_id: request.correlationId,
     error_code: null,
@@ -1061,6 +1081,62 @@ app.post('/api/users/:accountId/ingest', async (request, response) => {
   response.status(202).json({ ok: true, summary: summaryFor(await readUserData(request.params.accountId)) });
   // After responding: link new Watch runs and fetch missing Strava details (best effort, rate-limited).
   scheduleStravaSync(request.params.accountId, { force: true });
+});
+
+// Incremental HealthKit changes from the app's background observer (HKAnchoredObjectQuery):
+// only new/updated workouts and deleted ids. Stores the raw Health workout and answers right
+// away; Strava linking/details run after the response, Progressa and duplicate collapse
+// apply at read time, so enrichment never delays the first insert.
+app.post('/api/users/:accountId/healthkit/workouts', async (request, response) => {
+  const accountId = request.params.accountId;
+  const started = performance.now();
+  const body = request.body || {};
+  const upserts = (Array.isArray(body.upserts) ? body.upserts : []).map(normalizeWorkoutLog);
+  const deletedIds = Array.isArray(body.deletedIds) ? body.deletedIds : [];
+  if (upserts.length > 500 || deletedIds.length > 5000) {
+    response.status(413).json({ error: 'Too many changes in one request; send them in batches.' });
+    return;
+  }
+  const result = await withUserDataLock(accountId, async () => {
+    const applied = applyHealthKitChanges(await readRawUserData(accountId), { upserts, deletedIds }, { mergeById });
+    await writeUserData(accountId, applied.next);
+    return applied;
+  });
+  const receivedMs = Date.now();
+  const workoutEnds = upserts
+    .map((workout) => Date.parse(workout.startTime) + 60_000 * Number(workout.elapsedDurationMinutes || workout.durationMinutes || 0))
+    .filter(Number.isFinite);
+  const observedAt = Date.parse(body.observedAt);
+  observability.log('info', 'healthkit_changes_received', 'HealthKit workout changes stored', {
+    correlation_id: request.correlationId,
+    error_code: null,
+    user_id_hash: userHash(accountId),
+    duration_ms: performance.now() - started,
+    metadata: {
+      trigger: String(body.trigger || 'unknown').slice(0, 40),
+      upsert_count: result.upserted.length,
+      delete_count: result.deleted.length,
+      observer_to_server_ms: Number.isFinite(observedAt) ? receivedMs - observedAt : null,
+      workout_end_to_server_ms: workoutEnds.length ? receivedMs - Math.max(...workoutEnds) : null,
+    },
+  });
+  response.status(202).json({ ok: true, upserted: result.upserted, deleted: result.deleted, receivedAt: result.next.lastHealthSyncAt });
+  if (result.upserted.length) scheduleStravaSync(accountId, { force: true });
+});
+
+app.get('/api/users/:accountId/healthkit/sync-status', async (request, response) => {
+  const accountId = request.params.accountId;
+  const days = Math.min(90, Math.max(1, Number(request.query.days) || 14));
+  const [data, accounts, cache] = await Promise.all([
+    readRawUserData(accountId), readAccounts(), readEnrichmentCache(dataDir, safeAccountId(accountId)),
+  ]);
+  const account = accounts[safeAccountId(accountId)] || {};
+  response.json({
+    lastHealthSyncAt: data.lastHealthSyncAt ?? null,
+    workouts: workoutSyncStatus(data.workouts, {
+      links: cache.links, stravaConnected: Boolean(account.strava), progressaConnected: Boolean(account.progressa), days,
+    }),
+  });
 });
 
 const STRAVA_RUN_LINK_DAYS = 60;
@@ -4265,20 +4341,23 @@ async function sendProgressaWorkouts(accountId, request, response) {
   try {
     const { parsed, progressa } = await fetchProgressa(accountId, request.query);
     const workouts = normalizeProgressaWorkouts(parsed);
-    const data = await readRawUserData(accountId);
-    const next = {
-      ...data,
-      updatedAt: new Date().toISOString(),
-      integrations: {
-        ...(data.integrations || {}),
-        progressa: {
-          ...publicProgressaIntegration(progressa),
-          lastWorkoutFetchAt: new Date().toISOString(),
+    const next = await withUserDataLock(accountId, async () => {
+      const data = await readRawUserData(accountId);
+      const next = {
+        ...data,
+        updatedAt: new Date().toISOString(),
+        integrations: {
+          ...(data.integrations || {}),
+          progressa: {
+            ...publicProgressaIntegration(progressa),
+            lastWorkoutFetchAt: new Date().toISOString(),
+          },
         },
-      },
-      workouts: attachProgressaToHealthWorkouts(data.workouts, workouts),
-    };
-    await writeUserData(accountId, next);
+        workouts: attachProgressaToHealthWorkouts(data.workouts, workouts),
+      };
+      await writeUserData(accountId, next);
+      return next;
+    });
     response.json({ workouts, integration: next.integrations.progressa });
   } catch (error) {
     response.status(error.status || 502).json({ error: `Progressa workout fetch failed: ${error.message}` });

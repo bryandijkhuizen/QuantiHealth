@@ -56,7 +56,7 @@ struct RDPlannedSessionScreen: View {
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.vertical, RDSpacing.md)
-        .padding(.bottom, 110)
+        .padding(.bottom, 130)
     }
 
     private func header(session: ScheduledSession, plan: TrainingPlan, day: PlanDay) -> some View {

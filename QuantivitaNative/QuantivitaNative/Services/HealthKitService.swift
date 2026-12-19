@@ -22,6 +22,8 @@ final class HealthKitService {
         var reads = Set([
             HKObjectType.quantityType(forIdentifier: .stepCount),
             HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
+            HKObjectType.quantityType(forIdentifier: .appleExerciseTime),
+            HKObjectType.quantityType(forIdentifier: .flightsClimbed),
             HKObjectType.quantityType(forIdentifier: .distanceCycling),
             HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
             HKObjectType.quantityType(forIdentifier: .basalEnergyBurned),
@@ -435,6 +437,11 @@ final class HealthKitService {
             }
             store.execute(query)
         }
+    }
+
+    /// Today's total for one cumulative type, for Today's activity cards.
+    func todayTotal(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, calendar: Calendar = .current) async -> Double {
+        await cumulative(identifier, unit: unit, start: calendar.startOfDay(for: .now))
     }
 
     private func cumulative(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date) async -> Double {

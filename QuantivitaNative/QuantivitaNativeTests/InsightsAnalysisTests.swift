@@ -185,4 +185,13 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertFalse(HealthMetric.respiratoryRate.isDailyTotal)
         XCTAssertEqual(HealthMetric.wristTemperature.fractionDigits, 1)
     }
+
+    func testTotalEnergySumsActiveAndRestingPerDay() {
+        let day = calendar.startOfDay(for: now)
+        let active = [BiomarkerSample(date: day, value: 800)]
+        let resting = [BiomarkerSample(date: day.addingTimeInterval(3600), value: 1900), BiomarkerSample(date: day.addingTimeInterval(-86_400), value: 1850)]
+        let total = HealthMetric.summedByDay(active, resting, calendar: calendar)
+        XCTAssertEqual(total.map(\.value), [1850, 2700])
+        XCTAssertEqual(HealthMetric.distance.unit, "km")
+    }
 }

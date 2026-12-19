@@ -136,7 +136,7 @@ struct RDRangeDotRow: View {
                         let span = domain.upperBound - domain.lowerBound
                         let x0 = proxy.size.width * (range.lower - domain.lowerBound) / span
                         let x1 = proxy.size.width * (range.upper - domain.lowerBound) / span
-                        Capsule().fill(RDColor.mindTint).frame(width: max(x1 - x0, 4), height: 6).offset(x: x0)
+                        Capsule().fill(RDColor.mind.opacity(0.35)).frame(width: max(x1 - x0, 4), height: 6).offset(x: x0)
                         if let value {
                             let x = proxy.size.width * (value - domain.lowerBound) / span
                             Circle()

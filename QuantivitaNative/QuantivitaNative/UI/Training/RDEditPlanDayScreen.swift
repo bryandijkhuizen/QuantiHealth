@@ -63,7 +63,7 @@ struct RDEditPlanDayScreen: View {
                 }
                 .padding(.horizontal, RDSpacing.lg)
                 .padding(.vertical, RDSpacing.md)
-                .padding(.bottom, 110)
+                .padding(.bottom, 130)
             }
             .background(RDColor.background)
             .navigationTitle("Day \(dayNumber) of \(totalDays)")

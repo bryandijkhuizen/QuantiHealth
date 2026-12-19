@@ -81,7 +81,7 @@ struct RDPlanDetailScreen: View {
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.vertical, RDSpacing.md)
-        .padding(.bottom, 110)
+        .padding(.bottom, 130)
     }
 
     private func header(_ plan: TrainingPlan) -> some View {

@@ -29,7 +29,8 @@ struct RDTabBar: View {
             }
         }
         .frame(height: RDMetrics.tabBarHeight)
-        .background(RDColor.surface.opacity(0.96))
+        .background(RDColor.surface)
+        .overlay(RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous).strokeBorder(RDColor.separator, lineWidth: 0.5))
         .clipShape(RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous))
         .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
     }

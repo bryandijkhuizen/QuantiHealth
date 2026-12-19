@@ -30,4 +30,29 @@ enum WeightChartMath {
         let padding = max((high - low) * 0.15, 0.5)
         return (low - padding)...(high + padding)
     }
+
+    /// 7-day trailing average per weigh-in, so daily water swings don't dominate
+    /// (docs/design/insights/screens/TrendsV2.dc.html).
+    static func trend(from samples: [WeightSample], days: Int = 7, calendar: Calendar = .current) -> [ChartPoint] {
+        let sorted = samples.sorted { $0.date < $1.date }
+        return sorted.compactMap { sample in
+            guard let start = calendar.date(byAdding: .day, value: -(days - 1), to: calendar.startOfDay(for: sample.date)) else { return nil }
+            let window = sorted.filter { $0.date >= start && $0.date <= sample.date }.map(\.kg)
+            guard !window.isEmpty else { return nil }
+            return ChartPoint(date: sample.date, kg: window.reduce(0, +) / Double(window.count))
+        }
+    }
+
+    /// Least-squares slope of the trend in kg per week. nil with fewer than 2 points or
+    /// less than a week between first and last.
+    static func ratePerWeek(_ points: [ChartPoint]) -> Double? {
+        guard points.count >= 2, let first = points.first?.date, let last = points.last?.date,
+              last.timeIntervalSince(first) >= 7 * 86_400 else { return nil }
+        let xs = points.map { $0.date.timeIntervalSince(first) / (7 * 86_400) }
+        let ys = points.map(\.kg)
+        let meanX = xs.reduce(0, +) / Double(xs.count), meanY = ys.reduce(0, +) / Double(ys.count)
+        let denominator = xs.reduce(0) { $0 + ($1 - meanX) * ($1 - meanX) }
+        guard denominator > 0 else { return nil }
+        return zip(xs, ys).reduce(0) { $0 + ($1.0 - meanX) * ($1.1 - meanY) } / denominator
+    }
 }

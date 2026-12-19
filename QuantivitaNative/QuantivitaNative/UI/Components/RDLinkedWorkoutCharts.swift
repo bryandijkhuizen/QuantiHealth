@@ -69,6 +69,8 @@ struct RDLinkedWorkoutCharts: View {
                 }
                 Spacer(minLength: 0)
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
             .frame(minHeight: 20)
         } else {
             Text("Drag across a chart to compare pace, heart rate and power at the same moment.")

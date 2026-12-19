@@ -64,6 +64,7 @@ struct RDTrainingLogScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(workout.startTime.formatted(date: .abbreviated, time: .shortened)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     if let details = workout.progressaDetails {
@@ -83,8 +84,9 @@ struct RDTrainingLogScreen: View {
                 }
                 HStack(spacing: 6) {
                     ForEach(chips, id: \.self) { chip in exerciseChip(chip) }
-                    if exercises.count > 2 { exerciseChip("+\(exercises.count - 2) more") }
+                    if exercises.count > 2 { exerciseChip("+\(exercises.count - 2) more").fixedSize().layoutPriority(1) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             RDRowDivider()
             statusFooter(workout)
@@ -98,6 +100,7 @@ struct RDTrainingLogScreen: View {
 
     private func exerciseChip(_ text: String) -> some View {
         Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
+            .lineLimit(1).truncationMode(.middle)
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }

@@ -8,7 +8,6 @@ struct RDHealthTodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @Binding var mode: RDMode
     @State private var todayMindfulMinutes: Double?
-    @State private var showsBatteryFactors = false
 
     var body: some View {
         ScrollView {
@@ -25,10 +24,10 @@ struct RDHealthTodayScreen: View {
                 baselineCalibrationCard
                 mindCard
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
-                    insightTile(title: "Recovery", value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", unit: hasEnoughRecoveryData ? "%" : nil, status: recoveryStatusText, chart: recoveryInsight, color: RDColor.mind)
-                    insightTile(title: "Strain", value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), unit: "/ 21", status: model.dailyScores.strain.label, chart: strainInsight, color: RDColor.primary)
-                    insightTile(title: "HRV", value: hrvInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: hrvInsight.latest == nil ? nil : "ms", status: Self.statusText(hrvInsight, unit: "ms", goodDirection: .higherIsBetter), chart: hrvInsight, color: RDColor.health)
-                    insightTile(title: "Resting HR", value: rhrInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: rhrInsight.latest == nil ? nil : "bpm", status: Self.statusText(rhrInsight, unit: "bpm", goodDirection: .lowerIsBetter), chart: rhrInsight, color: RDColor.health)
+                    insightTile(title: "Recovery", value: hasEnoughRecoveryData ? "\(model.recovery.score)" : "No data", unit: hasEnoughRecoveryData ? "%" : nil, status: recoveryStatusText, chart: recoveryInsight, color: RDColor.mind, route: .recovery)
+                    insightTile(title: "Strain", value: model.dailyScores.strain.score.formatted(.number.precision(.fractionLength(1))), unit: "/ 21", status: model.dailyScores.strain.label, chart: strainInsight, color: RDColor.primary, route: .trainingLoad)
+                    insightTile(title: "HRV", value: hrvInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: hrvInsight.latest == nil ? nil : "ms", status: Self.statusText(hrvInsight, unit: "ms", goodDirection: .higherIsBetter), chart: hrvInsight, color: RDColor.health, route: .heart(.trend(metric: .hrv, period: .month, selected: nil)))
+                    insightTile(title: "Resting HR", value: rhrInsight.latest.map { "\(Int($0.rounded()))" } ?? "No data", unit: rhrInsight.latest == nil ? nil : "bpm", status: Self.statusText(rhrInsight, unit: "bpm", goodDirection: .lowerIsBetter), chart: rhrInsight, color: RDColor.health, route: .heart(.trend(metric: .restingHeartRate, period: .month, selected: nil)))
                 }
                 lastNightCard
                 activityCard
@@ -56,45 +55,28 @@ struct RDHealthTodayScreen: View {
     private var hasEnoughRecoveryData: Bool { model.recovery.confidence > 0.1 }
 
     private var bodyBatteryCard: some View {
-        RDCard {
-            HStack(spacing: RDSpacing.xl) {
-                ZStack {
-                    Circle().stroke(RDColor.separator, lineWidth: 12)
-                    Circle()
-                        .trim(from: 0, to: hasEnoughRecoveryData ? Double(model.dailyScores.bodyBattery.score) / 100 : 0)
-                        .stroke(RDColor.success, style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        if hasEnoughRecoveryData {
-                            Text("\(model.dailyScores.bodyBattery.score)").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
-                            Text("%").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
-                        } else {
-                            Text("–").font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
-                        }
+        NavigationLink(value: RDHealthRoute.bodyBattery) {
+            RDCard {
+                HStack(spacing: RDSpacing.lg) {
+                    RDBatteryRing(score: hasEnoughRecoveryData ? model.dailyScores.bodyBattery.score : nil, size: 96, lineWidth: 12)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
+                        Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.title : "Not enough data yet")
+                            .font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.summary : "No sleep or heart-rate data from last night.")
+                            .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(width: 100, height: 100)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("BODY BATTERY").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.success)
-                    Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.title : "Not enough data yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text(hasEnoughRecoveryData ? model.dailyScores.bodyBattery.summary : "No sleep or heart-rate data from last night.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                if hasEnoughRecoveryData {
+                    RDRowDivider()
+                    RDDetailHint(text: "Why \(model.dailyScores.bodyBattery.score)? See what charged and drained it")
                 }
-            }
-            if hasEnoughRecoveryData {
-                RDRowDivider()
-                DisclosureGroup(isExpanded: $showsBatteryFactors) {
-                    RDContributionBars(
-                        factors: model.dailyScores.bodyBattery.factors,
-                        total: model.dailyScores.bodyBattery.score,
-                        footnote: model.dailyScores.bodyBattery.factors.contains { $0.label == "Stress drain" } ? nil : "Stress: not measured yet, left out"
-                    )
-                    .padding(.top, RDSpacing.sm)
-                } label: {
-                    Text("Why \(model.dailyScores.bodyBattery.score)?").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                }
-                .tint(RDColor.muted)
             }
         }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Insights (docs/design/insights/screens/HealthTodayV2.dc.html)
@@ -132,13 +114,18 @@ struct RDHealthTodayScreen: View {
         }
     }
 
-    private func insightTile(title: String, value: String, unit: String?, status: String, chart: MetricInsight, color: Color) -> some View {
-        NavigationLink(value: RDHealthRoute.recovery) {
+    private func insightTile(title: String, value: String, unit: String?, status: String, chart: MetricInsight, color: Color, route: RDHealthRoute) -> some View {
+        NavigationLink(value: route) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                HStack {
+                    Text(title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.inactiveBorder)
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(value).font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
-                    if let unit { Text(unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted) }
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    if let unit { Text(unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1) }
                 }
                 if chart.daily.count > 1 {
                     RDBaselineBandChart(title: title, unit: unit ?? "", daily: chart.daily, range: chart.range, color: color, compact: true)
@@ -220,7 +207,7 @@ struct RDHealthTodayScreen: View {
         if measured.isEmpty { headline = "Your normal ranges appear after a few nights of data." }
         else if within == measured.count { headline = "All \(measured.count) within your normal range." }
         else { headline = "\(within) of \(measured.count) within your normal range." }
-        return RDCard {
+        return NavigationLink(value: RDHealthRoute.sleep) { RDCard {
             HStack(alignment: .firstTextBaseline) {
                 Text("Last night").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Spacer()
@@ -232,28 +219,30 @@ struct RDHealthTodayScreen: View {
                     RDRangeDotRow(name: row.name, valueText: row.valueText, value: row.insight.latest, range: row.insight.range)
                 }
             }
-            NavigationLink(value: RDHealthRoute.sleep) {
-                HStack {
-                    Text("Sleep stages and schedule").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.primary)
-                }
-            }
-        }
+            RDDetailHint(text: "Sleep stages and bedtimes")
+        } }
+        .buttonStyle(.plain)
     }
 
     private var activityCard: some View {
-        RDCard {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Steps").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.steps.formatted(.number.precision(.fractionLength(0)))).font(RDFont.headline()).foregroundStyle(RDColor.ink)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Active energy").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text("\(Int(model.summary.activeEnergyKcal)) kcal").font(RDFont.headline()).foregroundStyle(RDColor.ink)
-                }.frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: RDSpacing.md) {
+            activityCell(title: "Steps", value: model.summary.steps.formatted(.number.precision(.fractionLength(0))), metric: .steps)
+            activityCell(title: "Active energy", value: "\(Int(model.summary.activeEnergyKcal)) kcal", metric: .activeEnergy)
+        }
+    }
+
+    private func activityCell(title: String, value: String, metric: HealthMetric) -> some View {
+        NavigationLink(value: RDHealthRoute.metric(metric)) {
+            RDCard {
+                HStack {
+                    Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.inactiveBorder)
+                }
+                Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
+        .buttonStyle(.plain)
     }
 
     private var hasNutritionData: Bool {
@@ -261,7 +250,7 @@ struct RDHealthTodayScreen: View {
     }
 
     private var nutritionCard: some View {
-        RDCard {
+        NavigationLink(value: RDHealthRoute.metric(.dietaryEnergy)) { RDCard {
             HStack(spacing: RDSpacing.md) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous).fill(RDColor.warningTint)
@@ -277,8 +266,10 @@ struct RDHealthTodayScreen: View {
                     }
                 }
                 Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
             }
-        }
+        } }
+        .buttonStyle(.plain)
     }
 
     /// Training mode's workout screens are the only place this shows live (see
@@ -342,11 +333,13 @@ struct RDHealthTodayScreen: View {
             RDCard {
                 Text("Latest workout · \(workout.startTime.formatted(date: .omitted, time: .shortened))").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 HStack(alignment: .firstTextBaseline) {
-                    Text(workout.title).font(RDFont.headline()).foregroundStyle(RDColor.ink)
-                    Spacer()
+                    Text(workout.title).font(RDFont.headline()).foregroundStyle(RDColor.ink).lineLimit(1)
+                    Spacer(minLength: RDSpacing.sm)
                     Text("\(Int(workout.effectiveDurationMinutes)) min" + (workout.energyAvailable == false ? "" : " · \(Int(workout.effectiveEnergyKcal)) kcal"))
                         .font(RDFont.bodyBold())
                         .foregroundStyle(RDColor.ink)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 RDRowDivider()
                 statusFooter(workout)

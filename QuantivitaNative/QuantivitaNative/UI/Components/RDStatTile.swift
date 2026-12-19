@@ -10,11 +10,12 @@ struct RDStatTile: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value).font(.system(size: valueSize, weight: .bold)).foregroundStyle(RDColor.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if let valueSuffix {
-                    Text(valueSuffix).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    Text(valueSuffix).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
                 }
             }
-            Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }
@@ -23,7 +24,11 @@ struct RDStatTile: View {
 struct RDStatRow: View {
     let tiles: [RDStatTile]
     var body: some View {
-        HStack(spacing: RDSpacing.xl + 4) { ForEach(tiles.indices, id: \.self) { tiles[$0] } }
+        // Gap shrinks before the values do, so three stats fit on small phones.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: RDSpacing.xl + 4) { ForEach(tiles.indices, id: \.self) { tiles[$0] } }
+            HStack(spacing: RDSpacing.md) { ForEach(tiles.indices, id: \.self) { tiles[$0] } }
+        }
     }
 }
 

@@ -23,6 +23,40 @@ struct RDWeightHistoryScreen: View {
         return last.kg - first.kg
     }
 
+    private var yDomain: ClosedRange<Double> {
+        WeightChartMath.yAxisDomain(for: filteredSamples.map { WeightChartMath.ChartPoint(date: $0.date, kg: $0.kg) })
+    }
+
+    private var trendText: String? {
+        guard let trend = trendPoints.last else { return nil }
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+        var text = "Trend " + trend.kg.formatted(format) + " kg"
+        if let rate = WeightChartMath.ratePerWeek(trendPoints) {
+            let sign = rate >= 0 ? "+" : "−"
+            text += " · " + sign + abs(rate).formatted(.number.precision(.fractionLength(2))) + " kg/week"
+        }
+        return text
+    }
+
+    // Weigh-ins as light dots, 7-day trend as the line (docs/design/insights/PROMPT.md §5).
+    private var weightChart: some View {
+        Chart {
+            ForEach(filteredSamples) { sample in
+                PointMark(x: .value("Date", sample.date), y: .value("Weight", sample.kg))
+                    .foregroundStyle(RDColor.primary.opacity(0.35))
+                    .symbolSize(20)
+            }
+            ForEach(trendPoints) { point in
+                LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
+                    .foregroundStyle(RDColor.primary)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .interpolationMethod(.monotone)
+            }
+        }
+        .chartYScale(domain: yDomain)
+        .frame(height: 180)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: RDSpacing.md) {
@@ -43,25 +77,9 @@ struct RDWeightHistoryScreen: View {
                                 .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         }
                         if chartPoints.count > 1 {
-                            // Weigh-ins as light dots, 7-day trend as the line
-                            // (docs/design/insights/PROMPT.md §5).
-                            Chart {
-                                ForEach(filteredSamples) { sample in
-                                    PointMark(x: .value("Date", sample.date), y: .value("Weight", sample.kg))
-                                        .foregroundStyle(RDColor.primary.opacity(0.35)).symbolSize(20)
-                                }
-                                ForEach(trendPoints) { point in
-                                    LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
-                                        .foregroundStyle(RDColor.primary)
-                                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                                        .interpolationMethod(.monotone)
-                                }
-                            }
-                            .chartYScale(domain: WeightChartMath.yAxisDomain(for: filteredSamples.map { WeightChartMath.ChartPoint(date: $0.date, kg: $0.kg) }))
-                            .frame(height: 180)
-                            if let trend = trendPoints.last {
-                                Text("Trend \(trend.kg.formatted(.number.precision(.fractionLength(1)))) kg\(WeightChartMath.ratePerWeek(trendPoints).map { " · " + ($0 >= 0 ? "+" : "−") + abs($0).formatted(.number.precision(.fractionLength(2))) + " kg/week" } ?? "")")
-                                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                            weightChart
+                            if let trendText {
+                                Text(trendText).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                             }
                         }
                     }

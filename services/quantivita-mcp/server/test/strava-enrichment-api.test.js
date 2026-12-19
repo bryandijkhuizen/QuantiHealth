@@ -45,7 +45,8 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
       // plain mean; alternating every sample would just smooth back down to the average.
       const time = Array.from({ length: 120 }, (_, i) => i);
       const watts = time.map((t) => (Math.floor(t / 60) % 2 === 0 ? 100 : 400));
-      response.end(JSON.stringify({ time: { data: time }, watts: { data: watts } }));
+      const heartrate = time.map(() => 140);
+      response.end(JSON.stringify({ time: { data: time }, watts: { data: watts }, heartrate: { data: heartrate } }));
       return;
     }
     if (request.url === '/api/v3/activities/999/zones') {
@@ -140,6 +141,10 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
     auth,
   )).status, 202);
 
+  const zonesPut = await fetch(`${endpoint}/api/users/${accountId}/settings/heart-rate`, {
+    method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ maxHeartRate: 190 }),
+  });
+  assert.equal(zonesPut.status, 200);
   const mcp = await postJson(`${endpoint}/mcp`, {
     jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'get_workout_details', arguments: { workoutId: 'hk-1' } },
@@ -164,8 +169,28 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
   assert.equal(derived.powerSamples.available, true);
   assert.ok(derived.powerSamples.bestPowerWatts);
   assert.equal(derived.heartRateSamples.available, true);
-  assert.ok(derived.heartRateSamples.zoneMinutes);
-  assert.deepEqual(mcpBody.workout.stravaEnrichment.streams.watts.data.slice(0, 3), [100, 100, 100]);
+  // No HealthKit HR samples on this ride: zones come from the Strava HR stream, with the same
+  // Quantivita zones as timeInZonesSeconds; Strava's own buckets stay as stravaZoneMinutes.
+  assert.equal(derived.heartRateSamples.zoneSource, 'quantivita');
+  assert.equal(derived.heartRateZoneContext.source, 'strava-stream');
+  for (const [key, seconds] of Object.entries(derived.timeInZonesSeconds)) {
+    assert.ok(Math.abs(derived.heartRateSamples.zoneMinutes[key.slice(1)] * 60 - seconds) <= 1);
+  }
+  assert.deepEqual(derived.heartRateSamples.stravaZoneMinutes, { 1: 10, 2: 20 });
+  assert.equal(derived.powerSamples.zoneSource, 'strava');
+  // Raw streams are left out by default and come back with includeStreams: true.
+  assert.equal(mcpBody.workout.stravaEnrichment.streams, null);
+  assert.ok(mcpBody.workout.streamsOmitted.fields.includes('stravaEnrichment.streams'));
+  const full = await postJson(`${endpoint}/mcp`, {
+    jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name: 'get_workout_details', arguments: { workoutId: 'hk-1', includeStreams: true } },
+  }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
+  const fullText = await full.text();
+  const fullBody = (fullText.startsWith('event:')
+    ? JSON.parse(fullText.split('\n').find((line) => line.startsWith('data: ')).slice(6))
+    : JSON.parse(fullText)).result.structuredContent;
+  assert.deepEqual(fullBody.workout.stravaEnrichment.streams.watts.data.slice(0, 3), [100, 100, 100]);
+  assert.equal(fullBody.workout.streamsOmitted, undefined);
 
   // The workout list and daily document fall back to Strava's HR/power for this ride too.
   const list = await postJson(`${endpoint}/mcp`, {

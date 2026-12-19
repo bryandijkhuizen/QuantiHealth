@@ -1354,17 +1354,25 @@ function createQuantivitaMcpServer(accountId) {
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
+        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
+        + 'Heart-rate zones: timeInZonesSeconds and heartRateSamples.zoneMinutes use the same zones (get_heart_rate_zones) and samples; heartRateZoneContext names them; Strava\'s own HR zones are in heartRateSamples.stravaZoneMinutes. '
+        + "powerSamples.zoneMinutes is Strava's own power distribution (its buckets, from the FTP set in Strava), not a Quantivita model. "
+        + 'A final partial split shorter than 50 m has pace null and a note (too short for a meaningful pace); a split without heart-rate samples has a note. '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
-      inputSchema: { workoutId: z.string() },
+      inputSchema: {
+        workoutId: z.string(),
+        includeStreams: z.boolean().optional().describe('Also return raw per-sample arrays (heartRateSamples, speedSamples, Strava streams). Default false: large.'),
+      },
       outputSchema: { workout: z.record(z.string(), z.unknown()) },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
-    async ({ workoutId }) => {
+    async ({ workoutId, includeStreams }) => {
       if (!accountId) return mcpAuthRequiredToolResult();
       return mcpToolOutput(await workoutDetailsForMcp(
         await mcpData(accountId),
         workoutId,
         accountId,
+        { includeStreams: includeStreams === true },
       ));
     },
   );
@@ -2040,7 +2048,7 @@ async function callMcpTool(accountId, params) {
   if (name === 'get_progress_index') return mcpToolOutput(await progressIndex(accountId, args));
   if (name === 'get_workout_details') {
     const data = await mcpData(accountId);
-    return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId));
+    return mcpToolOutput(await workoutDetailsForMcp(data, String(args.workoutId || ''), accountId, { includeStreams: args.includeStreams === true }));
   }
   if (name === 'get_profile') {
     const data = await mcpData(accountId);
@@ -2141,6 +2149,10 @@ function mcpTools() {
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
+        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
+        + 'Heart-rate zones: timeInZonesSeconds and heartRateSamples.zoneMinutes use the same zones (get_heart_rate_zones) and samples; heartRateZoneContext names them; Strava\'s own HR zones are in heartRateSamples.stravaZoneMinutes. '
+        + "powerSamples.zoneMinutes is Strava's own power distribution (its buckets, from the FTP set in Strava), not a Quantivita model. "
+        + 'A final partial split shorter than 50 m has pace null and a note (too short for a meaningful pace); a split without heart-rate samples has a note. '
         + 'Use this for analysing a single session; use get_metric_history for trends across days.',
       inputSchema: {
         type: 'object',
@@ -2149,6 +2161,7 @@ function mcpTools() {
             type: 'string',
             description: 'Workout id, external Progressa id, or document id such as workout:progressa:<id>.',
           },
+          includeStreams: { type: 'boolean', description: 'Also return raw per-sample arrays (heartRateSamples, speedSamples, Strava streams). Default false: large.' },
         },
         required: ['workoutId'],
         additionalProperties: false,
@@ -2806,7 +2819,7 @@ function enrichedWorkoutForMcp(workout) {
   };
 }
 
-async function workoutDetailsForMcp(data, requestedId, accountId) {
+async function workoutDetailsForMcp(data, requestedId, accountId, { includeStreams = false } = {}) {
   const id = String(requestedId || '').replace(/^workout:/, '');
   const comparableId = id.replace(/^progressa:/, '');
   const workout = (data.workouts || []).find((candidate) =>
@@ -2826,7 +2839,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
   const strava = await stravaEnrichmentSummaryForMcp(accountId, linkHolder.id);
   const enriched = enrichedWorkoutForMcp(viaCopy ? { ...workout, stravaMetrics: linkHolder.stravaMetrics } : workout);
   const link = stravaLinks[linkHolder.id];
-  return {
+  const details = {
     workout: {
       ...enriched,
       ...(Array.isArray(workout.duplicateSources) ? { duplicateSources: otherDuplicateSources(workout) } : {}),
@@ -2835,10 +2848,79 @@ async function workoutDetailsForMcp(data, requestedId, accountId) {
         ? { status: link.status, matchedBy: link.matchedBy ?? 'app', lastAttemptAt: link.lastAttemptAt ?? null, ...(viaCopy ? { viaDuplicateId: linkHolder.id } : {}) }
         : { status: 'not-attempted' },
       stravaEnrichment: strava,
-      quantivitaDerived: {
+      quantivitaDerived: withConsistentZoneMinutes({
         ...withRunAnalysis(withStravaFallback(enriched.quantivitaDerived, strava), workout),
-        ...heartRateZoneFields(workout, accountId ? await heartRateSettingsFor(accountId, data) : null),
-      },
+        ...heartRateZoneFields(zoneSampleSource(workout, strava), accountId ? await heartRateSettingsFor(accountId, data) : null),
+      }),
+    },
+  };
+  return includeStreams ? details : withoutStreams(details);
+}
+
+// Raw per-sample arrays make a run's details ~130k characters (mostly Strava streams); the
+// default answer leaves them out and says so. includeStreams: true returns everything.
+const RAW_SAMPLE_FIELDS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples'];
+function withoutStreams(details) {
+  const workout = { ...details.workout };
+  const omitted = [];
+  for (const field of RAW_SAMPLE_FIELDS) {
+    if (Array.isArray(workout[field]) && workout[field].length) { omitted.push(`${field} (${workout[field].length})`); }
+    if (Array.isArray(workout[field])) delete workout[field];
+  }
+  if (workout.stravaEnrichment?.streams) {
+    workout.stravaEnrichment = { ...workout.stravaEnrichment, streams: null };
+    omitted.push('stravaEnrichment.streams');
+  }
+  workout.streamsOmitted = omitted.length ? { fields: omitted, note: 'Raw sample arrays left out; call again with includeStreams: true for them.' } : null;
+  return { workout };
+}
+
+// Time in zones uses the workout's own HR samples; a Strava-written copy has none, so the
+// linked activity's HR stream stands in (same zones either way).
+function zoneSampleSource(workout, strava) {
+  if (Array.isArray(workout.heartRateSamples) && workout.heartRateSamples.length) return workout;
+  const hr = strava?.streams?.heartrate?.data;
+  const time = strava?.streams?.time?.data;
+  const start = Date.parse(workout.startTime || '');
+  if (!Array.isArray(hr) || !Array.isArray(time) || hr.length !== time.length || !Number.isFinite(start)) return workout;
+  return {
+    ...workout,
+    heartRateSamples: hr.map((bpm, index) => ({ time: new Date(start + Number(time[index]) * 1000).toISOString(), bpm })),
+    heartRateZoneSampleSource: 'strava-stream',
+  };
+}
+
+// heartRateSamples.zoneMinutes used to be Strava's own HR zones (the athlete's Strava zone
+// settings), which disagreed with timeInZonesSeconds. It now uses the same zones and samples
+// as timeInZonesSeconds; Strava's buckets stay available as stravaZoneMinutes.
+function withConsistentZoneMinutes(derived) {
+  const seconds = derived.timeInZonesSeconds;
+  const strava = derived.heartRateSamples?.available ? derived.heartRateSamples.zoneMinutes : null;
+  const power = derived.powerSamples?.available
+    ? {
+        ...derived.powerSamples,
+        zoneSource: 'strava',
+        zoneNote: "Strava's own power distribution (GET /activities/{id}/zones): Strava's buckets based on the FTP set in the Strava account, bucket 1 = lowest. Not a Quantivita zone model; no FTP is applied here.",
+      }
+    : derived.powerSamples;
+  if (!seconds) {
+    return {
+      ...derived,
+      ...(derived.powerSamples ? { powerSamples: power } : {}),
+      ...(derived.heartRateSamples?.available
+        ? { heartRateSamples: { ...derived.heartRateSamples, zoneSource: 'strava', zoneNote: "Strava's own HR zones: the Quantivita zones could not be applied (no heart-rate samples or no max heart rate)." } }
+        : {}),
+    };
+  }
+  const zoneMinutes = Object.fromEntries(Object.entries(seconds).map(([key, value]) => [key.replace(/^z/, ''), Math.round(value / 60 * 100) / 100]));
+  return {
+    ...derived,
+    ...(derived.powerSamples ? { powerSamples: power } : {}),
+    heartRateSamples: {
+      available: true,
+      zoneMinutes,
+      zoneSource: 'quantivita',
+      ...(strava ? { stravaZoneMinutes: strava, stravaZoneNote: "Strava's own HR zones (the athlete's Strava zone settings); they differ from the Quantivita zones." } : {}),
     },
   };
 }
@@ -2865,7 +2947,8 @@ function heartRateZoneFields(workout, settings) {
       zoneBasis: result.zoneBasis,
       maxHeartRateSource: result.maxHeartRateSource,
       zones: settings.zones.map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
-      source: 'heartRateSamples',
+      source: workout.heartRateZoneSampleSource || 'heartRateSamples',
+      zoneSource: 'get_heart_rate_zones',
     },
   };
 }

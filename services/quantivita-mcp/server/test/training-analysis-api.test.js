@@ -120,7 +120,19 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
   const details = await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID });
   const derived = details.structuredContent.workout.quantivitaDerived;
-  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20', '27:27']);
+  assert.deepEqual(derived.kilometerSplits.splits.map((s) => s.pace), ['7:02', '7:10', '7:55', '7:30', '7:20', null]);
+  // Default answer leaves raw sample arrays out and stays small; includeStreams brings them back.
+  assert.equal(details.structuredContent.workout.heartRateSamples, undefined);
+  assert.deepEqual(details.structuredContent.workout.streamsOmitted.fields, ['heartRateSamples (224)', 'speedSamples (225)']);
+  assert.ok(JSON.stringify(details.structuredContent).length < 20_000);
+  const withStreams = (await callMcpTool(endpoint, 'get_workout_details', { workoutId: RUN_ID, includeStreams: true })).structuredContent.workout;
+  assert.equal(withStreams.heartRateSamples.length, 224);
+  // zoneMinutes and timeInZonesSeconds use the same zones and samples.
+  for (const [key, seconds] of Object.entries(derived.timeInZonesSeconds)) {
+    assert.ok(Math.abs(derived.heartRateSamples.zoneMinutes[key.slice(1)] * 60 - seconds) <= 60);
+  }
+  assert.equal(derived.heartRateSamples.zoneSource, 'quantivita');
+  assert.equal(derived.heartRateZoneContext.zoneSource, 'get_heart_rate_zones');
   // The server's canonical workouts list themselves as their own provenance; MCP drops that.
   assert.deepEqual(details.structuredContent.workout.duplicateSources, []);
   assert.deepEqual(derived.duplicateSources, []);

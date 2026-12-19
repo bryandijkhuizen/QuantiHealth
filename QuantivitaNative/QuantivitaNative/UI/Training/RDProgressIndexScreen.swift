@@ -75,6 +75,19 @@ struct RDProgressIndexScreen: View {
                     RDCard { Text("No weighted working sets in this period.").foregroundStyle(RDColor.muted) }
                 } else {
                     indexCard
+                    NavigationLink(value: RDTrainingRoute.strengthProgress) {
+                        RDCard {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Strength progress").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                                    Text("Estimated 1RM per exercise and sets per muscle group").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
                     if byMuscleGroup.count > 1 {
                         RDSectionHeader(title: "By muscle group")
                         muscleGroupCard

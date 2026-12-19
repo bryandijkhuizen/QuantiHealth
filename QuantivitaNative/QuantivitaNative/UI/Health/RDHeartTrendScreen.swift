@@ -137,8 +137,18 @@ struct RDHeartTrendScreen: View {
         return (lo - pad)...(hi + pad)
     }
 
+    /// HRV and resting heart rate use the personal 60-day baseline (BaselineEngine), so the
+    /// band no longer moves with whatever period happens to be on screen. Other metrics have
+    /// no baseline history yet and keep the P10–P90 of the visible buckets.
     private var normalRange: ClosedRange<Double>? {
         guard !isRangeMetric else { return nil }
+        let baseline: NormalRange?
+        switch metric {
+        case .hrv: baseline = BaselineEngine.normalRange(model.baselineHistory.hrv, before: .now, logScale: true)
+        case .restingHeartRate: baseline = BaselineEngine.normalRange(model.baselineHistory.restingHeartRate, before: .now)
+        default: baseline = nil
+        }
+        if let baseline { return baseline.lower...baseline.upper }
         return HeartAggregation.normalRange(aggregates.compactMap(\.average))
     }
 

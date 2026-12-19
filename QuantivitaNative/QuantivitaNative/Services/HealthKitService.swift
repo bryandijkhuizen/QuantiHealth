@@ -413,6 +413,47 @@ final class HealthKitService {
         await biomarkerHistory(.restingHeartRate, unit: HKUnit.count().unitDivided(by: .minute()), since: since)
     }
 
+    func respiratoryRateHistory(since: Date) async -> [BiomarkerSample] {
+        await biomarkerHistory(.respiratoryRate, unit: HKUnit.count().unitDivided(by: .minute()), since: since)
+    }
+
+    /// Percent (0–100), matching HealthSummary.oxygenSaturation.
+    func oxygenSaturationHistory(since: Date) async -> [BiomarkerSample] {
+        await biomarkerHistory(.oxygenSaturation, unit: .percent(), since: since).map { BiomarkerSample(date: $0.date, value: min($0.value * 100, 100)) }
+    }
+
+    func wristTemperatureHistory(since: Date) async -> [BiomarkerSample] {
+        await biomarkerHistory(.appleSleepingWristTemperature, unit: .degreeCelsius(), since: since)
+    }
+
+    /// Minutes asleep per night, dated by the day the night ends (the morning), using the
+    /// same one-session-per-night rules as `summarizeSleep`.
+    func sleepNightHistory(since: Date, calendar: Calendar = .current) async -> [BiomarkerSample] {
+        guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return [] }
+        let samples: [HKCategorySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: since, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKCategorySample]) ?? [])
+            }
+            store.execute(query)
+        }
+        return Self.sleepNights(samples, calendar: calendar)
+    }
+
+    /// Groups sleep samples into nights. A sample belongs to the morning of its end date
+    /// when it ends before 18:00, otherwise to the next morning (an evening nap before bed
+    /// still counts towards that night).
+    static func sleepNights(_ samples: [HKCategorySample], calendar: Calendar = .current) -> [BiomarkerSample] {
+        let grouped = Dictionary(grouping: samples) { sample -> Date in
+            let day = calendar.startOfDay(for: sample.endDate)
+            let hour = calendar.component(.hour, from: sample.endDate)
+            return hour < 18 ? day : (calendar.date(byAdding: .day, value: 1, to: day) ?? day)
+        }
+        return grouped.compactMap { day, nightSamples in
+            let total = summarizeSleep(nightSamples).total
+            return total > 0 ? BiomarkerSample(date: day, value: total) : nil
+        }.sorted { $0.date < $1.date }
+    }
+
     private func sleepSummary(since: Date) async -> (total: Double, rem: Double, core: Double, deep: Double, awake: Double, inBed: Double) {
         guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return (0, 0, 0, 0, 0, 0) }
         return await withCheckedContinuation { continuation in

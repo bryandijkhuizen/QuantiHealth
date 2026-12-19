@@ -14,6 +14,10 @@ struct RDWeightHistoryScreen: View {
     private var chartPoints: [WeightChartMath.ChartPoint] {
         WeightChartMath.chartPoints(from: filteredSamples, aggregatesByWeek: rangeDays > 30)
     }
+    private var trendPoints: [WeightChartMath.ChartPoint] {
+        let lookback = Calendar.current.date(byAdding: .day, value: -7, to: cutoff) ?? cutoff
+        return WeightChartMath.trend(from: model.weightHistory.filter { $0.date >= lookback }).filter { $0.date >= cutoff }
+    }
     private var change: Double? {
         guard filteredSamples.count > 1, let first = filteredSamples.first, let last = filteredSamples.last else { return nil }
         return last.kg - first.kg
@@ -39,13 +43,26 @@ struct RDWeightHistoryScreen: View {
                                 .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         }
                         if chartPoints.count > 1 {
-                            Chart(chartPoints) {
-                                LineMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).interpolationMethod(.catmullRom)
-                                AreaMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).interpolationMethod(.catmullRom).opacity(0.08)
+                            // Weigh-ins as light dots, 7-day trend as the line
+                            // (docs/design/insights/PROMPT.md §5).
+                            Chart {
+                                ForEach(filteredSamples) { sample in
+                                    PointMark(x: .value("Date", sample.date), y: .value("Weight", sample.kg))
+                                        .foregroundStyle(RDColor.primary.opacity(0.35)).symbolSize(20)
+                                }
+                                ForEach(trendPoints) { point in
+                                    LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
+                                        .foregroundStyle(RDColor.primary)
+                                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                        .interpolationMethod(.monotone)
+                                }
                             }
-                            .chartYScale(domain: WeightChartMath.yAxisDomain(for: chartPoints))
-                            .foregroundStyle(RDColor.primary)
+                            .chartYScale(domain: WeightChartMath.yAxisDomain(for: filteredSamples.map { WeightChartMath.ChartPoint(date: $0.date, kg: $0.kg) }))
                             .frame(height: 180)
+                            if let trend = trendPoints.last {
+                                Text("Trend \(trend.kg.formatted(.number.precision(.fractionLength(1)))) kg\(WeightChartMath.ratePerWeek(trendPoints).map { " · " + ($0 >= 0 ? "+" : "−") + abs($0).formatted(.number.precision(.fractionLength(2))) + " kg/week" } ?? "")")
+                                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                            }
                         }
                     }
                 }

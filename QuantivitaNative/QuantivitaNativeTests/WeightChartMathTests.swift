@@ -25,4 +25,20 @@ final class WeightChartMathTests: XCTestCase {
         XCTAssertEqual(domain.lowerBound, 58.5, accuracy: 0.001)
         XCTAssertEqual(domain.upperBound, 71.5, accuracy: 0.001)
     }
+
+    func testTrendSmoothsDailySwingsOverSevenDays() {
+        let start = Date(timeIntervalSince1970: 1_765_000_000)
+        let samples = (0..<10).map { WeightSample(date: start.addingTimeInterval(Double($0) * 86_400), kg: $0 % 2 == 0 ? 80 : 81) }
+        let trend = WeightChartMath.trend(from: samples, calendar: Calendar(identifier: .gregorian))
+        XCTAssertEqual(trend.count, 10)
+        XCTAssertEqual(trend.last?.kg ?? 0, 80.571, accuracy: 0.01)
+    }
+
+    func testRatePerWeekFollowsSteadyLoss() {
+        let start = Date(timeIntervalSince1970: 1_765_000_000)
+        let points = (0..<29).map { WeightChartMath.ChartPoint(date: start.addingTimeInterval(Double($0) * 86_400), kg: 82 - Double($0) * 0.02) }
+        XCTAssertEqual(WeightChartMath.ratePerWeek(points) ?? 0, -0.14, accuracy: 0.001)
+        XCTAssertNil(WeightChartMath.ratePerWeek(Array(points.prefix(3))))
+    }
 }
+

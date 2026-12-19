@@ -1,52 +1,81 @@
 import Charts
 import SwiftUI
 
-/// Health > Trends (docs/design/screens/Trends.dc.html). HRV and resting-heart-rate history
-/// are a small, deliberate backend extension (HealthKitService.hrvHistory/restingHeartHistory,
-/// same pattern as the existing weightHistory) — Fase 6 reported this needed extension rather
-/// than fabricating sparkline data. Respiratory rate, oxygen saturation and wrist/body
-/// temperature have no history query anywhere in the app yet, so (like the old BiomarkersView)
-/// they show today's latest value only, not a sparkline.
+/// Health > Trends (docs/design/insights/screens/TrendsV2.dc.html, screen 49). Every tile
+/// shows its metric against the personal normal range from BaselineEngine, with the
+/// previous period as a dashed line. A chip only turns green or orange when the change is
+/// bigger than the metric's normal day-to-day variation.
 struct RDTrendsScreen: View {
     @EnvironmentObject private var model: AppModel
     @State private var rangeDays = 30
 
-    private var cutoff: Date { Calendar.current.date(byAdding: .day, value: -rangeDays, to: .now) ?? .distantPast }
-    private var previousCutoff: Date { Calendar.current.date(byAdding: .day, value: -rangeDays * 2, to: .now) ?? .distantPast }
+    private struct Tile: Identifiable {
+        let title: String
+        let unit: String
+        let valueText: String
+        let insight: MetricInsight
+        let previous: [BiomarkerSample]
+        let change: Double?
+        let goodDirection: BiomarkerGoodDirection
+        let fractionDigits: Int
+        let color: Color
+        let route: RDHealthRoute?
+        var id: String { title }
+    }
+
+    private func tile(_ title: String, unit: String, series: [BiomarkerSample], latest: Double, logScale: Bool = false, goodDirection: BiomarkerGoodDirection, fractionDigits: Int = 0, color: Color, route: RDHealthRoute? = nil, format: ((Double) -> String)? = nil) -> Tile {
+        let insight = MetricInsight.make(series, days: rangeDays, latest: latest, logScale: logScale)
+        let previous = MetricInsight.previousPeriod(series, days: rangeDays)
+        let change = BaselineEngine.significantChange(current: insight.daily.map(\.value), previous: previous.values, range: insight.range)
+        let valueText = insight.latest.map { format?($0) ?? $0.formatted(.number.precision(.fractionLength(fractionDigits))) } ?? "No data"
+        return Tile(title: title, unit: unit, valueText: valueText, insight: insight, previous: previous.shifted, change: change, goodDirection: goodDirection, fractionDigits: fractionDigits, color: color, route: route)
+    }
+
+    private var tiles: [Tile] {
+        let history = model.baselineHistory
+        let wristCenter = MetricInsight.make(history.wristTemperature, days: 1).range?.center
+        return [
+            tile("HRV", unit: "ms", series: history.hrv, latest: model.summary.hrvMs, logScale: true, goodDirection: .higherIsBetter, color: RDColor.health,
+                 route: .heart(.trend(metric: .hrv, period: .month, selected: nil))),
+            tile("Resting HR", unit: "bpm", series: history.restingHeartRate, latest: model.summary.restingHeartBpm, goodDirection: .lowerIsBetter, color: RDColor.health,
+                 route: .heart(.trend(metric: .restingHeartRate, period: .month, selected: nil))),
+            tile("Respiratory rate", unit: "/min", series: history.respiratoryRate, latest: model.summary.respiratoryRate, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary),
+            tile("Wrist temperature", unit: "°C", series: history.wristTemperature, latest: model.summary.wristTemperatureC, goodDirection: .lowerIsBetter, fractionDigits: 1, color: RDColor.primary) { value in
+                guard let wristCenter else { return value.formatted(.number.precision(.fractionLength(1))) }
+                let delta = value - wristCenter
+                return (delta >= 0 ? "+" : "−") + abs(delta).formatted(.number.precision(.fractionLength(1)))
+            },
+            tile("Oxygen saturation", unit: "%", series: history.oxygenSaturation, latest: model.summary.oxygenSaturation, goodDirection: .higherIsBetter, color: RDColor.primary),
+            tile("Sleep", unit: "", series: history.sleepMinutes, latest: model.summary.sleepMinutes, goodDirection: .higherIsBetter, color: RDColor.primary) { minutes in
+                "\(Int(minutes) / 60)h \(String(format: "%02d", Int(minutes) % 60))"
+            },
+        ]
+    }
 
     var body: some View {
+        let tiles = tiles
         ScrollView {
             VStack(spacing: RDSpacing.md) {
                 RDSegmentedControl(options: [(value: 7, title: "7 days"), (value: 30, title: "30 days"), (value: 90, title: "90 days")], selection: $rangeDays)
-
+                changesCard(tiles)
                 HStack {
-                    RDSectionHeader(title: "Heart")
+                    legendItem(Capsule().fill(RDColor.health).frame(width: 16, height: 3), "This period")
+                    legendItem(Capsule().stroke(RDColor.inactiveBorder, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])).frame(width: 16, height: 2), "Period before")
+                    legendItem(Rectangle().fill(RDColor.health.opacity(0.2)).frame(width: 16, height: 8), "Your normal")
                     Spacer()
                     NavigationLink(value: RDHealthRoute.heart(.overview)) {
                         Text("All heart data").font(RDFont.caption()).foregroundStyle(RDColor.primary)
                     }
                 }
-                HStack(spacing: RDSpacing.md) {
-                    NavigationLink(value: RDHealthRoute.heart(.trend(metric: .hrv, period: .week, selected: nil))) {
-                        biomarkerTile(title: "HRV", unit: "ms", history: model.hrvHistory, goodDirection: .higherIsBetter)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
+                    ForEach(tiles) { tile in
+                        if let route = tile.route {
+                            NavigationLink(value: route) { tileView(tile) }.buttonStyle(.plain)
+                        } else {
+                            tileView(tile)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    NavigationLink(value: RDHealthRoute.heart(.trend(metric: .restingHeartRate, period: .week, selected: nil))) {
-                        biomarkerTile(title: "Resting heart rate", unit: "bpm", history: model.restingHeartHistory, goodDirection: .lowerIsBetter)
-                    }
-                    .buttonStyle(.plain)
                 }
-
-                RDSectionHeader(title: "Breathing & temperature")
-                RDListCard {
-                    snapshotRow("Respiratory rate", value: model.summary.respiratoryRate, unit: "br/min", note: "Latest")
-                    RDRowDivider()
-                    snapshotRow("Oxygen saturation", value: model.summary.oxygenSaturation, unit: "%", note: "Latest")
-                    RDRowDivider()
-                    snapshotRow("Wrist temperature", value: model.summary.wristTemperatureC, unit: "°C", note: "Last night")
-                }
-
-                RDSectionHeader(title: "Body")
                 bodyCard
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -58,94 +87,128 @@ struct RDTrendsScreen: View {
         .background(RDColor.background)
         .task {
             await model.loadWeightHistory()
-            await model.loadTrendsHistory()
+            if model.baselineHistory.isEmpty { await model.loadTrendsHistory() }
         }
     }
 
-    private func biomarkerTile(title: String, unit: String, history: [BiomarkerSample], goodDirection: BiomarkerGoodDirection) -> some View {
-        let averaged = history.dailyAveraged()
-        let points = averaged.filter { $0.date >= cutoff }
-        let previousAverage = average(averaged.filter { $0.date >= previousCutoff && $0.date < cutoff })
-        let currentAverage = average(points)
+    private func legendItem(_ swatch: some View, _ text: String) -> some View {
+        HStack(spacing: 5) { swatch; Text(text).font(.system(size: 12)).foregroundStyle(RDColor.muted) }
+    }
+
+    /// Up to three metrics whose change is bigger than their normal variation.
+    private func changesCard(_ tiles: [Tile]) -> some View {
+        let changed = tiles.filter { $0.change != nil }.prefix(3)
         return RDCard {
-            Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-            if let latest = points.last {
-                Text(latest.value.formatted(.number.precision(.fractionLength(0...1))) + " " + unit).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+            Text(rangeDays == 7 ? "THIS WEEK" : rangeDays == 30 ? "THIS MONTH" : "LAST 90 DAYS")
+                .font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.health)
+            if changed.isEmpty {
+                Text("Everything is within your normal range.").font(RDFont.body()).foregroundStyle(RDColor.ink)
             } else {
-                Text("No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
-            }
-            if points.count > 1 {
-                Chart(points) { LineMark(x: .value("Date", $0.date), y: .value(title, $0.value)) }
-                    .chartXAxis(.hidden).chartYAxis(.hidden)
-                    .foregroundStyle(RDColor.health)
-                    .frame(height: 36)
-            }
-            if let previousAverage, let currentAverage, previousAverage > 0 {
-                let change = currentAverage - previousAverage
-                let isImprovement = goodDirection.isImprovement(change: change)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(change >= 0 ? "↑" : "↓") \(abs(change).formatted(.number.precision(.fractionLength(0...1)))) \(unit)")
-                        .font(RDFont.captionBold()).foregroundStyle(isImprovement ? RDColor.success : RDColor.destructive)
-                    Text("vs previous period").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                ForEach(Array(changed)) { tile in
+                    let change = tile.change ?? 0
+                    let good = tile.goodDirection.isImprovement(change: change)
+                    HStack(alignment: .top, spacing: RDSpacing.sm) {
+                        Circle().fill(good ? RDColor.mind : RDColor.warningText).frame(width: 8, height: 8).padding(.top, 6)
+                        Text(changeSentence(tile, change: change)).font(RDFont.body()).foregroundStyle(RDColor.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if changed.count < tiles.count {
+                    Text("Everything else is within your normal range.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
         }
     }
 
-    private func average(_ samples: [BiomarkerSample]) -> Double? {
-        samples.isEmpty ? nil : samples.map(\.value).reduce(0, +) / Double(samples.count)
+    private func changeSentence(_ tile: Tile, change: Double) -> AttributedString {
+        let amount: String
+        if tile.title == "Sleep" { amount = "\(Int(abs(change).rounded())) min" }
+        else { amount = "\(abs(change).formatted(.number.precision(.fractionLength(tile.fractionDigits)))) \(tile.unit)" }
+        let direction = tile.title == "Sleep" ? (change > 0 ? "longer" : "shorter") : (change > 0 ? "higher" : "lower")
+        var lead = AttributedString("\(tile.title) \(amount) \(direction)")
+        lead.font = .system(size: 15, weight: .bold)
+        return lead + AttributedString(" than the period before, more than your normal day-to-day variation.")
     }
 
-    private func snapshotRow(_ name: String, value: Double, unit: String, note: String) -> some View {
-        HStack {
-            Text(name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-            Spacer()
-            if value > 0 {
-                Text(note).font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                Text(value.formatted(.number.precision(.fractionLength(1))) + " " + unit).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+    private func tileView(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(tile.title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(tile.valueText).font(.system(size: 24, weight: .heavy)).foregroundStyle(RDColor.ink)
+                if tile.insight.latest != nil, !tile.unit.isEmpty { Text(tile.unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted) }
+            }
+            if tile.insight.daily.count > 1 {
+                RDBaselineBandChart(title: tile.title, unit: tile.unit, daily: tile.insight.daily, range: tile.insight.range, previous: tile.previous, color: tile.color, compact: true, fractionDigits: tile.fractionDigits)
             } else {
-                Text("No data").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                Text("Not enough data").font(RDFont.caption()).foregroundStyle(RDColor.muted).frame(height: 44)
+            }
+            if case .calibrating(let collected, let needed) = tile.insight.status {
+                RDStatusChip(kind: .calibrating, text: "Baseline \(collected)/\(needed)")
+            } else if tile.insight.status != .noData {
+                let unit = tile.title == "Sleep" ? "min" : tile.unit
+                RDStatusChip(change: tile.change, goodDirection: tile.goodDirection, unit: unit, fractionDigits: tile.title == "Sleep" ? 0 : tile.fractionDigits)
             }
         }
-        .padding(.horizontal, RDSpacing.lg)
-        .frame(minHeight: 50)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))
     }
 
-    private var weightPoints: [WeightChartMath.ChartPoint] {
-        let filtered = model.weightHistory.filter { $0.date >= cutoff }
-        return WeightChartMath.chartPoints(from: filtered, aggregatesByWeek: rangeDays > 30)
+    // MARK: - Weight
+
+    private var cutoff: Date { Calendar.current.date(byAdding: .day, value: -rangeDays, to: .now) ?? .distantPast }
+
+    private var weightSamples: [WeightSample] { model.weightHistory.filter { $0.date >= cutoff } }
+
+    private var weightTrend: [WeightChartMath.ChartPoint] {
+        // The trend needs the week before the cutoff too, so its first point isn't a single weigh-in.
+        let lookback = Calendar.current.date(byAdding: .day, value: -7, to: cutoff) ?? cutoff
+        return WeightChartMath.trend(from: model.weightHistory.filter { $0.date >= lookback }).filter { $0.date >= cutoff }
     }
 
     private var bodyCard: some View {
-        RDCard {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("Weight").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.bodyMassKg > 0 ? model.summary.bodyMassKg.formatted(.number.precision(.fractionLength(1))) + " kg" : "No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+        let samples = weightSamples
+        let trend = weightTrend
+        let dots = samples.map { WeightChartMath.ChartPoint(date: $0.date, kg: $0.kg) }
+        return RDCard {
+            Text("Weight").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+            HStack(spacing: RDSpacing.xl) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Trend").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                    Text(trend.last.map { $0.kg.formatted(.number.precision(.fractionLength(1))) + " kg" } ?? (model.summary.bodyMassKg > 0 ? model.summary.bodyMassKg.formatted(.number.precision(.fractionLength(1))) + " kg" : "No data"))
+                        .font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                 }
-                Spacer()
-                VStack(alignment: .trailing) {
-                    Text("Body fat").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(model.summary.bodyFatPercent > 0 ? model.summary.bodyFatPercent.formatted(.number.precision(.fractionLength(1))) + " %" : "No data").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                if let rate = WeightChartMath.ratePerWeek(trend) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rate").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                        Text((rate >= 0 ? "+" : "−") + abs(rate).formatted(.number.precision(.fractionLength(2))) + " kg/week").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                    }
+                }
+                if model.summary.bodyFatPercent > 0 {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Body fat").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
+                        Text(model.summary.bodyFatPercent.formatted(.number.precision(.fractionLength(1))) + " %").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                    }
                 }
             }
-            if weightPoints.count > 1 {
-                Chart(weightPoints) {
-                    LineMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg))
-                    AreaMark(x: .value("Date", $0.date), y: .value("Weight", $0.kg)).opacity(0.08)
+            if dots.count > 1 {
+                Text("Daily weigh-ins swing with water. The 7-day trend line smooths that out.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                Chart {
+                    ForEach(dots) { point in
+                        PointMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
+                            .foregroundStyle(RDColor.primary.opacity(0.35)).symbolSize(20)
+                    }
+                    ForEach(trend) { point in
+                        LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
+                            .foregroundStyle(RDColor.primary)
+                            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                            .interpolationMethod(.monotone)
+                    }
                 }
-                .chartXAxis(.hidden)
-                .chartYScale(domain: WeightChartMath.yAxisDomain(for: weightPoints))
-                .foregroundStyle(RDColor.primary)
-                .frame(height: 56)
-                HStack {
-                    Text(weightPoints.first?.date.formatted(.dateTime.day().month(.abbreviated)) ?? "")
-                    Spacer()
-                    if model.summary.heightCm > 0 { Text("Height \(Int(model.summary.heightCm)) cm") }
-                    Spacer()
-                    Text(weightPoints.last?.date.formatted(.dateTime.day().month(.abbreviated)) ?? "")
-                }
-                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                .chartYScale(domain: WeightChartMath.yAxisDomain(for: dots))
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
+                .frame(height: 120)
+                .accessibilityLabel("Weight, trend \(trend.last.map { $0.kg.formatted(.number.precision(.fractionLength(1))) } ?? "unknown") kilograms")
             } else if model.summary.heightCm > 0 {
                 Text("Height \(Int(model.summary.heightCm)) cm").font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }

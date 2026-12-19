@@ -109,24 +109,6 @@ enum ScoringMath {
 }
 
 enum BaselineScorer {
-    static func fromToday(
-        hrv: Double, restingHeartRate: Double, sleepMinutes: Double, sleepEfficiency: Double,
-        strainLoad: Double, stress: Double, respiratoryRate: Double, temperatureDeviation: Double
-    ) -> HealthBaselines {
-        let hrvValues = seed(hrv, spread: 0.18)
-        return HealthBaselines(
-            hrvLog: ScoringMath.baseline(hrvValues.filter { $0 > 0 }.map(log)),
-            hrvMs: ScoringMath.baseline(hrvValues),
-            restingHeartRate: ScoringMath.baseline(seed(restingHeartRate, spread: 0.08)),
-            sleepDurationMinutes: ScoringMath.baseline(seed(sleepMinutes, spread: 0.10)),
-            sleepEfficiency: ScoringMath.baseline(seed(sleepEfficiency, spread: 0.04)),
-            strainLoad: ScoringMath.baseline(seed(strainLoad, spread: 0.22)),
-            stress: ScoringMath.baseline(seed(stress, spread: 0.20)),
-            respiratoryRate: ScoringMath.baseline(seed(respiratoryRate, spread: 0.04)),
-            temperatureDeviation: ScoringMath.baseline(seed(abs(temperatureDeviation) + 0.05, spread: 0.20))
-        )
-    }
-
     static func seed(_ value: Double, spread: Double, count: Int = 28) -> [Double] {
         guard value > 0 else { return [] }
         return (0..<count).map { max(value * (1 + sin(Double($0) * 1.7) * spread), 0.0001) }
@@ -213,7 +195,8 @@ enum StrainScorer {
 }
 
 enum RecoveryDomainScorer {
-    static func calculate(summary: HealthSummary, sleepScore: Int, strainLoad: Double, stress: Int, baselines: HealthBaselines) -> RecoveryResult {
+    /// `temperatureDeviation`: wrist temperature minus its personal baseline, when known.
+    static func calculate(summary: HealthSummary, sleepScore: Int, strainLoad: Double, stress: Int, baselines: HealthBaselines, temperatureDeviation: Double? = nil) -> RecoveryResult {
         let hrvAvailable = summary.hrvMs > 0, rhrAvailable = summary.restingHeartBpm > 0
         let hrvBaseline = baselines.hrvLog ?? baselines.hrvMs.map { MetricBaseline(median: log($0.median), mad: $0.mad / $0.median, sampleCount: $0.sampleCount) }
         let hrv = hrvAvailable ? Double(ScoringMath.sigmoid(ScoringMath.robustZ(log(summary.hrvMs), hrvBaseline))) : nil
@@ -221,7 +204,7 @@ enum RecoveryDomainScorer {
         let ratio = (baselines.strainLoad?.median ?? 0) > 0 ? strainLoad / baselines.strainLoad!.median : 1
         let strain = strainBalance(ratio)
         let respiratory = summary.respiratoryRate > 0 ? respiratoryScore(summary.respiratoryRate, baselines) : nil
-        let deviation: Double? = summary.wristTemperatureC > 0 && summary.bodyTemperatureC > 0 ? summary.wristTemperatureC - summary.bodyTemperatureC : nil
+        let deviation: Double? = temperatureDeviation ?? (summary.wristTemperatureC > 0 && summary.bodyTemperatureC > 0 ? summary.wristTemperatureC - summary.bodyTemperatureC : nil)
         let temperature = deviation.map(temperatureScore)
         let contributors: [String: Double?] = ["hrv": hrv, "rhr": rhr, "sleep": summary.hasSleepData ? Double(sleepScore) : nil, "strainBalance": strain, "respiratory": respiratory, "temperature": temperature]
         let weights = ["hrv": 0.35, "rhr": 0.25, "sleep": 0.20, "strainBalance": 0.10, "respiratory": 0.05, "temperature": 0.05]
@@ -257,18 +240,24 @@ enum RecoveryDomainScorer {
 }
 
 enum DailyScoringEngine {
-    static func calculate(summary: HealthSummary, workouts: [Workout], stressScore: Int = 14) -> DailyScores {
-        let calendar = Calendar.current
-        let today = workouts.filter { calendar.isDateInToday($0.startTime) }
+    /// `history` gives real personal baselines (BaselineEngine). Without it HRV, resting
+    /// heart rate and respiratory rate have no baseline (robust z = 0) instead of the old
+    /// synthetic series seeded around today's own value. `stressScore` stays nil until
+    /// there is a real stress source, so Body Battery no longer drains on a made-up 14.
+    static func calculate(summary: HealthSummary, workouts: [Workout], history: BaselineHistory? = nil, day: Date = .now, calendar: Calendar = .current, stressScore: Int? = nil) -> DailyScores {
+        let today = workouts.filter { calendar.isDate($0.startTime, inSameDayAs: day) }
         let strain = StrainScorer.calculate(workouts: today, restingHeartRate: summary.restingHeartBpm)
         let efficiency = summary.sleepInBedMinutes > 0 ? ScoringMath.clamp(summary.sleepMinutes / summary.sleepInBedMinutes, 0, 1) : summary.sleepMinutes > 0 ? 1 : nil
-        let sleep = SleepScorer.calculate(duration: summary.sleepMinutes, efficiency: efficiency, awake: summary.sleepAwakeMinutes, rem: summary.sleepREMMinutes, deep: summary.sleepDeepMinutes)
-        let deviation = summary.wristTemperatureC > 0 && summary.bodyTemperatureC > 0 ? summary.wristTemperatureC - summary.bodyTemperatureC : 0
-        let baselines = BaselineScorer.fromToday(hrv: summary.hrvMs, restingHeartRate: summary.restingHeartBpm, sleepMinutes: summary.sleepMinutes, sleepEfficiency: efficiency ?? 0, strainLoad: strain.totalLoad, stress: Double(stressScore), respiratoryRate: summary.respiratoryRate, temperatureDeviation: deviation)
-        let recovery = RecoveryDomainScorer.calculate(summary: summary, sleepScore: sleep.score, strainLoad: strain.totalLoad, stress: stressScore, baselines: baselines)
+        let baselines = history.map { BaselineEngine.healthBaselines($0, before: day, calendar: calendar) } ?? HealthBaselines()
+        let sleep = SleepScorer.calculate(duration: summary.sleepMinutes, efficiency: efficiency, awake: summary.sleepAwakeMinutes, rem: summary.sleepREMMinutes, deep: summary.sleepDeepMinutes, baselineDuration: baselines.sleepDurationMinutes?.median)
+        var temperatureDeviation: Double?
+        if let history, summary.wristTemperatureC > 0, let wrist = BaselineEngine.baseline(history.wristTemperature, before: day, calendar: calendar), wrist.sampleCount >= BaselineEngine.minimumDays {
+            temperatureDeviation = summary.wristTemperatureC - wrist.median
+        }
+        let recovery = RecoveryDomainScorer.calculate(summary: summary, sleepScore: sleep.score, strainLoad: strain.totalLoad, stress: stressScore ?? 0, baselines: baselines, temperatureDeviation: temperatureDeviation)
         let need = sleepNeed(actual: summary.sleepMinutes, strainPercent: strain.percent)
         let battery = bodyBattery(recovery: recovery.score, sleep: sleep.score, strain: strain.percent, stress: stressScore, activeEnergy: summary.activeEnergyKcal, steps: summary.steps)
-        return DailyScores(sleep: sleep, strain: strain, recovery: recovery, sleepNeed: need, bodyBattery: battery, stressScore: stressScore)
+        return DailyScores(sleep: sleep, strain: strain, recovery: recovery, sleepNeed: need, bodyBattery: battery, stressScore: stressScore ?? 0)
     }
 
     static func sleepNeed(actual: Double, strainPercent: Double, baseline: Double = 480) -> SleepNeedResult {
@@ -279,12 +268,16 @@ enum DailyScoringEngine {
         return SleepNeedResult(needMinutes: need, performanceScore: performance, strainNeedMinutes: strain, debtMinutes: debt, summary: "\(performance)% sleep performance: \(parts.joined(separator: " • ")).")
     }
 
-    static func bodyBattery(recovery: Int, sleep: Int, strain: Double, stress: Int, activeEnergy: Double, steps: Double) -> BodyBatteryResult {
-        let activityDrain = ScoringMath.clamp(activeEnergy / 18, 0, 28), stepDrain = ScoringMath.clamp(steps / 12000 * 8, 0, 10), strainDrain = ScoringMath.clamp(strain * 0.32, 0, 34), stressDrain = ScoringMath.clamp(Double(stress) * 0.22, 0, 24), rest = stress <= 12 ? 8.0 : stress <= 20 ? 3 : 0
+    /// `stress` nil = not measured: no stress drain and no low-stress recharge either.
+    static func bodyBattery(recovery: Int, sleep: Int, strain: Double, stress: Int?, activeEnergy: Double, steps: Double) -> BodyBatteryResult {
+        let activityDrain = ScoringMath.clamp(activeEnergy / 18, 0, 28), stepDrain = ScoringMath.clamp(steps / 12000 * 8, 0, 10), strainDrain = ScoringMath.clamp(strain * 0.32, 0, 34)
+        let stressDrain = stress.map { ScoringMath.clamp(Double($0) * 0.22, 0, 24) } ?? 0
+        let rest: Double = stress.map { $0 <= 12 ? 8.0 : $0 <= 20 ? 3 : 0 } ?? 0
         let score = ScoringMath.score(Double(recovery) * 0.7 + Double(sleep) * 0.3 - activityDrain - stepDrain - strainDrain - stressDrain + rest)
         let title = score >= 75 ? "Strong energy reserve" : score >= 50 ? "Steady energy reserve" : "Low energy reserve"
         let band = score >= 75 ? "Recovery and sleep are supporting the day so far." : score >= 50 ? "You have usable capacity, but strain and stress still matter." : score >= 30 ? "Keep intensity modest and protect recovery windows." : "The day is asking for rest, food, sleep, or a gentler load."
-        var factors = [BodyBatteryFactor(label: "Recovery charge", points: Double(recovery) * 0.7, detail: "\(recovery)% recovery × 0.70"), BodyBatteryFactor(label: "Sleep charge", points: Double(sleep) * 0.3, detail: "\(sleep) sleep score × 0.30"), BodyBatteryFactor(label: "Active burn drain", points: -activityDrain, detail: "\(Int(activeEnergy.rounded())) active kcal"), BodyBatteryFactor(label: "Movement drain", points: -stepDrain, detail: "\(Int(steps.rounded())) steps today"), BodyBatteryFactor(label: "Strain drain", points: -strainDrain, detail: "\(Int(strain.rounded()))% daily strain"), BodyBatteryFactor(label: "Stress drain", points: -stressDrain, detail: "\(stress) stress score")]
+        var factors = [BodyBatteryFactor(label: "Recovery charge", points: Double(recovery) * 0.7, detail: "\(recovery)% recovery × 0.70"), BodyBatteryFactor(label: "Sleep charge", points: Double(sleep) * 0.3, detail: "\(sleep) sleep score × 0.30"), BodyBatteryFactor(label: "Active burn drain", points: -activityDrain, detail: "\(Int(activeEnergy.rounded())) active kcal"), BodyBatteryFactor(label: "Movement drain", points: -stepDrain, detail: "\(Int(steps.rounded())) steps today"), BodyBatteryFactor(label: "Strain drain", points: -strainDrain, detail: "\(Int(strain.rounded()))% daily strain")]
+        if let stress { factors.append(BodyBatteryFactor(label: "Stress drain", points: -stressDrain, detail: "\(stress) stress score")) }
         if rest > 0 { factors.append(BodyBatteryFactor(label: "Low-stress recharge", points: rest, detail: "Quiet periods add reserve back")) }
         return BodyBatteryResult(score: score, title: title, summary: "\(score)/100 energy reserve. \(band)", factors: factors)
     }

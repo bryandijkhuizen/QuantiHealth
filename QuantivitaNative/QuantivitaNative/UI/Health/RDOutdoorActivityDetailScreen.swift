@@ -112,10 +112,17 @@ struct RDOutdoorActivityDetailScreen: View {
                     MapPolyline(coordinates: route).stroke(Self.routeColor, lineWidth: 4)
                     ForEach(Self.kilometerMarkers(for: route, everyMeters: splitGroupSize == 5 ? 5000 : 1000), id: \.index) { marker in
                         Annotation("", coordinate: marker.coordinate) {
-                            ZStack {
-                                Circle().fill(.white).frame(width: 18, height: 18).shadow(radius: 1)
-                                Text("\(marker.index)").font(.system(size: 9, weight: .bold)).foregroundStyle(.black)
-                            }
+                            // Grows into a pill for 2–3 digit markers instead of spilling out of the dot.
+                            Text("\(marker.index)")
+                                .font(.system(size: 10, weight: .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(.black)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 20, minHeight: 20)
+                                .background(.white, in: Capsule())
+                                .shadow(radius: 1)
                         }
                     }
                     if let start = route.first {

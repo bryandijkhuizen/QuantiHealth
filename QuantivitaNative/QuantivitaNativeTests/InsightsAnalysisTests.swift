@@ -171,4 +171,18 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.title == "Workouts" }?.change, "+2")
         XCTAssertEqual(PeriodReportMath.formatMinutes(70), "1h 10m")
     }
+
+    // MARK: - Metric detail
+
+    func testMetricPeriodStatsAndCatalog() {
+        let samples = [BiomarkerSample(date: now, value: 8000), BiomarkerSample(date: now.addingTimeInterval(86_400), value: 12_000)]
+        let stats = MetricPeriodStats.make(samples)!
+        XCTAssertEqual(stats.average, 10_000)
+        XCTAssertEqual(stats.minimum, 8000)
+        XCTAssertEqual(stats.days, 2)
+        XCTAssertNil(MetricPeriodStats.make([]))
+        XCTAssertTrue(HealthMetric.steps.isDailyTotal)
+        XCTAssertFalse(HealthMetric.respiratoryRate.isDailyTotal)
+        XCTAssertEqual(HealthMetric.wristTemperature.fractionDigits, 1)
+    }
 }

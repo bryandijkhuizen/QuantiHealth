@@ -360,6 +360,31 @@ final class HealthKitService {
         }
     }
 
+    /// One total per calendar day (steps, active energy, food, water) for detail screens.
+    func dailyTotals(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, since: Date, calendar: Calendar = .current) async -> [BiomarkerSample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        let start = calendar.startOfDay(for: since)
+        let end = Date()
+        return await withCheckedContinuation { continuation in
+            let query = HKStatisticsCollectionQuery(
+                quantityType: type,
+                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
+                options: .cumulativeSum,
+                anchorDate: start,
+                intervalComponents: DateComponents(day: 1)
+            )
+            query.initialResultsHandler = { _, collection, _ in
+                var rows: [BiomarkerSample] = []
+                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    guard let value = statistics.sumQuantity()?.doubleValue(for: unit), value.isFinite, value > 0 else { return }
+                    rows.append(BiomarkerSample(date: statistics.startDate, value: value))
+                }
+                continuation.resume(returning: rows)
+            }
+            store.execute(query)
+        }
+    }
+
     private func cumulative(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date) async -> Double {
         guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return 0 }
         return await withCheckedContinuation { continuation in

@@ -713,6 +713,39 @@ final class AppModel: ObservableObject {
         persistPlanLibrary()
     }
 
+    /// RDSchedulePlanScreen's "Add to calendar": same as addScheduledSessions, but also marks the
+    /// plan scheduled (nothing did this before, so the Plans screen's SCHEDULED badge — which is
+    /// derived from session presence, not this field — was the only place it showed).
+    func schedulePlanSessions(_ sessions: [ScheduledSession], planId: String) {
+        planLibrary.sessions.append(contentsOf: sessions)
+        if let index = planLibrary.plans.firstIndex(where: { $0.id == planId }) {
+            planLibrary.plans[index].status = .scheduled
+        }
+        persistPlanLibrary()
+    }
+
+    /// Removes this plan's future, not-yet-happened sessions and puts it back to draft. Past
+    /// sessions are never touched — same rule the server applies to an AI assistant's own
+    /// unschedule_plan (training-plans.js).
+    func unschedulePlan(_ planId: String) {
+        let today = Calendar.current.startOfDay(for: .now)
+        planLibrary.sessions.removeAll { session in
+            guard case .plan(let sessionPlanId, _) = session.source, sessionPlanId == planId else { return false }
+            return session.date >= today
+        }
+        if let index = planLibrary.plans.firstIndex(where: { $0.id == planId }) {
+            planLibrary.plans[index].status = .draft
+        }
+        persistPlanLibrary()
+    }
+
+    /// "Assistant may schedule reviewed plans" (You > Connections). Synced like the rest of the
+    /// plan library — no separate endpoint.
+    func setAssistantMaySchedule(_ enabled: Bool) {
+        planLibrary.assistantMaySchedule = enabled
+        persistPlanLibrary()
+    }
+
     func moveScheduledSession(_ sessionId: String, to date: Date) {
         guard let index = planLibrary.sessions.firstIndex(where: { $0.id == sessionId }) else { return }
         planLibrary.sessions[index].date = date

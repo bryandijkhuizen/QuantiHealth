@@ -30,6 +30,10 @@ struct RDRecoveryDetailScreen: View {
                 }
                 metricCard(title: "HRV", insight: hrv, unit: "ms", goodDirection: .higherIsBetter, route: .heart(.trend(metric: .hrv, period: .month, selected: nil)))
                 metricCard(title: "Resting heart rate", insight: rhr, unit: "bpm", goodDirection: .lowerIsBetter, route: .heart(.trend(metric: .restingHeartRate, period: .month, selected: nil)))
+                NavigationLink(value: RDHealthRoute.trainingLoad) {
+                    RDInsightLinkCard(title: "Training load", subtitle: "How this week compares with your usual training", systemImage: "chart.line.uptrend.xyaxis")
+                }
+                .buttonStyle(.plain)
                 RDCard {
                     Text("How your normal range works").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                     Text("We compare each day with your previous 60 days. Changes smaller than your usual night-to-night variation count as normal, so one bad night does not turn the day red. Scores get steadier once \(BaselineEngine.readyDays) days are in.")

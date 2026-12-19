@@ -67,6 +67,11 @@ struct RDProgressIndexScreen: View {
                     }
                 }
 
+                NavigationLink(value: RDTrainingRoute.performance) {
+                    RDInsightLinkCard(title: "Performance", subtitle: "Fastest times, power curve and efficiency for runs and rides", systemImage: "speedometer")
+                }
+                .buttonStyle(.plain)
+
                 if loading {
                     ProgressView().padding(.top, RDSpacing.xl)
                 } else if let error {

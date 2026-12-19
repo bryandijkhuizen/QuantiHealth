@@ -8,6 +8,9 @@ enum RDHealthRoute: Hashable {
     case workoutDetail(Workout)
     case heart(HeartRoute)
     case recovery
+    case trainingLoad
+    case sleep
+    case report
 }
 
 /// Mind's own push destinations (docs/design/mind/PROMPT.md) — a second Hashable type on
@@ -38,6 +41,7 @@ enum RDTrainingRoute: Hashable {
     case useAsTemplate(planId: String, dayId: String)
     case newPlan
     case strengthProgress
+    case performance
 }
 
 /// The app shell — the dashboard stage's only UI since Fase 6 removed the old one and the
@@ -128,6 +132,12 @@ private struct RDHealthTabs: View {
                     RDHeartDestination(route: heartRoute)
                 case .recovery:
                     RDRecoveryDetailScreen()
+                case .trainingLoad:
+                    RDTrainingLoadScreen()
+                case .sleep:
+                    RDSleepScreen()
+                case .report:
+                    RDPeriodReportScreen()
                 }
             }
             .navigationDestination(for: RDMindRoute.self) { route in
@@ -221,6 +231,7 @@ private struct RDTrainingTabs: View {
                 case .useAsTemplate(let planId, let dayId): RDUseAsTemplateScreen(planId: planId, dayId: dayId, session: session, path: $path)
                 case .newPlan: RDNewPlanScreen(path: $path)
                 case .strengthProgress: RDStrengthProgressScreen()
+                case .performance: RDPerformanceScreen()
                 }
             }
             // The outdoor/workout detail screens pushed above (and reachable from Training,
@@ -237,6 +248,12 @@ private struct RDTrainingTabs: View {
                     RDHeartDestination(route: heartRoute)
                 case .recovery:
                     RDRecoveryDetailScreen()
+                case .trainingLoad:
+                    RDTrainingLoadScreen()
+                case .sleep:
+                    RDSleepScreen()
+                case .report:
+                    RDPeriodReportScreen()
                 }
             }
         }

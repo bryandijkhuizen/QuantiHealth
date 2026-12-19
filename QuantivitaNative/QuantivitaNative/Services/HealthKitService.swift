@@ -439,6 +439,34 @@ final class HealthKitService {
         return Self.sleepNights(samples, calendar: calendar)
     }
 
+    /// Nights with stages, bed and wake times for the sleep screen (SleepMath rules).
+    func sleepNightDetails(since: Date, calendar: Calendar = .current) async -> [SleepNight] {
+        guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return [] }
+        let samples: [HKCategorySample] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: since, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKCategorySample]) ?? [])
+            }
+            store.execute(query)
+        }
+        let intervals = samples.compactMap { sample -> SleepInterval? in
+            guard let stage = Self.sleepStage(sample.value) else { return nil }
+            return SleepInterval(stage: stage, start: sample.startDate, end: sample.endDate)
+        }
+        return SleepMath.nights(from: intervals, calendar: calendar)
+    }
+
+    static func sleepStage(_ value: Int) -> SleepStage? {
+        switch value {
+        case HKCategoryValueSleepAnalysis.asleepREM.rawValue: return .rem
+        case HKCategoryValueSleepAnalysis.asleepCore.rawValue: return .core
+        case HKCategoryValueSleepAnalysis.asleepDeep.rawValue: return .deep
+        case HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue: return .unspecified
+        case HKCategoryValueSleepAnalysis.awake.rawValue: return .awake
+        case HKCategoryValueSleepAnalysis.inBed.rawValue: return .inBed
+        default: return nil
+        }
+    }
+
     /// Groups sleep samples into nights. A sample belongs to the morning of its end date
     /// when it ends before 18:00, otherwise to the next morning (an evening nap before bed
     /// still counts towards that night).
@@ -527,6 +555,34 @@ final class HealthKitService {
             else { seconds += current.1.timeIntervalSince(current.0); current = interval }
         }
         return (seconds + current.1.timeIntervalSince(current.0)) / 60
+    }
+
+    /// Light workout list for long histories (training load): duration, energy, distance and
+    /// heart rate from the workout's own statistics, without routes or telemetry queries.
+    func workoutSummaries(since: Date) async -> [Workout] {
+        let healthKitWorkouts: [HKWorkout] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(sampleType: .workoutType(), predicate: HKQuery.predicateForSamples(withStart: since, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+            }
+            store.execute(query)
+        }
+        let heartRateType = HKQuantityType(.heartRate)
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        return healthKitWorkouts.map { workout in
+            let heartRate = workout.statistics(for: heartRateType)
+            let source = workout.sourceRevision.source
+            let energy = workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()) ?? 0
+            return Workout(
+                id: workout.uuid.uuidString, title: workout.workoutActivityType.displayName,
+                startTime: workout.startDate, durationMinutes: workout.duration / 60,
+                energyKcal: energy, totalEnergyKcal: energy,
+                distanceMeters: workout.totalDistance?.doubleValue(for: .meter()) ?? 0,
+                averageHeartRate: heartRate?.averageQuantity()?.doubleValue(for: bpm) ?? 0,
+                maxHeartRate: heartRate?.maximumQuantity()?.doubleValue(for: bpm) ?? 0,
+                typeCode: workout.workoutActivityType.quantivitaCode,
+                sourceName: source.name, sourceBundleIdentifier: source.bundleIdentifier
+            )
+        }
     }
 
     private func workoutHistory(since: Date) async -> [Workout] {

@@ -349,3 +349,27 @@ struct RDRecoveryStrainCharts: View {
         }
     }
 }
+
+/// A tappable card that opens a deeper insight screen (Strength progress, Performance,
+/// Training load, Sleep, Report). Wrap it in a NavigationLink with `.buttonStyle(.plain)`.
+struct RDInsightLinkCard: View {
+    let title: String
+    let subtitle: String
+    var systemImage: String?
+
+    var body: some View {
+        RDCard {
+            HStack(spacing: RDSpacing.md) {
+                if let systemImage {
+                    Image(systemName: systemImage).foregroundStyle(RDColor.primary).frame(width: 24)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text(subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(RDColor.muted)
+            }
+        }
+    }
+}

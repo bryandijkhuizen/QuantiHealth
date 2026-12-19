@@ -46,7 +46,7 @@ struct RDTrendsScreen: View {
                 return (delta >= 0 ? "+" : "−") + abs(delta).formatted(.number.precision(.fractionLength(1)))
             },
             tile("Oxygen saturation", unit: "%", series: history.oxygenSaturation, latest: model.summary.oxygenSaturation, goodDirection: .higherIsBetter, color: RDColor.primary),
-            tile("Sleep", unit: "", series: history.sleepMinutes, latest: model.summary.sleepMinutes, goodDirection: .higherIsBetter, color: RDColor.primary) { minutes in
+            tile("Sleep", unit: "", series: history.sleepMinutes, latest: model.summary.sleepMinutes, goodDirection: .higherIsBetter, color: RDColor.primary, route: .sleep) { minutes in
                 "\(Int(minutes) / 60)h \(String(format: "%02d", Int(minutes) % 60))"
             },
         ]
@@ -77,6 +77,14 @@ struct RDTrendsScreen: View {
                     }
                 }
                 bodyCard
+                NavigationLink(value: RDHealthRoute.trainingLoad) {
+                    RDInsightLinkCard(title: "Training load", subtitle: "Fitness, fatigue and form from your workouts", systemImage: "chart.line.uptrend.xyaxis")
+                }
+                .buttonStyle(.plain)
+                NavigationLink(value: RDHealthRoute.report) {
+                    RDInsightLinkCard(title: "Weekly and monthly report", subtitle: "Compare with the period before and share it", systemImage: "doc.text.magnifyingglass")
+                }
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)

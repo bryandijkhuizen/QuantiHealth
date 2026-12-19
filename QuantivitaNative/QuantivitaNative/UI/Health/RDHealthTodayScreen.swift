@@ -232,6 +232,12 @@ struct RDHealthTodayScreen: View {
                     RDRangeDotRow(name: row.name, valueText: row.valueText, value: row.insight.latest, range: row.insight.range)
                 }
             }
+            NavigationLink(value: RDHealthRoute.sleep) {
+                HStack {
+                    Text("Sleep stages and schedule").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.primary)
+                }
+            }
         }
     }
 

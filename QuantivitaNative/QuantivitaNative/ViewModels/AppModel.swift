@@ -389,6 +389,12 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
     }
 
+    /// Nights with stages and bed/wake times for the sleep screen.
+    func sleepNights(days: Int) async -> [SleepNight] {
+        let since = Calendar.current.date(byAdding: .day, value: -(days + 1), to: .now) ?? .distantPast
+        return await health.sleepNightDetails(since: since)
+    }
+
     /// Recovery and strain per day for Recovery's chart, recomputed from history.
     func scoreHistory(days: Int) -> [DailyScorePoint] {
         ScoreHistory.build(days: days, history: baselineHistory, workouts: displayWorkouts)
@@ -488,6 +494,37 @@ final class AppModel: ObservableObject {
         } catch {
             return local
         }
+    }
+
+    /// Workouts for the last `days` days for long views (training load, reports). Loaded
+    /// workouts keep their full detail; older ones come from HealthKit's light summaries.
+    /// Merged duplicates are hidden the same way as everywhere else.
+    func workoutHistory(days: Int) async -> [Workout] {
+        let since = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .distantPast
+        guard days > loadedWorkoutDays else { return displayWorkouts.filter { $0.startTime >= since } }
+        let summaries = await health.workoutSummaries(since: since)
+        let loadedIds = Set(workouts.map(\.id))
+        let combined = workouts + summaries.filter { !loadedIds.contains($0.id) }
+        return mergeState.applying(to: combined).filter { $0.startTime >= since }
+    }
+
+    /// Makes sure full workout detail (splits, samples, Strava data) covers `days` days, for
+    /// Performance's pace and power bests. Same fetch as "Load more", in one step.
+    func ensureWorkoutsLoaded(days: Int) async {
+        guard days > loadedWorkoutDays, !isLoadingMoreWorkouts, account != nil else { return }
+        let generation = sessionGeneration
+        isLoadingMoreWorkouts = true
+        defer { isLoadingMoreWorkouts = false }
+        do {
+            let fresh = try await health.load(days: days).1
+            guard generation == sessionGeneration, account != nil else { return }
+            var merged = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
+            workouts = merged
+            loadedWorkoutDays = days
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            triggerStravaEnrichment(for: workouts)
+        } catch {}
     }
 
     func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {

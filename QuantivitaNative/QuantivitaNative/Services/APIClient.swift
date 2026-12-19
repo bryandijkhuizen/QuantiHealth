@@ -186,6 +186,23 @@ final class APIClient {
         return response.workouts
     }
 
+    /// Strength history for Strength progress: training workouts since `from`, up to the
+    /// server's 200-workout cap (shared-db.js readSharedWorkouts).
+    func fetchTrainingWorkouts(account: QuantivitaAccount, from: Date) async throws -> [Workout] {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("api/users/\(escaped(account.accountId))/training/workouts"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [
+            URLQueryItem(name: "from", value: from.ISO8601Format()),
+            URLQueryItem(name: "limit", value: "200"),
+        ]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        let data = try await data(for: request)
+        return try decoder.decode(WorkoutResponse.self, from: data).workouts
+    }
+
     func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
         let response: TrainingWorkoutResponse = try await request(
             path: "/api/users/\(escaped(account.accountId))/training/workouts", method: "POST", token: account.syncToken,

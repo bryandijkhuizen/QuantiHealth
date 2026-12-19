@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published var weightHistory: [WeightSample] = []
     @Published var hrvHistory: [BiomarkerSample] = []
     @Published var restingHeartHistory: [BiomarkerSample] = []
+    /// Daily-averaged history behind personal baselines (docs/design/insights/PROMPT.md §1).
+    @Published var baselineHistory = BaselineHistory()
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
     // Deel C watch Home screen (screen 28): Body Battery ring, recovery %, sleep duration.
     // The watch has no HealthKit/scoring access of its own for this, so it's relayed
@@ -102,7 +104,7 @@ final class AppModel: ObservableObject {
                     mergeState = cached.workoutMerges ?? WorkoutMergeState()
                     summary = cached.summary
                     workouts = cached.workouts.filter { !$0.isProgressa }
-                    dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+                    dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
                     recovery = dailyScores.recovery
                     healthConnectionLabel = cached.summary.hasAnyHealthData ? "Data available" : "Permission reviewed"
                 }
@@ -162,7 +164,7 @@ final class AppModel: ObservableObject {
         cache.clear(accountId: account.accountId)
         summary = HealthSummary()
         workouts = []
-        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
         recovery = dailyScores.recovery
         await refreshAll(showErrors: true)
         message = "Cached data was reset from Apple Health."
@@ -192,7 +194,7 @@ final class AppModel: ObservableObject {
         planLibrary = TrainingPlanLibrary()
         summary = HealthSummary()
         workouts = []
-        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
         recovery = dailyScores.recovery
         progressaConnected = false
         stravaConnected = false
@@ -236,11 +238,12 @@ final class AppModel: ObservableObject {
             var fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
             fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
             workouts = fresh
-            dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+            dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
             recovery = dailyScores.recovery
         } catch where showErrors && !Self.isCancellation(error) {
             message = error.localizedDescription
         } catch {}
+        await loadTrendsHistory()
         if progressaConnected { await loadProgressa(showErrors: showErrors) }
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
         await syncHomeserver()
@@ -283,7 +286,7 @@ final class AppModel: ObservableObject {
             fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
             workouts = fresh
             if progressaConnected { await loadProgressa(showErrors: true, days: nil) }
-            dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+            dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
             recovery = dailyScores.recovery
             if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
             if await syncHomeserver() { message = "All workouts synced." }
@@ -350,7 +353,7 @@ final class AppModel: ObservableObject {
         summary.bodyMassKg = bodyMassKg ?? 0
         summary.heightCm = heightCm ?? 0
         summary.bodyFatPercent = bodyFatPercent ?? 0
-        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
         recovery = dailyScores.recovery
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
         await syncHomeserver()
@@ -361,10 +364,40 @@ final class AppModel: ObservableObject {
         weightHistory = await health.weightHistory(since: .distantPast)
     }
 
+    /// Loads the history behind Trends and personal baselines, then rescores today with it.
+    /// 420 days covers a 90-day view, the 90 days before it and a 60-day baseline window.
     func loadTrendsHistory() async {
-        async let hrv = health.hrvHistory(since: .distantPast)
-        async let rhr = health.restingHeartHistory(since: .distantPast)
-        (hrvHistory, restingHeartHistory) = await (hrv, rhr)
+        let since = Calendar.current.date(byAdding: .day, value: -420, to: .now) ?? .distantPast
+        async let hrv = health.hrvHistory(since: since)
+        async let rhr = health.restingHeartHistory(since: since)
+        async let respiratory = health.respiratoryRateHistory(since: since)
+        async let oxygen = health.oxygenSaturationHistory(since: since)
+        async let wrist = health.wristTemperatureHistory(since: since)
+        async let sleep = health.sleepNightHistory(since: since)
+        let (hrvSamples, rhrSamples, respiratorySamples, oxygenSamples, wristSamples, sleepNights) = await (hrv, rhr, respiratory, oxygen, wrist, sleep)
+        hrvHistory = hrvSamples
+        restingHeartHistory = rhrSamples
+        baselineHistory = BaselineHistory(
+            hrv: hrvSamples.dailyAveraged(),
+            restingHeartRate: rhrSamples.dailyAveraged(),
+            respiratoryRate: respiratorySamples.dailyAveraged(),
+            oxygenSaturation: oxygenSamples.dailyAveraged(),
+            wristTemperature: wristSamples.dailyAveraged(),
+            sleepMinutes: sleepNights
+        )
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
+        recovery = dailyScores.recovery
+    }
+
+    /// Nights with stages and bed/wake times for the sleep screen.
+    func sleepNights(days: Int) async -> [SleepNight] {
+        let since = Calendar.current.date(byAdding: .day, value: -(days + 1), to: .now) ?? .distantPast
+        return await health.sleepNightDetails(since: since)
+    }
+
+    /// Recovery and strain per day for Recovery's chart, recomputed from history.
+    func scoreHistory(days: Int) -> [DailyScorePoint] {
+        ScoreHistory.build(days: days, history: baselineHistory, workouts: displayWorkouts)
     }
 
     func connectProgressa() async {
@@ -448,6 +481,50 @@ final class AppModel: ObservableObject {
         // workout, open the training log) — good enough to drain the retry queue without a
         // dedicated background scheduler. See retryPendingTrainingWorkoutFinishes below.
         await retryPendingTrainingWorkoutFinishes()
+    }
+
+    /// Strength workouts since `since` for Strength progress (screen 50). Falls back to the
+    /// workouts already loaded when the server can't be reached.
+    func strengthHistory(since: Date) async -> [Workout] {
+        let local = displayWorkouts.filter { $0.progressaDetails != nil && $0.startTime >= since }
+        guard let account else { return local }
+        do {
+            let remote = try await api.fetchTrainingWorkouts(account: account, from: since)
+            return remote.isEmpty ? local : remote.filter { $0.progressaDetails != nil }
+        } catch {
+            return local
+        }
+    }
+
+    /// Workouts for the last `days` days for long views (training load, reports). Loaded
+    /// workouts keep their full detail; older ones come from HealthKit's light summaries.
+    /// Merged duplicates are hidden the same way as everywhere else.
+    func workoutHistory(days: Int) async -> [Workout] {
+        let since = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .distantPast
+        guard days > loadedWorkoutDays else { return displayWorkouts.filter { $0.startTime >= since } }
+        let summaries = await health.workoutSummaries(since: since)
+        let loadedIds = Set(workouts.map(\.id))
+        let combined = workouts + summaries.filter { !loadedIds.contains($0.id) }
+        return mergeState.applying(to: combined).filter { $0.startTime >= since }
+    }
+
+    /// Makes sure full workout detail (splits, samples, Strava data) covers `days` days, for
+    /// Performance's pace and power bests. Same fetch as "Load more", in one step.
+    func ensureWorkoutsLoaded(days: Int) async {
+        guard days > loadedWorkoutDays, !isLoadingMoreWorkouts, account != nil else { return }
+        let generation = sessionGeneration
+        isLoadingMoreWorkouts = true
+        defer { isLoadingMoreWorkouts = false }
+        do {
+            let fresh = try await health.load(days: days).1
+            guard generation == sessionGeneration, account != nil else { return }
+            var merged = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
+            workouts = merged
+            loadedWorkoutDays = days
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            triggerStravaEnrichment(for: workouts)
+        } catch {}
     }
 
     func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
@@ -866,7 +943,7 @@ final class AppModel: ObservableObject {
     private func applyMergeState(_ state: WorkoutMergeState, account: QuantivitaAccount) {
         mergeState = state
         cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: state)
-        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts)
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory)
         recovery = dailyScores.recovery
     }
 

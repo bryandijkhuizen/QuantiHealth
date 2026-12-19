@@ -23,6 +23,7 @@ struct RDOutdoorActivityDetailScreen: View {
     @State private var isMapExpanded = false
     @State private var showAllSplits = false
     @State private var showMerge = false
+    @State private var selectedSplit: Int?
 
     private var isCycling: Bool { workout.typeCode == 3 }
     private var isWalking: Bool { workout.typeCode == 2 }
@@ -32,6 +33,12 @@ struct RDOutdoorActivityDetailScreen: View {
     }
     private var fastestSplitSeconds: Double? { splits.map(\.durationSeconds).min() }
     private var visibleSplits: [WorkoutTelemetry.Split] { showAllSplits ? splits : Array(splits.prefix(5)) }
+    private var linkedSeries: LinkedWorkoutSeries { WorkoutSeriesMath.build(workout: workout, isCycling: isCycling) }
+    private var splitRanges: [ClosedRange<Double>] { WorkoutSeriesMath.splitRanges(splits) }
+    private var selectedSplitRange: ClosedRange<Double>? {
+        guard let selectedSplit, splitRanges.indices.contains(selectedSplit) else { return nil }
+        return splitRanges[selectedSplit]
+    }
 
     /// 220-minus-age, the standard estimate used when there's no measured max — see the
     /// scope note above. Floored so a garbage/missing birth year can't produce nonsense.
@@ -57,7 +64,7 @@ struct RDOutdoorActivityDetailScreen: View {
                 VStack(alignment: .leading, spacing: RDSpacing.md) {
                     headerRow
                     RDCard { statTileGrid }
-                    powerChartCard
+                    timelineCard
                     if !splits.isEmpty { chartsCard }
                     if !splits.isEmpty { splitsCard }
                     if !heartRateZoneMinutes.isEmpty || !powerZoneMinutes.isEmpty { zonesCard }
@@ -274,27 +281,22 @@ struct RDOutdoorActivityDetailScreen: View {
         return StravaMetricsCalculator.powerZoneMinutes(watts: watts, timeSeconds: time, ftpWatts: ftp)
     }
 
-    private struct PowerPoint: Identifiable { let id = UUID(); let minutes: Double; let watts: Double }
-
-    private var powerChartPoints: [PowerPoint] {
-        guard let watts = stravaEnrichment?.streams?.watts?.data,
-              let time = stravaEnrichment?.streams?.time?.data,
-              watts.count == time.count, !watts.isEmpty else { return [] }
-        return zip(time, watts).map { PowerPoint(minutes: $0 / 60, watts: $1) }
-    }
-
-    /// Its own card, not folded into `chartsCard`: that one is gated on GPS splits, which a
-    /// virtual/trainer ride — the main case this is for — never has.
-    @ViewBuilder private var powerChartCard: some View {
-        if !powerChartPoints.isEmpty {
+    /// Pace, heart rate and power on one scrubbable time axis (Insights phase 2). Not gated
+    /// on GPS splits, so a virtual/trainer ride with only Strava power still gets its chart.
+    @ViewBuilder private var timelineCard: some View {
+        let series = linkedSeries
+        if !series.isEmpty {
             RDCard {
-                RDSectionHeader(title: "Power")
-                Chart(powerChartPoints) {
-                    LineMark(x: .value("Minute", $0.minutes), y: .value("Watts", $0.watts))
-                        .foregroundStyle(RDColor.primary)
+                HStack(alignment: .firstTextBaseline) {
+                    RDSectionHeader(title: "Timeline")
+                    Spacer()
+                    if series.heartRate.isEmpty == false {
+                        NavigationLink(value: heartRateHourRoute) {
+                            Text("Heart details").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                        }
+                    }
                 }
-                .chartXAxis(.hidden)
-                .frame(height: 100)
+                RDLinkedWorkoutCharts(series: series, isCycling: isCycling, highlight: selectedSplitRange)
             }
         }
     }
@@ -394,39 +396,30 @@ struct RDOutdoorActivityDetailScreen: View {
         }
     }
 
-    private struct HeartRatePoint: Identifiable { let id = UUID(); let minutes: Double; let bpm: Double }
-
-    private var heartRateChartPoints: [HeartRatePoint] {
-        guard let samples = workout.telemetry?.heartRateSamples, !samples.isEmpty else { return [] }
-        let formatter = ISO8601DateFormatter()
-        guard let start = formatter.date(from: samples[0].time) else { return [] }
-        return samples.compactMap { sample in
-            guard let time = formatter.date(from: sample.time) else { return nil }
-            return HeartRatePoint(minutes: time.timeIntervalSince(start) / 60, bpm: sample.bpm)
+    private var chartsCard: some View {
+        let points = splitChartPoints
+        return RDCard {
+            RDSectionHeader(title: isCycling ? "Speed per split" : "Pace per km")
+            Chart(points) { point in
+                BarMark(x: .value("Split", point.label), y: .value("Value", point.value))
+                    .foregroundStyle(selectedSplit == nil || selectedSplit == point.id ? Self.routeColor : Self.routeColor.opacity(0.3))
+            }
+            .chartXSelection(value: splitSelectionBinding)
+            .frame(height: 100)
+            Text(selectedSplit == nil ? "Tap a bar or a split to see it on the timeline." : "Tap the same split again to clear.")
+                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
         }
     }
 
-    private var chartsCard: some View {
-        RDCard {
-            RDSectionHeader(title: isCycling ? "Speed per split" : "Pace per km")
-            Chart(splitChartPoints) {
-                BarMark(x: .value("Split", $0.label), y: .value("Value", $0.value))
-                    .foregroundStyle(Self.routeColor)
+    /// The split bar chart selects by label; this maps it to and from the split index.
+    private var splitSelectionBinding: Binding<String?> {
+        Binding(
+            get: { selectedSplit.flatMap { index in splitChartPoints.first { $0.id == index }?.label } },
+            set: { label in
+                guard let label, let point = splitChartPoints.first(where: { $0.label == label }) else { return }
+                selectedSplit = point.id
             }
-            .frame(height: 100)
-            if !heartRateChartPoints.isEmpty {
-                NavigationLink(value: heartRateHourRoute) {
-                    RDSectionHeader(title: "Heart rate").padding(.top, RDSpacing.sm)
-                    Chart(heartRateChartPoints) {
-                        LineMark(x: .value("Minute", $0.minutes), y: .value("BPM", $0.bpm))
-                            .foregroundStyle(RDColor.health)
-                    }
-                    .chartXAxis(.hidden)
-                    .frame(height: 80)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+        )
     }
 
     // MARK: - Splits list
@@ -437,7 +430,12 @@ struct RDOutdoorActivityDetailScreen: View {
             RDListCard {
                 ForEach(Array(visibleSplits.enumerated()), id: \.offset) { index, split in
                     if index > 0 { RDRowDivider() }
-                    splitRow(index: index, split: split)
+                    Button {
+                        selectedSplit = selectedSplit == index ? nil : index
+                    } label: {
+                        splitRow(index: index, split: split)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             if splits.count > 5, !showAllSplits {
@@ -454,6 +452,7 @@ struct RDOutdoorActivityDetailScreen: View {
             ? OutdoorActivityMetrics.formatSpeedKmh(OutdoorActivityMetrics.speedKmh(distanceMeters: split.distanceMeters, durationSeconds: split.durationSeconds) ?? 0)
             : OutdoorActivityMetrics.formatPace(secondsPerKm: OutdoorActivityMetrics.paceSecondsPerKm(distanceMeters: split.distanceMeters, durationSeconds: split.durationSeconds) ?? 0)
         let labelText = isCycling ? "\((index + 1) * 5) km" : "\(index + 1) km"
+        let heartRate = splitRanges.indices.contains(index) ? WorkoutSeriesMath.average(linkedSeries.heartRate, in: splitRanges[index]) : nil
         return HStack {
             Text(labelText).font(RDFont.body()).foregroundStyle(RDColor.ink).frame(width: 56, alignment: .leading)
             Text(valueLabel).font(RDFont.bodyBold()).foregroundStyle(isFastest ? RDColor.success : RDColor.ink)
@@ -461,9 +460,14 @@ struct RDOutdoorActivityDetailScreen: View {
                 Image(systemName: "bolt.fill").font(.system(size: 11)).foregroundStyle(RDColor.success)
             }
             Spacer()
+            if let heartRate {
+                Text("\(Int(heartRate.rounded())) bpm").font(RDFont.caption()).foregroundStyle(RDColor.health)
+            }
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.vertical, RDSpacing.sm)
+        .background(selectedSplit == index ? RDColor.primaryTint : Color.clear)
+        .contentShape(Rectangle())
     }
 
     // MARK: - HR zones

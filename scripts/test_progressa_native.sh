@@ -15,4 +15,5 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/HealthMetadataTests \
   -only-testing:ProgressaNativeTests/AuthProfileTests \
   -only-testing:ProgressaNativeTests/QuantivitaConnectTests \
+  -only-testing:ProgressaNativeTests/WhatsNewStoreTests \
   CODE_SIGNING_ALLOWED=NO

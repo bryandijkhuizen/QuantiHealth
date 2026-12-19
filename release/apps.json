@@ -7,7 +7,7 @@
       "platform": "native-ios",
       "scheme": "QuantivitaNative",
       "tagPrefix": "quantivita-native-ios-v",
-      "currentVersion": "2.6.0",
+      "currentVersion": "2.7.0",
       "bundleIdentifier": "com.bryandijkh.quantivita",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.quantivita.watchkitapp",
@@ -23,7 +23,7 @@
       "platform": "native-ios",
       "scheme": "ProgressaNative",
       "tagPrefix": "progressa-native-ios-v",
-      "currentVersion": "2.3.1",
+      "currentVersion": "2.4.0",
       "bundleIdentifier": "com.bryandijkh.progressa",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.progressa.liveactivity"

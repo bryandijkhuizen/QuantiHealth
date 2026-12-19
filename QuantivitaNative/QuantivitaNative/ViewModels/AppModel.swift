@@ -9,6 +9,8 @@ final class AppModel: ObservableObject {
     enum Stage { case authentication, permissions, dashboard }
 
     @Published var stage: Stage = .authentication
+    /// True when this launch restored an account saved by an earlier session (not a fresh install).
+    @Published private(set) var launchedWithSavedAccount = false
     @Published var summary = HealthSummary()
     @Published var workouts: [Workout] = []
     @Published private var mergeState = WorkoutMergeState()
@@ -104,6 +106,7 @@ final class AppModel: ObservableObject {
 #endif
         do {
             account = try accounts.load()
+            launchedWithSavedAccount = account != nil
             if let account {
                 planLibrary = planStore.load(accountId: account.accountId)
                 let cached = cache.load(accountId: account.accountId)

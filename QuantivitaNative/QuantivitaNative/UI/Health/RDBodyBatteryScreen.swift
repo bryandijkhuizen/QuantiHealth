@@ -36,6 +36,10 @@ struct RDBodyBatteryScreen: View {
                         )
                     }
                 }
+                NavigationLink(value: RDHealthRoute.stress) {
+                    RDInsightLinkCard(title: model.stress.map { "Stress \($0.score) · \($0.level.label)" } ?? "Stress", subtitle: "Heart rate and HRV while awake and still", systemImage: "waveform.path.ecg")
+                }
+                .buttonStyle(.plain)
                 NavigationLink(value: RDHealthRoute.recovery) {
                     RDInsightLinkCard(title: "Recovery \(model.recovery.score)%", subtitle: "HRV and resting heart rate against your normal", systemImage: "heart.text.square")
                 }
@@ -46,7 +50,7 @@ struct RDBodyBatteryScreen: View {
                 .buttonStyle(.plain)
                 RDCard {
                     Text("How Body Battery works").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text("It starts from your recovery and sleep, then drains with activity, steps and strain through the day. Rest periods add a little back.")
+                    Text("It starts from your recovery and sleep, then drains with activity, steps, strain and stress through the day. Calm, low-stress periods add a little back.")
                         .font(RDFont.caption()).foregroundStyle(RDColor.muted).fixedSize(horizontal: false, vertical: true)
                 }
             }

@@ -22,6 +22,7 @@ struct RDHealthTodayScreen: View {
                     resumeWorkoutCard(resume)
                 }
                 bodyBatteryCard
+                stressCard
                 baselineCalibrationCard
                 mindCard
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
@@ -74,6 +75,33 @@ struct RDHealthTodayScreen: View {
                 if hasEnoughRecoveryData {
                     RDRowDivider()
                     RDDetailHint(text: "Why \(model.dailyScores.bodyBattery.score)? See what charged and drained it")
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var stressCard: some View {
+        NavigationLink(value: RDHealthRoute.stress) {
+            RDCard {
+                HStack(spacing: RDSpacing.md) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("STRESS").font(RDFont.captionBold()).tracking(0.5).foregroundStyle(RDColor.mind)
+                        if let stress = model.stress {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(stress.score)").font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
+                                Text(stress.level.label).font(RDFont.bodyBold()).foregroundStyle(stress.level.color)
+                            }
+                            Text("Average today from heart rate and HRV at rest")
+                                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        } else {
+                            Text("Not measured yet").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                            Text("Needs an hour of still, awake time with your watch on")
+                                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                 }
             }
         }

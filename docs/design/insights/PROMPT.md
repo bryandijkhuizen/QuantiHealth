@@ -7,6 +7,9 @@ Design: `screens/` in deze map, ook te zien in het design canvas als rij "Insigh
 - `RecoveryDetail.dc.html` (48): herstel tegenover belasting, HRV- en rustpols-band.
 - `TrendsV2.dc.html` (49): Trends met normaalbereik-banden en gewicht-trendlijn.
 - `StrengthProgress.dc.html` (50): e1RM-verloop en harde sets per spiergroep.
+- Rij "Activity & energy" (schermen 51–57, bijgewerkt 19 dec na PR #110): `StepsDetail`,
+  `DistanceDetail`, `ActiveEnergyDetail`, `RestingEnergyDetail`, `TotalEnergyDetail`,
+  `ExerciseDetail`, `FlightsDetail` (`.dc.html`). Zie sectie 7.
 
 Lees de schermen als visuele spec: markup en inline styles geven maten, kleuren en teksten.
 Alle getallen in de mockups zijn voorbeelddata. App-teksten blijven Engels.
@@ -72,6 +75,9 @@ Bouw deze één keer en gebruik ze in alle schermen hieronder. Swift Charts, iOS
   tikken opent scherm 48.
 - "Last night": HRV, rustpols, ademhaling, polstemperatuur, SpO2 tegen hun normaalbereik.
   Kopzin telt hoeveel er binnen het bereik vallen. Ontbreekt een waarde: rij grijs met "No data".
+- Activiteitsgrid onder "Last night" (2 kolommen): Steps, Distance, Active energy, Resting energy,
+  Total energy, Exercise, Flights climbed. Elke tegel opent zijn eigen detailscherm (51–57).
+- Tabbalk is dicht wit met een dunne rand (0.5 pt, separator-kleur), geen doorschijnende achtergrond.
 
 ## 4. Recovery-detail (scherm 48, nieuw)
 
@@ -106,6 +112,21 @@ Bouw deze één keer en gebruik ze in alle schermen hieronder. Swift Charts, iOS
   Spiergroep via `primaryMuscleName` uit de oefeningencatalogus (zoals `RDProgressIndexScreen`).
   "Hard set" = werkset met gewicht en reps (geen warming-up); leg de definitie vast in het plan.
 - Volume: laatste 4 weken tegen de 4 weken ervoor, plus aantal workouts.
+
+## 7. Activity & energy-detail (schermen 51–57)
+
+Grotendeels al gebouwd in PR #110 via `RDMetricDetailScreen` en `HealthMetric`. Het design
+legt vast wat er staat en voegt twee kleine dingen toe:
+
+- Opbouw per scherm: terug naar Today, grote titel, 7D/30D/90D, kaart met "TODAY" + waarde +
+  statusregel, staafgrafiek per dag met gestippelde gemiddelde-lijn, kaart Average/Lowest/Highest,
+  kaart "About …" met `HealthMetric.explanation`.
+- Statusregel voor dagtotalen zegt "so far" zolang de dag loopt (vandaag is nog niet af).
+- Geselecteerde staaf (scherm 53): andere staven op 35% dekking, datum + waarde boven de grafiek.
+- Nieuw, scherm 55 Total energy: gestapelde staven (resting licht onder, active donker erboven)
+  met legenda, plus een kaart "Today's split" met een verhoudingsbalk en twee getallen die naar
+  Active energy (53) en Resting energy (54) linken. Haal active en resting los op in plaats van
+  alleen `summedByDay`, zodat de stapeling kan.
 
 ## Buiten scope (fase 2 en later)
 

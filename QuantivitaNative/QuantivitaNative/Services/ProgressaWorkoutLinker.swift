@@ -16,7 +16,7 @@ enum ProgressaWorkoutLinker {
         var unmatched: [Workout] = []
 
         for progressa in linked
-            .filter({ $0.isProgressa })
+            .filter({ $0.isProgressa && $0.progressaDetails?.hasRealSets != false })
             .sorted(by: { ($0.externalWorkoutId ?? $0.id) < ($1.externalWorkoutId ?? $1.id) }) {
             guard let link = progressa.healthActivityLink,
                   let linkStart = date(link.healthStart),
@@ -48,7 +48,7 @@ enum ProgressaWorkoutLinker {
 
     static func preserveLinks(from cached: [Workout], on fresh: [Workout]) -> [Workout] {
         let byId = Dictionary(uniqueKeysWithValues: cached.filter {
-            !$0.isProgressa && $0.progressaDetails != nil
+            !$0.isProgressa && $0.progressaDetails?.hasRealSets == true
         }.map { ($0.id, $0) })
         return fresh.map { activity in
             guard let old = byId[activity.id] else { return activity }

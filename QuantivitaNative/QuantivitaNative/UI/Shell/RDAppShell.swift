@@ -12,6 +12,7 @@ enum RDHealthRoute: Hashable {
     case sleep
     case report
     case bodyBattery
+    case stress
     case metric(HealthMetric)
 }
 
@@ -142,6 +143,8 @@ private struct RDHealthTabs: View {
                     RDPeriodReportScreen()
                 case .bodyBattery:
                     RDBodyBatteryScreen()
+                case .stress:
+                    RDStressScreen()
                 case .metric(let metric):
                     RDMetricDetailScreen(metric: metric)
                 }
@@ -262,6 +265,8 @@ private struct RDTrainingTabs: View {
                     RDPeriodReportScreen()
                 case .bodyBattery:
                     RDBodyBatteryScreen()
+                case .stress:
+                    RDStressScreen()
                 case .metric(let metric):
                     RDMetricDetailScreen(metric: metric)
                 }

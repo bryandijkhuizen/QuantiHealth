@@ -8,6 +8,8 @@ final class ProgressaModel: ObservableObject {
     enum ProfileState: Equatable { case loading, required, complete, failed }
 
     @Published var session: ProgressaSession?
+    /// True when this launch restored a session saved by an earlier run (not a fresh install).
+    @Published private(set) var launchedWithSavedSession = false
     @Published var profile: ProgressaProfile?
     @Published var profileState: ProfileState = .loading
     @Published var workouts: [ProgressaWorkout] = [] { didSet { liveActivity.sync(activeWorkout) } }
@@ -68,6 +70,7 @@ final class ProgressaModel: ObservableObject {
 
     func bootstrap() async {
         session = sessions.load()
+        launchedWithSavedSession = session != nil
         if let current = session {
             do {
                 let valid = current.expiresAt.timeIntervalSinceNow < 300 ? try await client.refresh(current) : current

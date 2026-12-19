@@ -40,6 +40,7 @@ struct ProgressaRootView: View {
                 }
             }
         }
+        .whatsNewSheet(appName: "Progressa", isEligible: model.session != nil && model.profileState == .complete && !Self.isWorkoutPreview, isReturningUser: model.launchedWithSavedSession)
         .sheet(item: $model.pendingConnect) { _ in QuantivitaConsentView() }
         .alert("Progressa", isPresented: Binding(
             get: { model.message != nil && model.pendingConnect == nil }, set: { if !$0 { model.message = nil } }

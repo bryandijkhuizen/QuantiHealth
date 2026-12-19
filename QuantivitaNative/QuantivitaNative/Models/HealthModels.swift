@@ -345,6 +345,17 @@ struct ProgressaDetails: Codable, Hashable {
     var totalVolumeKg: Double
     var hasVolumeData: Bool
     var exercises: [ProgressaExercise]
+
+    /// False for an empty or unfinished log (0 kg volume and no set with reps or weight),
+    /// matching the server's `emptyLog` flag. Such a log is not a training session, so it
+    /// must not label a Health activity (e.g. a Strava ride) as Progressa.
+    var hasRealSets: Bool {
+        totalVolumeKg > 0 || exercises.contains { exercise in
+            exercise.sets.contains { set in
+                (set.reps ?? 0) > 0 || (set.totalWeightKg ?? set.weightKg ?? 0) > 0
+            }
+        }
+    }
 }
 
 struct ProgressaExercise: Codable, Hashable, Identifiable {

@@ -20,6 +20,7 @@ import {
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
   updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
   readProgressaWorkoutDetail,
+  getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import {
@@ -38,6 +39,13 @@ import { fileURLToPath } from 'node:url';
 import { createObservability, userHash } from './observability.js';
 import { openapiDocument, swaggerHtml } from './openapi.js';
 import { applyHealthKitChanges, withoutTombstoned, workoutSyncStatus } from './healthkit-sync.js';
+import {
+  accountIdForAppleSubject, bindingProblem, mergeProblem, verifySupabaseUser,
+  bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
+} from './identity.js';
+import { createPostgresStore } from './postgres-store.js';
+import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
+import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -48,6 +56,13 @@ const publicBaseUrl = process.env.QUANTIVITA_PUBLIC_BASE_URL || `http://localhos
 const sessionSecret = process.env.QUANTIVITA_SESSION_SECRET || 'dev-change-me';
 if (process.env.NODE_ENV === 'production' && sessionSecret === 'dev-change-me') {
   throw new Error('QUANTIVITA_SESSION_SECRET must be configured in production');
+}
+// Hard link, phase D (docs/progressa-integration.md §10.9): where per-account data lives.
+// 'json' (default) keeps today's files. 'postgres' stores accounts that are bound to a shared
+// user (phase C) in the shared database; unbound accounts keep using their files.
+const storageMode = (process.env.QUANTIVITA_STORAGE || 'json').toLowerCase();
+if (!['json', 'postgres'].includes(storageMode)) {
+  throw new Error(`QUANTIVITA_STORAGE must be "json" or "postgres", not "${storageMode}"`);
 }
 const progressaApiBaseUrl = process.env.PROGRESSA_API_BASE_URL || '';
 const stravaClientId = process.env.STRAVA_CLIENT_ID || '';
@@ -268,6 +283,23 @@ app.post('/api/accounts/login', async (request, response) => {
   response.json({ ok: true, accountId });
 });
 
+// Hard link, phase C (docs/progressa-integration.md §10.8). The app asks the server whether
+// the shared Supabase sign-in is on, so it stays off until this service is configured.
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+function identityClient() {
+  return supabaseAnonKey ? getSharedDbClient() : null;
+}
+
+app.get('/api/auth/shared-signin', (_request, response) => {
+  const enabled = Boolean(identityClient());
+  // SUPABASE_PUBLIC_URL: the address the app can reach, when the server itself talks to
+  // Supabase over an internal one (staging: http://kong:8000).
+  const supabaseUrl = process.env.SUPABASE_PUBLIC_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  response.json(enabled
+    ? { enabled, supabaseUrl, supabaseAnonKey }
+    : { enabled });
+});
+
 app.use('/api/users/:accountId', async (request, response, next) => {
   const token = bearerToken(request);
   if (!(await isAuthorized(request.params.accountId, token))) {
@@ -280,6 +312,8 @@ app.use('/api/users/:accountId', async (request, response, next) => {
 app.delete('/api/users/:accountId', async (request, response) => {
   const { accountId } = request.params;
   const accounts = await readAccounts();
+  const boundUserId = accounts[safeAccountId(accountId)]?.userId;
+  if (storageMode === 'postgres' && boundUserId) await postgresStore().deleteQuantivitaData(boundUserId);
   delete accounts[safeAccountId(accountId)];
   await writeAccounts(accounts);
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
@@ -291,6 +325,74 @@ app.delete('/api/users/:accountId', async (request, response) => {
   response.status(204).end();
 });
 
+app.get('/api/users/:accountId/identity', async (request, response) => {
+  const accounts = await readAccounts();
+  response.json({ userId: accounts[safeAccountId(request.params.accountId)]?.userId || null });
+});
+
+app.post('/api/users/:accountId/identity', async (request, response) => {
+  const client = identityClient();
+  if (!client) {
+    response.status(503).json({ error: 'Shared sign-in is not enabled on this server', code: 'identity_disabled' });
+    return;
+  }
+  const { accountId } = request.params;
+  try {
+    const user = await verifySupabaseUser(client, request.body?.accessToken);
+    const accounts = await readAccounts();
+    const key = safeAccountId(accountId);
+    const problem = bindingProblem({ accountId, account: accounts[key], user });
+    if (problem) {
+      response.status(problem.status).json({ error: problem.error, code: problem.code });
+      return;
+    }
+    // Emptiness is checked before binding so the app can offer the merge screen.
+    const mergeable = hasOnlyAppleIdentities(user) && await userIsEmptyWithClient(client, user.id);
+    await bindAccountWithClient(client, {
+      accountId, userId: user.id, appleLinked: accounts[key].appleLinked, tokenHash: accounts[key].tokenHash,
+    });
+    const latest = await readAccounts();
+    latest[key] = { ...latest[key], userId: user.id, boundAt: new Date().toISOString() };
+    await writeAccounts(latest);
+    response.json({ userId: user.id, canMergeIntoExistingAccount: mergeable });
+  } catch (error) {
+    console.warn(`Identity bind failed for ${userHash(accountId)}: ${error.message}`);
+    response.status(502).json({ error: 'Could not link your sign-in right now. Try again later.' });
+  }
+});
+
+app.post('/api/users/:accountId/identity/merge', async (request, response) => {
+  const client = identityClient();
+  if (!client) {
+    response.status(503).json({ error: 'Shared sign-in is not enabled on this server', code: 'identity_disabled' });
+    return;
+  }
+  const { accountId } = request.params;
+  try {
+    const [currentUser, targetUser] = await Promise.all([
+      verifySupabaseUser(client, request.body?.accessToken),
+      verifySupabaseUser(client, request.body?.targetAccessToken),
+    ]);
+    const accounts = await readAccounts();
+    const key = safeAccountId(accountId);
+    const problem = mergeProblem({ account: accounts[key], currentUser, targetUser });
+    if (problem) {
+      response.status(problem.status).json({ error: problem.error, code: problem.code });
+      return;
+    }
+    await mergeAppleUserWithClient(client, currentUser.id, targetUser.id);
+    // Quantivita's rows moved from the fresh user to the target inside the merge.
+    if (postgresStoreInstance) { postgresStoreInstance.forget(currentUser.id); postgresStoreInstance.forget(targetUser.id); }
+    const latest = await readAccounts();
+    latest[key] = { ...latest[key], userId: targetUser.id, boundAt: new Date().toISOString() };
+    await writeAccounts(latest);
+    response.json({ userId: targetUser.id });
+  } catch (error) {
+    console.warn(`Identity merge failed for ${userHash(accountId)}: ${error.message}`);
+    response.status(409).json({ error: 'These accounts could not be merged. Nothing was changed.', code: 'merge_failed' });
+  }
+});
+
 const mergeLocks = new Map();
 async function withMergeLock(accountId, operation) {
   const previous = mergeLocks.get(accountId) || Promise.resolve();
@@ -300,15 +402,70 @@ async function withMergeLock(accountId, operation) {
   finally { if (mergeLocks.get(accountId) === pending) mergeLocks.delete(accountId); }
 }
 async function readMerges(accountId) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.readMerges(pg.userId, accountId);
   try { return JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return []; throw error; }
 }
 async function writeMerges(accountId, merges) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeMerges(pg.userId, merges);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.merges.json`);
   await writeFile(`${file}.tmp`, JSON.stringify(merges));
   await rename(`${file}.tmp`, file);
 }
+let postgresStoreInstance = null;
+function postgresStore() {
+  if (!postgresStoreInstance) {
+    const client = getSharedDbClient();
+    if (!client) throw new Error('QUANTIVITA_STORAGE=postgres needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+    postgresStoreInstance = createPostgresStore(client);
+  }
+  return postgresStoreInstance;
+}
+if (storageMode === 'postgres') postgresStore();
+
+const legacyImports = new Map();
+/** `{ store, userId }` when this account's data lives in Postgres, otherwise null (JSON files). */
+async function postgresUserFor(accountId) {
+  if (storageMode !== 'postgres' || !accountId) return null;
+  const key = safeAccountId(accountId);
+  const account = (await readAccounts())[key];
+  if (!account?.userId) return null;
+  const store = postgresStore();
+  if (!account.migratedAt) {
+    if (!legacyImports.has(key)) {
+      legacyImports.set(key, importLegacyJson(accountId, account.userId, store).finally(() => legacyImports.delete(key)));
+    }
+    await legacyImports.get(key);
+  }
+  return { store, userId: account.userId };
+}
+
+// First Postgres access of a bound account: copy its JSON files in (src/legacy-import.js),
+// then mark it migrated. The files stay on disk untouched as the rollback path.
+async function importLegacyJson(accountId, userId, store) {
+  await importLegacyAccount({ dataDir, accountId, userId, store });
+  const key = safeAccountId(accountId);
+  const accounts = await readAccounts();
+  if (accounts[key]) {
+    accounts[key] = { ...accounts[key], migratedAt: new Date().toISOString() };
+    await writeAccounts(accounts);
+  }
+}
+
+async function readEnrichment(accountId) {
+  const pg = await postgresUserFor(accountId);
+  return pg ? pg.store.readEnrichmentCache(pg.userId) : readEnrichmentCache(dataDir, safeAccountId(accountId));
+}
+
+async function writeEnrichment(accountId, cache) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeEnrichmentCache(pg.userId, cache);
+  return writeEnrichmentCache(dataDir, safeAccountId(accountId), cache);
+}
+
 async function readUserData(accountId) {
   const data = await readRawUserData(accountId);
   return { ...data, workouts: canonicalWorkouts(data.workouts || [], await readMerges(accountId)) };
@@ -364,10 +521,14 @@ async function withPlanLock(accountId, operation) {
 }
 // Per-account user settings (heart-rate zones). Separate file: ingest rewrites the data file.
 async function readUserSettings(accountId) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.readUserSettings(pg.userId);
   try { return JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), 'utf8')); }
   catch (error) { if (error.code === 'ENOENT') return {}; throw error; }
 }
 async function writeUserSettings(accountId, settings) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeUserSettings(pg.userId, settings);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.settings.json`);
   await writeFile(`${file}.tmp`, JSON.stringify(settings, null, 2));
@@ -380,10 +541,17 @@ async function heartRateSettingsFor(accountId, data) {
 }
 
 async function readPlanLibrary(accountId) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) {
+    const library = await pg.store.readPlanLibrary(pg.userId);
+    return library ? normalizeLibrary(library) : emptyLibrary();
+  }
   try { return normalizeLibrary(JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), 'utf8'))); }
   catch (error) { if (error.code === 'ENOENT') return emptyLibrary(); throw error; }
 }
 async function writePlanLibrary(accountId, library) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writePlanLibrary(pg.userId, library);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.plans.json`);
   await writeFile(`${file}.tmp`, JSON.stringify(library));
@@ -577,7 +745,7 @@ app.get('/api/users/:accountId/integrations/progressa/workouts', async (request,
 // show a clear "not available yet" state instead of silently failing.
 async function requireLinkedProgressaUserId(accountId, response) {
   const accounts = await readAccounts();
-  const progressaUserId = accounts[safeAccountId(accountId)]?.progressa?.userId;
+  const progressaUserId = accounts[safeAccountId(accountId)]?.userId || accounts[safeAccountId(accountId)]?.progressa?.userId;
   if (!isSharedDbConfigured()) {
     response.status(503).json({ error: 'Training write features require the shared database to be configured for this service' });
     return null;
@@ -815,7 +983,7 @@ app.post('/api/users/:accountId/integrations/strava/exchange', async (request, r
   // Best-effort shared-DB mirror (Phase 9, §2.7/§5) — never blocks or fails the exchange
   // itself. A no-op today, same as Phase 5's backfillOnLink: isSharedDbConfigured() is
   // false until SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are configured for this service.
-  const progressaUserId = accounts[key]?.progressa?.userId;
+  const progressaUserId = accounts[key]?.userId || accounts[key]?.progressa?.userId;
   if (isSharedDbConfigured() && isProgressaLinked(progressaUserId)) {
     try {
       await writeIntegrationTokens(request.params.accountId, progressaUserId, 'strava', strava);
@@ -847,7 +1015,7 @@ app.delete('/api/users/:accountId/integrations/strava', async (request, response
   }
   const accounts = await readAccounts();
   if (accounts[key]) {
-    const progressaUserId = accounts[key]?.progressa?.userId;
+    const progressaUserId = accounts[key]?.userId || accounts[key]?.progressa?.userId;
     const { strava: _strava, ...account } = accounts[key];
     accounts[key] = { ...account, updatedAt: new Date().toISOString() };
     await writeAccounts(accounts);
@@ -880,9 +1048,9 @@ async function mutateEnrichmentCache(accountId, change) {
   const key = safeAccountId(accountId);
   const previous = enrichmentCacheLocks.get(key) || Promise.resolve();
   const pending = previous.catch(() => {}).then(async () => {
-    const cache = await readEnrichmentCache(dataDir, key);
+    const cache = await readEnrichment(accountId);
     const result = change(cache);
-    await writeEnrichmentCache(dataDir, key, cache);
+    await writeEnrichment(accountId, cache);
     return result;
   });
   enrichmentCacheLocks.set(key, pending);
@@ -899,7 +1067,7 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
   }
   const items = Array.isArray(request.body?.workouts) ? request.body.workouts : [];
   const key = safeAccountId(accountId);
-  const cache = await readEnrichmentCache(dataDir, key);
+  const cache = await readEnrichment(accountId);
   const results = [];
   const updates = {};
   for (const item of items) {
@@ -953,7 +1121,7 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
 app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', async (request, response) => {
   const accountId = request.params.accountId;
   const key = safeAccountId(accountId);
-  const cache = await readEnrichmentCache(dataDir, key);
+  const cache = await readEnrichment(accountId);
   const link = cache.links[request.params.healthKitId];
   if (!link || link.status !== 'matched') {
     response.json({ status: link?.status || 'unmatched' });
@@ -982,7 +1150,7 @@ app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', asy
 app.get('/api/users/:accountId/integrations/strava/athlete', async (request, response) => {
   const accountId = request.params.accountId;
   const key = safeAccountId(accountId);
-  const cache = await readEnrichmentCache(dataDir, key);
+  const cache = await readEnrichment(accountId);
   if (cache.athlete && Date.now() - Date.parse(cache.athlete.fetchedAt) < ATHLETE_CACHE_TTL_MS) {
     response.json(cache.athlete);
     return;
@@ -1128,7 +1296,7 @@ app.get('/api/users/:accountId/healthkit/sync-status', async (request, response)
   const accountId = request.params.accountId;
   const days = Math.min(90, Math.max(1, Number(request.query.days) || 14));
   const [data, accounts, cache] = await Promise.all([
-    readRawUserData(accountId), readAccounts(), readEnrichmentCache(dataDir, safeAccountId(accountId)),
+    readRawUserData(accountId), readAccounts(), readEnrichment(accountId),
   ]);
   const account = accounts[safeAccountId(accountId)] || {};
   response.json({
@@ -1190,7 +1358,7 @@ function fetchStravaDetailsOnce(accountId, accessToken, activityId) {
   const key = `${safeAccountId(accountId)}:${activityId}`;
   if (stravaDetailFetches.has(key)) return stravaDetailFetches.get(key);
   const pending = (async () => {
-    const existing = (await readEnrichmentCache(dataDir, safeAccountId(accountId))).activities[activityId];
+    const existing = (await readEnrichment(accountId)).activities[activityId];
     if (existing) return existing;
     const record = await fetchAndBuildEnrichment(stravaRateLimiter, fetch, stravaApiBaseUrl, accessToken, activityId);
     await mutateEnrichmentCache(accountId, (latest) => { latest.activities[activityId] = record; });
@@ -1201,7 +1369,7 @@ function fetchStravaDetailsOnce(accountId, accessToken, activityId) {
 }
 
 async function fetchMissingStravaDetails(accountId) {
-  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  const cache = await readEnrichment(accountId);
   const missing = [...new Set(Object.values(cache.links)
     .filter((link) => link?.status === 'matched' && link.stravaActivityId && !cache.activities[link.stravaActivityId])
     .sort((a, b) => String(b.lastAttemptAt || '').localeCompare(String(a.lastAttemptAt || '')))
@@ -1233,7 +1401,7 @@ async function linkStravaRuns(accountId) {
     const accessToken = await validStravaAccessToken(accountId);
     if (!accessToken) return;
     const data = await readRawUserData(accountId);
-    const cache = await readEnrichmentCache(dataDir, key);
+    const cache = await readEnrichment(accountId);
     const since = Date.now() - STRAVA_RUN_LINK_DAYS * 86_400_000;
     const pending = (data.workouts || []).filter((workout) => {
       if (Number(workout?.typeCode) !== 1 || !(Number(workout.distanceMeters) > 0)) return false;
@@ -2929,7 +3097,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId, { includeStrea
     String(candidate.id || '').replace(/^progressa:/, '') === comparableId,
   );
   if (!workout) throw new Error(`Workout not found: ${requestedId}`);
-  const stravaLinks = accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
+  const stravaLinks = accountId ? (await readEnrichment(accountId)).links : {};
   // The Strava app often writes a ride to HealthKit several times and only one copy is linked:
   // a copy without its own link uses the linked copy of the same session.
   const linkHolder = stravaLinks[workout.id]?.status === 'matched'
@@ -3145,7 +3313,7 @@ async function mcpData(accountId) {
   }
   const data = withCalibratedStrain(await readUserData(accountId));
   if (!accountId) return data;
-  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  const cache = await readEnrichment(accountId);
   if (!Object.keys(cache.links).length) return data;
   return {
     ...data,
@@ -3215,12 +3383,12 @@ function metricsSourceFor(workout) {
 }
 
 async function stravaLinksFor(accountId) {
-  return accountId ? (await readEnrichmentCache(dataDir, safeAccountId(accountId))).links : {};
+  return accountId ? (await readEnrichment(accountId)).links : {};
 }
 
 async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   if (!accountId || !healthKitId) return null;
-  const cache = await readEnrichmentCache(dataDir, safeAccountId(accountId));
+  const cache = await readEnrichment(accountId);
   const link = cache.links[healthKitId];
   if (!link || link.status !== 'matched') return null;
   const activity = cache.activities[link.stravaActivityId];
@@ -3234,40 +3402,7 @@ async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   };
 }
 
-function workoutDisplayTitle(workout) {
-  const title = String(workout?.title || '').trim();
-  if (title && !/^(workout|quantivita workout|healthkit workout|apple health workout)$/i.test(title)) {
-    return title;
-  }
-  return activityTitleForCode(workout?.typeCode ?? workout?.workoutType ?? workout?.type)
-    || title
-    || 'Workout';
-}
 
-function activityTitleForCode(value) {
-  switch (Math.round(Number(value || 0))) {
-    case 1: return 'Running';
-    case 2: return 'Walking';
-    case 3: return 'Cycling';
-    case 4: return 'Swimming';
-    case 5: return 'Strength Training';
-    case 6: return 'HIIT';
-    case 7: return 'Yoga';
-    case 8: return 'Hiking';
-    case 9: return 'Elliptical';
-    case 10: return 'Rowing';
-    case 11: return 'Rock Climbing';
-    case 12: return 'Pilates';
-    case 13: return 'Dance';
-    case 14: return 'Stair Climbing';
-    case 15: return 'Tennis';
-    case 16: return 'Soccer';
-    case 17: return 'Basketball';
-    case 18: return 'Core Training';
-    case 19: return 'Paddling';
-    default: return '';
-  }
-}
 
 function trainingLoadForDay(day, workouts) {
   const strain = Number(day.strainScore ?? day.strain ?? 0);
@@ -4042,6 +4177,8 @@ async function proxyProgressaRequest(request, response) {
 }
 
 async function readRawUserData(accountId) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.readUserData(pg.userId, accountId);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
   try {
@@ -4408,10 +4545,6 @@ async function refreshProgressaToken(progressa) {
   };
 }
 
-function accountIdForAppleSubject(subject) {
-  return `qv_${crypto.createHash('sha256').update(String(subject)).digest('hex').slice(0, 24)}`;
-}
-
 function signSession(accountId) {
   const payload = Buffer.from(JSON.stringify({ accountId, iat: Date.now() })).toString('base64url');
   const signature = crypto.createHmac('sha256', sessionSecret).update(payload).digest('base64url');
@@ -4463,6 +4596,8 @@ function safeWebReturnOrigin(value) {
 }
 
 async function writeUserData(accountId, data) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeUserData(pg.userId, accountId, data);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
   await writeFile(file, `${JSON.stringify(data, null, 2)}\n`);
@@ -4477,30 +4612,8 @@ function normalizePayload(value) {
   };
 }
 
-function normalizeWorkoutLog(workout) {
-  if (!workout || typeof workout !== 'object') return workout;
-  return {
-    ...workout,
-    title: workoutDisplayTitle(workout),
-  };
-}
 
-function mergeByDate(current = [], incoming = []) {
-  const rows = new Map(current.map((row) => [row.date, row]));
-  for (const row of incoming) {
-    if (row?.date) rows.set(row.date, { ...rows.get(row.date), ...row });
-  }
-  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
-}
 
-function mergeById(current = [], incoming = []) {
-  const rows = new Map(current.map((row) => [row.id, row]));
-  for (const row of incoming) {
-    const id = row?.id || `workout-${row?.startTime || Date.now()}`;
-    rows.set(id, normalizeWorkoutLog({ ...rows.get(id), ...row, id }));
-  }
-  return [...rows.values()].sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
-}
 
 function parseJsonObject(value) {
   try {

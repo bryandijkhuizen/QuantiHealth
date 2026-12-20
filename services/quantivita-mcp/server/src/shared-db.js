@@ -24,6 +24,10 @@ export function isSharedDbConfigured() {
   return Boolean(supabaseUrl && serviceRoleKey);
 }
 
+export function getSharedDbClient() {
+  return getClient();
+}
+
 function getClient() {
   if (!isSharedDbConfigured()) return null;
   if (!cachedClient) {
@@ -91,7 +95,7 @@ export function safeError(error) {
     : 'Something went wrong talking to Progressa. Try again in a moment.';
 }
 
-function wrapError(error) {
+export function wrapError(error) {
   // eslint-disable-next-line no-console -- the one place this detail is allowed to surface.
   console.error('[shared-db] request failed:', rawErrorDetail(error));
   const wrapped = new Error(safeError(error));
@@ -139,7 +143,6 @@ export function buildWorkoutUpsertRow(progressaUserId, accountId, workout) {
   const externalId = String(workout.externalWorkoutId || '');
   return {
     user_id: progressaUserId,
-    quantivita_account_id: accountId,
     quantivita_workout_id: id,
     title: workout.title || 'Workout',
     start_time: workout.startTime || null,
@@ -260,7 +263,7 @@ export async function writeHealthOriginatedWorkout(accountId, progressaUserId, w
   return writeHealthOriginatedWorkoutWithClient(client, accountId, progressaUserId, workout);
 }
 
-// Idempotent on (quantivita_account_id, quantivita_workout_id), looked up explicitly rather
+// Idempotent on (user_id, quantivita_workout_id) since the hard-link schema (20261220), looked up explicitly rather
 // than via upsert(onConflict: ...): that pair is a PARTIAL unique index (nullable
 // quantivita_workout_id), and plain ON CONFLICT targets need a non-partial index unless the
 // conflict clause repeats the partial predicate, which the supabase-js upsert() builder
@@ -272,7 +275,7 @@ export async function writeHealthOriginatedWorkoutWithClient(client, accountId, 
     client
       .from('workouts')
       .select('id')
-      .eq('quantivita_account_id', accountId)
+      .eq('user_id', progressaUserId)
       .eq('quantivita_workout_id', workoutRow.quantivita_workout_id)
       .maybeSingle(),
     queryTimeoutMs,
@@ -343,10 +346,11 @@ export async function backfillOnLink(accountId, progressaUserId, jsonWorkouts) {
 // (quantivita_account_id, provider), a real composite primary key (not partial, unlike
 // workouts' idempotency index in Phase 5), so upsert(onConflict) works directly here.
 
-export function buildIntegrationUpsertRow(accountId, provider, tokens = {}) {
+// Keyed on the shared user since the hard-link schema (20261220).
+export function buildIntegrationUpsertRow(userId, provider, tokens = {}) {
   const expiresAtSeconds = Number(tokens.expiresAt);
   return {
-    quantivita_account_id: accountId,
+    user_id: userId,
     provider,
     access_token_encrypted: tokens.accessToken || null,
     refresh_token_encrypted: tokens.refreshToken || null,
@@ -361,18 +365,18 @@ export async function writeIntegrationTokens(accountId, progressaUserId, provide
   if (!client) {
     throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
   }
-  return writeIntegrationTokensWithClient(client, accountId, provider, tokens);
+  return writeIntegrationTokensWithClient(client, progressaUserId, provider, tokens);
 }
 
-export async function writeIntegrationTokensWithClient(client, accountId, provider, tokens) {
-  const row = buildIntegrationUpsertRow(accountId, provider, tokens);
+export async function writeIntegrationTokensWithClient(client, userId, provider, tokens) {
+  const row = buildIntegrationUpsertRow(userId, provider, tokens);
   const { error } = await withTimeout(
-    client.from('quantivita_integrations').upsert(row, { onConflict: 'quantivita_account_id,provider' }),
+    client.from('quantivita_integrations').upsert(row, { onConflict: 'user_id,provider' }),
     queryTimeoutMs,
     'Supabase integration upsert timed out',
   );
   if (error) throw wrapError(error);
-  return { accountId, provider };
+  return { userId, provider };
 }
 
 export async function deleteIntegrationTokens(accountId, progressaUserId, provider) {
@@ -381,17 +385,17 @@ export async function deleteIntegrationTokens(accountId, progressaUserId, provid
   if (!client) {
     throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
   }
-  return deleteIntegrationTokensWithClient(client, accountId, provider);
+  return deleteIntegrationTokensWithClient(client, progressaUserId, provider);
 }
 
-export async function deleteIntegrationTokensWithClient(client, accountId, provider) {
+export async function deleteIntegrationTokensWithClient(client, userId, provider) {
   const { error } = await withTimeout(
-    client.from('quantivita_integrations').delete().eq('quantivita_account_id', accountId).eq('provider', provider),
+    client.from('quantivita_integrations').delete().eq('user_id', userId).eq('provider', provider),
     queryTimeoutMs,
     'Supabase integration delete timed out',
   );
   if (error) throw wrapError(error);
-  return { accountId, provider };
+  return { userId, provider };
 }
 
 // --- Training-tab write parity (§2.10) ---

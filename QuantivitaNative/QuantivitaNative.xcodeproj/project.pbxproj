@@ -82,6 +82,7 @@
 		6ECD42D87FE9D93036D5EE00 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B06EABBF4BE144C49C9B0BD /* RootView.swift */; };
 		7020A5F090CC4E8EA24322A3 /* RDEditPlanDayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37AB485D79545E387A08A3C /* RDEditPlanDayScreen.swift */; };
 		7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */; };
+		11BB3CA93CB86763843D6FE0 /* SharedAccountService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E03FB33648A3D8D6D0EB69C4 /* SharedAccountService.swift */; };
 		7F0540E74734215FC8AAE80A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FAB2627AFC485BF694B2CF37 /* Foundation.framework */; };
 		80DEA6ED59CC406FAEC8D3A3 /* RDTrainingLogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */; };
 		8440D9B2733CAAB9C972B80D /* RDControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C69C90A1AE7C19BB9AFE14B /* RDControls.swift */; };
@@ -89,6 +90,7 @@
 		848273034C7C4FF197818E01 /* RDPlanCalendarScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AA363F812D4A26B8D85EBA /* RDPlanCalendarScreen.swift */; };
 		8D456E1A59FE381022266D0B /* RecoveryScorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 521D6E97198D579137E47AE4 /* RecoveryScorer.swift */; };
 		8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */; };
+		1F3FE2F58F9CBD03F7633597 /* SharedAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0014C31E24A69B0CE53C87EB /* SharedAccountTests.swift */; };
 		9C8C92CED41249A7842B30BC /* TrainingPlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9B40F8A643F46FFAB184F3A /* TrainingPlanStore.swift */; };
 		9DF35E32B2E045589F47B12D /* RDHealthProfileEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001171535254F9882C7921D /* RDHealthProfileEditorScreen.swift */; };
 		366EC3F2C1F186966DF9CB36 /* RDAppleWatchSettingsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F6CC9BF6270A7462B94E03F /* RDAppleWatchSettingsScreen.swift */; };
@@ -358,6 +360,7 @@
 		9A39F41C399144225CEA4183 /* OutdoorActivityMetrics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OutdoorActivityMetrics.swift; path = Services/OutdoorActivityMetrics.swift; sourceTree = "<group>"; };
 		BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDUseAsTemplateScreen.swift; path = UI/Training/RDUseAsTemplateScreen.swift; sourceTree = "<group>"; };
 		BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressaAuthTests.swift; sourceTree = "<group>"; };
+		0014C31E24A69B0CE53C87EB /* SharedAccountTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SharedAccountTests.swift; sourceTree = "<group>"; };
 		C01FEB97D9D35225BC6B9AB6 /* RDWorkoutLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDWorkoutLogScreen.swift; path = UI/Health/RDWorkoutLogScreen.swift; sourceTree = "<group>"; };
 		C0FCF3C386E488A82C232D76 /* HealthKitService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthKitService.swift; path = Services/HealthKitService.swift; sourceTree = "<group>"; };
 		C4E41970A5435ECE8CFDD589 /* AppModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppModel.swift; path = ViewModels/AppModel.swift; sourceTree = "<group>"; };
@@ -376,6 +379,7 @@
 		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
 		E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingLogScreen.swift; path = UI/Training/RDTrainingLogScreen.swift; sourceTree = "<group>"; };
 		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
+		E03FB33648A3D8D6D0EB69C4 /* SharedAccountService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SharedAccountService.swift; path = Services/SharedAccountService.swift; sourceTree = "<group>"; };
 		E572BC75F8B24735883138AA /* RDMergeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMergeScreen.swift; path = UI/Health/RDMergeScreen.swift; sourceTree = "<group>"; };
 		F3DA4292FB91043E199FB0A9 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeightChartMath.swift; path = Models/WeightChartMath.swift; sourceTree = "<group>"; };
@@ -498,6 +502,7 @@
 				651BF3D7250F887316B31F54 /* PhoneWorkoutMirroringService.swift */,
 				2D272904A309449D61A6B188 /* LiveWorkoutLink.swift */,
 				E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */,
+				E03FB33648A3D8D6D0EB69C4 /* SharedAccountService.swift */,
 				8EA463D2CA9F8AECE9C08E5D /* ProgressaWorkoutLinker.swift */,
 				B10C8BE875C03E91BDDB9EC1 /* SecureAccountStore.swift */,
 				3F92093FC16F4E4CAEDF2430 /* StravaAuthService.swift */,
@@ -668,6 +673,7 @@
 				AC80093B7C5F6996DB3DB17B /* AccountMigrationTests.swift */,
 				6037C3666F6534172CBFA52E /* DashboardCacheTests.swift */,
 				BDE1D05AAEE425695A0875F8 /* ProgressaAuthTests.swift */,
+				0014C31E24A69B0CE53C87EB /* SharedAccountTests.swift */,
 				CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */,
 				1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */,
 				02E3D2D817E08F5A26C02D12 /* ActiveSetFieldValidationTests.swift */,
@@ -947,6 +953,7 @@
 				E0943A7ABEAD10DA51E449AF /* AccountMigrationTests.swift in Sources */,
 				DC60212A13A67F9A711C3DEE /* DashboardCacheTests.swift in Sources */,
 				8EFAFD08E890EEC7D4B24550 /* ProgressaAuthTests.swift in Sources */,
+				1F3FE2F58F9CBD03F7633597 /* SharedAccountTests.swift in Sources */,
 				427C12E0FF3475C29A17316F /* ProgressaWorkoutLinkerTests.swift in Sources */,
 				C9D1EF76DB685EB65A388560 /* LiveWorkoutLinkTests.swift in Sources */,
 				BD9472DCAF65CE4BC81D031E /* ActiveSetFieldValidationTests.swift in Sources */,
@@ -1054,6 +1061,7 @@
 				A5CCC16A4C19F876885119C8 /* PhoneWorkoutMirroringService.swift in Sources */,
 				665C9D77C5603D5BC8008B39 /* LiveWorkoutLink.swift in Sources */,
 				7B5B6AFCABDA80BE68C735A7 /* ProgressaAuthService.swift in Sources */,
+				11BB3CA93CB86763843D6FE0 /* SharedAccountService.swift in Sources */,
 				0A51256F9041945A6FE0220E /* ProgressaWorkoutLinker.swift in Sources */,
 				A4F065D525743262A32201D9 /* SecureAccountStore.swift in Sources */,
 				063580470B22683824FBD6F0 /* StravaAuthService.swift in Sources */,

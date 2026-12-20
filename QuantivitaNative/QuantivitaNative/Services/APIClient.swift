@@ -28,7 +28,19 @@ enum APIError: LocalizedError {
 }
 
 final class APIClient {
-    static let defaultBaseURL = URL(string: "https://api.quantivita.bryandijkh.com")!
+    static let productionBaseURL = URL(string: "https://api.quantivita.bryandijkh.com")!
+    static let defaultBaseURL = resolveBaseURL(override: UserDefaults.standard.string(forKey: "QuantivitaAPIBaseURL"))
+
+    /// Debug builds may point at another server (staging) with the launch argument
+    /// `-QuantivitaAPIBaseURL https://…`; release builds always use production.
+    static func resolveBaseURL(override: String?) -> URL {
+        #if DEBUG
+        if let override, let url = URL(string: override), url.scheme == "https", url.host != nil {
+            return url
+        }
+        #endif
+        return productionBaseURL
+    }
     private let baseURL: URL
     private let session: URLSession
     private let decoder = JSONDecoder()
@@ -56,6 +68,25 @@ final class APIClient {
             path: "/api/accounts/register", method: "POST",
             body: ["accountId": account.accountId, "syncToken": account.syncToken, "appleLinked": account.isAppleLinked]
         ) as EmptyResponse
+    }
+
+    // Hard link (docs/progressa-integration.md §10.8).
+    func sharedSignInConfig() async throws -> SharedSignInConfig {
+        try await request(path: "/api/auth/shared-signin")
+    }
+
+    func bindSharedIdentity(account: QuantivitaAccount, accessToken: String) async throws -> SharedIdentityResponse {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/identity", method: "POST",
+            token: account.syncToken, body: ["accessToken": accessToken]
+        )
+    }
+
+    func mergeSharedIdentity(account: QuantivitaAccount, accessToken: String, targetAccessToken: String) async throws -> SharedIdentityResponse {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/identity/merge", method: "POST",
+            token: account.syncToken, body: ["accessToken": accessToken, "targetAccessToken": targetAccessToken]
+        )
     }
 
     func deleteAccount(_ account: QuantivitaAccount) async throws {

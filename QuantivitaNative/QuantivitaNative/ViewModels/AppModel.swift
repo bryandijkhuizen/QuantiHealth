@@ -55,6 +55,13 @@ final class AppModel: ObservableObject {
     /// Loaded/saved per account alongside the dashboard cache, but never read by it.
     @Published var planLibrary = TrainingPlanLibrary()
 
+    /// Hard link (docs/progressa-integration.md §10.8): the shared Quantivita/Progressa user
+    /// this account is signed in as, once the server has shared sign-in switched on.
+    @Published var sharedUserId: String?
+    /// True right after a first Apple sign-in created a new, empty shared user: the person may
+    /// already have a Progressa account with email/password that this should join instead.
+    @Published var offerAccountMerge = false
+
     private let accounts = SecureAccountStore()
     private let cache = DashboardCacheStore()
     private let planStore = TrainingPlanStore()
@@ -63,6 +70,7 @@ final class AppModel: ObservableObject {
     private let progressaAuth = ProgressaAuthService()
     private let stravaAuth = StravaAuthService()
     private let stravaEnrichmentService = StravaEnrichmentService()
+    private let sharedAccounts = SharedAccountService()
     private var account: QuantivitaAccount?
     private var sessionGeneration = 0
     private var stravaGeneration = 0
@@ -145,7 +153,7 @@ final class AppModel: ObservableObject {
         } catch { message = error.localizedDescription }
     }
 
-    func signInWithApple(userIdentifier: String) async {
+    func signInWithApple(userIdentifier: String, identityToken: Data? = nil, nonce: String? = nil) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
@@ -153,9 +161,59 @@ final class AppModel: ObservableObject {
             account = try accounts.linkAppleUser(userIdentifier)
             planLibrary = planStore.load(accountId: account!.accountId)
             stage = .permissions
-            do { try await api.register(account!) }
+            do {
+                try await api.register(account!)
+                await linkSharedAccount(identityToken: identityToken, nonce: nonce)
+            }
             catch { message = "Signed in. Server sync will retry when the homeserver is available." }
         } catch { message = error.localizedDescription }
+    }
+
+    /// Signs in to the shared Quantivita/Progressa user with the same Apple ID and binds this
+    /// account to it. Silent no-op while the server has shared sign-in off; never blocks the
+    /// Apple sign-in itself.
+    private func linkSharedAccount(identityToken: Data?, nonce: String?) async {
+        guard let account else { return }
+        do {
+            let config = try await api.sharedSignInConfig()
+            guard config.endpoint != nil else { return }
+            guard let identityToken, let idToken = String(data: identityToken, encoding: .utf8), let nonce else {
+                throw SharedAccountError.missingAppleToken
+            }
+            let session = try await sharedAccounts.signInWithApple(idToken: idToken, nonce: nonce, config: config)
+            try sharedAccounts.save(session)
+            let bound = try await api.bindSharedIdentity(account: account, accessToken: session.accessToken)
+            sharedUserId = bound.userId
+            offerAccountMerge = bound.canMergeIntoExistingAccount == true
+        } catch where !Self.isCancellation(error) {
+            message = "Signed in, but linking with Progressa failed: \(error.localizedDescription)"
+        } catch {}
+    }
+
+    /// Joins this (new, empty) Apple sign-in onto an existing Progressa email/password account,
+    /// so both apps use that one account from now on. Returns nil on success, otherwise a
+    /// message for the merge sheet to show inline.
+    func mergeIntoProgressaAccount(email: String, password: String) async -> String? {
+        guard let account else { return SharedAccountError.disabled.localizedDescription }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let config = try await api.sharedSignInConfig()
+            guard let current = try await sharedAccounts.validSession(config: config) else {
+                throw SharedAccountError.disabled
+            }
+            let target = try await sharedAccounts.signInWithPassword(email: email, password: password, config: config)
+            let merged = try await api.mergeSharedIdentity(
+                account: account, accessToken: current.accessToken, targetAccessToken: target.accessToken
+            )
+            try sharedAccounts.save(target)
+            sharedUserId = merged.userId
+            offerAccountMerge = false
+            return nil
+        } catch {
+            if case let APIError.server(_, serverMessage) = error { return serverMessage }
+            return error.localizedDescription
+        }
     }
 
     /// Clears the active session and returns to authentication without destroying
@@ -163,6 +221,7 @@ final class AppModel: ObservableObject {
     func signOut() {
         sessionGeneration += 1
         account = nil
+        sharedAccounts.clear()
         resetSessionState()
         stage = .authentication
         message = "Signed out. Your cached data stays on this device."
@@ -193,6 +252,7 @@ final class AppModel: ObservableObject {
         cache.clear(accountId: account.accountId)
         planStore.clear(accountId: account.accountId)
         try? accounts.clear()
+        sharedAccounts.clear()
         self.account = nil
         resetSessionState()
         stage = .authentication
@@ -208,6 +268,8 @@ final class AppModel: ObservableObject {
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
         progressaConnected = false
+        sharedUserId = nil
+        offerAccountMerge = false
         stravaConnected = false
         stravaFTPWatts = nil
         healthConnectionLabel = "Not connected"

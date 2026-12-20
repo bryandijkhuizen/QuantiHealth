@@ -89,7 +89,9 @@ final class SecureAccountStore {
 
 final class KeychainAccountDataStore: AccountDataStore {
     private let service = "com.bryandijkh.quantivita.account"
-    private let key = "current-account"
+    private let key: String
+
+    init(key: String = "current-account") { self.key = key }
 
     func load() throws -> Data? {
         var query = baseQuery

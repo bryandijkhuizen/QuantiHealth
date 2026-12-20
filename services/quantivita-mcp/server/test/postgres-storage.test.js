@@ -262,6 +262,62 @@ test('postgres storage answers like the JSON files, survives a restart and delet
   assert.deepEqual(supabase.table('workouts').map((row) => row.id), [PROGRESSA_WORKOUT_ID]);
 });
 
+test('a bound account reads Progressa from the shared database and cannot disconnect it', async (t) => {
+  const progressIndex = { loggedDates: ['2026-12-15'], exercises: [] };
+  const rpcCalls = [];
+  const supabase = await startFakeSupabase({
+    users: { 'jwt-user': { id: USER_ID, identities: [{ provider: 'apple', identity_data: { sub: 'postgres-storage-sub' } }] } },
+    rpc: {
+      quantivita_user_is_empty: () => true,
+      progress_index: (args) => { rpcCalls.push(args); return progressIndex; },
+    },
+  });
+  t.after(() => supabase.close());
+  supabase.table('workouts').push({
+    id: PROGRESSA_WORKOUT_ID, user_id: USER_ID, title: 'Push day', source: 'manual',
+    created_at: '2026-12-15T06:00:00.000Z', quantivita_workout_id: null,
+  });
+  supabase.table('workout_health_metadata').push({
+    workout_id: PROGRESSA_WORKOUT_ID, activity_type: 'Strength Training',
+    health_start: '2026-12-15T06:00:00.000Z', health_end: '2026-12-15T06:50:00.000Z',
+  });
+
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-pg-shared-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  await writeLegacy(dataDir);
+  const server = await startServer(t, {
+    QUANTIVITA_DATA_DIR: dataDir, QUANTIVITA_STORAGE: 'postgres', SUPABASE_URL: supabase.url,
+    SUPABASE_SERVICE_ROLE_KEY: 'service-role', SUPABASE_ANON_KEY: 'anon',
+  });
+
+  // Not bound yet: still the old connect flow.
+  assert.deepEqual((await server.call('GET', '/integrations/progressa')).body, { connected: false });
+  assert.equal((await server.call('POST', '/identity', { accessToken: 'jwt-user' })).status, 200);
+
+  const status = await server.call('GET', '/integrations/progressa');
+  assert.equal(status.status, 200);
+  assert.equal(status.body.connected, true);
+  assert.equal(status.body.shared, true);
+  assert.equal(status.body.userId, USER_ID);
+
+  const workouts = await server.call('GET', '/integrations/progressa/workouts?from=2026-12-01T00:00:00Z');
+  assert.equal(workouts.status, 200, JSON.stringify(workouts.body));
+  assert.deepEqual(workouts.body.workouts.map((workout) => workout.id), [`progressa:${PROGRESSA_WORKOUT_ID}`]);
+  assert.equal(workouts.body.integration.shared, true);
+
+  const index = await server.call('GET', '/integrations/progressa/progress-index?from=2026-12-01&to=2026-12-31');
+  assert.equal(index.status, 200, JSON.stringify(index.body));
+  assert.deepEqual(index.body, progressIndex);
+  assert.deepEqual(rpcCalls, [{ p_user_id: USER_ID, p_from: '2026-12-01', p_to: '2026-12-31' }]);
+  assert.equal((await server.call('GET', '/integrations/progressa/progress-index?from=2026-12-31&to=2026-12-01')).status, 400);
+
+  const disconnect = await server.call('DELETE', '/integrations/progressa');
+  assert.equal(disconnect.status, 409);
+  assert.equal(disconnect.body.shared, true);
+  const after = await server.call('GET', '/integrations/progressa/workouts');
+  assert.equal(after.body.workouts?.length, 1, `still readable: ${JSON.stringify(after.body)}`);
+});
+
 test('postgres mode refuses to start without the shared database', async () => {
   const child = spawn(process.execPath, ['src/server.js'], {
     cwd: path.resolve(import.meta.dirname, '..'),

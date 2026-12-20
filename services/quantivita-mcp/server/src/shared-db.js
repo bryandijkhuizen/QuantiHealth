@@ -205,6 +205,9 @@ export async function readSharedWorkoutsWithClient(
     .from('workouts')
     .select('id, user_id, title, created_at, source, location, apple_health_workout_id, strava_activity_id')
     .eq('user_id', progressaUserId)
+    // Quantivita's own Health/Strava workouts share this table since the hard link
+    // (quantivita_workout_id set); only Progressa's workouts belong in this list.
+    .is('quantivita_workout_id', null)
     .order('created_at', { ascending: false })
     .limit(clampedLimit);
   if (workoutId) workoutQuery = workoutQuery.eq('id', workoutId);
@@ -252,6 +255,35 @@ export async function readSharedWorkoutsWithClient(
   if (setError) throw wrapError(setError);
 
   return normalizeProgressaWorkouts(buildNormalizeInputRows(setRows, selectedWorkouts, healthLinks));
+}
+
+// Same answer as progressa-quantivita-api's `?metric=progress-index`: Progressa's own
+// `progress_index` function, which only the service role may execute.
+export async function readSharedProgressIndex(progressaUserId, options = {}) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) {
+    throw new Error('Shared database is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing)');
+  }
+  return readSharedProgressIndexWithClient(client, progressaUserId, options);
+}
+
+export async function readSharedProgressIndexWithClient(client, progressaUserId, { from, to } = {}) {
+  const day = (value) => (value == null || value === '' ? null : String(value));
+  const [fromDay, toDay] = [day(from), day(to)];
+  if ([fromDay, toDay].some((value) => value != null && !/^\d{4}-\d{2}-\d{2}$/.test(value)) || (fromDay && toDay && fromDay > toDay)) {
+    throw Object.assign(new Error('Invalid date range'), { status: 400 });
+  }
+  const { data, error } = await withTimeout(
+    client.rpc('progress_index', { p_user_id: progressaUserId, p_from: fromDay, p_to: toDay }),
+    queryTimeoutMs,
+    'Supabase Progress Index query timed out',
+  );
+  if (error) throw wrapError(error);
+  if (!Array.isArray(data?.loggedDates) || !Array.isArray(data?.exercises)) {
+    throw new Error('Progress Index has an unexpected shape');
+  }
+  return data;
 }
 
 export async function writeHealthOriginatedWorkout(accountId, progressaUserId, workout) {

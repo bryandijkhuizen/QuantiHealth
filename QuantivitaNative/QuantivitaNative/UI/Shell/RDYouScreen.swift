@@ -133,12 +133,15 @@ struct RDYouScreen: View {
             HStack {
                 connectionRow(
                     title: "Progressa", icon: "figure.strengthtraining.traditional", tint: RDColor.progressa, tintBackground: RDColor.progressaTint,
-                    status: model.progressaConnected ? "Connected" : "Not connected", statusColor: model.progressaConnected ? RDColor.success : RDColor.muted
+                    status: model.progressaShared ? "Part of your account" : (model.progressaConnected ? "Connected" : "Not connected"),
+                    statusColor: model.progressaConnected ? RDColor.success : RDColor.muted
                 ) {}
-                Button(model.progressaConnected ? "Disconnect" : "Connect") {
-                    Task { if model.progressaConnected { await model.disconnectProgressa() } else { await model.connectProgressa() } }
+                if !model.progressaShared {
+                    Button(model.progressaConnected ? "Disconnect" : "Connect") {
+                        Task { if model.progressaConnected { await model.disconnectProgressa() } else { await model.connectProgressa() } }
+                    }
+                    .font(RDFont.caption()).padding(.trailing, RDSpacing.lg)
                 }
-                .font(RDFont.caption()).padding(.trailing, RDSpacing.lg)
             }
             RDRowDivider()
             HStack {

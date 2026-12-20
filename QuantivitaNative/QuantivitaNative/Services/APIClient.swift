@@ -95,11 +95,8 @@ final class APIClient {
         ) as EmptyResponse
     }
 
-    func progressaStatus(account: QuantivitaAccount) async throws -> Bool {
-        let response: ProgressaStatusResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/integrations/progressa", token: account.syncToken
-        )
-        return response.connected
+    func progressaStatus(account: QuantivitaAccount) async throws -> ProgressaStatus {
+        try await request(path: "/api/users/\(escaped(account.accountId))/integrations/progressa", token: account.syncToken)
     }
 
     func exchangeProgressaCode(_ code: String, account: QuantivitaAccount) async throws {
@@ -598,7 +595,25 @@ final class APIClient {
 }
 
 private struct EmptyResponse: Codable {}
-private struct ProgressaStatusResponse: Codable { let connected: Bool }
+/// `shared`: Progressa is part of the same account (hard link), so there is nothing to connect
+/// or disconnect. Older servers leave it out.
+struct ProgressaStatus: Decodable, Equatable {
+    let connected: Bool
+    let shared: Bool
+
+    init(connected: Bool, shared: Bool) {
+        self.connected = connected
+        self.shared = shared
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        connected = try container.decode(Bool.self, forKey: .connected)
+        shared = try container.decodeIfPresent(Bool.self, forKey: .shared) ?? false
+    }
+
+    private enum CodingKeys: String, CodingKey { case connected, shared }
+}
 struct StravaStatusResponse: Codable {
     let connected: Bool
     let needsReauthorization: Bool

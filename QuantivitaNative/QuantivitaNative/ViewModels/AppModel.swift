@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     @Published var isSyncingProgressa = false
     @Published var isLoadingMoreWorkouts = false
     @Published var progressaConnected = false
+    /// Progressa is part of this account (hard link): always on, no Connect/Disconnect.
+    @Published var progressaShared = false
     @Published var stravaConnected = false
     /// Strava's own FTP for this athlete — StravaMetricsCalculator's fallback when the user
     /// hasn't set one in TrainingSettingsStore yet. Refreshed alongside stravaConnected.
@@ -268,6 +270,7 @@ final class AppModel: ObservableObject {
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
         progressaConnected = false
+        progressaShared = false
         sharedUserId = nil
         offerAccountMerge = false
         stravaConnected = false
@@ -567,7 +570,7 @@ final class AppModel: ObservableObject {
     }
 
     func disconnectProgressa() async {
-        guard let account else { return }
+        guard let account, !progressaShared else { return }
         do {
             try await api.disconnectProgressa(account: account)
             progressaConnected = false
@@ -1112,7 +1115,9 @@ final class AppModel: ObservableObject {
 
     private func refreshProgressaStatus() async {
         guard let account else { return }
-        progressaConnected = (try? await api.progressaStatus(account: account)) ?? false
+        let status = try? await api.progressaStatus(account: account)
+        progressaConnected = status?.connected ?? false
+        progressaShared = status?.shared ?? false
     }
 
     private func refreshStravaStatus() async {

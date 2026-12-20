@@ -999,6 +999,45 @@ who has not signed in again yet.
   Phase F on staging, together with the row counts per table after importing a copy of the
   production `data/` directory.
 
+### 10.10 Phase E — migration tooling (done 2026-12-20, not run against real data)
+
+`services/quantivita-mcp/server/scripts/migrate-to-postgres.js` replaces the Phase 4
+dry-run script for this plan (that one targets the superseded v1 link and stays as-is).
+Needs `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`; three modes:
+
+- **plan** (default, read-only): maps every account (§10.4) using `accounts.json`,
+  `quantivita_apple_account_map()` and `quantivita_accounts`. Outcomes per account:
+  `migrated` (bound and imported already), `import` (bound, not imported), `bind_and_import`
+  (Apple identity found, or a device account's old link code), `bind_only` (no data file),
+  `lazy` (Apple account without a Supabase user yet: the server migrates it at the next
+  sign-in), `merge_at_sign_in`, `stays_json`, `skip` (data file without registry entry) and
+  `conflict` (Apple user ≠ binding / old link / `quantivita_accounts` row, or one Apple
+  identity on several users). Exit code 2 when there are conflicts.
+- **apply** (`--apply --confirm-backup`): binds (`quantivita_accounts` + `accounts.json`
+  `userId`/`boundAt`) and imports with the server's own import (`src/legacy-import.js`, now
+  shared), sets `migratedAt`, then validates each account. Idempotent: a second run writes
+  nothing. **Stop the server while it runs** (both write `accounts.json`). Data files are
+  never written or removed.
+- **validate** (`--validate`): per migrated account, everything in the JSON files must be in
+  Postgres (dates, workout ids, tombstones, merges, Strava links/activities, settings, plan
+  library) and every Progressa workout appears at most once. Copies of Progressa workouts
+  whose row was deleted in Progressa are counted, not failed. Exit code 2 on any failure.
+- `--only <accountId>` limits a run to one account; `--out <file>` writes the report.
+  The report holds ids and counts only, no health values.
+
+Deliberate deviations from §10.4:
+- An Apple account whose only link is the old Progressa link code (to a user without that
+  Apple identity) is **not** bound up front: that would break the §10.8 invariant. It is
+  reported as `merge_at_sign_in`; the app's merge screen handles it.
+- Several accounts on one user (for example an old device account linked to the same
+  Progressa user) are listed under `usersWithSeveralAccounts`, not treated as a conflict:
+  the import is additive by design.
+
+Tests: `test/migrate-to-postgres.test.js` (plan rules, validation, a full plan → apply →
+re-apply → validate run against the in-memory PostgREST). `npm test` 166/166.
+Not done here: running it on a copy of the production `data/` directory and a staging
+database. That belongs to Phase F.
+
 **Not in Phase C, on purpose**: `qv_session` cookies and MCP tokens still carry the legacy
 `accountId` (they resolve to the user via the binding once Phase D reads by `user_id`);
 the Progressa connect flow still exists (removed in Phase H).

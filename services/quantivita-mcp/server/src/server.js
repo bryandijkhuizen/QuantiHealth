@@ -44,6 +44,8 @@ import {
   bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
 } from './identity.js';
 import { createPostgresStore } from './postgres-store.js';
+import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
+import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -438,52 +440,11 @@ async function postgresUserFor(accountId) {
   return { store, userId: account.userId };
 }
 
-async function readJsonFile(file, fallback) {
-  try { return JSON.parse(await readFile(file, 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return fallback; throw error; }
-}
-
-// First Postgres access of a bound account: copy its JSON files in, additively (another
-// device's account may already have filled this user), then mark it migrated. The files
-// stay on disk untouched as the rollback path.
+// First Postgres access of a bound account: copy its JSON files in (src/legacy-import.js),
+// then mark it migrated. The files stay on disk untouched as the rollback path.
 async function importLegacyJson(accountId, userId, store) {
+  await importLegacyAccount({ dataDir, accountId, userId, store });
   const key = safeAccountId(accountId);
-  const data = await readJsonFile(path.join(dataDir, `${key}.json`), null);
-  if (data) {
-    const current = await store.readUserData(userId, accountId);
-    const tombstones = new Map([...(data.deletedWorkoutIds || []), ...(current.deletedWorkoutIds || [])]
-      .filter((entry) => entry?.id).map((entry) => [entry.id, entry]));
-    const syncTimes = [current.lastHealthSyncAt, data.lastHealthSyncAt].filter(Boolean).sort();
-    await store.writeUserData(userId, accountId, {
-      ...current,
-      profile: { ...(data.profile || {}), ...(current.profile || {}) },
-      integrations: { ...(data.integrations || {}), ...(current.integrations || {}) },
-      daily: mergeByDate(data.daily || [], current.daily || []),
-      workouts: mergeById(data.workouts || [], current.workouts || []),
-      ...(tombstones.size ? { deletedWorkoutIds: [...tombstones.values()] } : {}),
-      ...(syncTimes.length ? { lastHealthSyncAt: syncTimes.at(-1) } : {}),
-    });
-  }
-  const merges = await readJsonFile(path.join(dataDir, `${key}.merges.json`), []);
-  if (merges.length) {
-    const current = await store.readMerges(userId, accountId);
-    const known = new Set(current.map((merge) => merge.id));
-    await store.writeMerges(userId, [...current, ...merges.filter((merge) => !known.has(merge.id))]);
-  }
-  const settings = await readJsonFile(path.join(dataDir, `${key}.settings.json`), null);
-  if (settings) await store.writeUserSettings(userId, { ...settings, ...(await store.readUserSettings(userId)) });
-  const plans = await readJsonFile(path.join(dataDir, `${key}.plans.json`), null);
-  if (plans && !(await store.readPlanLibrary(userId))) await store.writePlanLibrary(userId, plans);
-  const enrichment = await readEnrichmentCache(dataDir, key);
-  if (Object.keys(enrichment.links).length || Object.keys(enrichment.activities).length || enrichment.athlete) {
-    const current = await store.readEnrichmentCache(userId);
-    await store.writeEnrichmentCache(userId, {
-      links: { ...enrichment.links, ...current.links },
-      activities: { ...enrichment.activities, ...current.activities },
-      athlete: current.athlete ?? enrichment.athlete,
-    });
-  }
-  await store.markMigrated(accountId, userId);
   const accounts = await readAccounts();
   if (accounts[key]) {
     accounts[key] = { ...accounts[key], migratedAt: new Date().toISOString() };
@@ -3438,40 +3399,7 @@ async function stravaEnrichmentSummaryForMcp(accountId, healthKitId) {
   };
 }
 
-function workoutDisplayTitle(workout) {
-  const title = String(workout?.title || '').trim();
-  if (title && !/^(workout|quantivita workout|healthkit workout|apple health workout)$/i.test(title)) {
-    return title;
-  }
-  return activityTitleForCode(workout?.typeCode ?? workout?.workoutType ?? workout?.type)
-    || title
-    || 'Workout';
-}
 
-function activityTitleForCode(value) {
-  switch (Math.round(Number(value || 0))) {
-    case 1: return 'Running';
-    case 2: return 'Walking';
-    case 3: return 'Cycling';
-    case 4: return 'Swimming';
-    case 5: return 'Strength Training';
-    case 6: return 'HIIT';
-    case 7: return 'Yoga';
-    case 8: return 'Hiking';
-    case 9: return 'Elliptical';
-    case 10: return 'Rowing';
-    case 11: return 'Rock Climbing';
-    case 12: return 'Pilates';
-    case 13: return 'Dance';
-    case 14: return 'Stair Climbing';
-    case 15: return 'Tennis';
-    case 16: return 'Soccer';
-    case 17: return 'Basketball';
-    case 18: return 'Core Training';
-    case 19: return 'Paddling';
-    default: return '';
-  }
-}
 
 function trainingLoadForDay(day, workouts) {
   const strain = Number(day.strainScore ?? day.strain ?? 0);
@@ -4681,30 +4609,8 @@ function normalizePayload(value) {
   };
 }
 
-function normalizeWorkoutLog(workout) {
-  if (!workout || typeof workout !== 'object') return workout;
-  return {
-    ...workout,
-    title: workoutDisplayTitle(workout),
-  };
-}
 
-function mergeByDate(current = [], incoming = []) {
-  const rows = new Map(current.map((row) => [row.date, row]));
-  for (const row of incoming) {
-    if (row?.date) rows.set(row.date, { ...rows.get(row.date), ...row });
-  }
-  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
-}
 
-function mergeById(current = [], incoming = []) {
-  const rows = new Map(current.map((row) => [row.id, row]));
-  for (const row of incoming) {
-    const id = row?.id || `workout-${row?.startTime || Date.now()}`;
-    rows.set(id, normalizeWorkoutLog({ ...rows.get(id), ...row, id }));
-  }
-  return [...rows.values()].sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
-}
 
 function parseJsonObject(value) {
   try {

@@ -36,6 +36,12 @@ final class SharedAccountTests: XCTestCase {
         service.clear()
         XCTAssertNil(try service.loadSession())
     }
+    func testDebugBaseURLOverrideAcceptsOnlyHTTPS() {
+        XCTAssertEqual(APIClient.resolveBaseURL(override: "https://api-staging.quantivita.bryandijkh.com").host, "api-staging.quantivita.bryandijkh.com")
+        XCTAssertEqual(APIClient.resolveBaseURL(override: "http://192.168.178.20:18089"), APIClient.productionBaseURL)
+        XCTAssertEqual(APIClient.resolveBaseURL(override: "not a url"), APIClient.productionBaseURL)
+        XCTAssertEqual(APIClient.resolveBaseURL(override: nil), APIClient.productionBaseURL)
+    }
 }
 
 private final class MemoryStore: AccountDataStore {

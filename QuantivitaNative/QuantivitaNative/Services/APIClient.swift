@@ -28,7 +28,19 @@ enum APIError: LocalizedError {
 }
 
 final class APIClient {
-    static let defaultBaseURL = URL(string: "https://api.quantivita.bryandijkh.com")!
+    static let productionBaseURL = URL(string: "https://api.quantivita.bryandijkh.com")!
+    static let defaultBaseURL = resolveBaseURL(override: UserDefaults.standard.string(forKey: "QuantivitaAPIBaseURL"))
+
+    /// Debug builds may point at another server (staging) with the launch argument
+    /// `-QuantivitaAPIBaseURL https://…`; release builds always use production.
+    static func resolveBaseURL(override: String?) -> URL {
+        #if DEBUG
+        if let override, let url = URL(string: override), url.scheme == "https", url.host != nil {
+            return url
+        }
+        #endif
+        return productionBaseURL
+    }
     private let baseURL: URL
     private let session: URLSession
     private let decoder = JSONDecoder()

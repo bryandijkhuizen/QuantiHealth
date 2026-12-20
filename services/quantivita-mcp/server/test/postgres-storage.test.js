@@ -144,7 +144,7 @@ async function startServer(t, env) {
     const isJson = String(response.headers.get('content-type') || '').includes('json');
     return { status: response.status, body: text && isJson ? JSON.parse(text) : text || null };
   };
-  return { call, stop, output: () => output };
+  return { call, stop, base: endpoint, output: () => output };
 }
 
 // Values the two servers legitimately produce at different moments.
@@ -193,9 +193,14 @@ test('postgres storage answers like the JSON files, survives a restart and delet
   const pgEnv = {
     QUANTIVITA_DATA_DIR: pgDir, QUANTIVITA_STORAGE: 'postgres', SUPABASE_URL: supabase.url,
     SUPABASE_SERVICE_ROLE_KEY: 'service-role', SUPABASE_ANON_KEY: 'anon',
+    SUPABASE_PUBLIC_URL: 'https://supabase.example.test',
   };
   const jsonServer = await startServer(t, { QUANTIVITA_DATA_DIR: jsonDir });
   let pgServer = await startServer(t, pgEnv);
+
+  // The app gets the public Supabase address, not the server's internal one.
+  const signin = await (await fetch(`${pgServer.base}/api/auth/shared-signin`)).json();
+  assert.deepEqual(signin, { enabled: true, supabaseUrl: 'https://supabase.example.test', supabaseAnonKey: 'anon' });
 
   // Unbound accounts keep using their files even in postgres mode.
   await assertSameReads(jsonServer, pgServer, 'unbound');

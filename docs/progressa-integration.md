@@ -1081,9 +1081,21 @@ Found and fixed on staging (none of it was visible in the local tests):
 Also found: `<id>.training.json` (run category confirmations, last written 2026-10-29) is
 written by no code in this repository's history. It is left on disk, not migrated.
 
+Public access for app testing (home network only, decided 2026-12-20): staging holds
+every user's real password hash, so it is never open to the internet.
+- DNS (Cloudflare, DNS only): `supabase-staging.bryandijkh.com` and
+  `api-staging.quantivita.bryandijkh.com` → the home IP.
+- nginx-proxy-manager proxy hosts → `192.168.178.20:54400` (Kong) and
+  `192.168.178.20:18089` (pg server), both behind the access list "Staging – home only"
+  (allow the home public IP and `192.168.178.0/24`, deny the rest). NPM sees real client
+  IPs; devices at home arrive as the home public IP. If that IP changes, update the list.
+- The server tells the app `SUPABASE_PUBLIC_URL` instead of its internal `SUPABASE_URL`.
+- Debug builds of the app take `-QuantivitaAPIBaseURL https://api-staging.quantivita.bryandijkh.com`
+  as a launch argument (https only; release builds always use production).
+- The staging copy has its own sync tokens, so an app that was signed in to production
+  must sign in again (a fresh simulator install is simplest).
+
 Still open before Phase G:
-- Trying the app against staging needs a public HTTPS name for staging Kong and the
-  staging server (nginx-proxy-manager + DNS): the user's call.
 - Deploying this branch to production requires 20261220/20261221 there first: the
   branch's `shared-db.js` no longer works with the v1 schema.
 - The secrets for this service live in the host's `~/stacks/quantivita/.env`, not in

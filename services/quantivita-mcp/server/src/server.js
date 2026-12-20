@@ -292,8 +292,11 @@ function identityClient() {
 
 app.get('/api/auth/shared-signin', (_request, response) => {
   const enabled = Boolean(identityClient());
+  // SUPABASE_PUBLIC_URL: the address the app can reach, when the server itself talks to
+  // Supabase over an internal one (staging: http://kong:8000).
+  const supabaseUrl = process.env.SUPABASE_PUBLIC_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   response.json(enabled
-    ? { enabled, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL, supabaseAnonKey }
+    ? { enabled, supabaseUrl, supabaseAnonKey }
     : { enabled });
 });
 

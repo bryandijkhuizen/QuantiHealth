@@ -15,6 +15,7 @@ struct RootView: View {
         }
         .tint(QuantivitaAppearance.color(accentColor))
         .whatsNewSheet(appName: "Quantivita", isEligible: model.stage == .dashboard, isReturningUser: model.launchedWithSavedAccount)
+        .sheet(isPresented: $model.offerAccountMerge) { AccountMergeSheet() }
         .alert("Quantivita", isPresented: Binding(
             get: { model.message != nil },
             set: { if !$0 { model.message = nil } }
@@ -24,6 +25,7 @@ struct RootView: View {
 
 private struct AuthView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var appleNonce = AppleNonce.random()
 
     var body: some View {
         ZStack {
@@ -45,11 +47,18 @@ private struct AuthView: View {
                 VStack(spacing: 12) {
                     SignInWithAppleButton(.continue) { request in
                         request.requestedScopes = []
+                        appleNonce = AppleNonce.random()
+                        request.nonce = AppleNonce.sha256(appleNonce)
                     } onCompletion: { result in
                         switch result {
                         case let .success(authorization):
                             guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential else { return }
-                            Task { await model.signInWithApple(userIdentifier: apple.user) }
+                            let nonce = appleNonce
+                            Task {
+                                await model.signInWithApple(
+                                    userIdentifier: apple.user, identityToken: apple.identityToken, nonce: nonce
+                                )
+                            }
                         case let .failure(error):
                             if (error as? ASAuthorizationError)?.code != .canceled {
                                 model.message = error.localizedDescription
@@ -102,5 +111,57 @@ private struct HealthPermissionView: View {
             .buttonStyle(.borderedProminent).controlSize(.large)
         }
         .padding(28).background(RDColor.background.ignoresSafeArea())
+    }
+}
+
+/// Hard link (docs/progressa-integration.md §10.8): offered once, right after a first Apple
+/// sign-in created a new shared account, for people who use Progressa with email/password.
+private struct AccountMergeSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Quantivita and Progressa now share one account. If you already use Progressa with an email address and password, sign in with it here so both apps use that account.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Section("Progressa account") {
+                    TextField("Email", text: $email)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    SecureField("Password", text: $password)
+                        .textContentType(.password)
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+                Section {
+                    Button {
+                        Task { error = await model.mergeIntoProgressaAccount(email: email, password: password) }
+                    } label: {
+                        if model.isLoading { ProgressView() } else { Text("Use my Progressa account") }
+                    }
+                    .disabled(model.isLoading || email.isEmpty || password.isEmpty)
+                } footer: {
+                    Text("Your Apple ID is added to that account. Nothing in Progressa is removed.")
+                }
+            }
+            .navigationTitle("Already use Progressa?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Not now") { dismiss() }.disabled(model.isLoading)
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.isLoading)
     }
 }

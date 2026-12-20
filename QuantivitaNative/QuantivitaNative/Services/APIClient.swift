@@ -58,6 +58,25 @@ final class APIClient {
         ) as EmptyResponse
     }
 
+    // Hard link (docs/progressa-integration.md §10.8).
+    func sharedSignInConfig() async throws -> SharedSignInConfig {
+        try await request(path: "/api/auth/shared-signin")
+    }
+
+    func bindSharedIdentity(account: QuantivitaAccount, accessToken: String) async throws -> SharedIdentityResponse {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/identity", method: "POST",
+            token: account.syncToken, body: ["accessToken": accessToken]
+        )
+    }
+
+    func mergeSharedIdentity(account: QuantivitaAccount, accessToken: String, targetAccessToken: String) async throws -> SharedIdentityResponse {
+        try await request(
+            path: "/api/users/\(escaped(account.accountId))/identity/merge", method: "POST",
+            token: account.syncToken, body: ["accessToken": accessToken, "targetAccessToken": targetAccessToken]
+        )
+    }
+
     func deleteAccount(_ account: QuantivitaAccount) async throws {
         _ = try await request(
             path: "/api/users/\(escaped(account.accountId))", method: "DELETE", token: account.syncToken

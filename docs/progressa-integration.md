@@ -901,3 +901,64 @@ its grants, and RLS (own rows only, no writes, no tokens). All pass.
   merge screen (Phase C), since there is no Apple `sub` to match.
 - `dry-run-shared-db-migration.js` treats `.plans.json`/`.settings.json`/
   `.strava-enrichment.json` as account files; fix in Phase E.
+
+### 10.8 Phase C — one sign-in (done 2026-12-20, inert until Phase F)
+
+Kept deliberately small: the app still talks to the server with its legacy `accountId` +
+sync token, and data stays in JSON (Phase D moves it). What Phase C adds is the **binding**
+of that account to the one Supabase user both apps share, proven from both sides (sync token
+for the Quantivita account, Supabase access token for the user).
+
+**Server** (`services/quantivita-mcp/server`):
+- `src/identity.js` — `accountIdForAppleSubject` (now the single copy; `server.js` imports
+  it), Supabase user verification via `auth.getUser` with the service-role client (works with
+  both HS256 and asymmetric Supabase keys, no JWT secret needed; only called at bind/merge),
+  and the binding/merge rules. Invariant: an Apple-derived account (`qv_<24 hex>`) is only
+  ever bound to the Supabase user that owns that Apple identity; device accounts
+  (`qv_local_…`) may bind to any proven user.
+- Routes: `GET /api/auth/shared-signin` (public: `{ enabled, supabaseUrl, supabaseAnonKey }`;
+  the app reads the Supabase settings from here, so nothing is hard-coded in the app),
+  `GET|POST /api/users/:accountId/identity`, `POST /api/users/:accountId/identity/merge`.
+  Binding is written to `accounts.json` (`userId`, `boundAt`) and to `quantivita_accounts`.
+  All answer `enabled:false` / 503 until `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` **and**
+  `SUPABASE_ANON_KEY` are set for this service.
+- Tests: `test/identity.test.js` (rules, Supabase call shapes, routes while disabled);
+  full `npm test` 159/159.
+
+**Database**: `ProgressaNative/Database/migrations/20261221_quantivita_identity_merge.sql`
+(after 20261220):
+- `quantivita_user_is_empty(uuid)` — no row in any `public` table with a `user_id` column,
+  ignoring `quantivita_accounts`. Generic on purpose, so new Progressa tables are covered.
+- `quantivita_merge_apple_user(from, to)` — moves the fresh user's Apple identity and
+  Quantivita mapping onto the existing user, updates `raw_app_meta_data.providers`, deletes
+  the fresh user. Refuses (and changes nothing) unless `from` has only Apple identities and
+  no data, and `to` has no Apple identity yet. Writes to `auth.*` directly — acceptable on
+  the self-hosted project, but re-check against the live GoTrue version in Phase F.
+- Both `service_role` only. Tests: `tests/quantivita_identity_merge.sql`, all pass.
+
+**App** (`QuantivitaNative`):
+- `Services/SharedAccountService.swift` — Supabase Auth token calls (Apple `id_token`,
+  email/password, refresh), session in the Keychain (`KeychainAccountDataStore(key:
+  "shared-session")`), Apple nonce helpers.
+- Sign in with Apple now sends a hashed nonce and passes the identity token on. After the
+  existing register call, `AppModel.linkSharedAccount` signs in to Supabase with the same
+  Apple ID and binds the account. Best-effort: when it fails the Apple sign-in still works.
+- When the bind reports a brand-new empty user, `AccountMergeSheet` offers "Already use
+  Progressa?": email + password of the Progressa account → server merge → the app keeps the
+  Progressa account's session from then on.
+- Sign out and account delete clear the shared session.
+- Tests: `SharedAccountTests` (4) + `AccountMigrationTests`, built and run on an iOS 27.2
+  simulator. The merge sheet was not tried in the simulator UI, because it needs a
+  configured server.
+
+**Needed before this does anything (Phase F checklist)**:
+- Supabase Apple provider: add `com.bryandijkh.quantivita` to the allowed client IDs
+  (next to Progressa's).
+- Secrets for `quantivita-mcp`: its own service-role key (decision 4) and the anon key,
+  plus `SUPABASE_URL`; list them in `release/services.json` / `docs/git-flow.md`.
+- Apply 20261207 → 20261220 → 20261221 in order.
+
+**Not in Phase C, on purpose**: `qv_session` cookies and MCP tokens still carry the legacy
+`accountId` (they resolve to the user via the binding once Phase D reads by `user_id`);
+the Progressa connect flow still exists (removed in Phase H).
+

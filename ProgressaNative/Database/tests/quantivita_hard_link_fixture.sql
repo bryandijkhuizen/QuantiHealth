@@ -1,6 +1,7 @@
 -- Extra live-schema pieces the hard-link migration touches, on top of base_schema_fixture.sql.
 -- Disposable clusters only. Mirrors the Supabase shapes the migration relies on.
 create table if not exists auth.users(id uuid primary key);
+alter table auth.users add column if not exists raw_app_meta_data jsonb;
 create table if not exists auth.identities(
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

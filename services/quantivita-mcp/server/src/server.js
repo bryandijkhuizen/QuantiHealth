@@ -20,6 +20,7 @@ import {
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
   updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
   readProgressaWorkoutDetail,
+  getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import {
@@ -38,6 +39,10 @@ import { fileURLToPath } from 'node:url';
 import { createObservability, userHash } from './observability.js';
 import { openapiDocument, swaggerHtml } from './openapi.js';
 import { applyHealthKitChanges, withoutTombstoned, workoutSyncStatus } from './healthkit-sync.js';
+import {
+  accountIdForAppleSubject, bindingProblem, mergeProblem, verifySupabaseUser,
+  bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
+} from './identity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -268,6 +273,20 @@ app.post('/api/accounts/login', async (request, response) => {
   response.json({ ok: true, accountId });
 });
 
+// Hard link, phase C (docs/progressa-integration.md §10.8). The app asks the server whether
+// the shared Supabase sign-in is on, so it stays off until this service is configured.
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+function identityClient() {
+  return supabaseAnonKey ? getSharedDbClient() : null;
+}
+
+app.get('/api/auth/shared-signin', (_request, response) => {
+  const enabled = Boolean(identityClient());
+  response.json(enabled
+    ? { enabled, supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL, supabaseAnonKey }
+    : { enabled });
+});
+
 app.use('/api/users/:accountId', async (request, response, next) => {
   const token = bearerToken(request);
   if (!(await isAuthorized(request.params.accountId, token))) {
@@ -289,6 +308,72 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   response.status(204).end();
+});
+
+app.get('/api/users/:accountId/identity', async (request, response) => {
+  const accounts = await readAccounts();
+  response.json({ userId: accounts[safeAccountId(request.params.accountId)]?.userId || null });
+});
+
+app.post('/api/users/:accountId/identity', async (request, response) => {
+  const client = identityClient();
+  if (!client) {
+    response.status(503).json({ error: 'Shared sign-in is not enabled on this server', code: 'identity_disabled' });
+    return;
+  }
+  const { accountId } = request.params;
+  try {
+    const user = await verifySupabaseUser(client, request.body?.accessToken);
+    const accounts = await readAccounts();
+    const key = safeAccountId(accountId);
+    const problem = bindingProblem({ accountId, account: accounts[key], user });
+    if (problem) {
+      response.status(problem.status).json({ error: problem.error, code: problem.code });
+      return;
+    }
+    // Emptiness is checked before binding so the app can offer the merge screen.
+    const mergeable = hasOnlyAppleIdentities(user) && await userIsEmptyWithClient(client, user.id);
+    await bindAccountWithClient(client, {
+      accountId, userId: user.id, appleLinked: accounts[key].appleLinked, tokenHash: accounts[key].tokenHash,
+    });
+    const latest = await readAccounts();
+    latest[key] = { ...latest[key], userId: user.id, boundAt: new Date().toISOString() };
+    await writeAccounts(latest);
+    response.json({ userId: user.id, canMergeIntoExistingAccount: mergeable });
+  } catch (error) {
+    console.warn(`Identity bind failed for ${userHash(accountId)}: ${error.message}`);
+    response.status(502).json({ error: 'Could not link your sign-in right now. Try again later.' });
+  }
+});
+
+app.post('/api/users/:accountId/identity/merge', async (request, response) => {
+  const client = identityClient();
+  if (!client) {
+    response.status(503).json({ error: 'Shared sign-in is not enabled on this server', code: 'identity_disabled' });
+    return;
+  }
+  const { accountId } = request.params;
+  try {
+    const [currentUser, targetUser] = await Promise.all([
+      verifySupabaseUser(client, request.body?.accessToken),
+      verifySupabaseUser(client, request.body?.targetAccessToken),
+    ]);
+    const accounts = await readAccounts();
+    const key = safeAccountId(accountId);
+    const problem = mergeProblem({ account: accounts[key], currentUser, targetUser });
+    if (problem) {
+      response.status(problem.status).json({ error: problem.error, code: problem.code });
+      return;
+    }
+    await mergeAppleUserWithClient(client, currentUser.id, targetUser.id);
+    const latest = await readAccounts();
+    latest[key] = { ...latest[key], userId: targetUser.id, boundAt: new Date().toISOString() };
+    await writeAccounts(latest);
+    response.json({ userId: targetUser.id });
+  } catch (error) {
+    console.warn(`Identity merge failed for ${userHash(accountId)}: ${error.message}`);
+    response.status(409).json({ error: 'These accounts could not be merged. Nothing was changed.', code: 'merge_failed' });
+  }
 });
 
 const mergeLocks = new Map();
@@ -4406,10 +4491,6 @@ async function refreshProgressaToken(progressa) {
     accessToken: String(body.accessToken),
     refreshToken: body.refreshToken ? String(body.refreshToken) : refreshToken,
   };
-}
-
-function accountIdForAppleSubject(subject) {
-  return `qv_${crypto.createHash('sha256').update(String(subject)).digest('hex').slice(0, 24)}`;
 }
 
 function signSession(accountId) {

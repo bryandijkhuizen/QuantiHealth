@@ -24,6 +24,10 @@ export function isSharedDbConfigured() {
   return Boolean(supabaseUrl && serviceRoleKey);
 }
 
+export function getSharedDbClient() {
+  return getClient();
+}
+
 function getClient() {
   if (!isSharedDbConfigured()) return null;
   if (!cachedClient) {
@@ -91,7 +95,7 @@ export function safeError(error) {
     : 'Something went wrong talking to Progressa. Try again in a moment.';
 }
 
-function wrapError(error) {
+export function wrapError(error) {
   // eslint-disable-next-line no-console -- the one place this detail is allowed to surface.
   console.error('[shared-db] request failed:', rawErrorDetail(error));
   const wrapped = new Error(safeError(error));

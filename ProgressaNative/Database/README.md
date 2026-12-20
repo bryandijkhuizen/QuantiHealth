@@ -19,7 +19,8 @@ that replace the Quantivita server's JSON files, and read-only RLS policies. See
 `docs/progressa-integration.md`. Test order on a disposable cluster:
 `tests/base_schema_fixture.sql`, `tests/quantivita_hard_link_fixture.sql`, the 20261207
 migration, `tests/quantivita_shared_db.sql`, `tests/quantivita_hard_link_seed_v1.sql`, the
-20261220 migration, `tests/quantivita_hard_link.sql`. **Not for the live project without the
+20261220 migration, `tests/quantivita_hard_link.sql`, then (phase C)
+`migrations/20261221_quantivita_identity_merge.sql` and `tests/quantivita_identity_merge.sql`. **Not for the live project without the
 §10.5 approval gate.**
 
 # Workout sessions and sequences

@@ -33,6 +33,29 @@ export function openapiDocument(baseUrl) {
         delete: { ...operation('Close an MCP session'), tags: ['MCP'] },
       },
       '/api/auth/config': { get: { ...operation('Get public authentication configuration', { auth: false }), tags: ['Accounts'] } },
+      '/api/auth/shared-signin': { get: { ...operation('Get the shared Quantivita/Progressa sign-in configuration', { auth: false }), tags: ['Accounts'] } },
+      '/api/users/{accountId}/identity': {
+        get: { ...operation('Get the shared-account user this account is bound to'), tags: ['Accounts'] },
+        post: {
+          ...operation('Bind this account to the shared Supabase user', {
+            requestBody: { type: 'object', required: ['accessToken'], properties: { accessToken: { type: 'string', writeOnly: true } } },
+            responses: { 200: { description: 'Bound', content: json }, 409: { description: 'Bound elsewhere or Apple ID mismatch', content: json }, 503: { description: 'Shared sign-in disabled', content: json } },
+          }),
+          tags: ['Accounts'],
+        },
+      },
+      '/api/users/{accountId}/identity/merge': {
+        post: {
+          ...operation('Merge a fresh Apple sign-in into an existing Progressa account', {
+            requestBody: {
+              type: 'object', required: ['accessToken', 'targetAccessToken'],
+              properties: { accessToken: { type: 'string', writeOnly: true }, targetAccessToken: { type: 'string', writeOnly: true } },
+            },
+            responses: { 200: { description: 'Merged', content: json }, 409: { description: 'Not mergeable', content: json }, 503: { description: 'Shared sign-in disabled', content: json } },
+          }),
+          tags: ['Accounts'],
+        },
+      },
       '/api/me/session': { get: { ...operation('Get the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/logout': { post: { ...operation('Clear the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/accounts/register': {

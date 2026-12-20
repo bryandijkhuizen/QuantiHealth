@@ -1,0 +1,15 @@
+-- Extra live-schema pieces the hard-link migration touches, on top of base_schema_fixture.sql.
+-- Disposable clusters only. Mirrors the Supabase shapes the migration relies on.
+create table if not exists auth.users(id uuid primary key);
+create table if not exists auth.identities(
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider text not null,
+  provider_id text not null,
+  identity_data jsonb not null default '{}'::jsonb
+);
+do $$ begin if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if; end $$;
+alter table workouts add column if not exists title text;
+alter table workouts add column if not exists source text default 'manual';
+alter table workouts add column if not exists start_time timestamptz;
+alter table workouts add column if not exists end_time timestamptz;

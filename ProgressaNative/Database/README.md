@@ -11,6 +11,17 @@ first if not using a full local Supabase stack). **Do not apply this to the live
 without a passing dry run and explicit user approval**, per the migration's governing
 document.
 
+# Quantivita/Progressa hard link (phase B)
+
+`migrations/20261220_quantivita_hard_link.sql` applies after `20261207_quantivita_shared_db.sql`.
+It keys every Quantivita table on `auth.users` (one identity for both apps), adds the tables
+that replace the Quantivita server's JSON files, and read-only RLS policies. See §10 of
+`docs/progressa-integration.md`. Test order on a disposable cluster:
+`tests/base_schema_fixture.sql`, `tests/quantivita_hard_link_fixture.sql`, the 20261207
+migration, `tests/quantivita_shared_db.sql`, `tests/quantivita_hard_link_seed_v1.sql`, the
+20261220 migration, `tests/quantivita_hard_link.sql`. **Not for the live project without the
+§10.5 approval gate.**
+
 # Workout sessions and sequences
 
 Apply `migrations/20261102_workout_sessions.sql` to the **Progressa** Supabase project before installing this feature build. It uses the existing nullable `start_time`/`end_time` columns and adds sequence metadata. Historical workouts keep both times unknown, so they do not become active. New manual workouts start immediately; Health imports store their recorded start and end. The unique partial index permits one active workout per account. Existing table RLS remains in force; the sequence RPC is security-invoker and checks ownership explicitly.

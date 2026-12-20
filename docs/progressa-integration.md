@@ -1,6 +1,8 @@
 # Progressa ↔ Quantivita integration
 
-Status: **analysis + target architecture drafted, no code/schema changes made yet.**
+Status: Phases 1-9b done (inert in production). **2026-12-20: direction changed to a
+hard link — one identity, one database, no connect flow. See §10; it supersedes §2.3 and
+Phases 10-13.**
 This document is the single source of truth for this effort per `AGENTS.md`; update it
 as implementation proceeds instead of re-explaining decisions in chat.
 
@@ -682,6 +684,7 @@ Phased per `qh-architecture` (no phase N+1 before phase N is reviewed):
 - [x] Phase 9b — Training tab write parity: logging workouts, adding exercises/sets and
       creating custom exercises from Quantivita, writing directly to Progressa's shared
       tables. Done, see §2.10. **Inert in production**, same gating as Phase 5/9.
+- Phases 10-13 below are **superseded by §10** (hard link). Kept for history.
 - [ ] Phase 10 — testing (migration + rollback, idempotency, referential integrity,
       reconciliation, regression).
 - [ ] Phase 11 — migration validation report generation.
@@ -711,3 +714,190 @@ passing dry run on a real copy of the data plus explicit user approval.
 
 Not applicable yet beyond the high-level plan in §4 — exact validation queries/report
 format will be documented here once Phase 4's dry-run script exists.
+
+## 10. Hard link: one identity, one database, no connect flow (planned 2026-12-20)
+
+User's decision (2026-12-20): "Geen connection meer met Progressa maar echt een harde
+link." Quantivita and Progressa become two front-ends on **one account and one Postgres
+database**. There is no "Connect Progressa" step, no link codes, no bridge API and no JSON
+fallback at the end of this. This supersedes §2.3 (option (a)) and Phases 10-13.
+
+### 10.1 What changes compared to today
+
+| Today (connect model) | Hard link |
+| --- | --- |
+| Two identities: Quantivita `qv_<hash>` + Supabase `user_id`, joined by a link | One identity: Supabase `auth.users.id` (uuid) is the account for both apps |
+| Link via `progressa://quantivita-connect`, link codes, `exchange-code`/`refresh-token` | Removed. Signing in to Quantivita *is* signing in to the shared account |
+| Quantivita reads Progressa workouts over HTTP (`progressa-quantivita-api`) | Quantivita server reads/writes the shared Postgres directly (`shared-db.js`, already written) |
+| Per-account JSON files are authoritative, Postgres is a best-effort copy | Postgres is authoritative for everything; JSON is migrated once, kept read-only as backup, then deleted after approval |
+| Training tab only works after linking (`ProgressaLinkPrompt`) | Training tab always works; every Quantivita user has Training data (possibly empty) |
+| Progressa-tokens stored in Quantivita JSON | Gone; no tokens between the apps |
+
+### 10.2 Why this is feasible (facts found in the code)
+
+- Both apps are in the same Apple Developer team (`85RT3VH5D8`), so Sign in with Apple
+  returns the **same `sub`** in both apps.
+- Progressa already signs in with Apple through Supabase (`ProgressaClient.signInWithApple`,
+  `grant_type=id_token`), so Supabase stores that `sub` in `auth.identities`.
+- A Quantivita account id is `qv_` + sha256(Apple sub)[0..24]
+  (`accountIdForAppleSubject`). So for every Progressa user who signed in with Apple we can
+  compute their Quantivita account id **server-side, without the user doing anything**.
+  Users who used Progressa with email/password and Quantivita with Apple are matched via the
+  existing link (if any) or at their next sign-in (see 10.4).
+- The schema (§2.7), DAL (`shared-db.js`), reconciliation and Training write path already
+  exist and are tested; they just run behind `isSharedDbConfigured()` and assume a link.
+
+### 10.3 Target design
+
+**Identity / auth**
+- QuantivitaNative signs in with Apple **through Supabase** (same `grant_type=id_token` call
+  Progressa uses, Supabase Apple provider gets `com.bryandijkh.quantivita` added as an
+  allowed client id). The app sends the Supabase access token to the Quantivita server.
+- The Quantivita server verifies that Supabase JWT (instead of the Apple JWKS directly) and
+  keeps issuing its own `qv_session` cookie / MCP OAuth tokens, now carrying `userId`
+  (uuid). Web login on the server (`/auth/apple` callback) does the same exchange
+  server-side so the dashboard and MCP OAuth flow keep working.
+- `quantivita_accounts` keeps its `id` (legacy `qv_…`) only as a migration lookup key;
+  `progressa_user_id` is renamed in meaning to "the user" and becomes `NOT NULL unique`.
+  All new Quantivita-owned tables key on `user_id uuid references auth.users`.
+
+**Data**
+- Workouts: one `workouts` table for both apps (already the §2.2 design). Quantivita's
+  HealthKit/manual/Strava workouts are rows with `source` `healthkit` / `quantivita` /
+  `strava`; Progressa strength workouts are the same rows Progressa already writes —
+  Quantivita no longer caches a flattened copy.
+- Health daily data: `health_daily_entries` re-keyed on `user_id`.
+- Integrations (Strava tokens): `quantivita_integrations` re-keyed on `user_id`,
+  still app-level encrypted.
+- Stores not yet covered by §2.7 that must get tables before JSON can go: profile
+  (`data.profile`), `deletedWorkoutIds`, `lastHealthSyncAt`, Merge Lab merges
+  (`readMerges`), Strava enrichment cache (`<id>.strava-enrichment.json`), training plans
+  (`training-plans.js`), MCP OAuth clients/tokens (currently in memory —
+  `oauthClients` Map). Phase B inventories these precisely.
+- RLS: add `select` policies so a user can read their own Health rows with their own JWT
+  (lets Progressa show Health data later); writes stay through the Quantivita server's
+  service role, as today.
+
+**What disappears**
+- `Progressa/progressa-quantivita-api` (bridge service, link codes, deep link).
+- Quantivita routes `/integrations/progressa/*` and `/api/me/progressa/*` (replaced by
+  shared-DB reads; kept as thin aliases for one release so old app builds keep working).
+- `ProgressaAuthService` / `connectProgressa()` / `ProgressaLinkPrompt` in QuantivitaNative,
+  and the "Connect Quantivita" UI in ProgressaNative.
+- `readUserData`/`writeUserData` JSON storage (after the cut-over is verified).
+
+### 10.4 Migrating existing accounts
+
+Run once, dry-run first, then with explicit approval (same gate as §4):
+1. Backup: `pg_dump` of the Supabase DB + tarball of `QUANTIVITA_DATA_DIR`.
+2. Build the mapping `qv_<hash> → auth.users.id`:
+   a. Existing link in `accounts.json` (`progressa.userId`) — wins if present.
+   b. Else: Apple identities in `auth.identities` → hash their `sub` → match.
+   c. Else: no match → account is migrated **lazily** at its next sign-in (the server
+      computes `qv_<hash>` from the Apple sub, finds the legacy JSON, imports it into the
+      new Supabase user, marks it migrated). No shadow users are created up front.
+   d. Conflicts (one `qv_` mapping to two users or vice versa) are reported, never
+      auto-resolved.
+3. Import per mapped account: workouts (reusing `backfillOnLink`/dry-run skip rules),
+   daily entries, integrations, and the new tables from 10.3. Idempotent on
+   `(user_id, quantivita_workout_id)`.
+4. Validation report: per account counts JSON vs Postgres, plus spot-check of the
+   Progressa strength workouts showing up exactly once in Quantivita.
+
+### 10.5 Phases (each reviewed before the next)
+
+- **A — Decisions** (10.6) answered by the user. No code.
+- **B — Inventory + schema v2**: list every per-account JSON store; migration
+  `…_quantivita_hard_link.sql` adding `user_id` keys, the missing tables, RLS read
+  policies. Tested on local Postgres like Phase 3.
+- **C — Auth**: Supabase-based sign-in in QuantivitaNative + server JWT verification,
+  session/MCP tokens carry `userId`. Old Apple-only path stays working during transition
+  (dual-read: legacy `qv_` session → resolves to `userId` via `quantivita_accounts`).
+- **D — Storage switch in the server**: a `UserStore` interface with a Postgres
+  implementation; every `readUserData`/`writeUserData`/`readAccounts` call site moves to it.
+  Feature flag `QUANTIVITA_STORAGE=json|postgres`. Full `npm test` against both.
+- **E — Migration tooling**: extend the dry-run script with the mapping (10.4), plus the
+  real import script and validation report. Run against a copy of production data.
+- **F — Staging cut-over**: Supabase env vars in `release/services.json` + GitHub Secrets
+  (`docs/git-flow.md`), apply migration to a staging/copy DB, run import, flip flag,
+  smoke-test app + desktop + MCP tools.
+- **G — Production cut-over** (explicit approval): backup → apply migration → import →
+  flip to `postgres` → validate. Rollback = flip flag back to `json` (JSON is untouched).
+- **H — Clean-up** (separate approval, ~2 weeks later): remove connect flow from both
+  apps, retire `progressa-quantivita-api`, delete JSON storage code and files.
+
+### 10.6 Open decisions (the user's to make)
+
+1. ~~**Auth provider**~~ — **decided 2026-12-20: Supabase Auth is the single identity for
+   both apps** (design in 10.3).
+2. ~~Email/password Progressa + Apple Quantivita, no link~~ — **decided: one-time
+   "merge accounts" screen in QuantivitaNative** (sign in with the Progressa account, the
+   server merges the legacy Quantivita data into that Supabase user). Added to Phase C.
+3. ~~Database access~~ — **decided: keep `supabase-js`** (service role, PostgREST), as in
+   `shared-db.js`. No new dependency.
+4. ~~Service-role key~~ — **decided: a separate key/secret for `quantivita-mcp`**, rotated
+   independently of the bridge service. Set up in Phase F.
+5. ~~Health data in Progressa~~ — **decided: readable only** (RLS `select` policies in
+   Phase B); no Progressa UI in this effort.
+
+Phase A is complete (2026-12-20). Next: Phase B.
+
+### 10.7 Phase B — inventory + schema v2 (done 2026-12-20, not applied anywhere live)
+
+**Inventory of everything the Quantivita server persists today** (`services/quantivita-mcp/
+server/src`, all keyed by the legacy account id; files under `QUANTIVITA_DATA_DIR`):
+
+| Store | Contents | Target table |
+| --- | --- | --- |
+| `accounts.json` | sync-token hash, `appleLinked`, Progressa link tokens, Strava tokens | `quantivita_accounts` (legacy id → user), `quantivita_integrations` (Strava); Progressa tokens dropped |
+| `<id>.json` `profile`, `integrations`, `lastHealthSyncAt` | schemaless app profile, app-side integration flags | `quantivita_profiles` |
+| `<id>.json` `daily[]` | schemaless per-day payload (vitals, scores, nutrition, aliases like `hrv`/`hrvMs`) | `health_daily_entries.data` (jsonb, source of truth) + generated typed columns |
+| `<id>.json` `workouts[]` | schemaless workout payload incl. large sample arrays | `workouts` row + `workout_health_metadata` (as in Phase 5) + `quantivita_workout_details` (`payload`, `telemetry`) |
+| `<id>.json` `deletedWorkoutIds[]` | HealthKit tombstones | `quantivita_deleted_workouts` |
+| `<id>.merges.json` | Merge Lab combinations (soft-undo) | `quantivita_workout_merges` |
+| `<id>.plans.json` | plan library: plans, sessions, templates, proposals, events, settings | `quantivita_plan_libraries` (one jsonb document + `revision` for optimistic writes) |
+| `<id>.settings.json` | heart-rate settings | `quantivita_profiles.settings` |
+| `<id>.strava-enrichment.json` | match state per Health workout, activity cache, athlete cache | `quantivita_strava_links`, `quantivita_strava_activities`, `quantivita_integrations.cache` |
+| memory: `oauthClients`, `oauthCodes` | MCP OAuth client registration and auth codes (lost on restart) | `quantivita_oauth_clients`, `quantivita_oauth_codes` |
+
+Not persisted and staying that way: MCP access tokens and `qv_session` (stateless HMAC),
+Apple web-login state (10 min), MCP transports, Strava sync dedup, rate-limit counters.
+Computed at read time, not stored: `merge`/`duplicateSources`, calibrated strain,
+`stravaEnrichment` on workouts, Progressa attachment fields (`progressaDetails` etc.),
+week progress. `<id>.strava-uploads.json` is dead (only ever deleted).
+
+**Migration**: `ProgressaNative/Database/migrations/20261220_quantivita_hard_link.sql`, on top
+of `20261207_quantivita_shared_db.sql`:
+- Every Quantivita table is keyed on `user_id uuid references auth.users on delete cascade`,
+  so deleting the Supabase user deletes all Quantivita data (today's account delete never
+  touched Supabase).
+- `quantivita_accounts.progressa_user_id` → `user_id`, `NOT NULL`; plus
+  `legacy_token_hash`, `apple_linked`, `migrated_at`. Unlinked v1 rows are dropped (they
+  are migrated from JSON at first sign-in instead).
+- `workouts.quantivita_account_id` dropped; idempotency index is now
+  `(user_id, quantivita_workout_id)`.
+- `health_daily_entries` and `quantivita_integrations` are rebuilt with the new key; any v1
+  rows of linked accounts are copied over, not lost.
+- `quantivita_apple_account_map()` (security definer, `service_role` only) returns
+  `(quantivita_account_id, user_id)` for every Apple identity, using the same hash as
+  `accountIdForAppleSubject()` — verified equal to Node's output. This is step 10.4.2b.
+- RLS: users can `select` their own rows in every table except `quantivita_integrations`
+  and the OAuth tables (decision 5); there are no write policies, so writes go through the
+  server's service role only.
+
+**Tests**: `tests/quantivita_hard_link_fixture.sql`, `tests/quantivita_hard_link_seed_v1.sql`,
+`tests/quantivita_hard_link.sql`, run on a disposable Postgres 16 in the order given in the
+test file's header: v1 conversion, generated columns (aliases, bad values, updates),
+per-user idempotency, checks, cascades on workout and user delete, the Apple map hash and
+its grants, and RLS (own rows only, no writes, no tokens). All pass.
+
+**Known consequences for later phases**:
+- `shared-db.js` still writes `quantivita_account_id`; it is inert in production and moves
+  to `user_id` in Phase D (with the `UserStore` switch).
+- Health-originated rows in `workouts` become visible to ProgressaNative's own workout
+  queries (accepted in §2.2). If Progressa should keep showing only strength sessions, its
+  queries need a `source` filter — check this in Phase F before cut-over.
+- Legacy accounts that are not Apple-based (device ids) can only be claimed through the
+  merge screen (Phase C), since there is no Apple `sub` to match.
+- `dry-run-shared-db-migration.js` treats `.plans.json`/`.settings.json`/
+  `.strava-enrichment.json` as account files; fix in Phase E.

@@ -19,7 +19,7 @@ import {
   readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
   updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
-  readProgressaWorkoutDetail,
+  readProgressaWorkoutDetail, readSharedProgressIndex,
   getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
@@ -692,6 +692,11 @@ app.post('/api/users/:accountId/integrations/progressa/exchange', async (request
 
 app.get('/api/users/:accountId/integrations/progressa', async (request, response) => {
   const accounts = await readAccounts();
+  const shared = await sharedProgressaAccount(request.params.accountId);
+  if (shared) {
+    response.json(sharedProgressaIntegration(shared));
+    return;
+  }
   const progressa = accounts[safeAccountId(request.params.accountId)]?.progressa;
   if (!progressa?.accessToken || !progressa?.userId) {
     response.json({ connected: false });
@@ -706,6 +711,10 @@ app.get('/api/users/:accountId/integrations/progressa', async (request, response
 });
 
 app.delete('/api/users/:accountId/integrations/progressa', async (request, response) => {
+  if (await sharedProgressaAccount(request.params.accountId)) {
+    response.status(409).json({ error: 'Progressa is part of your account and cannot be disconnected.', shared: true });
+    return;
+  }
   const accounts = await readAccounts();
   const key = safeAccountId(request.params.accountId);
   const account = accounts[key];
@@ -4430,7 +4439,29 @@ async function saveProgressaConnection(accountId, { progressaUserId, accessToken
   return { ok: true, progressa: next.integrations.progressa };
 }
 
+// Hard link (docs/progressa-integration.md §10): once an account is bound to its Supabase
+// user and data lives in Postgres, Progressa's rows belong to the same user, so they are read
+// straight from the shared database. No Progressa token or bridge call is involved.
+async function sharedProgressaAccount(accountId) {
+  if (storageMode !== 'postgres' || !isSharedDbConfigured() || !accountId) return null;
+  const account = (await readAccounts())[safeAccountId(accountId)];
+  return account?.userId ? account : null;
+}
+
+function sharedProgressaIntegration(account) {
+  return { connected: true, shared: true, userId: account.userId, connectedAt: account.boundAt || null };
+}
+
 async function fetchProgressa(accountId, query, index = false) {
+  const shared = await sharedProgressaAccount(accountId);
+  if (shared) {
+    const parsed = index
+      ? await readSharedProgressIndex(shared.userId, query)
+      : await readSharedWorkouts(shared.userId, {
+        from: query.from, to: query.to, limit: query.limit, workoutId: query.workoutId, linkedOnly: true,
+      });
+    return { parsed, integration: sharedProgressaIntegration(shared), normalized: !index };
+  }
   const accounts = await readAccounts();
   const progressa = accounts[safeAccountId(accountId)]?.progressa;
   if (!progressa?.accessToken || !progressa?.userId) {
@@ -4492,7 +4523,7 @@ async function fetchProgressa(accountId, query, index = false) {
     if (index && (!Array.isArray(parsed.loggedDates) || !Array.isArray(parsed.exercises))) {
       throw new Error('Progressa API does not support Progress Index');
     }
-    return { parsed, progressa };
+    return { parsed, integration: publicProgressaIntegration(progressa) };
 }
 
 async function progressIndex(accountId, args) {
@@ -4501,8 +4532,8 @@ async function progressIndex(accountId, args) {
 
 async function sendProgressaWorkouts(accountId, request, response) {
   try {
-    const { parsed, progressa } = await fetchProgressa(accountId, request.query);
-    const workouts = normalizeProgressaWorkouts(parsed);
+    const { parsed, integration, normalized } = await fetchProgressa(accountId, request.query);
+    const workouts = normalized ? parsed : normalizeProgressaWorkouts(parsed);
     const next = await withUserDataLock(accountId, async () => {
       const data = await readRawUserData(accountId);
       const next = {
@@ -4511,7 +4542,7 @@ async function sendProgressaWorkouts(accountId, request, response) {
         integrations: {
           ...(data.integrations || {}),
           progressa: {
-            ...publicProgressaIntegration(progressa),
+            ...integration,
             lastWorkoutFetchAt: new Date().toISOString(),
           },
         },

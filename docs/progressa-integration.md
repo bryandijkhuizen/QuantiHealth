@@ -1038,7 +1038,7 @@ re-apply → validate run against the in-memory PostgREST). `npm test` 166/166.
 Not done here: running it on a copy of the production `data/` directory and a staging
 database. That belongs to Phase F.
 
-### 10.11 Phase F — staging on the homeserver (done 2026-12-20, production untouched)
+### 10.11 Phase F — staging on the homeserver (done 2026-12-20)
 
 Everything lives on the homeserver, bound to 127.0.0.1 only:
 - Backups (also the Phase G starting point): `~/backups/hard-link-2026-12-20/`
@@ -1095,14 +1095,46 @@ every user's real password hash, so it is never open to the internet.
 - The staging copy has its own sync tokens, so an app that was signed in to production
   must sign in again (a fresh simulator install is simplest).
 
-Still open before Phase G:
-- Deploying this branch to production requires 20261220/20261221 there first: the
-  branch's `shared-db.js` no longer works with the v1 schema.
-- The secrets for this service live in the host's `~/stacks/quantivita/.env`, not in
-  GitHub Secrets (the deploy runs on the homeserver); `docker-compose.yml` now passes
-  `SUPABASE_ANON_KEY` and `QUANTIVITA_STORAGE` (default `json`).
+Both points that were open before Phase G are settled in §10.12.
 
 **Not in Phase C, on purpose**: `qv_session` cookies and MCP tokens still carry the legacy
 `accountId` (they resolve to the user via the binding once Phase D reads by `user_id`);
 the Progressa connect flow still exists (removed in Phase H).
+
+### 10.12 Phase G — production cut-over (done 2026-12-20)
+
+Released as Quantivita MCP 0.15.0 (#116 into `develop`, #117 into `main`, tag
+`quantivita-mcp-v0.15.0`). v0.14.0 does not work with the new schema and 0.15.0 does not
+work with the old one, so the migration and the deploy went live in one window.
+
+Order, as run:
+1. Backup to `~/backups/hard-link-phase-g-20261220-1603/` on the homeserver: full DB
+   dump, auth data, and the data volume before and after the import.
+2. Stopped `quantivita`, applied 20261220 and 20261221 to production Supabase (the same
+   files as staging, checked by hash), pushed the tag, and the deploy workflow started
+   0.15.0 in `json` mode.
+3. Stopped the server again and ran `migrate-to-postgres.js`. The plan matched staging
+   (4 `bind_and_import`, 1 `stays_json`, `demo` skipped, no conflicts), then 4 were
+   applied, and validation found 0 failures.
+4. Set `QUANTIVITA_STORAGE=postgres` and `SUPABASE_ANON_KEY` in `~/stacks/quantivita/.env`
+   (the previous `.env` is kept as `.env.bak.<time>`) and started the server.
+
+Downtime: about 2.5 minutes over two short stops.
+
+Checks:
+- A store-level comparison: every daily date and stored workout id in the JSON files is
+  in Postgres (for example 758 days and 1232 workouts on the largest account).
+- Health and the public `https://api.quantivita.bryandijkh.com/healthz` return 200.
+- `shared-signin` is enabled.
+- With the production app signed in, reads and writes return 200, and a plan-library
+  write landed in Postgres. The logs show 0 errors.
+
+Rollback: set `QUANTIVITA_STORAGE=json` and restart. The JSON files are untouched, but
+writes made since the cut-over exist only in Postgres. Going back to 0.14.0 needs the
+DB dump from step 1.
+
+Deviation from decision 4 in §10.6: the service still uses Supabase's own service-role
+key, not a key of its own.
+
+Phase H (clean-up) needs separate approval.
 

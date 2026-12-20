@@ -1,6 +1,6 @@
 // In-memory stand-in for Supabase's PostgREST + Auth HTTP API, for end-to-end tests of
 // QUANTIVITA_STORAGE=postgres without a database. Implements only what supabase-js sends
-// for the queries in src/postgres-store.js and src/identity.js: filters eq/in/is/not.is,
+// for the queries in src/postgres-store.js and src/identity.js: filters eq/in/is/not.is/gte/lte,
 // order, offset/limit, upsert with on_conflict, insert, update, delete, rpc, /auth/v1/user.
 // Mimics two Postgres details that matter for round-trips: timestamptz output format and
 // unique constraints (409 / 23505).
@@ -56,6 +56,22 @@ function parseList(raw) {
   return values;
 }
 
+// Top-level columns of a select list; embedded resources such as `exercises:exercise_id ( id )`
+// are left out (rows that need them are not modelled here).
+function selectColumns(select) {
+  const columns = [];
+  let depth = 0;
+  let current = '';
+  for (const char of select) {
+    if (char === '(') depth += 1;
+    if (char === ')') depth -= 1;
+    if (char === ',' && depth === 0) { columns.push(current); current = ''; continue; }
+    current += char;
+  }
+  columns.push(current);
+  return columns.map((column) => column.trim()).filter((column) => column && !column.includes('('));
+}
+
 function matches(row, filters) {
   return filters.every(([column, expression]) => {
     const value = row[column];
@@ -63,6 +79,12 @@ function matches(row, filters) {
     if (expression.startsWith('in.')) return parseList(expression.slice(3)).includes(String(value));
     if (expression === 'is.null') return value == null;
     if (expression === 'not.is.null') return value != null;
+    const range = expression.match(/^(gte|lte)\.(.*)$/);
+    if (range) {
+      const [left, right] = [Date.parse(value), Date.parse(range[2])];
+      const comparison = Number.isFinite(left) && Number.isFinite(right) ? left - right : String(value).localeCompare(range[2]);
+      return value != null && (range[1] === 'gte' ? comparison >= 0 : comparison <= 0);
+    }
     throw new Error(`fake-postgrest: unsupported filter ${column}=${expression}`);
   });
 }
@@ -130,7 +152,7 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
     const wantsObject = String(request.headers.accept || '').includes('vnd.pgrst.object');
     const project = (rows) => {
       const select = url.searchParams.get('select');
-      const shaped = !select || select === '*' ? rows : rows.map((row) => Object.fromEntries(select.split(',').map((column) => [column, row[column]])));
+      const shaped = !select || select === '*' ? rows : rows.map((row) => Object.fromEntries(selectColumns(select).map((column) => [column, row[column]])));
       const out = shaped.map(outputRow);
       if (!wantsObject) return out;
       return out.length === 1 ? out[0] : null;

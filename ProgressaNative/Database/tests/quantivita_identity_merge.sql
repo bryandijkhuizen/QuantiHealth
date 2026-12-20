@@ -77,7 +77,12 @@ begin
 
   if has_function_privilege('authenticated', 'quantivita_merge_apple_user(uuid, uuid)', 'execute')
      or has_function_privilege('authenticated', 'quantivita_user_is_empty(uuid)', 'execute')
-     or has_function_privilege('authenticated', 'quantivita_owned_tables()', 'execute') then
+     or has_function_privilege('authenticated', 'quantivita_owned_tables()', 'execute')
+     or has_function_privilege('authenticated', 'quantivita_user_has_quantivita_data(uuid)', 'execute')
+     or has_function_privilege('anon', 'quantivita_merge_apple_user(uuid, uuid)', 'execute')
+     or has_function_privilege('anon', 'quantivita_user_is_empty(uuid)', 'execute')
+     or has_function_privilege('anon', 'quantivita_user_has_quantivita_data(uuid)', 'execute')
+     or has_function_privilege('anon', 'quantivita_owned_tables()', 'execute') then
     raise exception 'merge functions must not be callable by authenticated';
   end if;
 end $$;

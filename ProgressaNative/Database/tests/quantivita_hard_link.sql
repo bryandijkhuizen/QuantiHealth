@@ -109,7 +109,8 @@ begin
   if mapped <> 'qv_' || left(encode(sha256('apple-sub-123'::bytea), 'hex'), 24) then
     raise exception 'apple map hash: %', mapped;
   end if;
-  if has_function_privilege('authenticated', 'quantivita_apple_account_map()', 'execute') then
+  if has_function_privilege('authenticated', 'quantivita_apple_account_map()', 'execute')
+     or has_function_privilege('anon', 'quantivita_apple_account_map()', 'execute') then
     raise exception 'apple map must not be callable by authenticated';
   end if;
   if not has_function_privilege('service_role', 'quantivita_apple_account_map()', 'execute') then

@@ -53,6 +53,16 @@ function legacyFiles() {
           externalWorkoutId: '987', sourceBundleIdentifier: 'com.strava.stravaride',
           startTime: '2026-12-13T17:00:05.000Z', durationMinutes: 60, energyKcal: 590, distanceMeters: 30100,
         },
+        // Same start time: the server keeps arrival order, and duplicate grouping depends on it.
+        ...['C', 'A', 'D', 'B'].map((letter, index) => ({
+          id: `tie-${letter}`, title: `Tie ${letter}`, typeCode: 52, source: index % 2 ? 'strava' : 'healthkit',
+          startTime: '2026-12-11T08:00:00.000Z', durationMinutes: 10 + index, energyKcal: 40 + index,
+        })),
+        // Older app builds stored Unix seconds instead of ISO strings.
+        {
+          id: 'A1B2C3D4-0000-4000-8000-000000000004', title: 'Strength', typeCode: 50, source: 'healthkit',
+          startTime: 1781629056.418683, durationMinutes: 63.9, energyKcal: 300,
+        },
         {
           id: `progressa:${PROGRESSA_WORKOUT_ID}`, source: 'progressa', externalWorkoutId: PROGRESSA_WORKOUT_ID,
           title: 'Push day', startTime: '2026-12-15T06:00:00.000Z', durationMinutes: 50,
@@ -204,7 +214,8 @@ test('postgres storage answers like the JSON files, survives a restart and delet
 
   assert.equal(supabase.table('health_daily_entries').length, 4);
   const own = supabase.table('workouts').filter((row) => row.quantivita_workout_id);
-  assert.deepEqual(own.map((row) => row.quantivita_workout_id).sort(), [HK_RUN, HK_RIDE, 'strava-987'].sort());
+  assert.deepEqual(own.map((row) => row.quantivita_workout_id).sort(), [HK_RUN, HK_RIDE, 'strava-987', 'A1B2C3D4-0000-4000-8000-000000000004', 'tie-A', 'tie-B', 'tie-C', 'tie-D'].sort());
+  assert.equal(own.find((row) => row.quantivita_workout_id.endsWith('0004')).start_time, '2026-06-16T16:57:36.418Z');
   assert.ok(own.every((row) => row.user_id === USER_ID && row.source === 'quantivita' && row.end_time), 'finished rows');
   assert.equal(own.find((row) => row.quantivita_workout_id === HK_RUN).apple_health_workout_id, HK_RUN.toLowerCase());
   assert.equal(own.find((row) => row.quantivita_workout_id === 'strava-987').strava_activity_id, '987');

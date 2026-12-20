@@ -52,7 +52,10 @@ create table public.quantivita_workout_details (
   payload jsonb not null default '{}'::jsonb,
   telemetry jsonb,
   health_received_at timestamptz,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- First-insert order. The server's document keeps workouts with the same start time in
+  -- arrival order, and duplicate grouping depends on it; updates never change seq.
+  seq bigint generated always as identity
 );
 create index quantivita_workout_details_user_id_idx on public.quantivita_workout_details (user_id);
 alter table public.quantivita_workout_details enable row level security;
@@ -254,6 +257,15 @@ language sql stable security definer set search_path = '' as $$
   where i.provider = 'apple' and s.sub is not null
 $$;
 revoke all on function public.quantivita_apple_account_map() from public;
+-- Supabase's default privileges grant execute on every new public function to anon and
+-- authenticated; revoking from public alone leaves those grants in place.
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke all on function public.quantivita_apple_account_map() from %I', r);
+    end if;
+  end loop;
+end $$;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.quantivita_apple_account_map() to service_role;

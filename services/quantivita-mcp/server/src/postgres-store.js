@@ -50,10 +50,17 @@ export function joinWorkout(payload, telemetry) {
 
 // Progressa's one-active-workout index treats start_time set + end_time null as "in
 // progress", so a finished Health workout always gets an end time.
+// Older app builds stored times as Unix seconds (numbers); read them like the server's
+// numericTime() does: below 1e12 seconds, otherwise milliseconds.
+export function timeMs(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? (value < 1e12 ? value * 1000 : value) : NaN;
+  return Date.parse(value || '');
+}
+
 export function workoutTimes(workout) {
-  const startMs = Date.parse(workout.startTime || '');
+  const startMs = timeMs(workout.startTime);
   if (!Number.isFinite(startMs)) return { start_time: null, end_time: null };
-  const explicitEnd = Date.parse(workout.endTime || workout.workoutEndTime || '');
+  const explicitEnd = timeMs(workout.endTime || workout.workoutEndTime);
   const minutes = Number(workout.durationMinutes);
   let endMs = Number.isFinite(explicitEnd) ? explicitEnd
     : Number.isFinite(minutes) && minutes > 0 ? startMs + minutes * 60_000 : startMs;
@@ -175,7 +182,8 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
     const [profile, dailyRows, detailRows, deletedRows] = await Promise.all([
       profileRow(userId),
       selectAll('health_daily_entries', 'date,data', userId, 'date'),
-      selectAll('quantivita_workout_details', 'workout_id,payload,telemetry', userId, 'workout_id'),
+      // seq = arrival order: sortWorkouts is stable, so equal start times keep it.
+      selectAll('quantivita_workout_details', 'workout_id,payload,telemetry', userId, 'seq'),
       selectAll('quantivita_deleted_workouts', 'quantivita_workout_id,deleted_at', userId, 'quantivita_workout_id'),
     ]);
     const daily = dailyRows.map((row) => ({ ...(row.data || {}), date: String(row.date).slice(0, 10) }))
@@ -294,7 +302,10 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
       next.workoutIds.set(id, workoutId);
       const stravaIdIsUnique = stravaIdCounts.get(String(workout.externalWorkoutId || '')) === 1;
       workoutRows.push(buildWorkoutRow(userId, workoutId, workout, { stravaIdIsUnique }));
-      if (workout.startTime) metadataRows.push(buildHealthMetadataRow(workoutId, { ...workout, endTime: workoutTimes(workout).end_time }));
+      const times = workoutTimes(workout);
+      if (times.start_time) {
+        metadataRows.push(buildHealthMetadataRow(workoutId, { ...workout, startTime: times.start_time, endTime: times.end_time }));
+      }
       const { payload, telemetry } = splitWorkout(workout);
       detailRows.push({
         workout_id: workoutId, user_id: userId, payload, telemetry,

@@ -111,6 +111,18 @@ revoke all on function public.quantivita_owned_tables() from public;
 revoke all on function public.quantivita_user_is_empty(uuid) from public;
 revoke all on function public.quantivita_user_has_quantivita_data(uuid) from public;
 revoke all on function public.quantivita_merge_apple_user(uuid, uuid) from public;
+-- Supabase's default privileges grant execute on every new public function to anon and
+-- authenticated; revoking from public alone leaves those grants in place.
+do $$ declare r text; begin
+  foreach r in array array['anon', 'authenticated'] loop
+    if exists (select 1 from pg_roles where rolname = r) then
+      execute format('revoke all on function public.quantivita_owned_tables() from %I', r);
+      execute format('revoke all on function public.quantivita_user_is_empty(uuid) from %I', r);
+      execute format('revoke all on function public.quantivita_user_has_quantivita_data(uuid) from %I', r);
+      execute format('revoke all on function public.quantivita_merge_apple_user(uuid, uuid) from %I', r);
+    end if;
+  end loop;
+end $$;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.quantivita_user_is_empty(uuid) to service_role;

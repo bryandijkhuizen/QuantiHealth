@@ -202,6 +202,10 @@ MCP deploy:
 - `STRAVA_REDIRECT_URI`
 - `STRAVA_API_BASE_URL`
 
+The deploy runs on the homeserver's own runner; the service's runtime values (also
+`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `QUANTIVITA_STORAGE`) are
+read from `~/stacks/quantivita/.env` on that host, not from GitHub Secrets.
+
 ## Branch Protection
 
 Run `scripts/configure_branch_protection.sh owner/repo` after the GitHub repo exists and `gh auth status` passes.

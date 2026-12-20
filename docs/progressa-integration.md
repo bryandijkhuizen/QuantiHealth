@@ -1038,6 +1038,58 @@ re-apply → validate run against the in-memory PostgREST). `npm test` 166/166.
 Not done here: running it on a copy of the production `data/` directory and a staging
 database. That belongs to Phase F.
 
+### 10.11 Phase F — staging on the homeserver (done 2026-12-20, production untouched)
+
+Everything lives on the homeserver, bound to 127.0.0.1 only:
+- Backups (also the Phase G starting point): `~/backups/hard-link-2026-12-20/`
+  (`prod-full.dump` = full `pg_dump -Fc`, `prod-public.sql`, `prod-auth-data.sql`,
+  `quantivita-data.tgz`, plus the staging reports and staging-only sync tokens). Mode 600.
+- Staging Supabase: `~/server/stacks/supabase-staging` (db + auth + rest + kong, Kong on
+  `127.0.0.1:54400`, own JWT secret/keys in its `.env`, no SMTP so it can never mail real
+  users, `com.bryandijkh.quantivita` added to the Apple client ids, network pinned to
+  `10.77.30.0/24` because Docker's default pools are exhausted). `reset-staging.sh` there
+  rebuilds it from the backup and applies `migrations/*.sql`.
+- Staging Quantivita: `~/stacks/quantivita-staging`, this branch twice: `pg`
+  (`127.0.0.1:18089`, postgres mode) and `json` (`127.0.0.1:18090`, the reference).
+  `PROGRESSA_API_BASE_URL` points nowhere so staging can never call production.
+
+Production at the time: v1 schema only (20261207), 382 users (375 with Apple), 61 public
+tables, Quantivita data 18.5 MB (4 accounts with data, 1 without, plus `demo.json`).
+The staging copy matched production on tables, functions, policies, triggers, indexes,
+constraints, row counts and grants.
+
+Run: plan → 4 `bind_and_import`, 1 `stays_json`, 1 `skip` (`demo.json` has no registry
+entry), no conflicts; one user has two accounts (the main account and an old device
+account linked to the same Progressa user). Apply → 4 applied, 4 validated, 0 failures.
+Every read endpoint answers identically in postgres and json mode for the three
+single-account users; the two accounts sharing a user now both see the union (by design:
+14 extra daily values from the device account).
+
+Found and fixed on staging (none of it was visible in the local tests):
+1. **Function privileges**: Supabase grants execute on every new `public` function to
+   `anon`/`authenticated` by default, so `revoke … from public` left
+   `quantivita_merge_apple_user` and the others callable by anyone with the anon key.
+   Both migrations now revoke from those roles too; the test fixture now copies
+   Supabase's default privileges so this is caught locally. Verified on staging: 401.
+2. **Numeric start times**: older app builds stored `startTime` as Unix seconds (8
+   workouts in one account). The server already read those; the Postgres store crashed.
+   It now reads them like the server's `numericTime()`.
+3. **Order of workouts with the same start time**: duplicate grouping depends on arrival
+   order, which Postgres did not keep (6 ties in one account changed the primary workout).
+   `quantivita_workout_details.seq` (identity, first insert) now keeps it.
+
+Also found: `<id>.training.json` (run category confirmations, last written 2026-10-29) is
+written by no code in this repository's history. It is left on disk, not migrated.
+
+Still open before Phase G:
+- Trying the app against staging needs a public HTTPS name for staging Kong and the
+  staging server (nginx-proxy-manager + DNS): the user's call.
+- Deploying this branch to production requires 20261220/20261221 there first: the
+  branch's `shared-db.js` no longer works with the v1 schema.
+- The secrets for this service live in the host's `~/stacks/quantivita/.env`, not in
+  GitHub Secrets (the deploy runs on the homeserver); `docker-compose.yml` now passes
+  `SUPABASE_ANON_KEY` and `QUANTIVITA_STORAGE` (default `json`).
+
 **Not in Phase C, on purpose**: `qv_session` cookies and MCP tokens still carry the legacy
 `accountId` (they resolve to the user via the binding once Phase D reads by `user_id`);
 the Progressa connect flow still exists (removed in Phase H).

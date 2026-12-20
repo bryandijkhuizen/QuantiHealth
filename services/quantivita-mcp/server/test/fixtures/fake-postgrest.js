@@ -24,6 +24,8 @@ const PRIMARY_KEYS = {
 const UNIQUE = {
   workouts: [['user_id', 'quantivita_workout_id'], ['apple_health_workout_id'], ['strava_activity_id']],
 };
+// Columns Postgres fills from an identity sequence on first insert.
+const IDENTITY = { quantivita_workout_details: 'seq' };
 const RESERVED = new Set(['select', 'order', 'offset', 'limit', 'on_conflict', 'columns']);
 
 function pgTimestamp(value) {
@@ -67,6 +69,8 @@ function matches(row, filters) {
 
 export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
   const tables = new Map();
+  let identity = 0;
+  const withIdentity = (name, row) => (IDENTITY[name] ? { ...row, [IDENTITY[name]]: ++identity } : { ...row });
   const table = (name) => { if (!tables.has(name)) tables.set(name, []); return tables.get(name); };
   const requests = [];
 
@@ -84,7 +88,7 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
     const written = [];
     for (const value of incoming) {
       const existing = rows.find((row) => keys.every((key) => String(row[key]) === String(value[key])));
-      const next = existing ? Object.assign(existing, value) : { ...value };
+      const next = existing ? Object.assign(existing, value) : withIdentity(name, value);
       if (!existing) rows.push(next);
       const conflict = violatesUnique(name, rows, next);
       if (conflict) {
@@ -138,7 +142,9 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
         const order = url.searchParams.get('order');
         if (order) {
           const [column, direction] = order.split('.');
-          rows = [...rows].sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (direction === 'desc' ? -1 : 1));
+          const compare = (a, b) => (typeof a[column] === 'number' && typeof b[column] === 'number'
+            ? a[column] - b[column] : String(a[column]).localeCompare(String(b[column])));
+          rows = [...rows].sort((a, b) => compare(a, b) * (direction === 'desc' ? -1 : 1));
         }
         const offset = Number(url.searchParams.get('offset') || 0);
         const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : rows.length;
@@ -158,7 +164,7 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
         } else {
           written = [];
           for (const value of list) {
-            const row = { ...value };
+            const row = withIdentity(name, value);
             table(name).push(row);
             if (violatesUnique(name, table(name), row)) {
               table(name).pop();

@@ -128,7 +128,7 @@ test('buildWorkoutUpsertRow / buildHealthMetadataRow shape', () => {
   };
   const row = buildWorkoutUpsertRow('progressa-uuid', 'qv_acct1', workout);
   assert.equal(row.user_id, 'progressa-uuid');
-  assert.equal(row.quantivita_account_id, 'qv_acct1');
+  assert.equal('quantivita_account_id' in row, false);
   assert.equal(row.quantivita_workout_id, 'health-1');
   assert.equal(row.source, 'quantivita');
   assert.equal(row.apple_health_workout_id, null, 'not a UUID-shaped id');
@@ -316,10 +316,10 @@ test('backfillOnLink is a no-op for an unlinked account; its skip rules match Ph
 });
 
 test('buildIntegrationUpsertRow converts epoch-seconds expiresAt and defaults metadata', () => {
-  const row = buildIntegrationUpsertRow('qv_acct1', 'strava', {
+  const row = buildIntegrationUpsertRow('user-uuid', 'strava', {
     accessToken: 'enc-access', refreshToken: 'enc-refresh', expiresAt: 1_780_000_000, metadata: { athleteId: 42 },
   });
-  assert.equal(row.quantivita_account_id, 'qv_acct1');
+  assert.equal(row.user_id, 'user-uuid');
   assert.equal(row.provider, 'strava');
   assert.equal(row.access_token_encrypted, 'enc-access');
   assert.equal(row.refresh_token_encrypted, 'enc-refresh');
@@ -332,7 +332,7 @@ test('buildIntegrationUpsertRow converts epoch-seconds expiresAt and defaults me
   assert.deepEqual(bare.metadata, {});
 });
 
-test('writeIntegrationTokensWithClient upserts on the (account, provider) composite key', async () => {
+test('writeIntegrationTokensWithClient upserts on the (user, provider) composite key', async () => {
   const upserts = [];
   const client = createFakeClient((state) => {
     if (state.table === 'quantivita_integrations') {
@@ -341,22 +341,22 @@ test('writeIntegrationTokensWithClient upserts on the (account, provider) compos
     }
     throw new Error(`unexpected table ${state.table}`);
   });
-  const result = await writeIntegrationTokensWithClient(client, 'qv_acct1', 'strava', { accessToken: 'enc-a', expiresAt: 1_780_000_000 });
-  assert.deepEqual(result, { accountId: 'qv_acct1', provider: 'strava' });
+  const result = await writeIntegrationTokensWithClient(client, 'user-uuid', 'strava', { accessToken: 'enc-a', expiresAt: 1_780_000_000 });
+  assert.deepEqual(result, { userId: 'user-uuid', provider: 'strava' });
   assert.equal(upserts.length, 1);
-  assert.deepEqual(upserts[0][2], { onConflict: 'quantivita_account_id,provider' });
+  assert.deepEqual(upserts[0][2], { onConflict: 'user_id,provider' });
   assert.equal(upserts[0][1].provider, 'strava');
 });
 
-test('deleteIntegrationTokensWithClient scopes the delete to account + provider', async () => {
+test('deleteIntegrationTokensWithClient scopes the delete to user + provider', async () => {
   const client = createFakeClient((state) => {
     if (state.table === 'quantivita_integrations') return { data: null, error: null };
     throw new Error(`unexpected table ${state.table}`);
   });
-  const result = await deleteIntegrationTokensWithClient(client, 'qv_acct1', 'strava');
-  assert.deepEqual(result, { accountId: 'qv_acct1', provider: 'strava' });
+  const result = await deleteIntegrationTokensWithClient(client, 'user-uuid', 'strava');
+  assert.deepEqual(result, { userId: 'user-uuid', provider: 'strava' });
   const call = client.calls.find((c) => c.table === 'quantivita_integrations');
-  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'quantivita_account_id' && op[2] === 'qv_acct1'));
+  assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'user-uuid'));
   assert.ok(call.ops.some((op) => op[0] === 'eq' && op[1] === 'provider' && op[2] === 'strava'));
 });
 

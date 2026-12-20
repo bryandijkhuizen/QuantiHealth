@@ -958,6 +958,47 @@ for the Quantivita account, Supabase access token for the user).
   plus `SUPABASE_URL`; list them in `release/services.json` / `docs/git-flow.md`.
 - Apply 20261207 → 20261220 → 20261221 in order.
 
+### 10.9 Phase D — server storage in Postgres (done 2026-12-20, off by default)
+
+`QUANTIVITA_STORAGE=json|postgres` (default `json`, anything else refuses to start; `postgres`
+without `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` refuses to start too). In `postgres`
+mode the choice is **per account**: only accounts bound in Phase C (`accounts.json[..].userId`)
+read and write Postgres; unbound accounts keep their JSON files, so nothing breaks for anyone
+who has not signed in again yet.
+
+- `src/postgres-store.js` — the JSON documents (health doc, merges, settings, plan library,
+  Strava enrichment) mapped onto the §10.7 tables. Workouts: one `workouts` row (source
+  `quantivita`, always with an `end_time` so the one-active-workout index never trips) plus
+  `quantivita_workout_details` (payload; samples/streams split off into `telemetry`). The app's
+  copies of Progressa workouts (`progressa:<id>`) attach their payload to the existing
+  Progressa row and never create or delete a `workouts` row. Writes only send the rows that
+  changed (diff against the last read), in chunks of 100; reads page by 1000 (PostgREST cap).
+  Assembled documents are cached in memory per user — **assumes a single server instance**.
+- First access of a bound account imports its JSON files once, additively (union by id/date;
+  values already in Postgres win), then sets `migrated_at` in `quantivita_accounts` and
+  `migratedAt` in `accounts.json`. The JSON files are never written or removed in postgres
+  mode: they are the rollback (switch back to `json`; anything written in Postgres since is
+  then not visible until switched again).
+- Account delete in postgres mode removes Quantivita's rows only, never the shared Supabase
+  user or any Progressa data. Whether deleting Quantivita should delete the shared user is a
+  Phase H product decision.
+- `20261221` changed with this phase (still applied nowhere): because the import puts data on
+  the fresh Apple user right after binding, `quantivita_user_is_empty` now ignores Quantivita's
+  own rows (`quantivita_*`, `health_daily_entries`, `workouts` with `quantivita_workout_id`),
+  the merge **moves** those rows to the target user, and refuses when the target already has
+  Quantivita data (`quantivita_user_has_quantivita_data`).
+- `src/shared-db.js` follows the v2 schema (`user_id` instead of `quantivita_account_id` /
+  `progressa_user_id`).
+- Tests: `test/postgres-storage.test.js` runs the real server in postgres mode against an
+  in-memory PostgREST (`test/fixtures/fake-postgrest.js`, which mimics timestamptz output and
+  unique violations) and checks every read endpoint answers exactly like a JSON-mode server on
+  the same legacy files — unbound, after import, after writes, after a restart — that legacy
+  files stay byte-identical, and that delete leaves the Progressa workout alone. `npm test`
+  162/162; SQL chain (20261207 → 20261221 + tests) passes on Postgres 16.
+- **Not tested here**: real PostgREST/GoTrue (no Docker on this machine) — first thing in
+  Phase F on staging, together with the row counts per table after importing a copy of the
+  production `data/` directory.
+
 **Not in Phase C, on purpose**: `qv_session` cookies and MCP tokens still carry the legacy
 `accountId` (they resolve to the user via the binding once Phase D reads by `user_id`);
 the Progressa connect flow still exists (removed in Phase H).

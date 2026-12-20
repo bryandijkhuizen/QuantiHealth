@@ -42,6 +42,13 @@ final class SharedAccountTests: XCTestCase {
         XCTAssertEqual(APIClient.resolveBaseURL(override: "not a url"), APIClient.productionBaseURL)
         XCTAssertEqual(APIClient.resolveBaseURL(override: nil), APIClient.productionBaseURL)
     }
+
+    func testProgressaStatusDecodesSharedAndOlderServers() throws {
+        let decode = { (json: String) in try JSONDecoder().decode(ProgressaStatus.self, from: Data(json.utf8)) }
+        XCTAssertEqual(try decode(#"{"connected":true,"shared":true,"userId":"u1"}"#), ProgressaStatus(connected: true, shared: true))
+        XCTAssertEqual(try decode(#"{"connected":true,"userId":"u1"}"#), ProgressaStatus(connected: true, shared: false))
+        XCTAssertEqual(try decode(#"{"connected":false}"#), ProgressaStatus(connected: false, shared: false))
+    }
 }
 
 private final class MemoryStore: AccountDataStore {

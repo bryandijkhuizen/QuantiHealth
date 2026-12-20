@@ -184,6 +184,7 @@ test('readSharedWorkoutsWithClient assembles workouts, health metadata and sets 
 
   const workoutsCall = client.calls.find((c) => c.table === 'workouts');
   assert.deepEqual(workoutsCall.ops.find((op) => op[0] === 'eq'), ['eq', 'user_id', 'u1']);
+  assert.deepEqual(workoutsCall.ops.find((op) => op[0] === 'is'), ['is', 'quantivita_workout_id', null], 'own workouts left out');
 });
 
 test('readSharedWorkoutsWithClient returns [] when there are no workouts at all', async () => {

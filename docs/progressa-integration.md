@@ -1136,5 +1136,20 @@ DB dump from step 1.
 Deviation from decision 4 in §10.6: the service still uses Supabase's own service-role
 key, not a key of its own.
 
+Missed in this cut-over, fixed 2026-12-21: the production auth's Apple client ids
+were never extended the way staging's were (§10.11). Production GoTrue still allowed only
+`com.bryandijkh.progressa.signin,com.bryandijkh.progressa`. Accounts that were already
+bound kept working, but a fresh Apple sign-in in Quantivita failed to link. The app showed
+"linking with Progressa failed: Sign-in failed (400)", and the auth log showed
+`Unacceptable audience in id_token: [com.bryandijkh.quantivita]`. Fix:
+- In `~/server/stacks/supabase/.env` on the homeserver, `APPLE_CLIENT_ID` is now
+  `com.bryandijkh.progressa.signin,com.bryandijkh.progressa,com.bryandijkh.quantivita`.
+  The old file is kept as `.env.bak-20261221`.
+- Only the auth container was recreated: `docker compose up -d --no-deps auth`.
+
+Every app that sends an Apple ID token to this auth must have its bundle id in
+`APPLE_CLIENT_ID` (it becomes `GOTRUE_EXTERNAL_APPLE_CLIENT_ID`). Check this for every new
+environment or a new app target.
+
 Phase H (clean-up) needs separate approval.
 

@@ -116,12 +116,12 @@ struct RDOutdoorActivityDetailScreen: View {
                             Text("\(marker.index)")
                                 .font(RDFont.sized(10, .bold))
                                 .monospacedDigit()
-                                .foregroundStyle(.black)
+                                .foregroundStyle(RDColor.ink)
                                 .lineLimit(1)
                                 .fixedSize()
                                 .padding(.horizontal, 5)
                                 .frame(minWidth: 20, minHeight: 20)
-                                .background(.white, in: Capsule())
+                                .background(RDColor.surface, in: Capsule())
                                 .shadow(radius: 1)
                         }
                     }
@@ -170,7 +170,7 @@ struct RDOutdoorActivityDetailScreen: View {
         Button(action: action) {
             Image(systemName: systemImage).font(RDFont.sized(16, .semibold)).foregroundStyle(RDColor.ink)
                 .frame(width: 44, height: 44)
-                .background(.white, in: Circle())
+                .background(RDColor.surface, in: Circle())
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
     }
@@ -258,7 +258,7 @@ struct RDOutdoorActivityDetailScreen: View {
         .font(RDFont.captionBold())
         .foregroundStyle(RDColor.ink)
         .padding(.horizontal, RDSpacing.sm).padding(.vertical, 5)
-        .background(.white, in: Capsule())
+        .background(RDColor.surface, in: Capsule())
         .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
     }
 

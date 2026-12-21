@@ -18,6 +18,13 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.4.1", items: [
+            WhatsNewItem(
+                symbol: "wrench.and.screwdriver",
+                title: "Fixed a crash on launch",
+                detail: "Progressa could close right after opening when your workout list was long. It now opens normally again."
+            ),
+        ]),
         WhatsNewRelease(version: "2.4.0", items: [
             WhatsNewItem(
                 symbol: "sparkles",

@@ -67,10 +67,25 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
 
         let result = ProgressaWorkoutLinker.attach([empty], to: [healthWorkout(id: "ride")], keepUnmatched: true)
 
-        XCTAssertEqual(result.count, 1)
-        XCTAssertEqual(result[0].id, "ride")
-        XCTAssertNil(result[0].progressaDetails)
-        XCTAssertNil(result[0].externalWorkoutId)
+        // The ride stays unlabelled; the empty training log is still shown on its own.
+        XCTAssertEqual(Set(result.map(\.id)), ["ride", "progressa:empty-log"])
+        let ride = result.first { $0.id == "ride" }
+        XCTAssertNil(ride?.progressaDetails)
+        XCTAssertNil(ride?.externalWorkoutId)
+    }
+
+    func testEmptyTrainingLogIsDroppedWhenNotKeepingUnmatched() {
+        var empty = progressaWorkout(id: "empty-log", linked: false)
+        empty.progressaDetails = emptyDetails
+        let result = ProgressaWorkoutLinker.attach([empty], to: [healthWorkout(id: "ride")])
+        XCTAssertEqual(result.map(\.id), ["ride"])
+    }
+
+    func testFinishedWorkoutShowsImmediatelyEvenWhenEmpty() {
+        var empty = progressaWorkout(id: "just-finished", linked: false)
+        empty.progressaDetails = emptyDetails
+        let result = ProgressaWorkoutLinker.attach([empty], to: [], keepUnmatched: true)
+        XCTAssertEqual(result.map(\.id), ["progressa:just-finished"])
     }
 
     func testCachedEmptyLogLinkIsNotPreserved() {

@@ -97,30 +97,34 @@ struct RDFinishWorkoutScreen: View {
     }
 
     private func save() async {
-        saving = true; defer { saving = false }
         let summary = LiveWorkoutLink.sessionMetadata(
             name: session.workout?.title ?? "Workout",
             exerciseNames: session.exercises.map(\.name),
             totalSets: session.totalSetsLogged,
             totalVolumeKg: session.totalVolumeKg
         )
-        await PhoneWorkoutMirroringService.shared.finish(extraMetadata: summary)
         let workoutId = session.workout?.id
-        // Unconditional, regardless of how this screen was reached (Save button or the
-        // watch-End auto-navigation): without this, the next Start hits the server's
-        // one-active-workout-per-user constraint, since nothing else ever sets end_time.
-        if let workoutId {
-            await model.finishTrainingWorkout(workoutId)
+        // The log shows the workout the moment Finish is tapped, empty or not: the server
+        // round trips below run afterwards and only replace it with the server's copy.
+        if let snapshot = session.finishedWorkoutSnapshot() {
+            model.showFinishedTrainingWorkout(snapshot)
         }
-        await model.refreshTrainingWorkouts()
         session.reset()
         path.removeLast(path.count)
-        // Not awaited: the watch's just-saved HealthKit sample can take a few seconds to
-        // cross-device-sync to this iPhone, and nothing on this screen needs to wait for
-        // that anymore now there's no Strava-upload matching step here. Finishing the
-        // screen immediately is what "Save" slow turned out to mean — this loop blocking
-        // the whole save() call, not the network requests above it.
-        Task { await Self.refreshHealthUntilLinked(workoutId: workoutId, model: model) }
+        let model = model
+        Task {
+            await PhoneWorkoutMirroringService.shared.finish(extraMetadata: summary)
+            // Unconditional, regardless of how this screen was reached (Save button or the
+            // watch-End auto-navigation): without this, the next Start hits the server's
+            // one-active-workout-per-user constraint, since nothing else ever sets end_time.
+            if let workoutId {
+                await model.finishTrainingWorkout(workoutId)
+            }
+            await model.refreshTrainingWorkouts()
+            // The watch's just-saved HealthKit sample can take a few seconds to
+            // cross-device-sync to this iPhone; keep checking briefly in the background.
+            await Self.refreshHealthUntilLinked(workoutId: workoutId, model: model)
+        }
     }
 
     /// syncProgressa() alone only re-fetches Progressa's own workout list and re-ingests

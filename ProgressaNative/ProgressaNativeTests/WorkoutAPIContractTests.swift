@@ -102,6 +102,21 @@ final class WorkoutAPIContractTests: XCTestCase {
         XCTAssertEqual(set.createdAt.timeIntervalSince1970, 1_781_813_472.987654, accuracy: 0.001)
     }
 
+    func testFetchWorkoutsPagesInAStableOrderAndDropsRepeatedRows() async throws {
+        var orders: [String?] = []
+        let row: [String: Any] = ["id": "same", "title": "Strength", "created_at": "2026-12-20T15:13:37Z", "source": "quantivita"]
+        WorkoutURLProtocol.handler = { request in
+            let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            orders.append(items.first { $0.name == "order" }?.value)
+            return (200, Self.json([row, row]))
+        }
+
+        let workouts = try await client.fetchWorkouts(session: session)
+
+        XCTAssertEqual(workouts.map(\.id), ["same"])
+        XCTAssertEqual(orders.first, "created_at.desc,id.desc")
+    }
+
     func testFetchWorkoutsDoesNotApplyLegacyFiftyWorkoutLimit() async throws {
         let headers: [[String: Any]] = (0..<51).map { index in
             [

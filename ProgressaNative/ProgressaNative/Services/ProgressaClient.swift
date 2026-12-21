@@ -243,7 +243,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
             query: [
                 .init(name: "select", value: "id,title,created_at,source,location,start_time,end_time"),
                 .init(name: "user_id", value: "eq.\(session.userId)"),
-                .init(name: "order", value: "created_at.desc"),
+                // id breaks created_at ties: restRows pages with Range, and without a stable
+                // order the same workout could come back on two pages (and another on none).
+                .init(name: "order", value: "created_at.desc,id.desc"),
             ], session: session
         )
         guard !headers.isEmpty else { return [] }
@@ -551,11 +553,11 @@ final class ProgressaClient: ProgressaWorkoutServing {
             ], session: session
         )
         let (blocks, sets, orders) = try await (blockRows, setRows, orderRows)
-        let orderByBlock = Dictionary(uniqueKeysWithValues: orders.compactMap { row -> (String, Int)? in
+        let orderByBlock = Dictionary(orders.compactMap { row -> (String, Int)? in
             guard let block = row["exercise_block_id"] as? String,
                   let order = (row["sort_order"] as? NSNumber)?.intValue else { return nil }
             return (block, order)
-        })
+        }, uniquingKeysWith: { first, _ in first })
 
         return headers.compactMap { header in
             guard let id = header["id"] as? String,
@@ -608,8 +610,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
     }
 
     private func workoutHeaders(_ headers: [[String: Any]]) -> [ProgressaWorkout] {
-        headers.compactMap { header in
-            guard let id = header["id"] as? String,
+        var seen = Set<String>()
+        return headers.compactMap { header in
+            guard let id = header["id"] as? String, seen.insert(id).inserted,
                   let createdAt = parsedDate(header["created_at"] as? String) else { return nil }
             return ProgressaWorkout(
                 id: id, title: header["title"] as? String ?? "Workout", createdAt: createdAt,

@@ -359,7 +359,9 @@ final class ProgressaModel: ObservableObject {
         isLoading = true
         defer { isLoading = false }
         do {
-            let existingDetails = Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, $0.exercises) })
+            // Not uniqueKeysWithValues: a cache written by an older build can hold the same
+            // workout twice, and that must not crash the app on launch.
+            let existingDetails = Dictionary(workouts.map { ($0.id, $0.exercises) }, uniquingKeysWith: { first, _ in first })
             workouts = try await workoutService.fetchWorkouts(session: session).map { header in
                 var workout = header
                 if let exercises = existingDetails[header.id], !exercises.isEmpty { workout.exercises = exercises }
@@ -846,7 +848,8 @@ final class ProgressaModel: ObservableObject {
 
     private func loadCachedWorkouts(userId: String) {
         guard let cached = workoutCache.load(userId: userId) else { return }
-        workouts = cached.workouts.sorted { $0.createdAt > $1.createdAt }
+        var seen = Set<String>()
+        workouts = cached.workouts.filter { seen.insert($0.id).inserted }.sorted { $0.createdAt > $1.createdAt }
         workoutSyncState = .cached(cached.savedAt)
     }
 

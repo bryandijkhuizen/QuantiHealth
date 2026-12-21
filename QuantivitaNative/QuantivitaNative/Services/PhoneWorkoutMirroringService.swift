@@ -55,7 +55,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
 
     /// Called from ActiveWorkoutSession.start(): tries the watch first, falls back to a
     /// local iPhone-only HKWorkout (no heart rate, but still a real Health/Fitness workout)
-    /// when no watch is reachable. Never blocks the Quantivita workout itself on failure.
+    /// when no watch is reachable. Records nothing when "Record with Apple Watch" is off. Never blocks the Quantivita workout itself on failure.
     func start(workoutId: String, activityType: HKWorkoutActivityType = .traditionalStrengthTraining) async {
         externalId = workoutId
         WorkoutLinkMessenger.shared.send(["externalId": workoutId])
@@ -64,8 +64,11 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         // "Record with Apple Watch" toggle in the You tab (RDYouScreen) — same UserDefaults
         // key as its @AppStorage, default on.
         let watchRecordingEnabled = UserDefaults.standard.object(forKey: "recordWithAppleWatch") as? Bool ?? true
-        let watchReachable = watchRecordingEnabled
-            && WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
+        // Off means the user records the workout themselves (e.g. the Workout app on their
+        // watch) and links it afterwards from the training log — so no iPhone fallback
+        // either, which would otherwise put a second, duplicate workout in Health.
+        guard watchRecordingEnabled else { return }
+        let watchReachable = WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
         if watchReachable {
             let configuration = HKWorkoutConfiguration()
             configuration.activityType = activityType

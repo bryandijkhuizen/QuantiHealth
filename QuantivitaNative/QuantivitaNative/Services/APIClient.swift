@@ -306,6 +306,25 @@ final class APIClient {
         return response.workout
     }
 
+    /// Links a training workout (its shared workouts-row id) to a Health workout the user
+    /// recorded themselves, using that Health workout's exact start/end so the Log merges them.
+    func linkTrainingWorkoutHealth(_ workoutId: String, health: Workout, account: QuantivitaAccount) async throws {
+        var body: [String: Any] = [
+            "startTime": health.startTime.ISO8601Format(),
+            "endTime": health.startTime.addingTimeInterval(health.effectiveDurationMinutes * 60).ISO8601Format(),
+            "durationMinutes": health.effectiveDurationMinutes,
+            "typeCode": health.typeCode,
+        ]
+        if health.energyKcal > 0 { body["energyKcal"] = health.energyKcal }
+        if health.distanceMeters > 0 { body["distanceMeters"] = health.distanceMeters }
+        if health.averageHeartRate > 0 { body["averageHeartRate"] = health.averageHeartRate }
+        if health.maxHeartRate > 0 { body["maxHeartRate"] = health.maxHeartRate }
+        _ = try await request(
+            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/health-link",
+            method: "PUT", token: account.syncToken, body: body
+        ) as EmptyResponse
+    }
+
     func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("api/users/\(account.accountId)/training/exercises"),

@@ -98,7 +98,7 @@ struct RDYouScreen: View {
             Toggle(isOn: $recordWithAppleWatch) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Record with Apple Watch").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text("Starts your watch automatically when you start a workout").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text(recordWithAppleWatch ? "Starts your watch automatically when you start a workout" : "Start your own workout on your watch and link it to the training afterwards").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
             .tint(RDColor.primary)

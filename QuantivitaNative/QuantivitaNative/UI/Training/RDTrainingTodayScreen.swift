@@ -11,6 +11,7 @@ struct RDTrainingTodayScreen: View {
     @Binding var selection: Int
     @State private var starting = false
     @State private var showStartPicker = false
+    @State private var linkingWorkout: Workout?
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
     private var latest: Workout? { trainingWorkouts.first }
@@ -59,6 +60,7 @@ struct RDTrainingTodayScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .activeWorkoutConflictSheet(session: session, path: $path)
+        .sheet(item: $linkingWorkout) { RDLinkHealthWorkoutSheet(training: $0) }
     }
 
     private var startCard: some View {
@@ -192,12 +194,13 @@ struct RDTrainingTodayScreen: View {
 
     private func statusFooter(_ workout: Workout) -> some View {
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
+        let canLink = workout.isProgressa && workout.externalWorkoutId != nil
         return RDWorkoutStatusFooter(
             chips: [
                 RDInlineStatusChip(
-                    text: healthLinked ? "Saved to Apple Health" : "No Apple Health workout",
+                    text: healthLinked ? "Saved to Apple Health" : (canLink ? "Link Apple Health workout" : "No Apple Health workout"),
                     tone: healthLinked ? .success : .neutral,
-                    onTap: healthLinked ? openAppleHealth : nil
+                    onTap: healthLinked ? openAppleHealth : (canLink ? { linkingWorkout = workout } : nil)
                 ),
             ]
         )

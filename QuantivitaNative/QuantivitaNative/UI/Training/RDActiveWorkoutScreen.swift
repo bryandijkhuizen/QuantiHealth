@@ -163,6 +163,9 @@ struct RDActiveWorkoutScreen: View {
             return parts.joined(separator: " · ")
         }
         if mirroring.isRecordingOnPhone { return "Recording on iPhone" }
+        if UserDefaults.standard.object(forKey: "recordWithAppleWatch") as? Bool == false {
+            return "Not recording in Apple Health · link your own workout afterwards"
+        }
         return "Apple Watch is recording · links automatically when you finish"
     }
 

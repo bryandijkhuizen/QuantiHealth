@@ -34,6 +34,21 @@ final class WorkoutSliceTests: XCTestCase {
         XCTAssertEqual(model.workoutSyncState, .cached(savedAt))
     }
 
+    func testRefreshSurvivesACacheThatHoldsTheSameWorkoutTwice() async throws {
+        let cache = WorkoutCache(directory: temporaryDirectory())
+        let workout = sampleWorkout(id: "twice")
+        try cache.save([workout, workout], userId: session.userId)
+        let service = FakeWorkoutService()
+        service.workouts = [workout]
+        let model = ProgressaModel(workoutService: service, workoutCache: cache)
+        model.session = session
+        model.workouts = [workout, workout]
+
+        await model.refreshWorkouts()
+
+        XCTAssertEqual(model.workouts.map(\.id), ["twice"])
+    }
+
     func testDetailRefreshAndMutationsUpdateCachedList() async throws {
         let cache = WorkoutCache(directory: temporaryDirectory())
         let service = FakeWorkoutService()

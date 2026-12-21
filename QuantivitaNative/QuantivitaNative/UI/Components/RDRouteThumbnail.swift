@@ -28,7 +28,7 @@ struct RDRouteThumbnail: View {
                     .font(RDFont.sized(9, .bold))
                     .foregroundStyle(RDColor.ink)
                     .padding(6)
-                    .background(.white, in: Circle())
+                    .background(RDColor.surface, in: Circle())
                     .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
                     .padding(6)
             }

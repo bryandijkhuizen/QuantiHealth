@@ -35,15 +35,15 @@ func rdAdaptiveColor(light: UInt32, lightOpacity: Double, dark: UInt32, darkOpac
 enum RDColor {
     // MARK: Huisstijl tokens
     /// `ground`: page background.
-    static let background = rdAdaptiveColor(light: 0xF6F7F2, dark: 0x0B0F14)
+    static let background = rdAdaptiveColor(light: 0xE6E9E0, dark: 0x0B0F14)
     /// `surface`: cards and panels.
-    static let surface = rdAdaptiveColor(light: 0xFFFFFF, dark: 0x121821)
+    static let surface = rdAdaptiveColor(light: 0xF4F5F0, dark: 0x121821)
     /// `surface-raised`: secondary buttons, inputs, the selected segment.
-    static let surfaceRaised = rdAdaptiveColor(light: 0xEBEEE3, dark: 0x1A222D)
+    static let surfaceRaised = rdAdaptiveColor(light: 0xD9DDD1, dark: 0x1A222D)
     /// `hud-panel`: bars floating over content (sticky bottom bar, tab bar).
-    static let hudPanel = rdAdaptiveColor(light: 0xFFFFFF, lightOpacity: 0.88, dark: 0x0B0F14, darkOpacity: 0.84)
+    static let hudPanel = rdAdaptiveColor(light: 0xF4F5F0, lightOpacity: 0.90, dark: 0x0B0F14, darkOpacity: 0.84)
     /// `line`: card borders and dividers.
-    static let line = rdAdaptiveColor(light: 0x0B0F14, lightOpacity: 0.12, dark: 0xFFFFFF, darkOpacity: 0.10)
+    static let line = rdAdaptiveColor(light: 0x0B0F14, lightOpacity: 0.14, dark: 0xFFFFFF, darkOpacity: 0.10)
     static let ink = rdAdaptiveColor(light: 0x0B0F14, dark: 0xF4F6F8)
     /// `ink-muted`: labels, units, captions.
     static let muted = rdAdaptiveColor(light: 0x4B5563, dark: 0xA9B3C1)
@@ -53,7 +53,7 @@ enum RDColor {
     /// `on-mint`: text and icons on a mint fill.
     static let onPrimary = rdColor(0x0B0F14)
     /// `mint-text`: mint as text or icon; the darker variant on light for contrast.
-    static let primaryText = rdAdaptiveColor(light: 0x0F766E, dark: 0x4FE3C1)
+    static let primaryText = rdAdaptiveColor(light: 0x0D6B64, dark: 0x4FE3C1)
     static let primaryTint = rdColor(0x4FE3C1, opacity: 0.14)
     static let primaryTintText = primaryText
     /// Mint at 40%: dashed borders and soft emphasis.

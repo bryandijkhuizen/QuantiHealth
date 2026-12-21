@@ -15,6 +15,40 @@ final class AppModel: ObservableObject {
     @Published var workouts: [Workout] = []
     @Published private var mergeState = WorkoutMergeState()
     var displayWorkouts: [Workout] { mergeState.applying(to: workouts) }
+    /// Every training workout straight from the shared `workouts` table, empty ones included,
+    /// like Progressa's own list. Kept apart from `workouts`, which every Health refresh
+    /// rebuilds and which only carries a training workout once it is linked to Health.
+    @Published private(set) var trainingWorkouts: [Workout] = []
+    /// The Training tab's list: one entry per training workout, newest first. A workout linked
+    /// to a Health activity shows that activity (real duration and heart rate); the rest show
+    /// the training row itself.
+    var trainingLog: [Workout] {
+        Self.trainingLog(training: trainingWorkouts, display: displayWorkouts)
+    }
+
+    nonisolated static func trainingLog(training: [Workout], display: [Workout]) -> [Workout] {
+        var seen = Set<String>()
+        var result: [Workout] = []
+        let linked = display.filter { !$0.isProgressa && $0.progressaDetails != nil }
+        for workout in linked + training + display.filter(\.isProgressa) {
+            let key = workout.externalWorkoutId ?? workout.id
+            guard seen.insert(key).inserted else { continue }
+            result.append(workout)
+        }
+        return result.sorted { $0.startTime > $1.startTime }
+    }
+
+    nonisolated static func uniqueTrainingWorkouts(_ workouts: [Workout]) -> [Workout] {
+        var seen = Set<String>()
+        return workouts.filter { seen.insert($0.id).inserted }.sorted { $0.startTime > $1.startTime }
+    }
+
+    /// What the dashboard cache stores: `workouts` plus training rows not already in it, so the
+    /// training log is there on the next launch before the server answers.
+    private var cachedWorkouts: [Workout] {
+        let ids = Set(workouts.map(\.id))
+        return workouts + trainingWorkouts.filter { !ids.contains($0.id) }
+    }
 
     @Published var weightHistory: [WeightSample] = []
     @Published var hrvHistory: [BiomarkerSample] = []
@@ -126,6 +160,7 @@ final class AppModel: ObservableObject {
                     mergeState = cached.workoutMerges ?? WorkoutMergeState()
                     summary = cached.summary
                     workouts = cached.workouts.filter { !$0.isProgressa }
+                    trainingWorkouts = Self.uniqueTrainingWorkouts(cached.workouts.filter(\.isProgressa))
                     dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
                     recovery = dailyScores.recovery
                     healthConnectionLabel = cached.summary.hasAnyHealthData ? "Data available" : "Permission reviewed"
@@ -235,6 +270,7 @@ final class AppModel: ObservableObject {
         cache.clear(accountId: account.accountId)
         summary = HealthSummary()
         workouts = []
+        trainingWorkouts = []
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
         await refreshAll(showErrors: true)
@@ -267,6 +303,7 @@ final class AppModel: ObservableObject {
         summary = HealthSummary()
         stress = nil
         workouts = []
+        trainingWorkouts = []
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
         progressaConnected = false
@@ -329,7 +366,7 @@ final class AppModel: ObservableObject {
         } catch {}
         await loadTrendsHistory()
         if progressaConnected { await loadProgressa(showErrors: showErrors) }
-        if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+        if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
         await syncHomeserver()
         startObservingWorkoutsIfNeeded()
         await refreshHealthSyncStatus()
@@ -365,7 +402,7 @@ final class AppModel: ObservableObject {
             workouts = merged
             loadedWorkoutDays = nextDays
             if progressaConnected { await loadProgressa(showErrors: false, days: nextDays) }
-            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
             triggerStravaEnrichment(for: workouts)
         } catch where !Self.isCancellation(error) { message = error.localizedDescription }
         catch {}
@@ -387,7 +424,7 @@ final class AppModel: ObservableObject {
             if progressaConnected { await loadProgressa(showErrors: true, days: nil) }
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
             recovery = dailyScores.recovery
-            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
             if await syncHomeserver() { message = "All workouts synced." }
             triggerStravaEnrichment(for: workouts)
         } catch where !Self.isCancellation(error) { message = error.localizedDescription }
@@ -443,7 +480,7 @@ final class AppModel: ObservableObject {
         guard !enriched.isEmpty, generation == sessionGeneration else { return }
         var byId = Dictionary(uniqueKeysWithValues: enriched.map { ($0.id, $0) })
         workouts = workouts.map { byId.removeValue(forKey: $0.id) ?? $0 }
-        cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
+        cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
     }
 
     func saveHealthProfile(
@@ -464,7 +501,7 @@ final class AppModel: ObservableObject {
         summary.bodyFatPercent = bodyFatPercent ?? 0
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
-        if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+        if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
         await syncHomeserver()
         message = "Health profile saved."
     }
@@ -575,7 +612,7 @@ final class AppModel: ObservableObject {
             try await api.disconnectProgressa(account: account)
             progressaConnected = false
             workouts = ProgressaWorkoutLinker.attach([], to: workouts)
-            cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
+            cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
         } catch { message = error.localizedDescription }
     }
 
@@ -599,7 +636,7 @@ final class AppModel: ObservableObject {
                 to: .now
             )
             workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts)
-            cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
+            cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
         } catch let error as APIError where error.statusCode == 401 {
             progressaConnected = false
             message = "Your Progressa connection expired and could not be refreshed. Connect Progressa again; cached linked workout details remain available."
@@ -625,13 +662,14 @@ final class AppModel: ObservableObject {
     /// API and 401s when Progressa isn't connected). A workout logged here is written to the
     /// same shared Postgres regardless of that connection, so refreshing through this path
     /// — not syncProgressa() — is what makes it appear immediately for local-first logging.
-    func refreshTrainingWorkouts() async {
+    func refreshTrainingWorkouts(showErrors: Bool = true) async {
         guard let account else { return }
         do {
             let incoming = try await api.fetchTrainingWorkouts(account: account)
+            trainingWorkouts = Self.uniqueTrainingWorkouts(incoming)
             workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
-            cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState)
-        } catch where !Self.isCancellation(error) {
+            cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
+        } catch where showErrors && !Self.isCancellation(error) {
             message = "Could not refresh the workout list. \(error.localizedDescription)"
         } catch {}
         // One of the fairly frequent natural call sites for this (create/delete/finish a
@@ -679,7 +717,7 @@ final class AppModel: ObservableObject {
             merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
             workouts = merged
             loadedWorkoutDays = days
-            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: mergeState) }
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
             triggerStravaEnrichment(for: workouts)
         } catch {}
     }
@@ -709,9 +747,7 @@ final class AppModel: ObservableObject {
     /// Puts a just-finished training workout in the log right away; the next
     /// refreshTrainingWorkouts() replaces it with the server's copy.
     func showFinishedTrainingWorkout(_ workout: Workout) {
-        workouts.removeAll { $0.id == workout.id }
-        workouts.append(workout)
-        workouts.sort { $0.startTime > $1.startTime }
+        trainingWorkouts = Self.uniqueTrainingWorkouts([workout] + trainingWorkouts)
     }
 
     /// Manual link (Record with Apple Watch off): attaches a training workout to a Health
@@ -1156,7 +1192,7 @@ final class AppModel: ObservableObject {
 
     private func applyMergeState(_ state: WorkoutMergeState, account: QuantivitaAccount) {
         mergeState = state
-        cache.save(accountId: account.accountId, summary: summary, workouts: workouts, workoutMerges: state)
+        cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: state)
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
         recovery = dailyScores.recovery
     }

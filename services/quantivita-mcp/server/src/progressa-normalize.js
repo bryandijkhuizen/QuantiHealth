@@ -82,7 +82,13 @@ export function normalizeProgressaSetRows(rows) {
         exercises: [],
       },
     };
+    if (!current.durationMinutes) current.durationMinutes = workoutDurationMinutes(workout);
     const exercise = objectValue(row.exercises) || objectValue(row['exercises:exercise_id']) || {};
+    // A workout without sets arrives as one header-only row: keep it, but with no exercise.
+    if (!row.exercise_id && !exercise.id) {
+      workouts.set(workoutId, current);
+      continue;
+    }
     const exerciseId = String(row.exercise_id || exercise.id || 'unknown');
     let target = current.progressaDetails.exercises.find((item) => item.id === exerciseId);
     if (!target) {
@@ -123,6 +129,14 @@ export function normalizeProgressaSetRows(rows) {
     delete workout.rawTitle;
     return workout;
   });
+}
+
+// Minutes between start_time and end_time, rounded down; 0 while the workout is open.
+function workoutDurationMinutes(workout) {
+  const start = Date.parse(workout?.start_time || '');
+  const end = Date.parse(workout?.end_time || '');
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+  return Math.floor((end - start) / 60000);
 }
 
 export function normalizeHealthActivityLink(value) {

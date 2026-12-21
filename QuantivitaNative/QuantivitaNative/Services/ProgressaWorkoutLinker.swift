@@ -46,6 +46,15 @@ enum ProgressaWorkoutLinker {
         return result.sorted { $0.startTime > $1.startTime }
     }
 
+    /// Health workouts a training workout can be linked to by hand: not already carrying a
+    /// training log, and starting within `window` of the training's start — closest first.
+    static func healthLinkCandidates(for training: Workout, in workouts: [Workout], window: TimeInterval = 6 * 3600) -> [Workout] {
+        workouts
+            .filter { !$0.isProgressa && $0.progressaDetails == nil && $0.healthActivityLink == nil }
+            .filter { abs($0.startTime.timeIntervalSince(training.startTime)) <= window }
+            .sorted { abs($0.startTime.timeIntervalSince(training.startTime)) < abs($1.startTime.timeIntervalSince(training.startTime)) }
+    }
+
     static func preserveLinks(from cached: [Workout], on fresh: [Workout]) -> [Workout] {
         let byId = Dictionary(uniqueKeysWithValues: cached.filter {
             !$0.isProgressa && $0.progressaDetails?.hasRealSets == true

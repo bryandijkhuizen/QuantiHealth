@@ -76,7 +76,12 @@ struct RDFinishWorkoutScreen: View {
     /// this screen always showed before the HealthKit live-workouts feature.
     private var healthTitle: String {
         let mirroring = PhoneWorkoutMirroringService.shared
-        guard mirroring.isRecordingOnWatch || mirroring.isRecordingOnPhone else { return "Linked to Apple Health" }
+        guard mirroring.isRecordingOnWatch || mirroring.isRecordingOnPhone else {
+            if UserDefaults.standard.object(forKey: "recordWithAppleWatch") as? Bool == false {
+                return "Link your own Apple Health workout from the training log"
+            }
+            return "Linked to Apple Health"
+        }
         var parts = ["Saved to Apple Health"]
         if let bpm = mirroring.heartRateBpm { parts.append("avg \(Int(bpm)) bpm") }
         if mirroring.activeEnergyKcal > 0 { parts.append("\(Int(mirroring.activeEnergyKcal)) kcal") }

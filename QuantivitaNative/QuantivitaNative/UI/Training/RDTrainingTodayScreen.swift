@@ -13,7 +13,7 @@ struct RDTrainingTodayScreen: View {
     @State private var showStartPicker = false
     @State private var linkingWorkout: Workout?
 
-    private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
+    private var trainingWorkouts: [Workout] { model.trainingLog }
     private var latest: Workout? { trainingWorkouts.first }
     private var weekWorkouts: [Workout] {
         let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? .distantPast
@@ -57,7 +57,9 @@ struct RDTrainingTodayScreen: View {
             .padding(.bottom, 130)
             .rdReportScrollOffset()
         }
+        .refreshable { await model.refreshTrainingWorkouts() }
         .coordinateSpace(name: "rdScroll")
+        .task { await model.refreshTrainingWorkouts(showErrors: false) }
         .background(RDColor.background)
         .activeWorkoutConflictSheet(session: session, path: $path)
         .sheet(item: $linkingWorkout) { RDLinkHealthWorkoutSheet(training: $0) }

@@ -203,7 +203,7 @@ export async function readSharedWorkoutsWithClient(
   const clampedLimit = clampNumber(Number(limit) || 50, 1, 200);
   let workoutQuery = client
     .from('workouts')
-    .select('id, user_id, title, created_at, source, location, apple_health_workout_id, strava_activity_id')
+    .select('id, user_id, title, created_at, start_time, end_time, source, location, apple_health_workout_id, strava_activity_id')
     .eq('user_id', progressaUserId)
     // Quantivita's own Health/Strava workouts share this table since the hard link
     // (quantivita_workout_id set); only Progressa's workouts belong in this list.

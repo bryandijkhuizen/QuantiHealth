@@ -23,7 +23,7 @@ struct RDSetEntryScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.md) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(exercise.name).font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink).lineLimit(2)
+                    Text(exercise.name).font(RDFont.sized(26, .heavy)).foregroundStyle(RDColor.ink).lineLimit(2)
                     Text([exercise.muscleGroup, exercise.weightType.capitalized].compactMap { $0 }.joined(separator: " · "))
                         .font(RDFont.body()).foregroundStyle(RDColor.muted)
                 }
@@ -31,7 +31,7 @@ struct RDSetEntryScreen: View {
 
                 if let previous = exercise.previousSets.first {
                     HStack(spacing: RDSpacing.md) {
-                        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
+                        Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primaryText)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Last time").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
                             Text(exercise.previousSets.joined(separator: " · ")).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
@@ -40,7 +40,7 @@ struct RDSetEntryScreen: View {
                         Button("+1 rep") { addRepToLastSet(from: previous) }
                             .font(RDFont.bodyBold())
                             .padding(.horizontal, RDSpacing.md).frame(height: 36)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(RDColor.onPrimary)
                             .background(RDColor.primary, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
                     }
                     .padding(.horizontal, RDSpacing.md).padding(.vertical, RDSpacing.md)
@@ -54,7 +54,7 @@ struct RDSetEntryScreen: View {
                         Text("REPS").frame(maxWidth: .infinity)
                         Color.clear.frame(width: 32)
                     }
-                    .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.muted)
+                    .font(RDFont.sized(11, .bold)).foregroundStyle(RDColor.muted)
                     ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { setIndex, _ in setRow(setIndex) }
                     RDButton(title: "+ Add set", style: .tint, size: .compact) { session.addSet(exerciseIndex: index) }
                 }
@@ -136,10 +136,10 @@ struct RDSetEntryScreen: View {
             update(last) { $0.rir = Double(value) }
         } label: {
             Text(value == 4 ? "4+" : "\(value)")
-                .font(.system(size: 15, weight: isOn ? .bold : .semibold))
+                .font(RDFont.sized(15, isOn ? .bold : .semibold))
                 .frame(maxWidth: .infinity).frame(height: 40)
         }
-        .foregroundStyle(isOn ? .white : RDColor.ink)
+        .foregroundStyle(isOn ? RDColor.onPrimary : RDColor.ink)
         .background(isOn ? RDColor.primary : RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
     }
 

@@ -72,7 +72,7 @@ struct RDPlansScreen: View {
                     Text(session.date.formatted(.dateTime.weekday(.abbreviated)).uppercased())
                         .font(RDFont.captionBold()).foregroundStyle(RDColor.primaryTintText)
                     Text(session.date.formatted(.dateTime.day()))
-                        .font(.system(size: 22, weight: .heavy)).foregroundStyle(RDColor.primaryTintText)
+                        .font(RDFont.sized(22, .heavy)).foregroundStyle(RDColor.primaryTintText)
                 }
                 .frame(width: 52, height: 56)
                 .background(RDColor.primaryTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -82,7 +82,7 @@ struct RDPlansScreen: View {
                     Text(display.subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(RDColor.muted)
+                Image(systemName: "chevron.right").font(RDFont.sized(14, .bold)).foregroundStyle(RDColor.muted)
             }
             .padding(RDSpacing.lg)
             .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))
@@ -309,11 +309,11 @@ struct RDWeekProgressCard: View {
     @ViewBuilder
     private func mark(_ ok: Bool, pending: Bool) -> some View {
         if ok {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(RDColor.success)
+            Image(systemName: "checkmark.circle.fill").font(RDFont.sized(13)).foregroundStyle(RDColor.success)
         } else if pending {
-            Image(systemName: "circle.dashed").font(.system(size: 13)).foregroundStyle(RDColor.inactiveBorder)
+            Image(systemName: "circle.dashed").font(RDFont.sized(13)).foregroundStyle(RDColor.inactiveBorder)
         } else {
-            Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(RDColor.destructive)
+            Image(systemName: "xmark.circle.fill").font(RDFont.sized(13)).foregroundStyle(RDColor.destructive)
         }
     }
 }

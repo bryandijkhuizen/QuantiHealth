@@ -14,9 +14,8 @@ struct RDSegmentedControl<T: Hashable>: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
                         .foregroundStyle(selection == option.value ? RDColor.ink : RDColor.muted)
-                        .background(selection == option.value ? RDColor.surface : .clear)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .shadow(color: .black.opacity(selection == option.value ? 0.12 : 0), radius: 3, y: 1)
+                        .background(selection == option.value ? RDColor.surfaceRaised : .clear)
+                        .clipShape(RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
@@ -24,6 +23,7 @@ struct RDSegmentedControl<T: Hashable>: View {
         .padding(3)
         .background(RDColor.background)
         .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous).strokeBorder(RDColor.line, lineWidth: 1))
     }
 }
 
@@ -41,8 +41,8 @@ struct RDModeToggle: View {
                         .font(RDFont.bodyBold())
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
-                        .foregroundStyle(mode == candidate ? .white : RDColor.muted)
-                        .background(mode == candidate ? color(for: candidate) : .clear)
+                        .foregroundStyle(mode == candidate ? RDColor.ink : RDColor.muted)
+                        .background(mode == candidate ? RDColor.surfaceRaised : .clear)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -51,10 +51,8 @@ struct RDModeToggle: View {
         .padding(4)
         .background(RDColor.surface)
         .clipShape(Capsule())
-        .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+        .overlay(Capsule().strokeBorder(RDColor.line, lineWidth: 1))
     }
-
-    private func color(for mode: RDMode) -> Color { mode == .health ? RDColor.health : RDColor.training }
 }
 
 /// −/+ pill used for kg and reps in SetEntry.
@@ -67,14 +65,14 @@ struct RDStepper: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: onDecrement) {
-                Text("−").font(.system(size: 20)).foregroundStyle(RDColor.primary).frame(width: 36, height: 44)
+                Text("−").font(RDFont.sized(20)).foregroundStyle(RDColor.primaryText).frame(width: 36, height: 44)
             }
             .accessibilityLabel("Decrease \(label)")
             Spacer(minLength: 0)
             Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink)
             Spacer(minLength: 0)
             Button(action: onIncrement) {
-                Text("+").font(.system(size: 20)).foregroundStyle(RDColor.primary).frame(width: 36, height: 44)
+                Text("+").font(RDFont.sized(20)).foregroundStyle(RDColor.primaryText).frame(width: 36, height: 44)
             }
             .accessibilityLabel("Increase \(label)")
         }
@@ -96,7 +94,7 @@ struct RDChoiceChip: View {
                 .font(RDFont.bodyBold())
                 .frame(maxWidth: .infinity)
                 .frame(height: 40)
-                .foregroundStyle(selected ? .white : RDColor.ink)
+                .foregroundStyle(selected ? RDColor.onPrimary : RDColor.ink)
                 .background(selected ? RDColor.primary : RDColor.background)
                 .clipShape(RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
         }
@@ -116,7 +114,7 @@ struct RDFilterChip: View {
                 .font(RDFont.captionBold())
                 .padding(.horizontal, 14)
                 .frame(height: 34)
-                .foregroundStyle(selected ? .white : RDColor.ink)
+                .foregroundStyle(selected ? RDColor.background : RDColor.ink)
                 .background(selected ? RDColor.ink : RDColor.surface)
                 .clipShape(Capsule())
         }
@@ -142,14 +140,14 @@ struct RDAppHeader<Actions: View>: View {
                 .padding(.bottom, RDSpacing.sm)
                 .frame(maxWidth: .infinity)
             HStack(spacing: RDSpacing.sm) {
-                Text(title).font(.system(size: 22, weight: .bold)).foregroundStyle(RDColor.ink)
+                Text(title).font(RDFont.sized(22, .bold)).foregroundStyle(RDColor.ink)
                 Spacer()
                 actions()
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.bottom, RDSpacing.sm)
         }
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
         .overlay(alignment: .bottom) {
             Divider().opacity(showDivider ? 1 : 0)
         }
@@ -169,9 +167,9 @@ struct RDHeaderActionButton: View {
             ZStack {
                 Circle().fill(RDColor.primary)
                 if isLoading {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(RDColor.onPrimary)
                 } else {
-                    Image(systemName: systemImage).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: systemImage).font(RDFont.sized(17, .bold)).foregroundStyle(RDColor.onPrimary)
                 }
             }
             .frame(width: 44, height: 44)

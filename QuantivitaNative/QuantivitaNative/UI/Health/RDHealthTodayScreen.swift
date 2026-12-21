@@ -15,7 +15,7 @@ struct RDHealthTodayScreen: View {
             VStack(spacing: RDSpacing.md) {
                 HStack {
                     Spacer()
-                    ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up").foregroundStyle(RDColor.primary) }
+                    ShareLink(item: shareText) { Image(systemName: "square.and.arrow.up").foregroundStyle(RDColor.primaryText) }
                 }
                 .padding(.top, RDSpacing.xs)
                 if let resume = ActiveWorkoutSession.persistedSummary() {
@@ -149,10 +149,10 @@ struct RDHealthTodayScreen: View {
                 HStack {
                     Text(title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
                     Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.inactiveBorder)
+                    Image(systemName: "chevron.right").font(RDFont.sized(11, .semibold)).foregroundStyle(RDColor.inactiveBorder)
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value).font(.system(size: 26, weight: .heavy)).foregroundStyle(RDColor.ink)
+                    Text(value).font(RDFont.sized(26, .heavy)).foregroundStyle(RDColor.ink)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     if let unit { Text(unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1) }
                 }
@@ -161,7 +161,7 @@ struct RDHealthTodayScreen: View {
                 } else {
                     Spacer(minLength: 44)
                 }
-                Text(status).font(.system(size: 12, weight: .semibold)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.85)
+                Text(status).font(RDFont.sized(12, .semibold)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.85)
             }
             .padding(.horizontal, RDSpacing.lg).padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,11 +180,11 @@ struct RDHealthTodayScreen: View {
                     Spacer()
                     Text("\(collected) / \(BaselineEngine.readyDays) days").font(RDFont.captionBold())
                 }
-                ProgressView(value: Double(collected), total: Double(BaselineEngine.readyDays)).tint(RDColor.primary)
+                ProgressView(value: Double(collected), total: Double(BaselineEngine.readyDays)).tint(RDColor.primaryText)
                 Text(collected < BaselineEngine.minimumDays
                      ? "Scores are rough until \(BaselineEngine.minimumDays) nights of HRV and resting heart rate are in."
                      : "Scores already use your own HRV and resting heart rate. They get steadier as more nights come in.")
-                    .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+                    .font(RDFont.sized(12)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(RDColor.primaryTintText)
             .padding(RDSpacing.md)
@@ -276,7 +276,7 @@ struct RDHealthTodayScreen: View {
                 HStack {
                     Text(title).font(RDFont.caption()).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.inactiveBorder)
+                    Image(systemName: "chevron.right").font(RDFont.sized(11, .semibold)).foregroundStyle(RDColor.inactiveBorder)
                 }
                 Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -327,7 +327,7 @@ struct RDHealthTodayScreen: View {
         Button { model.handoffToActiveWorkoutRequested = true } label: {
             RDCard {
                 HStack(spacing: RDSpacing.md) {
-                    Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primary)
+                    Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primaryText)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Workout in progress").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                         Text("\(resume.title) · started \(resume.startedAt.formatted(date: .omitted, time: .shortened))")
@@ -359,9 +359,9 @@ struct RDHealthTodayScreen: View {
                 Spacer()
                 NavigationLink(value: RDMindRoute.setup(.calmDown)) {
                     Text("Start")
-                        .font(RDFont.bodyBold()).foregroundStyle(.white)
+                        .font(RDFont.bodyBold()).foregroundStyle(RDColor.onPrimary)
                         .padding(.horizontal, 18).padding(.vertical, 10)
-                        .background(RDColor.mind, in: Capsule())
+                        .background(RDColor.primary, in: Capsule())
                 }
             }
         }

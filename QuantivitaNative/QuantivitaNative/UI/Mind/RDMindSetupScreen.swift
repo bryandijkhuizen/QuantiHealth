@@ -79,8 +79,8 @@ struct RDMindSetupScreen: View {
                             .font(RDFont.bodyBold())
                             .frame(height: 44)
                             .frame(maxWidth: .infinity)
-                            .foregroundStyle(config.duration == duration ? .white : RDColor.mutedAlt)
-                            .background(config.duration == duration ? RDColor.mind : RDColor.background)
+                            .foregroundStyle(config.duration == duration ? RDColor.onPrimary : RDColor.mutedAlt)
+                            .background(config.duration == duration ? RDColor.primary : RDColor.background)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
@@ -123,7 +123,7 @@ struct RDMindSetupScreen: View {
         HStack {
             Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
             Spacer()
-            Text(value).font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+            Text(value).font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(RDColor.muted)
         }
         .frame(minHeight: 52)
@@ -149,15 +149,15 @@ struct RDMindSetupScreen: View {
                 Text(config.duration == .openEnded ? "Start" : "Start · \(config.duration.rawValue) min")
             }
             .font(RDFont.headline())
-            .foregroundStyle(.white)
+            .foregroundStyle(RDColor.onPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: RDMetrics.primaryButtonHeight)
-            .background(RDColor.mind)
+            .background(RDColor.primary)
             .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.bottom, RDSpacing.md)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 }
 

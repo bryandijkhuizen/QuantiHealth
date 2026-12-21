@@ -63,7 +63,7 @@ struct RDSchedulePlanScreen: View {
     private var header: some View {
         HStack {
             Button { path.removeLast() } label: {
-                Text("Cancel").font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                Text("Cancel").font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
             }
             Spacer()
             Text("Schedule plan").font(RDFont.headline()).foregroundStyle(RDColor.ink)
@@ -82,7 +82,7 @@ struct RDSchedulePlanScreen: View {
                 Spacer()
                 DatePicker("", selection: $startDate, in: Date.now..., displayedComponents: .date)
                     .labelsHidden()
-                    .tint(RDColor.primary)
+                    .tint(RDColor.primaryText)
             }
             RDRowDivider()
             HStack(alignment: .firstTextBaseline) {
@@ -170,7 +170,7 @@ struct RDSchedulePlanScreen: View {
         .padding(.horizontal, RDSpacing.lg)
         .padding(.top, RDSpacing.sm)
         .padding(.bottom, RDSpacing.sm)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 
     private static let dayFormatter: DateFormatter = {

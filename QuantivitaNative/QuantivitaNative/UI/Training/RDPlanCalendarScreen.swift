@@ -36,14 +36,14 @@ struct RDPlanCalendarScreen: View {
             HStack {
                 Button { path.removeLast() } label: {
                     HStack(spacing: 4) { Image(systemName: "chevron.left"); Text("Plans") }
-                        .font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                        .font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
                 }
                 Spacer()
                 Button {
                     displayedMonth = Self.startOfMonth(.now)
                     selectedDate = calendar.startOfDay(for: .now)
                 } label: {
-                    Text("Today").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    Text("Today").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                         .padding(.horizontal, 14).frame(height: 36)
                         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
@@ -63,7 +63,7 @@ struct RDPlanCalendarScreen: View {
 
     private func monthArrow(_ systemImage: String) -> some View {
         Image(systemName: systemImage)
-            .font(.system(size: 15, weight: .semibold))
+            .font(RDFont.sized(15, .semibold))
             .foregroundStyle(RDColor.ink)
             .frame(width: 44, height: 44)
             .background(RDColor.surface, in: Circle())
@@ -110,7 +110,7 @@ struct RDPlanCalendarScreen: View {
         } label: {
             VStack(spacing: 3) {
                 Text("\(calendar.component(.day, from: date))")
-                    .font(.system(size: 15, weight: isToday || isSelected ? .heavy : .semibold))
+                    .font(RDFont.sized(15, isToday || isSelected ? .heavy : .semibold))
                     .foregroundStyle(isSelected ? RDColor.surface : RDColor.ink)
                 HStack(spacing: 3) {
                     if kinds.contains(.strength) || kinds.contains(.hybrid) {
@@ -162,7 +162,7 @@ struct RDPlanCalendarScreen: View {
                                 Text(display.subtitle).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(RDColor.muted)
+                            Image(systemName: "chevron.right").font(RDFont.sized(13, .bold)).foregroundStyle(RDColor.muted)
                         }
                         .padding(RDSpacing.lg)
                         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.card, style: .continuous))

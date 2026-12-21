@@ -15,7 +15,7 @@ struct RDBatteryRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(RDColor.separator, lineWidth: lineWidth)
+            Circle().stroke(RDColor.surfaceRaised, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: shown / 100)
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -24,11 +24,11 @@ struct RDBatteryRing: View {
             VStack(spacing: 0) {
                 if score != nil {
                     RDCountingNumber(value: shown)
-                        .font(.system(size: size * 0.28, weight: .heavy))
+                        .font(RDFont.display(size * 0.28))
                         .foregroundStyle(RDColor.ink)
-                    Text("%").font(.system(size: size * 0.14, weight: .semibold)).foregroundStyle(RDColor.muted)
+                    Text("%").font(RDFont.text(size * 0.14, .semibold)).foregroundStyle(RDColor.muted)
                 } else {
-                    Text("–").font(.system(size: size * 0.28, weight: .heavy)).foregroundStyle(RDColor.ink)
+                    Text("–").font(RDFont.display(size * 0.28)).foregroundStyle(RDColor.ink)
                 }
             }
             .lineLimit(1)

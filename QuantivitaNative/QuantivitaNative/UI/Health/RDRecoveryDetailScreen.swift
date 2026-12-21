@@ -64,7 +64,7 @@ struct RDRecoveryDetailScreen: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Spacer()
-                NavigationLink(value: route) { Text("Details").font(RDFont.captionBold()).foregroundStyle(RDColor.primary) }
+                NavigationLink(value: route) { Text("Details").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText) }
             }
             Text(Self.rangeSentence(insight, unit: unit, goodDirection: goodDirection)).font(RDFont.caption()).foregroundStyle(RDColor.muted).fixedSize(horizontal: false, vertical: true)
             if insight.daily.count > 1 {
@@ -83,7 +83,7 @@ struct RDRecoveryDetailScreen: View {
     }
 
     private func legend(_ swatch: some View, _ text: String) -> some View {
-        HStack(spacing: 6) { swatch; Text(text).font(.system(size: 12)).foregroundStyle(RDColor.muted) }
+        HStack(spacing: 6) { swatch; Text(text).font(RDFont.sized(12)).foregroundStyle(RDColor.muted) }
     }
 
     // MARK: - Sentences

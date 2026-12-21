@@ -22,7 +22,6 @@ struct QuantivitaNativeApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var watchSettingsStore = WatchAppSettingsStore()
     @AppStorage("appearanceMode") private var appearanceMode = "system"
-    @AppStorage("accentColor") private var accentColor = "violet"
 
     init() {
         // Activates WCSession and registers the mirroring start handler right at launch,
@@ -40,7 +39,7 @@ struct QuantivitaNativeApp: App {
             RootView()
                 .environmentObject(model)
                 .environmentObject(watchSettingsStore)
-                .tint(QuantivitaAppearance.color(accentColor))
+                .tint(RDColor.primaryText)
                 .preferredColorScheme(QuantivitaAppearance.scheme(appearanceMode))
                 .task { await model.bootstrap() }
                 .onOpenURL { model.handle(url: $0) }

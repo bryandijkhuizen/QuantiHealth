@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch log set</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4FE3C1;text-decoration:none}a:hover{color:#4FE3C1}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 208px; height: 248px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; padding: 10px 10px; display: flex; flex-direction: column; gap: 6px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="WatchActive.dc.html" style="display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Set 3</a>
+    <span style="font-size: 11px; color: #A9B3C1">Incline Smith</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+    <sc-for list="{{ fields }}" as="f" hint-placeholder-count="3">
+      <button onClick="{{ f.pick }}" aria-label="{{ f.aria }}" style="{{ f.style }}">
+        <span style="font-size: 10px; font-weight: 600; color: #A9B3C1">{{ f.label }}</span>
+        <span style="font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; color: #F4F6F8; font-family: 'Space Grotesk', Inter, sans-serif">{{ f.value }}</span>
+      </button>
+    </sc-for>
+  </div>
+  <div style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11px; color: #A9B3C1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A9B3C1" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Turn the Crown · {{ step }}</div>
+  <div style="font-size: 11px; color: #A9B3C1; text-align: center">Last time 30 kg × 5 · RIR 0</div>
+  <a href="WatchActive.dc.html" style="height: 44px; border-radius: 999px; background: rgba(94,224,138,.14); color: #5EE08A; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: auto"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Save set</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":208,"height":248}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { focus: 'kg' }; }
+  renderVals() {
+    const f = this.state.focus;
+    const defs = [
+      { id: 'kg', label: 'KG', value: '30', step: '2,5 kg steps' },
+      { id: 'reps', label: 'REPS', value: '6', step: '1 rep steps' },
+      { id: 'rir', label: 'RIR', value: '1', step: '0,5 steps' }
+    ];
+    const fields = defs.map((d) => ({
+      ...d,
+      aria: d.label + ' ' + d.value + (d.id === f ? ', selected' : ''),
+      pick: () => this.setState({ focus: d.id }),
+      style: 'height: 72px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #121821; ' + (d.id === f ? 'border: 2px solid #5EE08A;' : 'border: 2px solid transparent;')
+    }));
+    return { fields, step: defs.find((d) => d.id === f).step };
+  }
+}
+</script>
+</body>
+</html>

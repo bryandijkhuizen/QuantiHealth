@@ -140,7 +140,7 @@ struct RDWorkoutDetailScreen: View {
                             showAllExercises = true
                         } label: {
                             Text("Show \(details.exercises.count - 3) more exercise\(details.exercises.count - 3 == 1 ? "" : "s")")
-                                .font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                                .font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
                                 .frame(maxWidth: .infinity).frame(height: RDMetrics.secondaryButtonHeight)
                                 .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
                         }
@@ -164,7 +164,7 @@ struct RDWorkoutDetailScreen: View {
                 Text("WEIGHT × REPS").frame(maxWidth: .infinity, alignment: .leading)
                 Text("RIR").frame(width: 48, alignment: .trailing)
             }
-            .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.muted)
+            .font(RDFont.sized(11, .bold)).foregroundStyle(RDColor.muted)
 
             ForEach(Array(exercise.sets.enumerated()), id: \.offset) { index, set in
                 let isBestInWorkout = index == breakdown.bestIndex
@@ -176,7 +176,7 @@ struct RDWorkoutDetailScreen: View {
                             .foregroundStyle(RDColor.ink)
                         if isBestInWorkout {
                             Text(breakdown.isAllTimePR ? "PR" : "BEST")
-                                .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.success)
+                                .font(RDFont.sized(11, .bold)).foregroundStyle(RDColor.success)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(RDColor.successTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }

@@ -100,7 +100,7 @@ struct RDHeartDayScreen: View {
                 .font(RDFont.captionBold())
                 .padding(.horizontal, 10)
                 .frame(height: 34)
-                .foregroundStyle(isOn ? .white : RDColor.ink)
+                .foregroundStyle(isOn ? RDColor.background : RDColor.ink)
                 .background(isOn ? RDColor.ink : RDColor.surface)
                 .clipShape(Capsule())
         }
@@ -296,14 +296,14 @@ struct RDHeartDayScreen: View {
             if let stats = selectedStats {
                 Text(selectionLabel).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(Int(stats.min))–\(Int(stats.max))").font(.system(size: 30, weight: .heavy))
+                    Text("\(Int(stats.min))–\(Int(stats.max))").font(RDFont.sized(30, .heavy))
                     Text("bpm").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                 }
                 Text("Average \(Int(stats.average)) bpm · \(stats.count) readings").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
             } else if let overall = HeartAggregation.stats(of: filteredSamples) {
                 Text((contextFilter?.label ?? "Range") + " · " + day.formatted(date: .abbreviated, time: .omitted)).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(Int(overall.min))–\(Int(overall.max))").font(.system(size: 30, weight: .heavy))
+                    Text("\(Int(overall.min))–\(Int(overall.max))").font(RDFont.sized(30, .heavy))
                     Text("bpm").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                 }
                 Text("Average \(Int(overall.average)) bpm · \(overall.count) readings").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
@@ -427,10 +427,10 @@ struct RDHeartDayScreen: View {
 
     private func dotColor(_ ctx: HeartContext) -> Color {
         switch ctx {
-        case .asleep: return Color(red: 0.4, green: 0.45, blue: 0.85)
+        case .asleep: return RDColor.sky
         case .resting: return RDColor.health.opacity(0.6)
         case .walking: return RDColor.health
-        case .workout: return RDColor.healthDark
+        case .workout: return RDColor.summitFill
         case .mindfulness: return RDColor.mind
         }
     }

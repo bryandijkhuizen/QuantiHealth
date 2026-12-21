@@ -91,7 +91,7 @@ struct RDPlanDetailScreen: View {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
                         Text("Plans")
-                    }.font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                    }.font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
                 }
                 Spacer()
                 Menu {
@@ -106,7 +106,7 @@ struct RDPlanDetailScreen: View {
                         Label("Delete plan", systemImage: "trash")
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle").font(.system(size: 20)).foregroundStyle(RDColor.primary)
+                    Image(systemName: "ellipsis.circle").font(RDFont.sized(20)).foregroundStyle(RDColor.primaryText)
                 }
             }
             Text(plan.name).font(RDFont.title()).foregroundStyle(RDColor.ink).rdTightTracking().padding(.top, RDSpacing.xs)
@@ -154,7 +154,7 @@ struct RDPlanDetailScreen: View {
                     .font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)
                 Spacer()
                 Button("Undo") { Task { await model.respondToPlanProposal(proposal.id, action: "undo") } }
-                    .font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    .font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
             }
         }
     }
@@ -218,7 +218,7 @@ struct RDPlanDetailScreen: View {
                 Button {
                     path.append(RDTrainingRoute.schedulePlan(planId: plan.id))
                 } label: {
-                    Text(dates.isEmpty ? "Schedule" : "Change").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    Text(dates.isEmpty ? "Schedule" : "Change").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                 }
             }
         }
@@ -244,7 +244,7 @@ struct RDPlanDetailScreen: View {
                     }
                     if !isFirst {
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 13, weight: .bold)).foregroundStyle(RDColor.muted)
+                            .font(RDFont.sized(13, .bold)).foregroundStyle(RDColor.muted)
                     }
                 }
             }

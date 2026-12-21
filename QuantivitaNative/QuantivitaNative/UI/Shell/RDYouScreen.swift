@@ -12,7 +12,6 @@ struct RDYouScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
-    @AppStorage("accentColor") private var accentColor = "violet"
     @AppStorage("recordWithAppleWatch") private var recordWithAppleWatch = true
     @State private var editingProfile = false
     @State private var confirmReset = false
@@ -70,7 +69,7 @@ struct RDYouScreen: View {
             HStack(spacing: RDSpacing.md) {
                 ZStack {
                     Circle().fill(RDColor.primary)
-                    Image(systemName: "person.fill").foregroundStyle(.white)
+                    Image(systemName: "person.fill").foregroundStyle(RDColor.onPrimary)
                 }.frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(measurement(model.summary.bodyMassKg, unit: "kg") + " · " + measurement(model.summary.heightCm, unit: "cm") + " · " + measurement(model.summary.bodyFatPercent, unit: "% body fat"))
@@ -102,7 +101,7 @@ struct RDYouScreen: View {
                     Text("Starts your watch automatically when you start a workout").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
-            .tint(RDColor.health)
+            .tint(RDColor.primary)
             .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
             // Just-in-time permission ask (Deel B Randgevallen): only needed the first time
             // this is turned on before Health access has ever been granted — once it has
@@ -160,7 +159,7 @@ struct RDYouScreen: View {
                 .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
             RDRowDivider()
             connectionRow(
-                title: "Merge Center", icon: "arrow.triangle.merge", tint: RDColor.primary, tintBackground: RDColor.primaryTint,
+                title: "Merge Center", icon: "arrow.triangle.merge", tint: RDColor.primaryText, tintBackground: RDColor.primaryTint,
                 status: "", statusColor: RDColor.muted, chevron: true
             ) { showMergeCenter = true }
         }
@@ -175,7 +174,7 @@ struct RDYouScreen: View {
             HStack(spacing: RDSpacing.md) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tintBackground)
-                    Image(systemName: icon).font(.system(size: 15)).foregroundStyle(tint)
+                    Image(systemName: icon).font(RDFont.sized(15)).foregroundStyle(tint)
                 }.frame(width: 36, height: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
@@ -192,18 +191,6 @@ struct RDYouScreen: View {
     private var appearanceCard: some View {
         RDCard {
             RDSegmentedControl(options: [(value: "system", title: "System"), (value: "light", title: "Light"), (value: "dark", title: "Dark")], selection: $appearanceMode)
-            HStack {
-                Text("Accent").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                Spacer()
-                HStack(spacing: RDSpacing.sm) {
-                    ForEach(QuantivitaAppearance.accents) { accent in
-                        Button { accentColor = accent.id } label: {
-                            Circle().fill(accent.color).frame(width: 28, height: 28)
-                                .overlay(Circle().strokeBorder(RDColor.ink, lineWidth: accentColor == accent.id ? 2 : 0))
-                        }.accessibilityLabel(accent.name)
-                    }
-                }
-            }
         }
     }
 

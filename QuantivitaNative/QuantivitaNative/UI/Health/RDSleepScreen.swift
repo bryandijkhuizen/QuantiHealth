@@ -57,7 +57,7 @@ struct RDSleepScreen: View {
             Text(Calendar.current.isDateInToday(night.date) ? "LAST NIGHT" : night.date.formatted(date: .abbreviated, time: .omitted).uppercased())
                 .font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
             HStack(alignment: .firstTextBaseline) {
-                Text(SleepMath.formatDuration(minutes: night.asleepMinutes)).font(.system(size: 28, weight: .heavy)).foregroundStyle(RDColor.ink)
+                Text(SleepMath.formatDuration(minutes: night.asleepMinutes)).font(RDFont.sized(28, .heavy)).foregroundStyle(RDColor.ink)
                 Spacer()
                 Text("\(night.bedtime.formatted(date: .omitted, time: .shortened)) – \(night.wake.formatted(date: .omitted, time: .shortened))")
                     .font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
@@ -151,7 +151,7 @@ struct RDSleepScreen: View {
                     yEnd: .value("Wake", night.clockHours(night.wake)),
                     width: .ratio(0.6)
                 )
-                .foregroundStyle(RDColor.primary.opacity(0.7))
+                .foregroundStyle(RDColor.primaryText.opacity(0.7))
                 .cornerRadius(3)
             }
             .chartYScale(domain: .automatic(includesZero: false, reversed: true))
@@ -160,7 +160,7 @@ struct RDSleepScreen: View {
                     AxisGridLine().foregroundStyle(RDColor.separator)
                     AxisValueLabel {
                         if let hours = value.as(Double.self) {
-                            Text(SleepMath.formatClock(hours: hours)).font(.system(size: 10))
+                            Text(SleepMath.formatClock(hours: hours)).font(RDFont.sized(10))
                         }
                     }
                 }
@@ -228,10 +228,10 @@ struct RDSleepScreen: View {
 
     static func color(_ stage: SleepStage) -> Color {
         switch stage {
-        case .awake, .inBed: return Color.orange.opacity(0.8)
-        case .rem: return Color(red: 0.36, green: 0.62, blue: 0.98)
-        case .core, .unspecified: return Color(red: 0.25, green: 0.36, blue: 0.85)
-        case .deep: return Color(red: 0.2, green: 0.17, blue: 0.55)
+        case .awake, .inBed: return RDColor.summitFill.opacity(0.8)
+        case .rem: return RDColor.primary
+        case .core, .unspecified: return RDColor.sky.opacity(0.6)
+        case .deep: return RDColor.sky
         }
     }
 }

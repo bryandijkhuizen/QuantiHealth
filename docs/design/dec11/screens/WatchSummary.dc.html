@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch workout summary</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4FE3C1;text-decoration:none}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 208px; height: 248px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; padding: 12px 12px; display: flex; flex-direction: column; gap: 6px">
+  <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #5EE08A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Workout saved</div>
+  <div style="font-size: 18px; font-weight: 600">Push day</div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px">
+    <div><div style="font-size: 10px; font-weight: 600; color: #A9B3C1">TIME</div><div style="font-size: 18px; font-weight: 600; color: #FFB27A">39:04</div></div>
+    <div><div style="font-size: 10px; font-weight: 600; color: #A9B3C1">AVG HR</div><div style="font-size: 18px; font-weight: 600">109</div></div>
+    <div><div style="font-size: 10px; font-weight: 600; color: #A9B3C1">KCAL</div><div style="font-size: 18px; font-weight: 600">205</div></div>
+    <div><div style="font-size: 10px; font-weight: 600; color: #A9B3C1">SETS</div><div style="font-size: 18px; font-weight: 600">18</div></div>
+  </div>
+  <div style="font-size: 11px; color: #A9B3C1; line-height: 1.35">Saved to Apple Health and Quantivita. Details on your iPhone.</div>
+  <a href="WatchHome.dc.html" style="height: 40px; border-radius: 999px; background: #121821; color: #F4F6F8; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; margin-top: auto">Done</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":208,"height":248}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

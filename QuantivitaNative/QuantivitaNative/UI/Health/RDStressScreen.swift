@@ -58,7 +58,7 @@ struct RDStressScreen: View {
                 Text("/ 100").font(RDFont.body()).foregroundStyle(RDColor.muted)
                 Spacer()
                 Text(stress.level.label.uppercased())
-                    .font(RDFont.micro()).tracking(0.5).foregroundStyle(.white)
+                    .font(RDFont.micro()).tracking(0.5).foregroundStyle(RDColor.background)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(stress.level.color, in: Capsule())
             }

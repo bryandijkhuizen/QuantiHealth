@@ -16,7 +16,7 @@ struct RDMindSummaryScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 savedBanner
                 Text("\(session.type.title) · \(Int(session.durationMinutes.rounded())) min")
-                    .font(.system(size: 30, weight: .heavy))
+                    .font(RDFont.sized(30, .heavy))
                     .foregroundStyle(RDColor.ink)
                 Text(timeRangeText)
                     .font(RDFont.caption()).foregroundStyle(RDColor.muted)
@@ -39,8 +39,8 @@ struct RDMindSummaryScreen: View {
 
     private var savedBanner: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark").font(.system(size: 13, weight: .black))
-            Text("SAVED TO APPLE HEALTH").font(.system(size: 13, weight: .bold)).tracking(0.4)
+            Image(systemName: "checkmark").font(RDFont.sized(13, .black))
+            Text("SAVED TO APPLE HEALTH").font(RDFont.sized(13, .bold)).tracking(0.4)
         }
         .foregroundStyle(session.savedToHealth ? RDColor.mind : RDColor.muted)
     }
@@ -145,8 +145,8 @@ struct RDMindSummaryScreen: View {
                         .font(RDFont.captionBold())
                         .padding(.horizontal, 12)
                         .frame(height: 34)
-                        .foregroundStyle(selected ? .white : RDColor.ink)
-                        .background(selected ? RDColor.mind : RDColor.surface)
+                        .foregroundStyle(selected ? RDColor.onPrimary : RDColor.ink)
+                        .background(selected ? RDColor.primary : RDColor.surface)
                         .clipShape(Capsule())
                         .overlay(Capsule().strokeBorder(selected ? .clear : RDColor.inactiveBorder, lineWidth: 1))
                 }
@@ -163,26 +163,26 @@ struct RDMindSummaryScreen: View {
                 Task { await saveCheckIn() }
             } label: {
                 if isSaving {
-                    ProgressView().tint(.white).frame(maxWidth: .infinity).frame(height: RDMetrics.primaryButtonHeight)
+                    ProgressView().tint(RDColor.onPrimary).frame(maxWidth: .infinity).frame(height: RDMetrics.primaryButtonHeight)
                 } else {
                     Text("Save check-in")
-                        .font(RDFont.headline()).foregroundStyle(.white)
+                        .font(RDFont.headline()).foregroundStyle(RDColor.onPrimary)
                         .frame(maxWidth: .infinity).frame(height: RDMetrics.primaryButtonHeight)
                 }
             }
-            .background(RDColor.mind)
+            .background(RDColor.primary)
             .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
             .disabled(isSaving)
 
             Button("Skip") { path = NavigationPath() }
                 .font(RDFont.bodyBold())
-                .foregroundStyle(RDColor.primary)
+                .foregroundStyle(RDColor.primaryText)
                 .frame(height: 40)
         }
         .padding(.horizontal, RDSpacing.lg)
         .padding(.top, RDSpacing.sm)
         .padding(.bottom, RDSpacing.md)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 
     private func saveCheckIn() async {

@@ -67,7 +67,7 @@ struct RDWorkoutLogScreen: View {
                     Button { filter = option } label: {
                         Text(option.title)
                             .font(RDFont.captionBold())
-                            .foregroundStyle(filter == option ? .white : RDColor.ink)
+                            .foregroundStyle(filter == option ? RDColor.onPrimary : RDColor.ink)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(filter == option ? RDColor.primary : RDColor.surface, in: Capsule())
                     }

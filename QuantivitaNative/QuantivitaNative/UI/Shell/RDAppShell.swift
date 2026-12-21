@@ -331,8 +331,8 @@ private struct RDTrainingTabs: View {
             if selection == 1 {
                 Button { path.append(RDTrainingRoute.planCalendar) } label: {
                     Image(systemName: "calendar")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(RDColor.primary)
+                        .font(RDFont.sized(17, .semibold))
+                        .foregroundStyle(RDColor.primaryText)
                         .frame(width: 44, height: 44)
                         .background(RDColor.surface, in: Circle())
                 }

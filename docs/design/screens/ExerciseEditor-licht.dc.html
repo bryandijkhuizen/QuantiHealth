@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New exercise</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0F766E;text-decoration:none}a:hover{color:#0F766E}
+button,input,select{font-family:inherit}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 980px; box-sizing: border-box; background: #F6F7F2; color: #0B0F14; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
+    <a href="AddExercise-licht.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 400">Cancel</a>
+    <a href="AddExercise-licht.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 600">Save</a>
+  </div>
+  <div style="padding: 4px 20px 0">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-family: 'Space Grotesk', Inter, sans-serif">New exercise</h1>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label for="nm" style="font-size: 14px; font-weight: 600; color: #4B5563; padding-left: 4px">Name</label>
+      <input id="nm" placeholder="e.g. Incline Smith Machine Chest Press" style="height: 50px; border: 0; border-radius: 16px; padding: 0 16px; font-size: 16px; background: #FFFFFF; color: #0B0F14">
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 14px; font-weight: 600; color: #4B5563; padding-left: 4px">How is the weight counted?</div>
+      <sc-for list="{{ types }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.pick }}" style="{{ t.style }}">
+          <span style="{{ t.radio }}"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 4px; text-align: left">
+            <span style="font-size: 16px; font-weight: 600; color: #0B0F14">{{ t.label }}</span>
+            <span style="font-size: 14px; color: #4B5563; line-height: 1.35">{{ t.hint }}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="mg" style="font-size: 14px; font-weight: 600; color: #4B5563; padding-left: 4px">Muscle group</label>
+        <select id="mg" style="height: 48px; border: 0; border-radius: 16px; padding: 0 12px; font-size: 16px; background: #FFFFFF; color: #0B0F14"><option>Chest</option></select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <label for="eq" style="font-size: 14px; font-weight: 600; color: #4B5563; padding-left: 4px">Equipment</label>
+        <select id="eq" style="height: 48px; border: 0; border-radius: 16px; padding: 0 12px; font-size: 16px; background: #FFFFFF; color: #0B0F14"><option>Smith machine</option></select>
+      </div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px 16px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+        <label for="sm" style="font-size: 16px; font-weight: 600">Strava name</label>
+      </div>
+      <select id="sm" style="height: 46px; border: 1px solid rgba(11,15,20,.10); border-radius: 12px; padding: 0 12px; font-size: 16px; background: #FFFFFF; color: #0B0F14"><option>Incline Bench Press</option></select>
+      <div style="font-size: 14px; color: #4B5563; line-height: 1.4">Used when you upload to Strava, so your sets never fail to upload.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { type: 'standard' }; }
+  renderVals() {
+    const cur = this.state.type;
+    const types = [
+      { id: 'standard', label: 'Standard', hint: 'The weight you lift, e.g. 30 kg on the bar.' },
+      { id: 'bodyweight', label: 'Bodyweight', hint: 'Your body weight (77,2 kg) plus any added weight.' },
+      { id: 'assisted', label: 'Assisted', hint: 'Your body weight minus the machine assistance.' }
+    ].map((t) => {
+      const on = t.id === cur;
+      return {
+        ...t,
+        pick: () => this.setState({ type: t.id }),
+        style: 'display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 16px; cursor: pointer; background: #FFFFFF; font-family: inherit; ' + (on ? 'border: 2px solid #0F766E;' : 'border: 2px solid transparent;'),
+        radio: 'width: 22px; height: 22px; border-radius: 999px; box-sizing: border-box; flex: none; ' + (on ? 'border: 7px solid #0F766E;' : 'border: 2px solid rgba(11,15,20,.10);')
+      };
+    });
+    return { types };
+  }
+}
+</script>
+</body>
+</html>

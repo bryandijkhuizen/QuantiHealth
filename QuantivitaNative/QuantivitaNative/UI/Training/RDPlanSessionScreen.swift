@@ -104,7 +104,7 @@ struct RDPlanSessionScreen: View {
     private var header: some View {
         HStack {
             Button { path.removeLast() } label: {
-                Text("Cancel").font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                Text("Cancel").font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
             }
             Spacer()
             Text("Plan a session").font(RDFont.headline()).foregroundStyle(RDColor.ink)
@@ -130,7 +130,7 @@ struct RDPlanSessionScreen: View {
         .padding(.horizontal, RDSpacing.lg)
         .padding(.top, RDSpacing.sm)
         .padding(.bottom, RDSpacing.sm)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 
     private func buildSession() -> ScheduledSession? {

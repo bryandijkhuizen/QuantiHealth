@@ -18,20 +18,21 @@ struct RDTabBar: View {
                 Button { selection = index } label: {
                     VStack(spacing: 3) {
                         Image(systemName: items[index].systemImage)
-                            .font(.system(size: 20, weight: selection == index ? .bold : .regular))
+                            .font(.system(size: 20, weight: selection == index ? .semibold : .regular))
                         Text(items[index].title)
-                            .font(.system(size: 11, weight: selection == index ? .bold : .medium))
+                            .font(RDFont.text(12, selection == index ? .semibold : .regular))
                     }
-                    .foregroundStyle(selection == index ? RDColor.primary : RDColor.ink)
+                    .foregroundStyle(selection == index ? RDColor.primaryText : RDColor.muted)
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.plain)
             }
         }
         .frame(height: RDMetrics.tabBarHeight)
-        .background(RDColor.surface)
-        .overlay(RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous).strokeBorder(RDColor.separator, lineWidth: 0.5))
+        .background(RDColor.hudPanel)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous).strokeBorder(RDColor.line, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: RDMetrics.tabBarHeight / 2, style: .continuous))
-        .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
+        .shadow(color: .black.opacity(0.24), radius: 16, y: 8)
     }
 }

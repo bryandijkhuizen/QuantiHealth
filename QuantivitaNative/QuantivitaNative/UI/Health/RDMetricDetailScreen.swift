@@ -72,7 +72,7 @@ struct RDMetricDetailScreen: View {
                 .font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(latest.map { format($0.value) } ?? "—")
-                    .font(.system(size: 30, weight: .heavy)).foregroundStyle(RDColor.ink)
+                    .font(RDFont.sized(30, .heavy)).foregroundStyle(RDColor.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(metric.unit).font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
             }
@@ -102,7 +102,7 @@ struct RDMetricDetailScreen: View {
             Chart {
                 ForEach(visible) { sample in
                     BarMark(x: .value("Day", sample.date, unit: .day), y: .value(metric.title, sample.value))
-                        .foregroundStyle(selected == nil || selected?.date == sample.date ? RDColor.primary : RDColor.primary.opacity(0.35))
+                        .foregroundStyle(selected == nil || selected?.date == sample.date ? RDColor.primaryText : RDColor.primaryText.opacity(0.35))
                 }
                 RuleMark(y: .value("Average", average))
                     .foregroundStyle(RDColor.muted)

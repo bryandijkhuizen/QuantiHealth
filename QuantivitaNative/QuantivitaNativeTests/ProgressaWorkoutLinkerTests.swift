@@ -81,6 +81,27 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
         XCTAssertEqual(result.map(\.id), ["ride"])
     }
 
+    func testTrainingLogKeepsUnlinkedAndEmptyWorkoutsAfterAHealthRefresh() {
+        var empty = progressaWorkout(id: "empty-today", linked: false)
+        empty.progressaDetails = emptyDetails
+        let linkedRow = progressaWorkout(id: "chest", linked: true)
+        var linkedHealth = healthWorkout(id: "health-chest")
+        linkedHealth.externalWorkoutId = "chest"
+        linkedHealth.progressaDetails = linkedRow.progressaDetails
+
+        // A Health refresh leaves only Health activities in `workouts`; the training rows
+        // still come from their own list, and the linked one shows once, as the Health activity.
+        let log = AppModel.trainingLog(training: [empty, linkedRow, empty], display: [linkedHealth, healthWorkout(id: "walk")])
+
+        XCTAssertEqual(Set(log.map(\.id)), ["progressa:empty-today", "health-chest"])
+        XCTAssertEqual(log.count, 2)
+    }
+
+    func testUniqueTrainingWorkoutsDropsRepeatedRows() {
+        let row = progressaWorkout(id: "same", linked: false)
+        XCTAssertEqual(AppModel.uniqueTrainingWorkouts([row, row]).map(\.id), ["progressa:same"])
+    }
+
     func testFinishedWorkoutShowsImmediatelyEvenWhenEmpty() {
         var empty = progressaWorkout(id: "just-finished", linked: false)
         empty.progressaDetails = emptyDetails

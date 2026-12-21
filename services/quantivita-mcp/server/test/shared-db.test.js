@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { normalizeProgressaWorkouts } from '../src/progressa-normalize.js';
 import test from 'node:test';
 import {
   isProgressaLinked,
@@ -841,4 +842,16 @@ test('unlinkProgressaWorkoutHealthWithClient deletes only that workout\'s link',
   const remove = client.calls.find((call) => call.table === 'workout_health_metadata');
   assert.ok(remove.ops.some((op) => op[0] === 'delete'));
   assert.ok(remove.ops.some((op) => op[0] === 'eq' && op[1] === 'workout_id' && op[2] === 'w1'));
+});
+
+test('a workout without sets comes back with no exercises and its real duration', () => {
+  const workout = {
+    id: 'empty-1', title: 'Workout', created_at: '2026-12-21T10:05:00Z',
+    start_time: '2026-12-21T10:05:00Z', end_time: '2026-12-21T10:47:30Z',
+  };
+  const [result] = normalizeProgressaWorkouts(buildNormalizeInputRows([], [workout], new Map()));
+  assert.equal(result.id, 'progressa:empty-1');
+  assert.equal(result.durationMinutes, 42);
+  assert.equal(result.progressaDetails.exerciseCount, 0);
+  assert.equal(result.progressaDetails.totalSets, 0);
 });

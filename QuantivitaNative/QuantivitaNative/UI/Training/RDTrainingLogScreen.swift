@@ -11,15 +11,25 @@ struct RDTrainingLogScreen: View {
     @State private var linkingWorkout: Workout?
     private enum Tab: Hashable { case workouts, exercises }
 
-    private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
-    private var groupedByWeek: [(label: String, workouts: [Workout])] {
+    private var trainingWorkouts: [Workout] { model.trainingLog }
+    /// One section per calendar week, keyed by the week's start date so two weeks in the same
+    /// month never share a ForEach id (that made SwiftUI show the first section twice).
+    private var groupedByWeek: [(key: Date, label: String, workouts: [Workout])] {
         let calendar = Calendar.current
-        let groups = Dictionary(grouping: trainingWorkouts) { calendar.component(.weekOfYear, from: $0.startTime) * 100 + calendar.component(.yearForWeekOfYear, from: $0.startTime) }
-        let thisWeek = calendar.component(.weekOfYear, from: Date()) * 100 + calendar.component(.yearForWeekOfYear, from: Date())
+        func weekStart(_ date: Date) -> Date { calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date) }
+        let groups = Dictionary(grouping: trainingWorkouts) { weekStart($0.startTime) }
+        let thisWeek = weekStart(Date())
+        let lastWeek = calendar.date(byAdding: .weekOfYear, value: -1, to: thisWeek) ?? thisWeek
         return groups.keys.sorted(by: >).map { key in
             let workouts = (groups[key] ?? []).sorted { $0.startTime > $1.startTime }
-            let label = key == thisWeek ? "This week" : (key == thisWeek - 1 ? "Last week" : (workouts.first?.startTime.formatted(.dateTime.month(.wide)) ?? ""))
-            return (label, workouts)
+            let label: String
+            if key == thisWeek { label = "This week" }
+            else if key == lastWeek { label = "Last week" }
+            else {
+                let end = calendar.date(byAdding: .day, value: 6, to: key) ?? key
+                label = "\(key.formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated)))"
+            }
+            return (key, label, workouts)
         }
     }
 
@@ -39,7 +49,7 @@ struct RDTrainingLogScreen: View {
                     if trainingWorkouts.isEmpty {
                         RDCard { Text("No workouts yet.").font(RDFont.body()).foregroundStyle(RDColor.muted) }
                     } else {
-                        ForEach(groupedByWeek, id: \.label) { group in
+                        ForEach(groupedByWeek, id: \.key) { group in
                             RDSectionHeader(title: group.label, trailing: "\(group.workouts.count) workout\(group.workouts.count == 1 ? "" : "s") · \(Int(group.workouts.reduce(0) { $0 + ($1.progressaDetails?.totalVolumeKg ?? 0) }).formatted()) kg")
                                 .padding(.top, RDSpacing.xs)
                             ForEach(group.workouts) { workout in logCard(workout) }
@@ -54,7 +64,9 @@ struct RDTrainingLogScreen: View {
             .padding(.bottom, 130)
             .rdReportScrollOffset()
         }
+        .refreshable { await model.refreshTrainingWorkouts() }
         .coordinateSpace(name: "rdScroll")
+        .task { await model.refreshTrainingWorkouts(showErrors: false) }
         .background(RDColor.background)
         .sheet(item: $linkingWorkout) { RDLinkHealthWorkoutSheet(training: $0) }
     }

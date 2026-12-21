@@ -20,6 +20,11 @@ final class StravaEnrichmentService {
         workout.sourceBundleIdentifier == stravaBundleIdentifier
     }
 
+    /// A Strava-written workout without (complete) enrichment yet.
+    static func needsEnrichment(_ workout: Workout) -> Bool {
+        isFromStrava(workout) && workout.stravaEnrichment?.computed == nil
+    }
+
     private var inFlightHealthKitIds: Set<String> = []
 
     /// Matches + fetches enrichment for every Strava-sourced workout that doesn't have one
@@ -28,7 +33,7 @@ final class StravaEnrichmentService {
     /// failure just means nothing new gets returned this pass, to try again next refresh.
     func enrich(_ workouts: [Workout], api: APIClient, account: QuantivitaAccount) async -> [Workout] {
         let pending = workouts.filter {
-            Self.isFromStrava($0) && $0.stravaEnrichment?.computed == nil && !inFlightHealthKitIds.contains($0.id)
+            Self.needsEnrichment($0) && !inFlightHealthKitIds.contains($0.id)
         }
         guard !pending.isEmpty else { return [] }
         pending.forEach { inFlightHealthKitIds.insert($0.id) }

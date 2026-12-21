@@ -49,7 +49,10 @@ struct QuantivitaNativeApp: App {
                 .onContinueUserActivity("com.quantivita.activeWorkout") { _ in model.handleContinuedActivity() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { HealthWorkoutSync.shared.syncSoon(trigger: .foreground) }
+            if phase == .active {
+                HealthWorkoutSync.shared.syncSoon(trigger: .foreground)
+                Task { await model.retryMissingStravaEnrichment() }
+            }
         }
     }
 }

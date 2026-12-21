@@ -474,6 +474,15 @@ final class AppModel: ObservableObject {
         Task { [weak self] in await self?.performStravaEnrichment(for: candidates, generation: generation) }
     }
 
+    /// Retries Strava enrichment that is still missing — for one workout (its detail screen)
+    /// or for the whole list (app back in front). A request that failed earlier, e.g. while
+    /// the app was suspended, otherwise waited for the next full refresh.
+    func retryMissingStravaEnrichment(for workout: Workout? = nil) async {
+        let candidates = (workout.map { [$0] } ?? workouts).filter(StravaEnrichmentService.needsEnrichment)
+        guard !candidates.isEmpty else { return }
+        await performStravaEnrichment(for: candidates, generation: sessionGeneration)
+    }
+
     private func performStravaEnrichment(for candidates: [Workout], generation: Int) async {
         guard let account, generation == sessionGeneration else { return }
         let enriched = await stravaEnrichmentService.enrich(candidates, api: api, account: account)

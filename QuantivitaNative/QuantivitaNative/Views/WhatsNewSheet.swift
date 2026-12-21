@@ -54,6 +54,7 @@ struct WhatsNewSheet: View {
             .padding(.vertical, 16)
             .accessibilityIdentifier("whatsNewDone")
         }
+        .presentationBackground(RDColor.background)
     }
 }
 

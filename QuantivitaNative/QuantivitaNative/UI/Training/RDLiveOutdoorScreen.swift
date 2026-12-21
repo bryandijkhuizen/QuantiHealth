@@ -55,7 +55,7 @@ struct RDLiveOutdoorScreen: View {
         HStack {
             Button { path.removeLast() } label: {
                 Image(systemName: "chevron.down").font(RDFont.sized(16, .semibold)).foregroundStyle(RDColor.ink)
-                    .frame(width: 44, height: 44).background(.white, in: Circle()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
+                    .frame(width: 44, height: 44).background(RDColor.surface, in: Circle()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
             }
             Spacer()
             gpsIndicator
@@ -71,7 +71,7 @@ struct RDLiveOutdoorScreen: View {
         }
         .foregroundStyle(gpsColor)
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.white, in: Capsule())
+        .background(RDColor.surface, in: Capsule())
         .shadow(color: .black.opacity(0.1), radius: 3, y: 1)
     }
 

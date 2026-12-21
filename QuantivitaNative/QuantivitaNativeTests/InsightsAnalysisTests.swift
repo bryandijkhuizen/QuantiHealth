@@ -62,6 +62,17 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertFalse(StravaEnrichmentService.needsEnrichment(watch))
     }
 
+    func testRideElevationFallsBackToStrava() {
+        var ride = Workout(id: "vitaride", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
+        XCTAssertEqual(ride.effectiveElevationGainMeters, 0)
+        var detail = StravaEnrichment.Detail()
+        detail.totalElevationGainMeters = 168
+        ride.stravaEnrichment = StravaEnrichment(status: "matched", detail: detail)
+        XCTAssertEqual(ride.effectiveElevationGainMeters, 168)
+        ride.elevationGainMeters = 120
+        XCTAssertEqual(ride.effectiveElevationGainMeters, 120)
+    }
+
     // MARK: - Training load
 
     func testSteadyLoadSettlesFitnessAndFatigue() {

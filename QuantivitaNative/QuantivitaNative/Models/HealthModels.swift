@@ -133,6 +133,14 @@ struct Workout: Codable, Identifiable, Hashable {
         guard energyKcal <= 0, let details = progressaDetails else { return energyKcal }
         return min(900, effectiveDurationMinutes * 4.5 + details.totalVolumeKg / 120)
     }
+    /// Health's own climb, or Strava's when Health has none (a Strava-written ride has no
+    /// route, so its HealthKit copy always says 0 m).
+    var effectiveElevationGainMeters: Double {
+        guard elevationGainMeters <= 0, let strava = stravaEnrichment?.detail?.totalElevationGainMeters else {
+            return elevationGainMeters
+        }
+        return max(0, strava)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, source, externalWorkoutId, title, startTime, durationMinutes, energyKcal

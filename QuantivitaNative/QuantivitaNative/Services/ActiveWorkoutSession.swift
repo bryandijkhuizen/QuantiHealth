@@ -328,6 +328,31 @@ final class ActiveWorkoutSession: ObservableObject {
         persist()
     }
 
+    /// The workout as the log should show it the moment Finish is tapped, before the
+    /// server round trip: only sets that were actually saved, empty or not.
+    func finishedWorkoutSnapshot(endedAt: Date = .now) -> Workout? {
+        guard let workout else { return nil }
+        let exercises = self.exercises.map { exercise in
+            ProgressaExercise(
+                id: exercise.id, name: exercise.name, muscleGroup: exercise.muscleGroup,
+                sets: exercise.sets.filter { $0.serverId != nil }.map { set in
+                    ProgressaSet(totalWeightKg: set.weightKg, weightKg: set.weightKg, reps: set.reps, rir: set.rir, side: set.side, isWarmup: set.isWarmup, createdAt: nil)
+                }
+            )
+        }
+        let volume = totalVolumeKg
+        return Workout(
+            id: "progressa:\(workout.id)", source: "progressa", externalWorkoutId: workout.id,
+            title: workout.title, startTime: startedAt,
+            durationMinutes: max(0, endedAt.timeIntervalSince(startedAt) / 60), energyKcal: 0, typeCode: 5,
+            progressaWorkoutTitle: workout.title,
+            progressaDetails: ProgressaDetails(
+                exerciseCount: exercises.count, totalSets: totalSetsLogged, totalVolumeKg: volume,
+                hasVolumeData: volume > 0, exercises: exercises
+            )
+        )
+    }
+
     func reset() {
         // isActive first, same reasoning as start(): persist() checks it before writing, so
         // clearing the other fields below can't resurrect a snapshot of the just-finished workout.

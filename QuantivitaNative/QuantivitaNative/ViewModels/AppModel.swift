@@ -706,6 +706,14 @@ final class AppModel: ObservableObject {
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }
 
+    /// Puts a just-finished training workout in the log right away; the next
+    /// refreshTrainingWorkouts() replaces it with the server's copy.
+    func showFinishedTrainingWorkout(_ workout: Workout) {
+        workouts.removeAll { $0.id == workout.id }
+        workouts.append(workout)
+        workouts.sort { $0.startTime > $1.startTime }
+    }
+
     /// Manual link (Record with Apple Watch off): attaches a training workout to a Health
     /// workout the user recorded themselves. Returns false and sets `message` on failure.
     func linkTrainingWorkout(_ training: Workout, to health: Workout) async -> Bool {

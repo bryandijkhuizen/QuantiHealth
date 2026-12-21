@@ -16,8 +16,14 @@ enum ProgressaWorkoutLinker {
         var unmatched: [Workout] = []
 
         for progressa in linked
-            .filter({ $0.isProgressa && $0.progressaDetails?.hasRealSets != false })
+            .filter({ $0.isProgressa })
             .sorted(by: { ($0.externalWorkoutId ?? $0.id) < ($1.externalWorkoutId ?? $1.id) }) {
+            // An empty log never labels a Health activity, but a Training-tab workout is
+            // still the user's own workout: with keepUnmatched it stays in the list as is.
+            if progressa.progressaDetails?.hasRealSets == false {
+                unmatched.append(progressa)
+                continue
+            }
             guard let link = progressa.healthActivityLink,
                   let linkStart = date(link.healthStart),
                   let linkEnd = date(link.healthEnd) else {

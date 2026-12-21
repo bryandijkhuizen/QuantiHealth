@@ -51,6 +51,17 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertEqual(series.durationMinutes, 60)
     }
 
+    func testStravaRideWithoutEnrichmentStillNeedsIt() {
+        var ride = Workout(id: "vitaride", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
+        ride.sourceBundleIdentifier = StravaEnrichmentService.stravaBundleIdentifier
+        XCTAssertTrue(StravaEnrichmentService.needsEnrichment(ride))
+        ride.stravaEnrichment = StravaEnrichment(status: "matched", computed: .init(isVirtual: true, hasPowerMeter: true))
+        XCTAssertFalse(StravaEnrichmentService.needsEnrichment(ride))
+        var watch = Workout(id: "watch", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
+        watch.sourceBundleIdentifier = "com.apple.health"
+        XCTAssertFalse(StravaEnrichmentService.needsEnrichment(watch))
+    }
+
     // MARK: - Training load
 
     func testSteadyLoadSettlesFitnessAndFatigue() {

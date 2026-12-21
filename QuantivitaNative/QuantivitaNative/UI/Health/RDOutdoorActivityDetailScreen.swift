@@ -88,6 +88,9 @@ struct RDOutdoorActivityDetailScreen: View {
         // Keyed on fetchedAt so a route that depends on Strava enrichment (any virtual/
         // trainer activity) is retried once that enrichment arrives in the background,
         // possibly after this screen is already open — see `stravaEnrichment` below.
+        // Fetch enrichment that an earlier background pass missed, instead of waiting for
+        // the next full refresh.
+        .task { await model.retryMissingStravaEnrichment(for: effectiveWorkout) }
         .task(id: stravaEnrichment?.fetchedAt) {
             guard route == nil else { return }
             let fetched = await model.outdoorRoute(for: effectiveWorkout)

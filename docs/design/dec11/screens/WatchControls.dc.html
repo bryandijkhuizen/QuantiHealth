@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch pause and end</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4FE3C1;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 208px; height: 248px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+  <div style="font-size: 13px; font-weight: 600; color: #FFB27A; font-variant-numeric: tabular-nums">24:12</div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; justify-items: center">
+    <a href="WatchSummary.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #F4F6F8; font-size: 12px; font-weight: 600"><span style="width: 64px; height: 64px; border-radius: 999px; background: rgba(255,138,138,.14); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FF8A8A" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>End</a>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #F4F6F8; font-size: 12px; font-weight: 600; border: 0; background: transparent; padding: 0"><span style="width: 64px; height: 64px; border-radius: 999px; background: rgba(255,178,122,.14); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="#FFB27A" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></span>Pause</button>
+    <a href="WatchLogSet.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #F4F6F8; font-size: 12px; font-weight: 600"><span style="width: 64px; height: 64px; border-radius: 999px; background: #4FE3C1; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4FE3C1" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Next exercise</a>
+    <button style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #F4F6F8; font-size: 12px; font-weight: 600; border: 0; background: transparent; padding: 0"><span style="width: 64px; height: 64px; border-radius: 999px; background: #121821; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F4F6F8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>On iPhone</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":208,"height":248}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

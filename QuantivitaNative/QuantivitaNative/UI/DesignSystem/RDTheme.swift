@@ -1,8 +1,9 @@
+import CoreText
 import SwiftUI
 import UIKit
 
-/// Design tokens for the from-scratch Quantivita redesign (docs/design/DESIGN_HANDOFF.md).
-/// Independent of the existing DesignSystem/QH* tokens: nothing here is shared with them.
+/// Design tokens for Quantivita, following the huisstijl in docs/design/huisstijl/tokens.json
+/// (restyled screens: docs/design/**/screens, `*-licht` for the light theme).
 func rdColor(_ hex: UInt32, opacity: Double = 1) -> Color {
     Color(
         .sRGB,
@@ -14,134 +15,127 @@ func rdColor(_ hex: UInt32, opacity: Double = 1) -> Color {
 }
 
 /// An adaptive color: `light` in light mode, `dark` in dark mode. Every RDColor token is built
-/// from this, not from a fixed `rdColor(_:)` value — a fixed value stays the same hex in both
-/// modes, which is how the redesign originally shipped with unreadable (invisible) text: default,
-/// unstyled SwiftUI text uses the system's adaptive `.primary`/`.secondary` colors and so turns
-/// white under a dark colorScheme, while a fixed-hex RDColor.background/surface stayed locked to
-/// its light value — producing white text on a white card. Tying every token to the same
-/// light/dark switch keeps text and its background in sync in both modes.
+/// from this, not from a fixed `rdColor(_:)` value, so text and its background always switch
+/// together (a fixed value once left white text on a white card in dark mode).
 func rdAdaptiveColor(light: UInt32, dark: UInt32, opacity: Double = 1) -> Color {
+    rdAdaptiveColor(light: light, lightOpacity: opacity, dark: dark, darkOpacity: opacity)
+}
+
+func rdAdaptiveColor(light: UInt32, lightOpacity: Double, dark: UInt32, darkOpacity: Double) -> Color {
     Color(UIColor { traits in
-        UIColor(rdColor(traits.userInterfaceStyle == .dark ? dark : light, opacity: opacity))
+        traits.userInterfaceStyle == .dark
+            ? UIColor(rdColor(dark, opacity: darkOpacity))
+            : UIColor(rdColor(light, opacity: lightOpacity))
     })
 }
 
-private extension Color {
-    /// This color's own RGB, blended toward pure white/black by `amount` (0 = unchanged, 1 =
-    /// fully white/black) — SwiftUI has no color-mixing API before iOS 18, so RDColor.primary's
-    /// light tint/readable-text variants are derived this way from whichever accent the user
-    /// picked, instead of needing a hand-picked hex pair per accent color.
-    func rdBlended(towardWhite amount: Double) -> Color { rdBlended(toward: (1, 1, 1), amount: amount) }
-    func rdBlended(towardBlack amount: Double) -> Color { rdBlended(toward: (0, 0, 0), amount: amount) }
-    private func rdBlended(toward target: (Double, Double, Double), amount: Double) -> Color {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
-        return Color(
-            red: Double(r) * (1 - amount) + target.0 * amount,
-            green: Double(g) * (1 - amount) + target.1 * amount,
-            blue: Double(b) * (1 - amount) + target.2 * amount
-        )
-    }
-}
-
-/// The user's chosen accent (You > Appearance), darkened enough that the white text used on a
-/// `.primary`-style filled button stays legible regardless of which of the 6 accent swatches is
-/// picked — a few of them (lime, cyan, the brighter orange) are too light on their own for
-/// readable white text. The picker itself still shows the true, undarkened swatch; only
-/// RDColor's own tokens apply this.
-private var rdSelectedAccent: Color {
-    QuantivitaAppearance.color(UserDefaults.standard.string(forKey: "accentColor") ?? "violet").rdBlended(towardBlack: 0.22)
-}
-
-/// An adaptive color derived from `rdSelectedAccent` rather than a fixed light/dark hex pair —
-/// `light`/`dark` transform it into that mode's tint or readable-text variant.
-private func rdAdaptiveAccentColor(light: @escaping (Color) -> Color, dark: @escaping (Color) -> Color) -> Color {
-    Color(UIColor { traits in
-        UIColor(traits.userInterfaceStyle == .dark ? dark(rdSelectedAccent) : light(rdSelectedAccent))
-    })
-}
-
+/// Dark and light themes with one brand accent (mint). Older token names stay as aliases so
+/// every screen picks up the huisstijl without per-screen color edits; the aliases follow how
+/// the restyled screens in docs/design recolored each old value.
 enum RDColor {
-    static let background = rdAdaptiveColor(light: 0xF2F2F7, dark: 0x000000)
-    static let surface = rdAdaptiveColor(light: 0xFFFFFF, dark: 0x1C1C1E)
-    static let ink = rdAdaptiveColor(light: 0x15161A, dark: 0xF2F2F7)
-    static let muted = rdAdaptiveColor(light: 0x5F6068, dark: 0xA1A1AA)
-    static let mutedAlt = rdAdaptiveColor(light: 0x42434A, dark: 0xC7C7CC)
-    static let separator = rdAdaptiveColor(light: 0xEEEEF2, dark: 0x2C2C2E)
-    static let separatorStrong = rdAdaptiveColor(light: 0xE5E5EA, dark: 0x3A3A3C)
-    static let inactiveBorder = rdAdaptiveColor(light: 0xC7C7CC, dark: 0x48484A)
-    static let dashedBorder = rdAdaptiveColor(light: 0xB9BEEA, dark: 0x4B4F8C)
-    static let destructive = rdAdaptiveColor(light: 0xB42318, dark: 0xFF6961)
+    // MARK: Huisstijl tokens
+    /// `ground`: page background.
+    static let background = rdAdaptiveColor(light: 0xF6F7F2, dark: 0x0B0F14)
+    /// `surface`: cards and panels.
+    static let surface = rdAdaptiveColor(light: 0xFFFFFF, dark: 0x121821)
+    /// `surface-raised`: secondary buttons, inputs, the selected segment.
+    static let surfaceRaised = rdAdaptiveColor(light: 0xEBEEE3, dark: 0x1A222D)
+    /// `hud-panel`: bars floating over content (sticky bottom bar, tab bar).
+    static let hudPanel = rdAdaptiveColor(light: 0xFFFFFF, lightOpacity: 0.88, dark: 0x0B0F14, darkOpacity: 0.84)
+    /// `line`: card borders and dividers.
+    static let line = rdAdaptiveColor(light: 0x0B0F14, lightOpacity: 0.12, dark: 0xFFFFFF, darkOpacity: 0.10)
+    static let ink = rdAdaptiveColor(light: 0x0B0F14, dark: 0xF4F6F8)
+    /// `ink-muted`: labels, units, captions.
+    static let muted = rdAdaptiveColor(light: 0x4B5563, dark: 0xA9B3C1)
 
-    /// Tracks the user's chosen accent (You > Appearance) live, not a fixed indigo — every
-    /// screen that calls RDColor.primary re-themes when the user picks a different accent.
-    static var primary: Color { rdSelectedAccent }
-    static var primaryTint: Color { rdAdaptiveAccentColor(light: { $0.rdBlended(towardWhite: 0.88) }, dark: { $0.rdBlended(towardBlack: 0.72) }) }
-    static var primaryTintText: Color { rdAdaptiveAccentColor(light: { $0.rdBlended(towardBlack: 0.35) }, dark: { $0.rdBlended(towardWhite: 0.4) }) }
+    /// `mint`: the brand accent as a fill (primary button, selection, chart marks).
+    static let primary = rdColor(0x4FE3C1)
+    /// `on-mint`: text and icons on a mint fill.
+    static let onPrimary = rdColor(0x0B0F14)
+    /// `mint-text`: mint as text or icon; the darker variant on light for contrast.
+    static let primaryText = rdAdaptiveColor(light: 0x0F766E, dark: 0x4FE3C1)
+    static let primaryTint = rdColor(0x4FE3C1, opacity: 0.14)
+    static let primaryTintText = primaryText
+    /// Mint at 40%: dashed borders and soft emphasis.
+    static let primarySoft = rdColor(0x4FE3C1, opacity: 0.4)
 
-    static let strava = rdAdaptiveColor(light: 0xC73B00, dark: 0xFF9359)
-    static let stravaTint = rdAdaptiveColor(light: 0xFFF1EA, dark: 0x3A2514)
-    static let stravaTintText = rdAdaptiveColor(light: 0x9A3412, dark: 0xFFBA93)
+    /// `sky`: rest, recovery, information and connected services.
+    static let sky = rdAdaptiveColor(light: 0x0369A1, dark: 0x5EC8FF)
+    static let skyTint = rdColor(0x5EC8FF, opacity: 0.14)
+    /// `summit`: effort and warnings as text; `summit-fill` as a surface.
+    static let summit = rdAdaptiveColor(light: 0xA0480C, dark: 0xFFB27A)
+    static let summitFill = rdColor(0xFF8A3D)
+    static let summitTint = rdColor(0xFFB27A, opacity: 0.14)
+    /// `heart`: heart rate and Apple Health.
+    static let heart = rdAdaptiveColor(light: 0xB91C1C, dark: 0xFF8A8A)
+    static let heartTint = rdColor(0xFF8A8A, opacity: 0.14)
+    static let success = rdAdaptiveColor(light: 0x166534, dark: 0x5EE08A)
+    static let successTint = rdColor(0x5EE08A, opacity: 0.14)
+    /// `danger`.
+    static let destructive = rdAdaptiveColor(light: 0xB42318, dark: 0xFF9C9C)
 
-    static let success = rdAdaptiveColor(light: 0x1F7A3D, dark: 0x4ADE80)
-    static let successTint = rdAdaptiveColor(light: 0xEAF6EE, dark: 0x16301F)
+    // MARK: Aliases kept for existing screens
+    static let mutedAlt = ink
+    static let separator = line
+    static let separatorStrong = line
+    static let inactiveBorder = line
+    static let dashedBorder = primarySoft
+    static let weekDotInactive = surfaceRaised
 
-    static let health = rdAdaptiveColor(light: 0xC9455A, dark: 0xFF93A4)
-    static let healthTint = rdAdaptiveColor(light: 0xFCEBEE, dark: 0x3A1E22)
-    /// Darker heart-rate emphasis (selected hour/zone bar Z4-Z5) — docs/design/heart's own
-    /// #A8273C, distinct from `health` itself.
-    static let healthDark = rdAdaptiveColor(light: 0xA8273C, dark: 0xFFB3C0)
-    /// Sleep-band overlay on Heart's charts (docs/design/heart's own #EEF0FB) — a light
-    /// indigo, deliberately not reusing `healthTint`, so sleep and heart-rate emphasis never
-    /// read as the same color on the same chart.
-    static let sleepTint = rdAdaptiveColor(light: 0xEEF0FB, dark: 0x22243A)
+    /// Strava's own orange, only for Strava marks; upload actions use `primary`.
+    static let strava = rdAdaptiveColor(light: 0xC2410C, dark: 0xFC4C02)
+    static let stravaTint = summitTint
+    static let stravaTintText = summit
 
-    static let training = rdAdaptiveColor(light: 0xA4502F, dark: 0xE6A479)
-    static let run = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)
-    static let mcp = rdAdaptiveColor(light: 0x6B3FA0, dark: 0xC9A3F0)
-    static let mcpTint = rdAdaptiveColor(light: 0xF3ECFA, dark: 0x2E2038)
+    static let health = heart
+    static let healthTint = heartTint
+    static let healthDark = heart
+    static let sleepTint = primaryTint
 
-    static let progressa = rdAdaptiveColor(light: 0x8A2BB0, dark: 0xD79AF0)
-    static let progressaTint = rdAdaptiveColor(light: 0xF6ECFA, dark: 0x33203A)
+    /// Training mode has no color of its own any more: its pill is a neutral raised segment.
+    static let training = ink
+    static let run = primaryText
+    static let mcp = sky
+    static let mcpTint = skyTint
+    static let progressa = sky
+    static let progressaTint = skyTint
 
-    /// Mindfulness's own accent (docs/design/mind/PROMPT.md: "Accentkleur voor Mind: teal
-    /// #2E7D74"). Deliberately its own token rather than reusing `.run` (same hex): a future
-    /// restyle of one shouldn't silently restyle the other just because they started equal.
-    static let mind = rdAdaptiveColor(light: 0x2E7D74, dark: 0x5CC2B5)
-    static let mindTint = rdAdaptiveColor(light: 0xE3F1EF, dark: 0x1C2E2B)
-    /// The session screen's background — always this dark teal-black, in both light and dark
-    /// mode (§4 "sessiescherm altijd donker").
-    static let mindSessionBackground = rdColor(0x0E2826)
-    static let mindSessionInk = Color.white
-    static let mindSessionMuted = rdColor(0x9FD9D1)
+    static let mind = primaryText
+    static let mindTint = primaryTint
+    /// The Mind session screen stays dark in both themes.
+    static let mindSessionBackground = rdColor(0x0B0F14)
+    static let mindSessionInk = rdColor(0xF4F6F8)
+    static let mindSessionMuted = rdColor(0xA9B3C1)
 
-    static let warningTint = rdAdaptiveColor(light: 0xFFF7ED, dark: 0x3A2E1A)
-    static let warningText = rdAdaptiveColor(light: 0x7C2D12, dark: 0xFFBE98)
-
-    static let weekDotInactive = rdAdaptiveColor(light: 0xECECF1, dark: 0x2C2C2E)
+    static let warningTint = summitTint
+    static let warningText = summit
 }
 
+/// 4 pt grid (`space-1` … `space-8`).
 enum RDSpacing {
     static let xs: CGFloat = 4
     static let sm: CGFloat = 8
     static let md: CGFloat = 12
     static let lg: CGFloat = 16
     static let xl: CGFloat = 20
+    static let xxl: CGFloat = 24
 }
 
 enum RDRadius {
-    /// Primary cards.
-    static let card: CGFloat = 20
-    /// Small rows inside a card stack (e.g. a split-run part).
-    static let row: CGFloat = 16
-    /// Controls, inputs, stepper pills.
-    static let control: CGFloat = 14
-    /// Compact chips and secondary pills.
-    static let chip: CGFloat = 10
+    /// `radius-lg`: cards.
+    static let card: CGFloat = 16
+    /// Rows inside a card stack (e.g. a split-run part).
+    static let row: CGFloat = 12
+    /// `radius-md`: buttons, inputs, stepper pills.
+    static let control: CGFloat = 12
+    /// `radius-sm`: tags, chips, small badges.
+    static let chip: CGFloat = 8
+    /// `radius-xl`: dialogs and sheets.
+    static let sheet: CGFloat = 24
     static let pill: CGFloat = 999
 }
 
-/// Primary bottom action buttons: height 52, radius 14 (DESIGN_HANDOFF.md tokens table).
+/// Primary bottom action buttons: height 52, radius 12.
 enum RDMetrics {
     static let primaryButtonHeight: CGFloat = 52
     static let secondaryButtonHeight: CGFloat = 48
@@ -151,21 +145,110 @@ enum RDMetrics {
     static let tabBarHeight: CGFloat = 68
 }
 
+/// Huisstijl type: Space Grotesk for titles and large numbers (`display`), the system font for
+/// text. Numbers are always tabular.
 enum RDFont {
-    static func largeTitle() -> Font { .system(size: 34, weight: .heavy) }
-    static func title() -> Font { .system(size: 30, weight: .heavy) }
-    static func cardTitle() -> Font { .system(size: 20, weight: .bold) }
-    static func headline() -> Font { .system(size: 17, weight: .bold) }
-    static func bodyBold() -> Font { .system(size: 15, weight: .semibold) }
-    static func body() -> Font { .system(size: 15, weight: .regular) }
-    static func caption() -> Font { .system(size: 13, weight: .regular) }
-    static func captionBold() -> Font { .system(size: 13, weight: .semibold) }
-    static func micro() -> Font { .system(size: 11, weight: .bold) }
+    /// `h1`: screen title.
+    static func largeTitle() -> Font { display(40) }
+    /// `h2`: section title.
+    static func title() -> Font { display(28) }
+    /// `h3`: card title.
+    static func cardTitle() -> Font { display(20) }
+    static func headline() -> Font { text(16, .semibold) }
+    static func bodyBold() -> Font { text(16, .semibold) }
+    /// `body`.
+    static func body() -> Font { text(16) }
+    /// `body-sm`.
+    static func caption() -> Font { text(14) }
+    static func captionBold() -> Font { text(14, .semibold) }
+    /// `label` (callers uppercase it) / `caption`.
+    static func micro() -> Font { text(12, .semibold) }
+
+    /// Space Grotesk at `size`; `.semibold` (600) unless asked otherwise.
+    static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        RDDisplayFont.font(size: size, weight: weight) ?? .system(size: size, weight: weight).monospacedDigit()
+    }
+
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight).monospacedDigit()
+    }
+
+    /// A size and weight from before the huisstijl, moved onto its scale the way the restyled
+    /// screens did: 13 → 14, 15/17 → 16, 22 → 20, 24–30 → 28, 34 → 40; bold and heavier →
+    /// semibold, medium → regular; 20 pt and up in Space Grotesk.
+    static func sized(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        let mapped = scaled(size)
+        return mapped >= 20 ? display(mapped) : text(mapped, textWeight(weight))
+    }
+
+    static func scaled(_ size: CGFloat) -> CGFloat {
+        switch size {
+        case ..<10.5: size
+        case ..<12.5: 12
+        case ..<14.5: 14
+        case ..<17.5: 16
+        case ..<19.5: 18
+        case ..<23: 20
+        case ..<32: 28
+        case ..<38: 40
+        default: size
+        }
+    }
+
+    static func textWeight(_ weight: Font.Weight) -> Font.Weight {
+        switch weight {
+        case .bold, .heavy, .black: .semibold
+        case .medium: .regular
+        default: weight
+        }
+    }
 }
 
-/// -0.02em tracking used on large titles in the mockups.
+/// Space Grotesk (SIL OFL 1.1, asset "SpaceGrotesk", license in "SpaceGroteskLicense") is a
+/// variable font; each weight is an instance on its `wght` axis. It is registered from a file,
+/// not from memory: SwiftUI looks fonts up again by URL, and a font without one crashes there.
+enum RDDisplayFont {
+    static let isRegistered: Bool = {
+        guard let data = NSDataAsset(name: "SpaceGrotesk")?.data,
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return false }
+        let url = caches.appendingPathComponent("SpaceGrotesk-\(data.count).ttf")
+        if !FileManager.default.fileExists(atPath: url.path) {
+            guard (try? data.write(to: url, options: .atomic)) != nil else { return false }
+        }
+        // A second registration fails harmlessly; ctFont(size:weight:) checks the family resolves.
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        return true
+    }()
+
+    static func font(size: CGFloat, weight: Font.Weight) -> Font? {
+        ctFont(size: size, weight: weight).map { Font($0).monospacedDigit() }
+    }
+
+    static func ctFont(size: CGFloat, weight: Font.Weight) -> CTFont? {
+        guard isRegistered else { return nil }
+        let wghtAxis = NSNumber(value: 0x7767_6874) // 'wght'
+        let attributes = [
+            kCTFontFamilyNameAttribute: "Space Grotesk",
+            kCTFontVariationAttribute: [wghtAxis: wght(weight)],
+        ] as [CFString: Any] as CFDictionary
+        let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(attributes), size, nil)
+        return (CTFontCopyFamilyName(font) as String) == "Space Grotesk" ? font : nil
+    }
+
+    static func wght(_ weight: Font.Weight) -> CGFloat {
+        switch weight {
+        case .ultraLight, .thin, .light: 300
+        case .regular: 400
+        case .medium: 500
+        case .bold, .heavy, .black: 700
+        default: 600
+        }
+    }
+}
+
+/// -0.02em tracking on large titles.
 struct RDTightTracking: ViewModifier {
-    func body(content: Content) -> some View { content.tracking(-0.3) }
+    func body(content: Content) -> some View { content.tracking(-0.8) }
 }
 
 extension View {

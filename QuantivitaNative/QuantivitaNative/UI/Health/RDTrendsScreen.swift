@@ -64,7 +64,7 @@ struct RDTrendsScreen: View {
                     legendItem(Rectangle().fill(RDColor.health.opacity(0.2)).frame(width: 16, height: 8), "Your normal")
                     Spacer()
                     NavigationLink(value: RDHealthRoute.heart(.overview)) {
-                        Text("All heart data").font(RDFont.caption()).foregroundStyle(RDColor.primary)
+                        Text("All heart data").font(RDFont.caption()).foregroundStyle(RDColor.primaryText)
                     }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.md), count: 2), spacing: RDSpacing.md) {
@@ -100,7 +100,7 @@ struct RDTrendsScreen: View {
     }
 
     private func legendItem(_ swatch: some View, _ text: String) -> some View {
-        HStack(spacing: 5) { swatch; Text(text).font(.system(size: 12)).foregroundStyle(RDColor.muted) }
+        HStack(spacing: 5) { swatch; Text(text).font(RDFont.sized(12)).foregroundStyle(RDColor.muted) }
     }
 
     /// Up to three metrics whose change is bigger than their normal variation.
@@ -133,7 +133,7 @@ struct RDTrendsScreen: View {
         else { amount = "\(abs(change).formatted(.number.precision(.fractionLength(tile.fractionDigits)))) \(tile.unit)" }
         let direction = tile.title == "Sleep" ? (change > 0 ? "longer" : "shorter") : (change > 0 ? "higher" : "lower")
         var lead = AttributedString("\(tile.title) \(amount) \(direction)")
-        lead.font = .system(size: 15, weight: .bold)
+        lead.font = RDFont.sized(15, .bold)
         return lead + AttributedString(" than the period before, more than your normal day-to-day variation.")
     }
 
@@ -141,7 +141,7 @@ struct RDTrendsScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(tile.title).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(tile.valueText).font(.system(size: 24, weight: .heavy)).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.6)
+                Text(tile.valueText).font(RDFont.sized(24, .heavy)).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.6)
                 if tile.insight.latest != nil, !tile.unit.isEmpty { Text(tile.unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted) }
             }
             if tile.insight.daily.count > 1 {
@@ -203,11 +203,11 @@ struct RDTrendsScreen: View {
                 Chart {
                     ForEach(dots) { point in
                         PointMark(x: .value("Date", point.date), y: .value("Weight", point.kg))
-                            .foregroundStyle(RDColor.primary.opacity(0.35)).symbolSize(20)
+                            .foregroundStyle(RDColor.primaryText.opacity(0.35)).symbolSize(20)
                     }
                     ForEach(trend) { point in
                         LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
-                            .foregroundStyle(RDColor.primary)
+                            .foregroundStyle(RDColor.primaryText)
                             .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                             .interpolationMethod(.monotone)
                     }

@@ -43,12 +43,12 @@ struct RDWeightHistoryScreen: View {
         Chart {
             ForEach(filteredSamples) { sample in
                 PointMark(x: .value("Date", sample.date), y: .value("Weight", sample.kg))
-                    .foregroundStyle(RDColor.primary.opacity(0.35))
+                    .foregroundStyle(RDColor.primaryText.opacity(0.35))
                     .symbolSize(20)
             }
             ForEach(trendPoints) { point in
                 LineMark(x: .value("Date", point.date), y: .value("Trend", point.kg))
-                    .foregroundStyle(RDColor.primary)
+                    .foregroundStyle(RDColor.primaryText)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .interpolationMethod(.monotone)
             }
@@ -68,7 +68,7 @@ struct RDWeightHistoryScreen: View {
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
                             Text(filteredSamples.last?.kg ?? 0, format: .number.precision(.fractionLength(1)))
-                                .font(.system(size: 28, weight: .heavy))
+                                .font(RDFont.sized(28, .heavy))
                                 .foregroundStyle(RDColor.ink)
                             Text("kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
                         }

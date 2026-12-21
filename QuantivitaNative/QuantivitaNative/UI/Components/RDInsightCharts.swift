@@ -70,7 +70,7 @@ struct RDContributionBars: View {
                 HStack(spacing: RDSpacing.sm) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(factor.label).font(RDFont.captionBold()).foregroundStyle(RDColor.ink).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(factor.detail).font(.system(size: 12)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(factor.detail).font(RDFont.sized(12)).foregroundStyle(RDColor.muted).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(width: 120, alignment: .leading)
                     bar(for: factor.points)
@@ -84,7 +84,7 @@ struct RDContributionBars: View {
             }
             Divider()
             HStack {
-                if let footnote { Text(footnote).font(.system(size: 12)).foregroundStyle(RDColor.muted) }
+                if let footnote { Text(footnote).font(RDFont.sized(12)).foregroundStyle(RDColor.muted) }
                 Spacer()
                 Text("= \(total)").font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
             }
@@ -303,7 +303,7 @@ struct RDRecoveryStrainCharts: View {
                     Text(selected.date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))).font(RDFont.captionBold())
                     HStack(spacing: RDSpacing.md) {
                         Text(selected.recovery.map { "Recovery \($0)%" } ?? "No recovery").font(RDFont.captionBold()).foregroundStyle(RDColor.mind)
-                        Text("Strain \(selected.strain.formatted(.number.precision(.fractionLength(1))))").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                        Text("Strain \(selected.strain.formatted(.number.precision(.fractionLength(1))))").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                         Text("\(selected.workoutCount) workout\(selected.workoutCount == 1 ? "" : "s")").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -339,11 +339,11 @@ struct RDRecoveryStrainCharts: View {
             .frame(height: 110)
             .accessibilityLabel("Recovery per day")
 
-            Text("Strain (0–21)").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+            Text("Strain (0–21)").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
             Chart {
                 ForEach(points) { point in
                     BarMark(x: .value("Day", point.date, unit: .day), y: .value("Strain", point.strain))
-                        .foregroundStyle(point.date == selected?.date ? RDColor.primary : RDColor.primary.opacity(0.4))
+                        .foregroundStyle(point.date == selected?.date ? RDColor.primaryText : RDColor.primaryText.opacity(0.4))
                 }
                 if let selected { RuleMark(x: .value("Selected", selected.date, unit: .day)).foregroundStyle(RDColor.ink.opacity(0.4)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3])) }
             }
@@ -368,7 +368,7 @@ struct RDInsightLinkCard: View {
         RDCard {
             HStack(spacing: RDSpacing.md) {
                 if let systemImage {
-                    Image(systemName: systemImage).foregroundStyle(RDColor.primary).frame(width: 24)
+                    Image(systemName: systemImage).foregroundStyle(RDColor.primaryText).frame(width: 24)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
@@ -387,9 +387,9 @@ struct RDDetailHint: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.primary).lineLimit(1).minimumScaleFactor(0.85)
+            Text(text).font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText).lineLimit(1).minimumScaleFactor(0.85)
             Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.primary)
+            Image(systemName: "chevron.right").font(RDFont.sized(11, .semibold)).foregroundStyle(RDColor.primaryText)
         }
     }
 }

@@ -90,7 +90,7 @@ struct RDActiveWorkoutScreen: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(elapsedLabel).font(.system(size: 28, weight: .heavy)).foregroundStyle(RDColor.primary).monospacedDigit()
+                    Text(elapsedLabel).font(RDFont.sized(28, .heavy)).foregroundStyle(RDColor.primaryText).monospacedDigit()
                     Text("\(session.totalSetsLogged) sets logged").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
@@ -101,8 +101,8 @@ struct RDActiveWorkoutScreen: View {
             RDBottomActionBar {
                 HStack(spacing: RDSpacing.md) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("REST").font(.system(size: 11, weight: .semibold)).foregroundStyle(RDColor.muted)
-                        Text(restLabel).font(.system(size: 18, weight: .heavy)).foregroundStyle(RDColor.ink).monospacedDigit()
+                        Text("REST").font(RDFont.sized(11, .semibold)).foregroundStyle(RDColor.muted)
+                        Text(restLabel).font(RDFont.sized(18, .heavy)).foregroundStyle(RDColor.ink).monospacedDigit()
                     }
                     .padding(.horizontal, RDSpacing.lg).frame(height: RDMetrics.primaryButtonHeight)
                     .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
@@ -225,7 +225,7 @@ struct RDActiveWorkoutScreen: View {
 
     private func header(_ title: String, width: CGFloat?, align: HorizontalAlignment = .center) -> some View {
         Text(title.uppercased())
-            .font(.system(size: 11, weight: .bold)).foregroundStyle(RDColor.muted)
+            .font(RDFont.sized(11, .bold)).foregroundStyle(RDColor.muted)
             .frame(width: width, alignment: align == .center ? .center : .leading)
     }
 
@@ -354,7 +354,7 @@ private struct ActiveSetRow: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             Button(role: .destructive, action: onDelete) {
-                Label("Delete", systemImage: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                Label("Delete", systemImage: "trash").font(RDFont.sized(13, .bold)).foregroundStyle(RDColor.background)
             }
             .frame(width: deleteWidth, height: 44)
             .background(RDColor.destructive, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
@@ -371,7 +371,7 @@ private struct ActiveSetRow: View {
                     field(rirField, width: 52)
                 }
                 if let rowError {
-                    Text(rowError).font(.system(size: 10, weight: .semibold)).foregroundStyle(RDColor.destructive)
+                    Text(rowError).font(RDFont.sized(10, .semibold)).foregroundStyle(RDColor.destructive)
                 }
             }
             .padding(.vertical, RDSpacing.xs)
@@ -399,7 +399,7 @@ private struct ActiveSetRow: View {
             .keyboardType(.decimalPad)
             .multilineTextAlignment(.center)
             .focused(focusedField, equals: fieldId)
-            .font(.system(size: 16, weight: .bold))
+            .font(RDFont.sized(16, .bold))
             .foregroundStyle(fieldErrors[fieldId] == nil ? RDColor.ink : RDColor.destructive)
             .frame(width: width, height: 40)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))

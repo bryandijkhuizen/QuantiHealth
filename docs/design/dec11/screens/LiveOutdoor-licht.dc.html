@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0F766E;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 844px; box-sizing: border-box; background: #F6F7F2; color: #0B0F14; position: relative; overflow: hidden">
+  <svg width="390" height="520" viewBox="0 0 390 520" role="img" aria-label="Live map with the route so far and your current position" style="position: absolute; left: 0; top: 0">
+    <rect width="390" height="520" fill="#EBEEE3"/>
+    <path d="M-10 380 C 80 350, 150 400, 220 370 S 330 330, 400 350 L 400 400 C 320 380, 260 430, 200 420 S 70 400, -10 430 Z" fill="rgba(79,227,193,.4)"/>
+    <path d="M30 120 L160 90 L190 200 L70 230 Z" fill="#EBEEE3"/>
+    <g stroke="#0B0F14" stroke-width="8" fill="none" stroke-linecap="round"><path d="M0 290 L390 260"/><path d="M230 0 L245 520"/><path d="M0 160 L390 190"/></g>
+    <g stroke="#4B5563" stroke-width="2" fill="none"><path d="M110 0 L125 520"/><path d="M330 0 L345 520"/><path d="M0 60 L390 80"/><path d="M0 470 L390 455"/></g>
+    <path d="M80 460 C 90 410, 120 380, 140 330 S 150 250, 200 230 S 280 210, 300 170" fill="none" stroke="#0B0F14" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M80 460 C 90 410, 120 380, 140 330 S 150 250, 200 230 S 280 210, 300 170" fill="none" stroke="#0F766E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="80" cy="460" r="7" fill="#5EE08A" stroke="#0B0F14" stroke-width="3"/>
+    <circle cx="300" cy="170" r="22" fill="#4FE3C1" opacity="0.18"/>
+    <circle cx="300" cy="170" r="9" fill="#4FE3C1" stroke="#0B0F14" stroke-width="3"/>
+  </svg>
+
+  <div style="position: absolute; left: 16px; right: 16px; top: 16px; display: flex; justify-content: space-between; align-items: center">
+    <a href="TrainingActive-licht.dc.html" aria-label="Minimise, activity keeps recording" style="width: 44px; height: 44px; border-radius: 999px; background: rgba(255,255,255,0.88); color: #0B0F14; display: flex; align-items: center; justify-content: center; box-shadow: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+    <span style="height: 36px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,0.88); font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; box-shadow: none"><span style="width: 8px; height: 8px; border-radius: 999px; background: #5EE08A"></span>GPS strong</span>
+    <button aria-label="Recenter map" style="width: 44px; height: 44px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.88); display: flex; align-items: center; justify-content: center; box-shadow: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="#4FE3C1" aria-hidden="true"><path d="M21 3L3 10.5l7.5 3 3 7.5z"/></svg></button>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 28px 0 0; padding: 12px 20px 32px; box-shadow: none; display: flex; flex-direction: column; gap: 16px">
+    <div style="align-self: center; width: 40px; height: 5px; border-radius: 999px; background: #EBEEE3" aria-hidden="true"></div>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #0F766E"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M7 21l3-6 3 2 2-5 4 2"/><path d="M9 11l3-3 3 2"/></svg>OUTDOOR RUN</span>
+      <span style="font-size: 14px; color: #4B5563">Recording on Apple Watch</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end">
+      <div><div style="font-size: 12px; color: #4B5563; font-weight: 600">Time</div><div style="font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; font-family: 'Space Grotesk', Inter, sans-serif">24:12</div></div>
+      <div style="text-align: right"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Distance</div><div style="font-size: 40px; font-weight: 600; line-height: 1; font-family: 'Space Grotesk', Inter, sans-serif">3,42<span style="font-size: 18px; color: #4B5563"> km</span></div></div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: #EBEEE3; border-radius: 16px; padding: 12px">
+      <div><div style="font-size: 12px; color: #4B5563">Pace now</div><div style="font-size: 20px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">7:05</div></div>
+      <div><div style="font-size: 12px; color: #4B5563">Avg pace</div><div style="font-size: 20px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">7:04</div></div>
+      <div><div style="font-size: 12px; color: #4B5563">Heart rate</div><div style="font-size: 20px; font-weight: 600; color: #B42318; font-family: 'Space Grotesk', Inter, sans-serif">148</div></div>
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px">
+      <button style="height: 56px; border: 0; border-radius: 16px; background: #EBEEE3; color: #0B0F14; font-weight: 600; font-size: 16px">Lap</button>
+      <button style="height: 56px; border: 0; border-radius: 16px; background: rgba(255,178,122,.14); color: #A0480C; font-weight: 600; font-size: 16px">Pause</button>
+      <a href="RunDetail-licht.dc.html" style="height: 56px; border-radius: 16px; background: #4FE3C1; color: #0B0F14; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center">Finish</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import WidgetKit
 /// WidgetCenter.reloadAllTimelines() itself whenever that state actually changes
 /// (WatchWorkoutManager.syncWidgetState), so there's no need for this to also poll on a
 /// schedule — "Bijwerken via WidgetKit (timeline), niet vaker dan nodig".
-private let teal = Color(red: 0x4F / 255, green: 0xD1 / 255, blue: 0xC5 / 255)
+private let teal = Color(red: 0x4F / 255, green: 0xE3 / 255, blue: 0xC1 / 255) // huisstijl mint
 
 struct BodyBatteryEntry: TimelineEntry {
     let date: Date
@@ -49,12 +49,12 @@ private struct BodyBatteryRectangularView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text("QUANTIVITA").font(.system(size: 11, weight: .bold)).foregroundStyle(teal)
+                Text("QUANTIVITA").font(.system(size: 11, weight: .semibold)).foregroundStyle(teal)
                 Spacer()
                 Text("Body Battery").font(.system(size: 11)).foregroundStyle(.secondary)
             }
             HStack(alignment: .lastTextBaseline, spacing: 6) {
-                Text("\(state.bodyBatteryPercent)%").font(.system(size: 22, weight: .heavy))
+                Text("\(state.bodyBatteryPercent)%").font(.system(size: 22, weight: .semibold))
                 if !state.tip.isEmpty {
                     Text(state.tip).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }

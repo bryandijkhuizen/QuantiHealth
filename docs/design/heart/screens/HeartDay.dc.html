@@ -8,141 +8,142 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0;font-family:Inter,system-ui,sans-serif}
-a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+a{color:#4FE3C1;text-decoration:none}a:hover{color:#4FE3C1}
 button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
 </style>
 </helmet>
-<div style="width: 390px; height: 1180px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 1180px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; display: flex; flex-direction: column; position: relative; overflow: hidden">
   <div style="padding: 16px 12px 0; display: flex; align-items: center; justify-content: space-between">
-    <a href="HeartHome.dc.html" style="height: 44px; display: flex; align-items: center; gap: 2px; font-size: 17px; font-weight: 500; color: #3F4FD1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Heart</a>
-    <div style="font-size: 17px; font-weight: 700">Heart rate</div>
+    <a href="HeartHome.dc.html" style="height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 400; color: #4FE3C1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Heart</a>
+    <div style="font-size: 16px; font-weight: 600">Heart rate</div>
     <div style="width: 72px"></div>
   </div>
 
-  <div style="padding: 10px 16px 0; display: flex; flex-direction: column; gap: 12px">
-    <div style="display: flex; background: #E4E4EA; border-radius: 12px; padding: 3px; gap: 3px">
-      <button style="flex: 1; height: 34px; border: 0; border-radius: 9px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #15161A; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">D</button>
-      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #42434A; display: flex; align-items: center; justify-content: center">W</a>
-      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #42434A; display: flex; align-items: center; justify-content: center">M</a>
-      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #42434A; display: flex; align-items: center; justify-content: center">6M</a>
-      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 9px; font-size: 14px; font-weight: 600; color: #42434A; display: flex; align-items: center; justify-content: center">Y</a>
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; background: #1A222D; border-radius: 12px; padding: 4px; gap: 4px">
+      <button style="flex: 1; height: 34px; border: 0; border-radius: 12px; background: #121821; font-size: 14px; font-weight: 600; color: #F4F6F8; box-shadow: none">D</button>
+      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #F4F6F8; display: flex; align-items: center; justify-content: center">W</a>
+      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #F4F6F8; display: flex; align-items: center; justify-content: center">M</a>
+      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #F4F6F8; display: flex; align-items: center; justify-content: center">6M</a>
+      <a href="HeartTrend.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #F4F6F8; display: flex; align-items: center; justify-content: center">Y</a>
     </div>
 
-    <div style="display: flex; gap: 6px; align-items: center">
-      <div style="flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto">
+    <div style="display: flex; gap: 8px; align-items: center">
+      <div style="flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto">
       <sc-for list="{{ ctxs }}" as="c" hint-placeholder-count="5">
-        <button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="height: 34px; padding: 0 10px; border: 0; border-radius: 17px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 13px; font-weight: 600; white-space: nowrap">{{ c.label }}</button>
+        <button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: {{ c.bg }}; color: {{ c.fg }}; font-size: 14px; font-weight: 600; white-space: nowrap">{{ c.label }}</button>
       </sc-for>
       </div>
-      <a href="HeartFilter.dc.html" aria-label="More filters" style=" width: 34px; height: 34px; flex: none; border-radius: 17px; background: #FFFFFF; color: #15161A; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></a>
+      <a href="HeartFilter.dc.html" aria-label="More filters" style=" width: 34px; height: 34px; flex: none; border-radius: 999px; background: #121821; color: #F4F6F8; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg></a>
     </div>
 
-    <div style="background: #FFFFFF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #121821; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; min-height: 66px">
         <div>
-          <div style="font-size: 13px; color: #5F6068; font-weight: 600">{{ header.label }}</div>
-          <div style="font-size: 30px; font-weight: 800">{{ header.value }}<span style="font-size: 15px; color: #5F6068; font-weight: 600"> bpm</span></div>
-          <div style="font-size: 13px; color: #42434A">{{ header.sub }}</div>
+          <div style="font-size: 14px; color: #A9B3C1; font-weight: 600">{{ header.label }}</div>
+          <div style="font-size: 28px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">{{ header.value }}<span style="font-size: 16px; color: #A9B3C1; font-weight: 600"> bpm</span></div>
+          <div style="font-size: 14px; color: #F4F6F8">{{ header.sub }}</div>
         </div>
         <div style="display: flex; gap: 4px">
-          <button aria-label="Previous day" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; color: #15161A; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button aria-label="Next day" disabled style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: #F2F2F7; color: #B5B6BD; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button aria-label="Previous day" style="width: 36px; height: 36px; border: 0; border-radius: 999px; background: #1A222D; color: #F4F6F8; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button aria-label="Next day" disabled style="width: 36px; height: 36px; border: 0; border-radius: 999px; background: #1A222D; color: #A9B3C1; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
       </div>
 
-      <div style="display: flex; gap: 6px">
+      <div style="display: flex; gap: 8px">
         <div style="position: relative; flex: 1; height: 180px" onPointerLeave="{{ release }}">
-          <div style="position: absolute; left: 0; width: 29.2%; top: 0; bottom: 0; background: #EEF0FB; border-radius: 6px" aria-hidden="true"></div>
-          <div style="position: absolute; left: 75%; width: 4.2%; top: 0; bottom: 0; background: #FBEDEF; border-radius: 6px" aria-hidden="true"></div>
-          <div style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid #ECECF1" aria-hidden="true"></div>
-          <div style="position: absolute; left: 0; right: 0; top: 33.3%; border-top: 1px solid #ECECF1" aria-hidden="true"></div>
-          <div style="position: absolute; left: 0; right: 0; top: 66.6%; border-top: 1px solid #ECECF1" aria-hidden="true"></div>
-          <div style="position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid #D9D9E0" aria-hidden="true"></div>
-          <div style="position: absolute; left: 0; right: 0; bottom: {{ restLine }}%; border-top: 1.5px dashed #C9455A; opacity: 0.55" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; width: 29.2%; top: 0; bottom: 0; background: rgba(79,227,193,.14); border-radius: 8px" aria-hidden="true"></div>
+          <div style="position: absolute; left: 75%; width: 4.2%; top: 0; bottom: 0; background: rgba(255,138,138,.14); border-radius: 8px" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid rgba(255,255,255,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 33.3%; border-top: 1px solid rgba(255,255,255,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 66.6%; border-top: 1px solid rgba(255,255,255,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid rgba(255,255,255,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; bottom: {{ restLine }}%; border-top: 1.5px dashed #FF8A8A; opacity: 0.55" aria-hidden="true"></div>
           <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
-            <div style="position: absolute; top: 0; bottom: 0; left: {{ selLeft }}%; width: {{ selWidth }}%; background: rgba(21,22,26,0.07); border-radius: 4px" aria-hidden="true"></div>
+            <div style="position: absolute; top: 0; bottom: 0; left: {{ selLeft }}%; width: {{ selWidth }}%; background: rgba(255,255,255,.10); border-radius: 8px" aria-hidden="true"></div>
           </sc-if>
           <sc-for list="{{ hours }}" as="h" hint-placeholder-count="24">
             <button aria-label="{{ h.aria }}" onClick="{{ h.pick }}" onPointerEnter="{{ h.hover }}" style="position: absolute; top: 0; bottom: 0; left: {{ h.left }}%; width: 4.16%; border: 0; padding: 0; background: transparent">
-              <span style="position: absolute; left: 50%; margin-left: -3.5px; width: 7px; bottom: {{ h.bottom }}%; height: {{ h.height }}%; border-radius: 4px; background: {{ h.color }}"></span>
+              <span style="position: absolute; left: 50%; margin-left: -3.8px; width: 7px; bottom: {{ h.bottom }}%; height: {{ h.height }}%; border-radius: 8px; background: {{ h.color }}"></span>
             </button>
           </sc-for>
         </div>
-        <div style="width: 26px; height: 180px; position: relative; font-size: 11px; color: #5F6068" aria-hidden="true">
+        <div style="width: 26px; height: 180px; position: relative; font-size: 12px; color: #A9B3C1" aria-hidden="true">
           <span style="position: absolute; top: -6px; right: 0">180</span>
-          <span style="position: absolute; top: 33.3%; margin-top: -7px; right: 0">130</span>
-          <span style="position: absolute; top: 66.6%; margin-top: -7px; right: 0">85</span>
+          <span style="position: absolute; top: 33.3%; margin-top: -8px; right: 0">130</span>
+          <span style="position: absolute; top: 66.6%; margin-top: -8px; right: 0">85</span>
           <span style="position: absolute; bottom: -6px; right: 0">40</span>
         </div>
       </div>
-      <div style="display: flex; justify-content: space-between; font-size: 11px; color: #5F6068; padding-right: 32px" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: #42434A">
-        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #EEF0FB; border: 1px solid #C9CEF2"></span>Asleep</span>
-        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #FBEDEF; border: 1px solid #EBC3CA"></span>Workout</span>
-        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; border-top: 1.5px dashed #C9455A"></span>Resting 58</span>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #A9B3C1; padding-right: 32px" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: #F4F6F8">
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 999px; background: rgba(79,227,193,.14); border: 1px solid #4FE3C1"></span>Asleep</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 999px; background: rgba(255,138,138,.14); border: 1px solid #FF8A8A"></span>Workout</span>
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 14px; border-top: 1.5px dashed #FF8A8A"></span>Resting 58</span>
       </div>
       <div style="display: flex; align-items: center; gap: 8px">
-        <span style="font-size: 13px; color: #42434A; font-weight: 600">Select</span>
-        <div style="display: flex; background: #F2F2F7; border-radius: 10px; padding: 2px; gap: 2px">
+        <span style="font-size: 14px; color: #F4F6F8; font-weight: 600">Select</span>
+        <div style="display: flex; background: #1A222D; border-radius: 12px; padding: 4px; gap: 4px">
           <sc-for list="{{ modes }}" as="o" hint-placeholder-count="2">
-            <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: {{ o.bg }}; box-shadow: {{ o.shadow }}; font-size: 13px; font-weight: 600; color: #15161A">{{ o.label }}</button>
+            <button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: {{ o.bg }}; box-shadow: none; font-size: 14px; font-weight: 600; color: #F4F6F8">{{ o.label }}</button>
           </sc-for>
         </div>
         <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
-          <button onClick="{{ clear }}" style="margin-left: auto; height: 32px; padding: 0 8px; border: 0; background: transparent; color: #3F4FD1; font-size: 14px; font-weight: 600">Clear</button>
+          <button onClick="{{ clear }}" style="margin-left: auto; height: 32px; padding: 0 8px; border: 0; background: transparent; color: #4FE3C1; font-size: 14px; font-weight: 600">Clear</button>
         </sc-if>
       </div>
-      <div style="font-size: 12px; color: #5F6068">{{ hint }}</div>
+      <div style="font-size: 12px; color: #A9B3C1">{{ hint }}</div>
     </div>
 
     <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ true }}">
-      <a href="HeartHour.dc.html" style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; min-height: 60px; display: flex; align-items: center; gap: 12px; color: #15161A">
-        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Open {{ selRange }}</span><span style="font-size: 13px; color: #5F6068">{{ openSub }}</span></span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6068" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      <a href="HeartHour.dc.html" style="background: #121821; border-radius: 16px; padding: 0 16px; min-height: 60px; display: flex; align-items: center; gap: 12px; color: #F4F6F8">
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Open {{ selRange }}</span><span style="font-size: 14px; color: #A9B3C1">{{ openSub }}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9B3C1" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
       </a>
     </sc-if>
 
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
-      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 10px"><div style="font-size: 12px; color: #5F6068; font-weight: 600">Range</div><div style="font-size: 17px; font-weight: 800">48–148</div></div>
-      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 10px"><div style="font-size: 12px; color: #5F6068; font-weight: 600">Average</div><div style="font-size: 17px; font-weight: 800">74</div></div>
-      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 10px"><div style="font-size: 12px; color: #5F6068; font-weight: 600">Resting</div><div style="font-size: 17px; font-weight: 800">58</div></div>
-      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 10px"><div style="font-size: 12px; color: #5F6068; font-weight: 600">HRV</div><div style="font-size: 17px; font-weight: 800">54 ms</div></div>
+      <div style="background: #121821; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #A9B3C1; font-weight: 600">Range</div><div style="font-size: 16px; font-weight: 600">48–148</div></div>
+      <div style="background: #121821; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #A9B3C1; font-weight: 600">Average</div><div style="font-size: 16px; font-weight: 600">74</div></div>
+      <div style="background: #121821; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #A9B3C1; font-weight: 600">Resting</div><div style="font-size: 16px; font-weight: 600">58</div></div>
+      <div style="background: #121821; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #A9B3C1; font-weight: 600">HRV</div><div style="font-size: 16px; font-weight: 600">54 ms</div></div>
     </div>
 
-    <div style="background: #FFFFFF; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
-      <div style="font-size: 12px; font-weight: 700; color: #5F6068; letter-spacing: 0.04em; padding: 12px 0 2px">BY CONTEXT</div>
-      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
-        <span style="width: 10px; height: 10px; border-radius: 5px; background: #6573D8; flex: none"></span>
-        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Asleep</span><span style="font-size: 13px; color: #5F6068">00:10–07:05 · 48–64</span></span>
-        <span style="font-size: 15px; font-weight: 700">52 avg</span>
+    <div style="background: #121821; border-radius: 16px; padding: 0 16px; display: flex; flex-direction: column">
+      <div style="font-size: 12px; font-weight: 600; color: #A9B3C1; letter-spacing: .08em; padding: 12px 0 4px">BY CONTEXT</div>
+      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.10)">
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #4FE3C1; flex: none"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Asleep</span><span style="font-size: 14px; color: #A9B3C1">00:10–07:05 · 48–64</span></span>
+        <span style="font-size: 16px; font-weight: 600">52 avg</span>
       </div>
-      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
-        <span style="width: 10px; height: 10px; border-radius: 5px; background: #E39AA6; flex: none"></span>
-        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Resting</span><span style="font-size: 13px; color: #5F6068">Sitting still while awake</span></span>
-        <span style="font-size: 15px; font-weight: 700">58 avg</span>
+      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.10)">
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #FF8A8A; flex: none"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Resting</span><span style="font-size: 14px; color: #A9B3C1">Sitting still while awake</span></span>
+        <span style="font-size: 16px; font-weight: 600">58 avg</span>
       </div>
-      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEEEF2">
-        <span style="width: 10px; height: 10px; border-radius: 5px; background: #C9455A; flex: none"></span>
-        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Walking</span><span style="font-size: 13px; color: #5F6068">1 h 12 min of walking</span></span>
-        <span style="font-size: 15px; font-weight: 700">92 avg</span>
+      <div style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.10)">
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #FF8A8A; flex: none"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Walking</span><span style="font-size: 14px; color: #A9B3C1">1 h 12 min of walking</span></span>
+        <span style="font-size: 16px; font-weight: 600">92 avg</span>
       </div>
-      <a href="Detail.dc.html" style="min-height: 56px; display: flex; align-items: center; gap: 12px; color: #15161A">
-        <span style="width: 10px; height: 10px; border-radius: 5px; background: #A8273C; flex: none"></span>
-        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Workout · Push day</span><span style="font-size: 13px; color: #5F6068">18:05–19:02 · max 148</span></span>
-        <span style="font-size: 15px; font-weight: 700">121 avg</span>
+      <a href="Detail.dc.html" style="min-height: 56px; display: flex; align-items: center; gap: 12px; color: #F4F6F8">
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #FF8A8A; flex: none"></span>
+        <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Workout · Push day</span><span style="font-size: 14px; color: #A9B3C1">18:05–19:02 · max 148</span></span>
+        <span style="font-size: 16px; font-weight: 600">121 avg</span>
       </a>
     </div>
   </div>
 
-  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.96); border-radius: 34px; box-shadow: 0 4px 20px rgba(0,0,0,0.10); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
-    <a href="HealthToday.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
-    <a href="Trends.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #3F4FD1; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
-    <a href="MindHome.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/><path d="M4 14h4M16 14h4"/></svg>Mind</a>
-    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
-    <a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #15161A; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(11,15,20,0.84); border-radius: 999px; box-shadow: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="HealthToday.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #F4F6F8; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
+    <a href="Trends.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #4FE3C1; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
+    <a href="MindHome.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #F4F6F8; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/><path d="M4 14h4M16 14h4"/></svg>Mind</a>
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #F4F6F8; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="You.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #F4F6F8; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
   </nav>
 </div>
 </x-dc>
@@ -180,9 +181,9 @@ class Component extends DCLogic {
     var hours = data.map(function (d0, i) {
       var d = match(i) ? d0 : null;
       var range = pad(i) + ':00–' + pad((i + 1) % 24) + ':00';
-      var color = !d ? '#E4E4EA' : (i < 7 ? '#9AA3E6' : (i === 18 ? '#A8273C' : '#C9455A'));
-      if (from != null && !inSel(i) && d) color = i < 7 ? '#C9CEF2' : '#EBB4BD';
-      if (!d && d0) color = '#EEEEF2';
+      var color = !d ? '#A9B3C1' : (i < 7 ? '#4FE3C1' : (i === 18 ? '#FF8A8A' : '#FF8A8A'));
+      if (from != null && !inSel(i) && d) color = i < 7 ? '#4FE3C1' : '#FF8A8A';
+      if (!d && d0) color = '#0B0F14';
       return {
         left: (i * 100 / 24).toFixed(2),
         bottom: d ? ((d[0] - lo) / (hi - lo) * 100).toFixed(1) : 0,
@@ -217,11 +218,11 @@ class Component extends DCLogic {
     }
     var ctxs = ['all', 'sleep', 'rest', 'walk', 'workout'].map(function (k) {
       var on = ctx === k;
-      return { label: names[k], on: on, bg: on ? '#15161A' : '#FFFFFF', fg: on ? '#FFFFFF' : '#15161A', pick: function () { self.setState({ ctx: k, hover: null, pinned: k === 'all' ? 14 : null, a: null, b: null }); } };
+      return { label: names[k], on: on, bg: on ? '#F4F6F8' : '#0B0F14', fg: on ? '#0B0F14' : '#F4F6F8', pick: function () { self.setState({ ctx: k, hover: null, pinned: k === 'all' ? 14 : null, a: null, b: null }); } };
     });
     var modes = [['hour', 'One hour'], ['span', 'Time span']].map(function (m) {
       var on = st.mode === m[0];
-      return { label: m[1], on: on, bg: on ? '#FFFFFF' : 'transparent', shadow: on ? '0 1px 3px rgba(0,0,0,0.12)' : 'none', pick: function () { self.setState(m[0] === 'span' ? { mode: 'span', a: 7, b: 9, hover: null } : { mode: 'hour', pinned: 14, hover: null }); } };
+      return { label: m[1], on: on, bg: on ? '#0B0F14' : 'transparent', shadow: on ? '0 1px 3px rgba(255,255,255,.10)' : 'none', pick: function () { self.setState(m[0] === 'span' ? { mode: 'span', a: 7, b: 9, hover: null } : { mode: 'hour', pinned: 14, hover: null }); } };
     });
     var hint;
     if (st.mode === 'span') hint = st.a != null && st.b == null ? 'Now tap the last hour of your span.' : 'Tap a first and a last hour to read a whole span.';

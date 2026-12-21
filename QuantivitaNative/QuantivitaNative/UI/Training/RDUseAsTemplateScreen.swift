@@ -42,7 +42,7 @@ struct RDUseAsTemplateScreen: View {
     private var header: some View {
         HStack {
             Button { path.removeLast() } label: {
-                Text("Cancel").font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                Text("Cancel").font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
             }
             Spacer()
             Text("Use as template").font(RDFont.headline()).foregroundStyle(RDColor.ink)
@@ -138,7 +138,7 @@ struct RDUseAsTemplateScreen: View {
         .padding(.horizontal, RDSpacing.lg)
         .padding(.top, RDSpacing.sm)
         .padding(.bottom, RDSpacing.sm)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 
     private func confirm(day: PlanDay) async {

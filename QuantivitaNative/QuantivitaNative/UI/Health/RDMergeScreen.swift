@@ -128,7 +128,7 @@ struct RDMergeCenterScreen: View {
             ForEach(Array(selectedWorkouts.enumerated()), id: \.element.id) { index, workout in
                 HStack(spacing: RDSpacing.md) {
                     Text("\(index + 1)")
-                        .font(RDFont.captionBold()).foregroundStyle(.white)
+                        .font(RDFont.captionBold()).foregroundStyle(RDColor.onPrimary)
                         .frame(width: 28, height: 28)
                         .background(index == 0 ? RDColor.primary : RDColor.primary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
@@ -275,7 +275,7 @@ private struct RDAddMergeActivitySheet: View {
                             ForEach(LogFilter.allCases) { option in
                                 Button { filter = option } label: {
                                     Text(option.title).font(RDFont.captionBold())
-                                        .foregroundStyle(filter == option ? .white : RDColor.ink)
+                                        .foregroundStyle(filter == option ? RDColor.onPrimary : RDColor.ink)
                                         .padding(.horizontal, 12).padding(.vertical, 6)
                                         .background(filter == option ? RDColor.primary : RDColor.surface, in: Capsule())
                                 }

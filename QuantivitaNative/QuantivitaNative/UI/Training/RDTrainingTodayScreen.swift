@@ -91,7 +91,7 @@ struct RDTrainingTodayScreen: View {
         Button { path.append(RDTrainingRoute.activeOutdoor) } label: {
             RDCard {
                 HStack {
-                    Image(systemName: "location.fill").foregroundStyle(RDColor.primary)
+                    Image(systemName: "location.fill").foregroundStyle(RDColor.primaryText)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(outdoorSession.activityKind.title) in progress").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         Text(outdoorSession.isPaused ? "Paused" : "Tap to return").font(RDFont.caption()).foregroundStyle(RDColor.muted)
@@ -164,7 +164,7 @@ struct RDTrainingTodayScreen: View {
 
     private func weekStat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.system(size: 22, weight: .heavy)).foregroundStyle(RDColor.ink)
+            Text(value).font(RDFont.sized(22, .heavy)).foregroundStyle(RDColor.ink)
             Text(label).font(RDFont.caption()).foregroundStyle(RDColor.muted)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

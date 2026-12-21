@@ -3,7 +3,6 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
-    @AppStorage("accentColor") private var accentColor = "violet"
 
     var body: some View {
         Group {
@@ -13,7 +12,7 @@ struct RootView: View {
             case .dashboard: RDAppShell()
             }
         }
-        .tint(QuantivitaAppearance.color(accentColor))
+        .tint(RDColor.primaryText)
         .whatsNewSheet(appName: "Quantivita", isEligible: model.stage == .dashboard, isReturningUser: model.launchedWithSavedAccount)
         .sheet(isPresented: $model.offerAccountMerge) { AccountMergeSheet() }
         .alert("Quantivita", isPresented: Binding(
@@ -35,13 +34,14 @@ private struct AuthView: View {
                 VStack(spacing: 18) {
                     Image(systemName: "waveform.path.ecg.rectangle.fill")
                         .font(.system(size: 60))
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(RDColor.primaryText)
                     Text("Quantivita")
-                        .font(.system(size: 36, weight: .bold))
+                        .font(RDFont.largeTitle()).rdTightTracking()
+                        .foregroundStyle(RDColor.ink)
                     Text("Recovery, sleep and training in one private health companion.")
-                        .font(.headline)
+                        .font(RDFont.body())
                         .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(RDColor.muted)
                 }
                 Spacer()
                 VStack(spacing: 12) {
@@ -70,15 +70,9 @@ private struct AuthView: View {
                     .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
                     .disabled(model.isLoading)
 
-                    Button { Task { await model.continueOffline() } } label: {
-                        Label("Continue offline", systemImage: "icloud.slash")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 54)
+                    RDButton(title: "Continue offline", systemImage: "icloud.slash", style: .neutral) {
+                        Task { await model.continueOffline() }
                     }
-                    .buttonStyle(.bordered)
-                    .foregroundStyle(.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
                     .disabled(model.isLoading)
                     .opacity(model.isLoading ? 0.55 : 1)
                 }
@@ -100,15 +94,13 @@ private struct HealthPermissionView: View {
         VStack(spacing: 22) {
             Spacer()
             Image(systemName: "heart.text.square.fill").font(.system(size: 60)).foregroundStyle(RDColor.health)
-            Text("Connect Apple Health").font(.largeTitle.bold())
+            Text("Connect Apple Health").font(RDFont.title()).multilineTextAlignment(.center).foregroundStyle(RDColor.ink)
             Text("Quantivita reads only the health categories needed for recovery, sleep and workout insights. You control every permission in Apple Health.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                .font(RDFont.body()).multilineTextAlignment(.center).foregroundStyle(RDColor.muted)
             Spacer()
-            Button { Task { await model.authorizeHealth() } } label: {
-                if model.isLoading { ProgressView().frame(maxWidth: .infinity) }
-                else { Text("Review Health permissions").frame(maxWidth: .infinity) }
+            RDButton(title: "Review Health permissions", isLoading: model.isLoading) {
+                Task { await model.authorizeHealth() }
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
         }
         .padding(28).background(RDColor.background.ignoresSafeArea())
     }

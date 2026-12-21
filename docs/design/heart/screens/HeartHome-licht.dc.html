@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heart overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0F766E;text-decoration:none}a:hover{color:#0F766E}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 1180px; box-sizing: border-box; background: #F6F7F2; color: #0B0F14; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 12px 0; display: flex; align-items: center; justify-content: space-between">
+    <a href="Trends-licht.dc.html" style="height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 400; color: #0F766E"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Trends</a>
+    <button aria-label="Heart settings and data sources" style="width: 44px; height: 44px; border: 0; background: transparent; color: #0F766E; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div style="padding: 0 20px; display: flex; align-items: center; gap: 12px">
+    <span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(255,138,138,.14); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="#FF8A8A" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 4.5 7 4.5c2.1 0 3.6 1.1 5 2.9 1.4-1.8 2.9-2.9 5-2.9 3.8 0 6 3.8 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg></span>
+    <h1 style="margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.02em; font-family: 'Space Grotesk', Inter, sans-serif">Heart</h1>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; background: #EBEEE3; border-radius: 12px; padding: 4px; gap: 4px">
+      <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="5">
+        <button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="flex: 1; height: 34px; border: 0; border-radius: 12px; background: {{ r.bg }}; box-shadow: none; font-size: 14px; font-weight: 600; color: #0B0F14">{{ r.label }}</button>
+      </sc-for>
+    </div>
+
+    <a href="{{ R.href }}" style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; color: #0B0F14">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div>
+          <div style="font-size: 14px; color: #4B5563; font-weight: 600">Heart rate · {{ R.name }}</div>
+          <div style="font-size: 28px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">{{ R.range }}<span style="font-size: 16px; color: #4B5563; font-weight: 600"> bpm</span></div>
+        </div>
+        <div style="text-align: right">
+          <div style="font-size: 14px; color: #4B5563; font-weight: 600">{{ R.sideLabel }}</div>
+          <div style="font-size: 20px; font-weight: 600; color: #B91C1C; font-family: 'Space Grotesk', Inter, sans-serif">{{ R.side }}<span style="font-size: 14px; color: #4B5563; font-weight: 600"> bpm</span></div>
+        </div>
+      </div>
+      <div style="position: relative; height: 72px" aria-hidden="true">
+        <sc-if value="{{ R.isDay }}" hint-placeholder-val="{{ true }}">
+          <div style="position: absolute; left: 0; width: 29%; top: 0; bottom: 0; background: rgba(79,227,193,.14); border-radius: 8px"></div>
+          <div style="position: absolute; left: 75%; width: 4.2%; top: 0; bottom: 0; background: rgba(255,138,138,.14); border-radius: 8px"></div>
+        </sc-if>
+        <sc-for list="{{ bars }}" as="b" hint-placeholder-count="24">
+          <span style="position: absolute; left: {{ b.left }}%; width: {{ b.w }}%; bottom: {{ b.bottom }}%; height: {{ b.height }}%; display: flex; justify-content: center"><span style="width: 60%; max-width: 10px; height: 100%; border-radius: 8px; background: {{ b.color }}"></span></span>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4B5563">
+        <sc-for list="{{ R.ticks }}" as="t" hint-placeholder-count="5"><span>{{ t }}</span></sc-for>
+      </div>
+      <div style="display: flex; gap: 16px; font-size: 12px; color: #0B0F14">
+        <sc-if value="{{ R.isDay }}" hint-placeholder-val="{{ true }}">
+          <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 999px; background: rgba(79,227,193,.14); border: 1px solid #0F766E"></span>Asleep</span>
+          <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 999px; background: rgba(255,138,138,.14); border: 1px solid #B91C1C"></span>Workout</span>
+        </sc-if>
+        <span style="margin-left: auto; font-weight: 600; color: #0F766E">{{ R.cta }}</span>
+      </div>
+    </a>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="6">
+        <a href="HeartTrend-licht.dc.html" style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 4px; color: #0B0F14">
+          <div style="font-size: 14px; color: #4B5563; font-weight: 600">{{ t.label }}</div>
+          <div style="font-size: 28px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">{{ t.value }}<span style="font-size: 14px; color: #4B5563; font-weight: 600"> {{ t.unit }}</span></div>
+          <div style="font-size: 12px; font-weight: 600; color: {{ t.subColor }}">{{ t.sub }}</div>
+        </a>
+      </sc-for>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <div style="font-size: 16px; font-weight: 600">Time in heart rate zones</div>
+        <div style="font-size: 14px; color: #4B5563">{{ R.zoneLabel }}</div>
+      </div>
+      <div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 4px" aria-hidden="true">
+        <span style="flex: 34; background: rgba(255,138,138,.14)"></span>
+        <span style="flex: 28; background: rgba(255,138,138,.14)"></span>
+        <span style="flex: 22; background: rgba(255,138,138,.14)"></span>
+        <span style="flex: 12; background: rgba(255,138,138,.14)"></span>
+        <span style="flex: 4; background: rgba(255,138,138,.14)"></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; font-size: 12px; color: #0B0F14">
+        <span><b style="color: #0B0F14">Z1</b><br>1 h 15</span>
+        <span><b style="color: #0B0F14">Z2</b><br>1 h 02</span>
+        <span><b style="color: #0B0F14">Z3</b><br>48 min</span>
+        <span><b style="color: #0B0F14">Z4</b><br>26 min</span>
+        <span><b style="color: #0B0F14">Z5</b><br>9 min</span>
+      </div>
+    </div>
+
+    <a href="HeartTrend-licht.dc.html" style="background: #FFFFFF; border-radius: 16px; padding: 0 16px; min-height: 60px; display: flex; align-items: center; gap: 12px; color: #0B0F14">
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Heart notifications</span><span style="font-size: 14px; color: #4B5563">High, low and irregular rhythm · {{ R.name }}</span></span>
+      <span style="font-size: 16px; color: #4B5563">None</span>
+    </a>
+  </div>
+
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.88); border-radius: 999px; box-shadow: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="HealthToday-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
+    <a href="Trends-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0F766E; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
+    <a href="MindHome-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/><path d="M4 14h4M16 14h4"/></svg>Mind</a>
+    <a href="Main-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="You-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { range: 'D' };
+  }
+  rnd(i, s) { var x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); }
+  renderVals() {
+    var self = this, k = this.state.range;
+    // Example data. D = today per hour; W/M = per day; 6M = per week; Y = per month.
+    var dayHours = [[50,62],[49,60],[48,58],[48,59],[49,57],[50,61],[51,64],[55,96],[62,110],[60,98],[61,95],[60,100],[62,95],[61,94],[63,112],[60,98],[61,95],[62,100],[88,148],[70,125],[62,90],[60,86],[58,78],null];
+    var defs = {
+      D: { n: 24, name: 'today', range: '48–148', sideLabel: 'Latest · 22:38', side: '66', ticks: ['00', '06', '12', '18', '24'], cta: 'See the day', href: 'HeartDay.dc.html', zoneLabel: 'Today · 57 min' },
+      W: { n: 7, name: 'this week', range: '47–162', sideLabel: 'Avg resting', side: '58', ticks: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], cta: 'See the week', href: 'HeartTrend.dc.html', zoneLabel: 'This week · 3 h 40 min' },
+      M: { n: 30, name: 'last 30 days', range: '46–165', sideLabel: 'Avg resting', side: '58', ticks: ['15 Nov', '22 Nov', '29 Nov', '6 Dec', '14 Dec'], cta: 'See the month', href: 'HeartTrend.dc.html', zoneLabel: '30 days · 15 h 10 min' },
+      '6M': { n: 26, name: 'last 6 months', range: '45–171', sideLabel: 'Avg resting', side: '59', ticks: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], cta: 'See 6 months', href: 'HeartTrend.dc.html', zoneLabel: '6 months · 88 h' },
+      Y: { n: 12, name: '2026', range: '45–176', sideLabel: 'Avg resting', side: '60', ticks: ['J', 'M', 'M', 'J', 'S', 'N'], cta: 'See the year', href: 'HeartTrend.dc.html', zoneLabel: '2026 · 171 h' }
+    };
+    var R = defs[k];
+    R.isDay = k === 'D';
+    var lo = 40, hi = 180, bars = [];
+    for (var i = 0; i < R.n; i++) {
+      var v = k === 'D' ? dayHours[i] : [Math.round(46 + this.rnd(i, k.length) * 8), Math.round(this.rnd(i, 2 + k.length) > 0.45 ? 130 + this.rnd(i, 3) * 40 : 100 + this.rnd(i, 4) * 18)];
+      var color = !v ? '#4B5563' : (k === 'D' && i < 7 ? '#FF8A8A' : (k === 'D' && i === 18 ? '#FF8A8A' : '#FF8A8A'));
+      bars.push({ left: (i * 100 / R.n).toFixed(2), w: (100 / R.n).toFixed(2), bottom: v ? ((v[0] - lo) / (hi - lo) * 100).toFixed(1) : 0, height: v ? ((v[1] - v[0]) / (hi - lo) * 100).toFixed(1) : 3, color: color });
+    }
+    var T = {
+      D:   [['58', 'Within your normal range'], ['54', '↑ 3 ms vs your 30-day avg'], ['92', 'Avg while walking today'], ['31', 'Drop 1 min after workout'], ['47,2', 'Estimated · 9 Dec'], ['52', 'Last night']],
+      W:   [['58', 'Avg · within range'], ['53', 'Avg · within range'], ['91', 'Avg this week'], ['29', 'Avg of 4 workouts'], ['47,2', 'Latest · 9 Dec'], ['53', 'Avg of 7 nights']],
+      M:   [['58', '↓ 1 vs previous 30 days'], ['52', '↑ 2 ms vs previous'], ['92', 'Avg · 30 days'], ['28', 'Avg of 15 workouts'], ['47,2', '↑ 0,6 in 30 days'], ['53', 'Avg of 30 nights']],
+      '6M': [['59', '↓ 2 since July'], ['51', '↑ 4 ms since July'], ['93', 'Avg · 6 months'], ['27', 'Avg of 84 workouts'], ['47,2', '↑ 1,8 since July'], ['54', 'Avg per night']],
+      Y:   [['60', '↓ 3 since January'], ['50', '↑ 6 ms since January'], ['94', 'Avg · 2026'], ['26', 'Avg of 171 workouts'], ['47,2', '↑ 2,9 since January'], ['54', 'Avg per night']]
+    }[k];
+    var labels = [['Resting heart rate', 'bpm'], ['HRV · overnight', 'ms'], ['Walking average', 'bpm'], ['Cardio recovery', 'bpm'], ['VO₂ max', 'ml/kg·min'], ['Sleeping average', 'bpm']];
+    var tiles = labels.map(function (l, i) {
+      var sub = T[i][1];
+      return { label: l[0], unit: l[1], value: T[i][0], sub: sub, subColor: (sub.indexOf('↑') === 0 && i !== 0) || (sub.indexOf('↓') === 0 && i === 0) || sub.indexOf('within') >= 0 || sub.indexOf('Within') >= 0 ? '#5EE08A' : '#4B5563' };
+    });
+    var ranges = ['D', 'W', 'M', '6M', 'Y'].map(function (r) {
+      var on = r === k;
+      return { label: r, on: on, bg: on ? '#0B0F14' : 'transparent', shadow: on ? '0 1px 3px rgba(11,15,20,.10)' : 'none', pick: function () { self.setState({ range: r }); } };
+    });
+    return { R: R, bars: bars, tiles: tiles, ranges: ranges };
+  }
+}
+</script>
+</body>
+</html>

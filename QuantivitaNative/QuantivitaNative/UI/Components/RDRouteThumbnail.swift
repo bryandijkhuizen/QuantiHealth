@@ -25,7 +25,7 @@ struct RDRouteThumbnail: View {
         .overlay(alignment: .bottomTrailing) {
             if workout.stravaEnrichment?.computed?.isVirtual == true {
                 Image(systemName: "bolt.horizontal.fill")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(RDFont.sized(9, .bold))
                     .foregroundStyle(RDColor.ink)
                     .padding(6)
                     .background(.white, in: Circle())

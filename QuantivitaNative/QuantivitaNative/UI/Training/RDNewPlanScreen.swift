@@ -51,16 +51,16 @@ struct RDNewPlanScreen: View {
                             Button { editingIndex = index } label: {
                                 HStack(spacing: 12) {
                                     Text("\(index + 1)")
-                                        .font(.system(size: 14, weight: .heavy)).foregroundStyle(RDColor.primaryTintText)
+                                        .font(RDFont.sized(14, .heavy)).foregroundStyle(RDColor.primaryTintText)
                                         .frame(width: 32, height: 32)
                                         .background(RDColor.primaryTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(day.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                                         Text(day.exercises.isEmpty ? "Add exercises" : "\(day.exercises.count) exercise\(day.exercises.count == 1 ? "" : "s")")
-                                            .font(RDFont.caption()).foregroundStyle(day.exercises.isEmpty ? RDColor.primary : RDColor.muted)
+                                            .font(RDFont.caption()).foregroundStyle(day.exercises.isEmpty ? RDColor.primaryText : RDColor.muted)
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(RDColor.muted)
+                                    Image(systemName: "chevron.right").font(RDFont.sized(13, .bold)).foregroundStyle(RDColor.muted)
                                 }
                                 .padding(.horizontal, RDSpacing.lg).frame(minHeight: 60)
                             }
@@ -99,13 +99,13 @@ struct RDNewPlanScreen: View {
     private var header: some View {
         HStack {
             Button { path.removeLast() } label: {
-                Text("Cancel").font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                Text("Cancel").font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
             }
             Spacer()
             Button {
                 savePlan(scheduleAfter: false)
             } label: {
-                Text("Save draft").font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                Text("Save draft").font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
             }
             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
@@ -129,14 +129,14 @@ struct RDNewPlanScreen: View {
                 Spacer()
                 HStack(spacing: 0) {
                     Button { weeksCount = max(1, weeksCount - 1) } label: {
-                        Image(systemName: "minus").font(.system(size: 13, weight: .bold)).frame(width: 36, height: 36)
+                        Image(systemName: "minus").font(RDFont.sized(13, .bold)).frame(width: 36, height: 36)
                     }
                     Text("\(weeksCount) week\(weeksCount == 1 ? "" : "s")").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(minWidth: 70)
                     Button { weeksCount = min(16, weeksCount + 1) } label: {
-                        Image(systemName: "plus").font(.system(size: 13, weight: .bold)).frame(width: 36, height: 36)
+                        Image(systemName: "plus").font(RDFont.sized(13, .bold)).frame(width: 36, height: 36)
                     }
                 }
-                .foregroundStyle(RDColor.primary)
+                .foregroundStyle(RDColor.primaryText)
                 .background(RDColor.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             RDRowDivider()
@@ -169,7 +169,7 @@ struct RDNewPlanScreen: View {
         .padding(.horizontal, RDSpacing.lg)
         .padding(.top, RDSpacing.sm)
         .padding(.bottom, RDSpacing.sm)
-        .background(.bar)
+        .background(RDColor.hudPanel).background(.ultraThinMaterial)
     }
 
     private func resizeDays() {

@@ -89,7 +89,7 @@ struct RDHeartHomeScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Heart rate · " + periodNoun).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(rangeText).font(.system(size: 30, weight: .heavy))
+                            Text(rangeText).font(RDFont.sized(30, .heavy))
                             Text("bpm").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                         }
                     }
@@ -97,7 +97,7 @@ struct RDHeartHomeScreen: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(sideLabelAndValue.label).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(sideLabelAndValue.value).font(.system(size: 20, weight: .heavy)).foregroundStyle(RDColor.health)
+                            Text(sideLabelAndValue.value).font(RDFont.sized(20, .heavy)).foregroundStyle(RDColor.health)
                             Text("bpm").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                         }
                     }
@@ -105,7 +105,7 @@ struct RDHeartHomeScreen: View {
                 miniChart
                 HStack {
                     Spacer()
-                    Text(ctaLabel).font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                    Text(ctaLabel).font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                 }
             }
         }
@@ -168,7 +168,7 @@ struct RDHeartHomeScreen: View {
                     RDCard {
                         Text(metric.title).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(tileValue(metric)).font(.system(size: 24, weight: .heavy))
+                            Text(tileValue(metric)).font(RDFont.sized(24, .heavy))
                             Text(metric.unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                         }
                         Text(tileSubtitle(metric)).font(RDFont.captionBold()).foregroundStyle(tileSubtitleColor(metric))
@@ -235,11 +235,11 @@ struct RDHeartHomeScreen: View {
 
     private func zoneColor(_ zone: Int) -> Color {
         switch zone {
-        case 1: return Color(red: 0.945, green: 0.788, blue: 0.816)
-        case 2: return Color(red: 0.890, green: 0.604, blue: 0.651)
-        case 3: return RDColor.health
-        case 4: return RDColor.healthDark
-        default: return Color(red: 0.431, green: 0.086, blue: 0.149)
+        case 1: return RDColor.heart.opacity(0.25)
+        case 2: return RDColor.heart.opacity(0.45)
+        case 3: return RDColor.heart.opacity(0.65)
+        case 4: return RDColor.heart.opacity(0.85)
+        default: return RDColor.heart
         }
     }
 

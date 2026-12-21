@@ -119,7 +119,7 @@ struct RDAddExerciseScreen: View {
                 ZStack {
                     Circle().fill(isSelected ? RDColor.primary : .clear)
                     if !isSelected { Circle().strokeBorder(RDColor.inactiveBorder, lineWidth: 2) }
-                    if isSelected { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white) }
+                    if isSelected { Image(systemName: "checkmark").font(RDFont.sized(11, .heavy)).foregroundStyle(RDColor.onPrimary) }
                 }
                 .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 2) {

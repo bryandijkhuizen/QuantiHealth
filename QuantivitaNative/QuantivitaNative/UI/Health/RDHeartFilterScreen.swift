@@ -36,7 +36,7 @@ struct RDHeartFilterScreen: View {
                     Toggle(isOn: $draft.excludeWorkoutsFromAverages) {
                         Text("Leave workouts out of averages").font(RDFont.bodyBold())
                     }
-                    .tint(RDColor.health)
+                    .tint(RDColor.primary)
                     .padding(.horizontal, RDSpacing.lg)
                 }
                 .padding(.horizontal, RDSpacing.lg)
@@ -120,7 +120,7 @@ struct RDHeartFilterScreen: View {
                         Text("\(String(format: "%02d", t.hourRange.lowerBound))–\(String(format: "%02d", t.hourRange.upperBound))").font(RDFont.caption()).opacity(0.8)
                     }
                     .frame(maxWidth: .infinity).frame(height: 52)
-                    .foregroundStyle(on ? .white : RDColor.ink)
+                    .foregroundStyle(on ? RDColor.background : RDColor.ink)
                     .background(on ? RDColor.ink : RDColor.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
@@ -142,7 +142,7 @@ struct RDHeartFilterScreen: View {
                     Text(label)
                         .font(RDFont.bodyBold())
                         .padding(.horizontal, 14).frame(height: 36)
-                        .foregroundStyle(on ? .white : RDColor.ink)
+                        .foregroundStyle(on ? RDColor.background : RDColor.ink)
                         .background(on ? RDColor.ink : RDColor.surface)
                         .clipShape(Capsule())
                 }
@@ -176,10 +176,10 @@ struct RDHeartFilterScreen: View {
 
     private func stepper(value: Double, decrement: @escaping () -> Void, increment: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
-            Button(action: decrement) { Text("−").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36).background(RDColor.background, in: Circle()) }
+            Button(action: decrement) { Text("−").font(RDFont.sized(18, .bold)).frame(width: 36, height: 36).background(RDColor.background, in: Circle()) }
                 .buttonStyle(.plain)
-            Text("\(Int(value))").font(.system(size: 18, weight: .heavy)).frame(minWidth: 40)
-            Button(action: increment) { Text("+").font(.system(size: 18, weight: .bold)).frame(width: 36, height: 36).background(RDColor.background, in: Circle()) }
+            Text("\(Int(value))").font(RDFont.sized(18, .heavy)).frame(minWidth: 40)
+            Button(action: increment) { Text("+").font(RDFont.sized(18, .bold)).frame(width: 36, height: 36).background(RDColor.background, in: Circle()) }
                 .buttonStyle(.plain)
         }
     }

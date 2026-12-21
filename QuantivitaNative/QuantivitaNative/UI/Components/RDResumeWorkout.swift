@@ -12,14 +12,14 @@ struct RDResumeWorkoutBar: View {
         Button(action: onResume) {
             HStack(spacing: RDSpacing.sm) {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .foregroundStyle(RDColor.primary)
+                    .foregroundStyle(RDColor.primaryText)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Workout in progress").font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
                     Text("\(title) · started \(startedAt.formatted(date: .omitted, time: .shortened))")
                         .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
                 Spacer()
-                Text("Resume").font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                Text("Resume").font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
             }
             .padding(.horizontal, RDSpacing.md)
             .frame(height: 52)
@@ -42,7 +42,7 @@ struct RDResumeWorkoutCard: View {
     var body: some View {
         RDCard(background: RDColor.primaryTint) {
             HStack(spacing: RDSpacing.sm) {
-                Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primary)
+                Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(RDColor.primaryText)
                 Text("Workout in progress").font(RDFont.headline()).foregroundStyle(RDColor.ink)
                 Spacer()
             }

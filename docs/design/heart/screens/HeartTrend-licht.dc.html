@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heart trends</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0F766E;text-decoration:none}a:hover{color:#0F766E}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 1180px; box-sizing: border-box; background: #F6F7F2; color: #0B0F14; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 12px 0; display: flex; align-items: center; justify-content: space-between">
+    <a href="HeartHome-licht.dc.html" style="height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 400; color: #0F766E"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Heart</a>
+    <div style="font-size: 16px; font-weight: 600">{{ metric.title }}</div>
+    <div style="width: 72px"></div>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{ metrics }}" as="m" hint-placeholder-count="4">
+        <button onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: {{ m.bg }}; color: {{ m.fg }}; font-size: 14px; font-weight: 600">{{ m.label }}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      <a href="HeartFilter-licht.dc.html" style="height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; color: #0B0F14; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters · {{ filterCount }}</a>
+      <sc-for list="{{ active }}" as="f" hint-placeholder-count="2">
+        <button onClick="{{ f.remove }}" aria-label="Remove filter {{ f.label }}" style="height: 32px; padding: 0 12px 0 12px; border: 1px solid #B91C1C; border-radius: 999px; background: rgba(255,138,138,.14); color: #B91C1C; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">{{ f.label }}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </sc-for>
+    </div>
+    <div style="display: flex; background: #EBEEE3; border-radius: 12px; padding: 4px; gap: 4px">
+      <a href="HeartDay-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">D</a>
+      <sc-for list="{{ ranges }}" as="r" hint-placeholder-count="4">
+        <button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="flex: 1; height: 34px; border: 0; border-radius: 12px; background: {{ r.bg }}; font-size: 14px; font-weight: 600; color: #0B0F14; box-shadow: none">{{ r.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="min-height: 66px">
+        <div style="font-size: 14px; color: #4B5563; font-weight: 600">{{ head.label }}</div>
+        <div style="font-size: 28px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">{{ head.value }}<span style="font-size: 16px; color: #4B5563; font-weight: 600"> {{ metric.unit }}</span></div>
+        <div style="font-size: 14px; color: #0B0F14">{{ head.sub }}</div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <div style="position: relative; flex: 1; height: 200px" onPointerLeave="{{ release }}">
+          <div style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <sc-if value="{{ showBand }}" hint-placeholder-val="{{ true }}">
+            <div style="position: absolute; left: 0; right: 0; bottom: {{ band.bottom }}%; height: {{ band.height }}%; background: rgba(255,138,138,.14); border-radius: 8px" aria-hidden="true"></div>
+          </sc-if>
+          <div style="position: absolute; top: 0; bottom: 0; left: {{ selLeft }}%; width: {{ slot }}%; background: rgba(11,15,20,.10); border-radius: 8px" aria-hidden="true"></div>
+          <sc-if value="{{ showLine }}" hint-placeholder-val="{{ true }}">
+            <svg style="position: absolute; inset: 0" width="100%" height="100%" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+              <sc-if value="{{ compare }}" hint-placeholder-val="{{ false }}">
+                <polyline fill="none" stroke="#4B5563" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="{{ prevLine }}"/>
+              </sc-if>
+              <polyline fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="{{ line }}"/>
+            </svg>
+          </sc-if>
+          <sc-for list="{{ points }}" as="p" hint-placeholder-count="30">
+            <button aria-label="{{ p.aria }}" onClick="{{ p.pick }}" onPointerEnter="{{ p.hover }}" style="position: absolute; top: 0; bottom: 0; left: {{ p.left }}%; width: {{ slot }}%; border: 0; padding: 0; background: transparent">
+              <span style="position: absolute; left: 50%; margin-left: {{ p.half }}px; width: {{ p.w }}px; bottom: {{ p.bottom }}%; height: {{ p.h }}%; min-height: {{ p.w }}px; margin-bottom: {{ p.mb }}px; border-radius: 8px; background: {{ p.color }}"></span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="width: 26px; height: 200px; position: relative; font-size: 12px; color: #4B5563" aria-hidden="true">
+          <span style="position: absolute; top: -6px; right: 0">{{ axis.top }}</span>
+          <span style="position: absolute; top: 50%; margin-top: -8px; right: 0">{{ axis.mid }}</span>
+          <span style="position: absolute; bottom: -6px; right: 0">{{ axis.bottom }}</span>
+        </div>
+      </div>
+      <div style="position: relative; height: 14px; margin-right: 32px; font-size: 12px; color: #4B5563" aria-hidden="true">
+        <sc-for list="{{ ticks }}" as="t" hint-placeholder-count="5">
+          <span style="position: absolute; left: {{ t.left }}%; white-space: nowrap">{{ t.text }}</span>
+        </sc-for>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; border-top: 1px solid rgba(11,15,20,.10); padding-top: 4px">
+        <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Compare with previous period</span><span style="font-size: 12px; color: #4B5563">{{ compareNote }}</span></span>
+        <button onClick="{{ toggleCompare }}" role="switch" aria-checked="{{ compare }}" aria-label="Compare with previous period" style="width: 51px; height: 31px; border: 0; border-radius: 999px; padding: 4px; background: {{ swBg }}; display: flex; justify-content: {{ swJustify }}"><span style="width: 27px; height: 27px; border-radius: 999px; background: #FFFFFF; box-shadow: none"></span></button>
+      </div>
+      <sc-if value="{{ showBand }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #0B0F14"><span style="width: 14px; height: 10px; border-radius: 999px; background: rgba(255,138,138,.14)"></span>Your normal range: {{ metric.normal }}</div>
+      </sc-if>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Average</div><div style="font-size: 16px; font-weight: 600">{{ stats.avg }}</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Lowest</div><div style="font-size: 16px; font-weight: 600">{{ stats.min }}</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Highest</div><div style="font-size: 16px; font-weight: 600">{{ stats.max }}</div></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 16px; font-weight: 600">What this shows</div>
+      <div style="font-size: 14px; color: #0B0F14; line-height: 1.45">{{ metric.explain }}</div>
+    </div>
+
+    <a href="HeartDay-licht.dc.html" style="background: #FFFFFF; border-radius: 16px; padding: 0 16px; min-height: 60px; display: flex; align-items: center; gap: 12px; color: #0B0F14">
+      <span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Open {{ head.short }}</span><span style="font-size: 14px; color: #4B5563">See this period hour by hour</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+    </a>
+  </div>
+
+  <nav style="position: absolute; left: 16px; right: 16px; bottom: 20px; height: 68px; background: rgba(255,255,255,0.88); border-radius: 999px; box-shadow: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="HealthToday-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Today</a>
+    <a href="Trends-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0F766E; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Trends</a>
+    <a href="MindHome-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="2.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/><path d="M4 14h4M16 14h4"/></svg>Mind</a>
+    <a href="Main-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Log</a>
+    <a href="You-licht.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #0B0F14; font-weight: 400"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { metric: 'rest', range: 'M', pinned: null, hover: null, compare: true, filters: ['Weekdays', 'Apple Watch'] };
+  }
+  rnd(i, s) { var x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x); }
+  renderVals() {
+    var self = this;
+    var M = {
+      hr:   { key: 'hr', label: 'Heart rate', title: 'Heart rate', unit: 'bpm', lo: 40, hi: 180, normal: '', explain: 'Each bar runs from the lowest to the highest heart rate of that day, week or month. Tall bars on training days are normal.' },
+      rest: { key: 'rest', label: 'Resting', title: 'Resting heart rate', unit: 'bpm', lo: 48, hi: 68, normal: '55–61 bpm', b0: 55, b1: 61, mean: 58, amp: 2.5, explain: 'Your heart rate while sitting still and awake. A lower trend usually means better fitness; a sudden rise of 5+ bpm can point to illness, stress or poor sleep.' },
+      hrv:  { key: 'hrv', label: 'HRV', title: 'Heart rate variability', unit: 'ms', lo: 30, hi: 75, normal: '46–60 ms', b0: 46, b1: 60, mean: 53, amp: 7, explain: 'Variation between heartbeats, measured overnight (SDNN). Higher than your own normal means you recovered well. Compare with yourself, not with others.' },
+      walk: { key: 'walk', label: 'Walking', title: 'Walking heart rate', unit: 'bpm', lo: 80, hi: 105, normal: '87–96 bpm', b0: 87, b1: 96, mean: 92, amp: 3, explain: 'Your average heart rate while walking. It drops slowly as your fitness improves.' }
+    };
+    var R = {
+      W: { n: 7, label: 'W', name: 'This week', tick: function (i) { return ['M','T','W','T','F','S','S'][i]; }, every: 1, item: function (i) { return ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i] + ' ' + (8 + i) + ' Dec'; } },
+      M: { n: 30, label: 'M', name: '15 Nov – 14 Dec', tick: function (i) { var d = 15 + i; return d > 30 ? (d - 30) + ' Dec' : d + ' Nov'; }, every: 7, item: function (i) { var d = 15 + i; return d > 30 ? (d - 30) + ' Dec' : d + ' Nov'; } },
+      '6M': { n: 26, label: '6M', name: 'Jul – Dec', tick: function (i) { return ['Jul','Aug','Sep','Oct','Nov','Dec'][Math.floor(i / 4.4)]; }, every: 4.4, item: function (i) { return 'Week of ' + ['Jul','Aug','Sep','Oct','Nov','Dec'][Math.floor(i / 4.4)]; } },
+      Y: { n: 12, label: 'Y', name: 'Jan – Dec 2026', tick: function (i) { return 'JFMAMJJASOND'[i]; }, every: 1, item: function (i) { return ['January','February','March','April','May','June','July','August','September','October','November','December'][i]; } }
+    };
+    var m = M[this.state.metric], r = R[this.state.range], n = r.n;
+    var span = m.hi - m.lo, slot = 100 / n;
+    var vals = [];
+    for (var i = 0; i < n; i++) {
+      var t = i / (n - 1);
+      if (m.key === 'hr') {
+        var mn = Math.round(47 + this.rnd(i, 1) * 7);
+        var mx = Math.round(this.rnd(i, 2) > 0.45 ? 128 + this.rnd(i, 3) * 30 : 98 + this.rnd(i, 3) * 18);
+        vals.push([mn, mx]);
+      } else {
+        var drift = m.key === 'hrv' ? t * 3 : -t * 2;
+        vals.push(Math.round((m.mean + drift + (this.rnd(i, m.key.length) - 0.5) * 2 * m.amp) * 10) / 10);
+      }
+    }
+    var sel = this.state.hover != null ? this.state.hover : (this.state.pinned != null && this.state.pinned < n ? this.state.pinned : n - 1);
+    var barW = n > 20 ? 5 : 9;
+    var points = vals.map(function (v, i) {
+      var isRange = Array.isArray(v);
+      var a = isRange ? v[0] : v, b = isRange ? v[1] : v;
+      var on = i === sel;
+      return {
+        left: (i * slot).toFixed(2),
+        bottom: ((a - m.lo) / span * 100).toFixed(1),
+        h: isRange ? ((b - a) / span * 100).toFixed(1) : 0,
+        w: isRange ? barW : (on ? 12 : 8),
+        half: isRange ? -barW / 2 : (on ? -6 : -4),
+        color: isRange ? (on ? '#FF8A8A' : (sel != null ? '#FF8A8A' : '#FF8A8A')) : (on ? '#FF8A8A' : '#FF8A8A'),
+        aria: r.item(i) + ', ' + (isRange ? a + ' to ' + b : a) + ' ' + m.unit,
+        pick: function () { self.setState({ pinned: i, hover: null }); },
+        hover: function () { self.setState({ hover: i }); }
+      };
+    });
+    // Dots sit centred on their value.
+    points.forEach(function (p, i) { p.mb = Array.isArray(vals[i]) ? 0 : -p.w / 2; });
+    var line = m.key === 'hr' ? '' : vals.map(function (v, i) {
+      return ((i + 0.5) * slot * 3).toFixed(1) + ',' + (200 - (v - m.lo) / span * 200).toFixed(1);
+    }).join(' ');
+    var prev = [];
+    var prevLine = m.key === 'hr' ? '' : vals.map(function (v, i) {
+      var pv = m.mean + (m.key === 'hrv' ? -2 : 1.5) + (self.rnd(i, 9) - 0.5) * 2 * m.amp;
+      prev.push(pv);
+      return ((i + 0.5) * slot * 3).toFixed(1) + ',' + (200 - (pv - m.lo) / span * 200).toFixed(1);
+    }).join(' ');
+    var ticks = [];
+    for (var k = 0; k < n; k += r.every) {
+      var idx = Math.floor(k);
+      ticks.push({ left: (idx * slot).toFixed(2), text: r.tick(idx) });
+    }
+    var flat = [];
+    vals.forEach(function (v) { if (Array.isArray(v)) { flat.push(v[0]); flat.push(v[1]); } else flat.push(v); });
+    var fmt = function (x) { return m.key === 'hr' ? '' + Math.round(x) : ('' + (Math.round(x * 10) / 10)).replace('.', ','); };
+    var avg = 0;
+    vals.forEach(function (v) { avg += Array.isArray(v) ? (v[0] + v[1]) / 2 : v; });
+    avg = avg / n;
+    var sv = vals[sel];
+    var pavg = prev.length ? prev.reduce(function (a, b) { return a + b; }, 0) / prev.length : 0;
+    var diff = avg - pavg;
+    var compareNote = m.key === 'hr' ? 'Available for Resting, HRV and Walking' : (self.state.compare ? 'Dashed line · ' + (diff >= 0 ? '↑ ' : '↓ ') + fmt(Math.abs(diff)) + ' ' + m.unit + ' vs previous' : 'Off');
+    var active = this.state.filters.map(function (f) { return { label: f, remove: function () { self.setState({ filters: self.state.filters.filter(function (x) { return x !== f; }) }); } }; });
+    var each = { W: 'day', M: 'day', '6M': 'week', Y: 'month' }[this.state.range];
+    var mk = function (key) { return { on: self.state.metric === key, label: M[key].label, bg: self.state.metric === key ? '#0B0F14' : '#0B0F14', fg: self.state.metric === key ? '#0B0F14' : '#0B0F14', pick: function () { self.setState({ metric: key, hover: null }); } }; };
+    var rk = function (key) { return { on: self.state.range === key, label: key, bg: self.state.range === key ? '#0B0F14' : 'transparent', shadow: self.state.range === key ? '0 1px 3px rgba(11,15,20,.10)' : 'none', pick: function () { self.setState({ range: key, pinned: null, hover: null }); } }; };
+    return {
+      metric: m,
+      metrics: [mk('rest'), mk('hrv'), mk('walk'), mk('hr')],
+      ranges: [rk('W'), rk('M'), rk('6M'), rk('Y')],
+      points: points,
+      slot: slot.toFixed(2),
+      selLeft: (sel * slot).toFixed(2),
+      showBand: m.key !== 'hr',
+      showLine: m.key !== 'hr',
+      band: m.key === 'hr' ? { bottom: 0, height: 0 } : { bottom: ((m.b0 - m.lo) / span * 100).toFixed(1), height: ((m.b1 - m.b0) / span * 100).toFixed(1) },
+      line: line,
+      ticks: ticks,
+      axis: { top: m.hi, mid: Math.round((m.hi + m.lo) / 2), bottom: m.lo },
+      head: {
+        label: r.item(sel) + (m.key === 'hr' ? ' · range' : ' · average'),
+        value: Array.isArray(sv) ? sv[0] + '–' + sv[1] : fmt(sv),
+        sub: r.name + ' · average ' + fmt(avg) + ' ' + m.unit + ' per ' + each,
+        short: r.item(sel)
+      },
+      stats: { avg: fmt(avg), min: fmt(Math.min.apply(null, flat)), max: fmt(Math.max.apply(null, flat)) },
+      compare: m.key !== 'hr' && this.state.compare,
+      prevLine: prevLine,
+      compareNote: compareNote,
+      toggleCompare: function () { self.setState({ compare: !self.state.compare }); },
+      swBg: this.state.compare ? '#FF8A8A' : '#4B5563',
+      swJustify: this.state.compare ? 'flex-end' : 'flex-start',
+      active: active,
+      filterCount: active.length,
+      release: function () { self.setState({ hover: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

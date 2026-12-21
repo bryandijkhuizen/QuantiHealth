@@ -668,6 +668,7 @@ final class AppModel: ObservableObject {
             let incoming = try await api.fetchTrainingWorkouts(account: account)
             trainingWorkouts = Self.uniqueTrainingWorkouts(incoming)
             workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
+            await storeInferredHealthLinks(incoming, account: account)
             cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
         } catch where showErrors && !Self.isCancellation(error) {
             message = "Could not refresh the workout list. \(error.localizedDescription)"
@@ -752,6 +753,17 @@ final class AppModel: ObservableObject {
 
     /// Manual link (Record with Apple Watch off): attaches a training workout to a Health
     /// workout the user recorded themselves. Returns false and sets `message` on failure.
+    /// A training log matched to a Health activity by its own times has no stored link yet:
+    /// store it, so Progressa and the assistant see the same pairing. Best effort; the match
+    /// is made again on the next refresh if this fails.
+    private func storeInferredHealthLinks(_ training: [Workout], account: QuantivitaAccount) async {
+        for log in training where log.healthActivityLink == nil && log.progressaDetails?.hasRealSets != false {
+            guard let workoutId = log.externalWorkoutId,
+                  let health = workouts.first(where: { !$0.isProgressa && $0.externalWorkoutId == workoutId }) else { continue }
+            try? await api.linkTrainingWorkoutHealth(workoutId, health: health, account: account)
+        }
+    }
+
     func linkTrainingWorkout(_ training: Workout, to health: Workout) async -> Bool {
         guard let account, let workoutId = training.externalWorkoutId else { return false }
         do {

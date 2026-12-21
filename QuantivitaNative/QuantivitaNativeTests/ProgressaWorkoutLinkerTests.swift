@@ -102,6 +102,41 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
         XCTAssertEqual(AppModel.uniqueTrainingWorkouts([row, row]).map(\.id), ["progressa:same"])
     }
 
+    // 21-12-2026: a kettlebell log (11:06:40–11:50:50) and the Watch's strength workout
+    // (11:06:48–11:50:53) were never paired: the log had no stored link, so it was skipped.
+    func testUnlinkedLogMatchesStrengthWorkoutStartedSecondsApart() {
+        var log = progressaWorkout(id: "kettlebell", linked: false)
+        log.startTime = start
+        log.durationMinutes = 44 + 10.0 / 60
+        var watch = healthWorkout(id: "F729EDC0", start: start.addingTimeInterval(8))
+        watch.typeCode = 5
+        watch.durationMinutes = 44 + 5.0 / 60
+
+        let result = ProgressaWorkoutLinker.attach([log], to: [watch], keepUnmatched: true)
+
+        XCTAssertEqual(result.map(\.id), ["F729EDC0"])
+        XCTAssertEqual(result[0].externalWorkoutId, "kettlebell")
+        XCTAssertNotNil(result[0].progressaDetails)
+        XCTAssertNotNil(result[0].healthActivityLink)
+    }
+
+    func testUnlinkedLogDoesNotMatchANonStrengthActivity() {
+        let log = progressaWorkout(id: "kettlebell", linked: false)
+        var walk = healthWorkout(id: "walk")
+        walk.typeCode = 2
+        let result = ProgressaWorkoutLinker.attach([log], to: [walk], keepUnmatched: true)
+        XCTAssertNil(result.first { $0.id == "walk" }?.progressaDetails)
+        XCTAssertEqual(result.count, 2)
+    }
+
+    func testUnlinkedLogDoesNotMatchAStrengthWorkoutMinutesOff() {
+        let log = progressaWorkout(id: "kettlebell", linked: false)
+        var other = healthWorkout(id: "later", start: start.addingTimeInterval(5 * 60))
+        other.typeCode = 5
+        let result = ProgressaWorkoutLinker.attach([log], to: [other], keepUnmatched: true)
+        XCTAssertNil(result.first { $0.id == "later" }?.progressaDetails)
+    }
+
     func testFinishedWorkoutShowsImmediatelyEvenWhenEmpty() {
         var empty = progressaWorkout(id: "just-finished", linked: false)
         empty.progressaDetails = emptyDetails
@@ -180,5 +215,30 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
                 sets: [ProgressaSet(weightKg: 80, reps: 10, rir: 2, side: nil, isWarmup: false, createdAt: nil)]
             )]
         )
+    }
+}
+
+final class HeartRateBackfillTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_798_000_000)
+
+    func testWorkoutUploadedWithoutHeartRateIsRememberedForBackfill() {
+        let watch = Workout(id: "F729EDC0", title: "Strength training", startTime: now, durationMinutes: 44, energyKcal: 265, typeCode: 5)
+        XCTAssertTrue(HealthWorkoutSync.lacksHeartRate(watch))
+
+        var withHeartRate = watch
+        withHeartRate.averageHeartRate = 112
+        XCTAssertFalse(HealthWorkoutSync.lacksHeartRate(withHeartRate))
+
+        let blip = Workout(id: "blip", title: "Walk", startTime: now, durationMinutes: 1, energyKcal: 2, typeCode: 2)
+        XCTAssertFalse(HealthWorkoutSync.lacksHeartRate(blip))
+    }
+
+    func testBackfillRetriesRecentWorkoutsAndDropsOldOnes() {
+        let plan = HealthWorkoutSync.heartRateBackfillPlan([
+            "today": now.addingTimeInterval(-3600),
+            "old": now.addingTimeInterval(-49 * 3600),
+        ], now: now)
+        XCTAssertEqual(plan.retry, ["today"])
+        XCTAssertEqual(plan.expired, ["old"])
     }
 }

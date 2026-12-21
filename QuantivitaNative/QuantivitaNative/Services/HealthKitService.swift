@@ -125,6 +125,22 @@ final class HealthKitService {
         }
     }
 
+    /// The HealthKit workouts with these UUIDs (unknown or deleted ones are left out).
+    func workouts(withIds ids: [String]) async throws -> [HKWorkout] {
+        let uuids = Set(ids.compactMap(UUID.init(uuidString:)))
+        guard !uuids.isEmpty else { return [] }
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: .workoutType(), predicate: HKQuery.predicateForObjects(with: uuids),
+                limit: HKObjectQueryNoLimit, sortDescriptors: nil
+            ) { _, samples, error in
+                if let error { continuation.resume(throwing: error); return }
+                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+            }
+            store.execute(query)
+        }
+    }
+
     /// Preliminary log row for a workout the Quantivita Watch app just saved, built from the
     /// summary it sends over WatchConnectivity. Same id as the HKWorkout (its UUID), so the
     /// full row from HealthKit sync later replaces it on the server instead of duplicating it.

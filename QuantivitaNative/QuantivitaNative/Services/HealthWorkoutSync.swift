@@ -45,6 +45,25 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
     /// Bounded per pass so a background wake (≈30 s) finishes with time to spare.
     static let pageSize = 10
     static let passBudget: TimeInterval = 20
+    /// The Watch often hands its heart-rate samples to the iPhone after the workout itself,
+    /// and the anchored query never reports that workout again. A workout uploaded without
+    /// heart rate is therefore read and uploaded again on later passes, until it has heart
+    /// rate or is this old.
+    static let heartRateBackfillWindow: TimeInterval = 48 * 3600
+
+    static func lacksHeartRate(_ workout: Workout) -> Bool {
+        workout.durationMinutes >= 2
+            && workout.averageHeartRate <= 0
+            && (workout.telemetry?.heartRateSamples.isEmpty ?? true)
+    }
+
+    /// Splits remembered workouts (id -> end) into those to read again and those too old.
+    static func heartRateBackfillPlan(_ pending: [String: Date], now: Date = .now) -> (retry: [String], expired: [String]) {
+        let cutoff = now.addingTimeInterval(-heartRateBackfillWindow)
+        let retry = pending.filter { $0.value >= cutoff }.map(\.key).sorted()
+        let expired = pending.filter { $0.value < cutoff }.map(\.key).sorted()
+        return (retry, expired)
+    }
 
     private let health = HealthKitService()
     private let accounts = SecureAccountStore()
@@ -181,6 +200,7 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
                 break
             }
             let workouts = await health.detailedWorkouts(changes.added)
+            rememberMissingHeartRate(workouts, accountId: account.accountId)
             let newestEndAge: Double = changes.added.map(\.endDate).max().map { Date().timeIntervalSince($0) } ?? -1
             Self.log.notice("[\(trigger.rawValue, privacy: .public)] anchored query: \(changes.added.count) new/updated, \(changes.deletedIds.count) deleted; newest workout ended \(newestEndAge, format: .fixed(precision: 0), privacy: .public)s ago")
             do {
@@ -198,9 +218,82 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
             changed = true
             if changes.added.count < Self.pageSize { break }
         }
+        if await backfillHeartRate(account: account, trigger: trigger, observedAt: observedAt) { changed = true }
         if changed {
             await MainActor.run { NotificationCenter.default.post(name: .healthWorkoutsDidChange, object: nil) }
         }
+    }
+
+    private func heartRateBackfillKey(_ accountId: String) -> String { "healthSync.heartRateBackfill.\(accountId)" }
+
+    private func pendingHeartRate(accountId: String) -> [String: Date] {
+        let raw = defaults.dictionary(forKey: heartRateBackfillKey(accountId)) as? [String: Double] ?? [:]
+        return raw.mapValues { Date(timeIntervalSince1970: $0) }
+    }
+
+    private func savePendingHeartRate(_ pending: [String: Date], accountId: String) {
+        if pending.isEmpty { defaults.removeObject(forKey: heartRateBackfillKey(accountId)); return }
+        defaults.set(pending.mapValues(\.timeIntervalSince1970), forKey: heartRateBackfillKey(accountId))
+    }
+
+    private func rememberMissingHeartRate(_ workouts: [Workout], accountId: String) {
+        var pending = pendingHeartRate(accountId: accountId)
+        for workout in workouts {
+            if Self.lacksHeartRate(workout) {
+                pending[workout.id] = workout.startTime.addingTimeInterval(workout.durationMinutes * 60)
+            } else {
+                pending.removeValue(forKey: workout.id)
+            }
+        }
+        savePendingHeartRate(pending, accountId: accountId)
+    }
+
+    /// Reads remembered workouts again and queues the ones that now have heart rate.
+    /// Returns true when something was queued.
+    private func backfillHeartRate(account: QuantivitaAccount, trigger: Trigger, observedAt: Date) async -> Bool {
+        // Workouts uploaded before this backfill existed were never remembered: send the
+        // last 48 hours once more, one time per account.
+        let seedKey = "healthSync.heartRateBackfillSeeded.v1.\(account.accountId)"
+        if !defaults.bool(forKey: seedKey),
+           let recent = try? await health.workoutChanges(after: nil, since: Date().addingTimeInterval(-Self.heartRateBackfillWindow), limit: 50) {
+            let workouts = await health.detailedWorkouts(recent.added)
+            if !workouts.isEmpty {
+                try? enqueue(UploadItem(
+                    accountId: account.accountId, trigger: "\(trigger.rawValue)-hr-seed", observedAt: observedAt,
+                    upserts: workouts.map { api.workoutPayload($0) }, deletedIds: []
+                ))
+            }
+            rememberMissingHeartRate(workouts, accountId: account.accountId)
+            defaults.set(true, forKey: seedKey)
+        }
+        var pending = pendingHeartRate(accountId: account.accountId)
+        let plan = Self.heartRateBackfillPlan(pending)
+        for id in plan.expired { pending.removeValue(forKey: id) }
+        guard !plan.retry.isEmpty, let found = try? await health.workouts(withIds: plan.retry) else {
+            savePendingHeartRate(pending, accountId: account.accountId)
+            return false
+        }
+        let foundIds = Set(found.map(\.uuid.uuidString))
+        for id in plan.retry where !foundIds.contains(id) { pending.removeValue(forKey: id) }
+        let filled = await health.detailedWorkouts(found).filter { !Self.lacksHeartRate($0) }
+        guard !filled.isEmpty else {
+            savePendingHeartRate(pending, accountId: account.accountId)
+            return false
+        }
+        do {
+            try enqueue(UploadItem(
+                accountId: account.accountId, trigger: "\(trigger.rawValue)-hr-backfill", observedAt: observedAt,
+                upserts: filled.map { api.workoutPayload($0) }, deletedIds: []
+            ))
+        } catch {
+            Self.log.error("could not queue heart-rate backfill: \(error.localizedDescription, privacy: .public)")
+            savePendingHeartRate(pending, accountId: account.accountId)
+            return false
+        }
+        for workout in filled { pending.removeValue(forKey: workout.id) }
+        savePendingHeartRate(pending, accountId: account.accountId)
+        Self.log.notice("[\(trigger.rawValue, privacy: .public)] heart-rate backfill: \(filled.count) workout(s) re-uploaded")
+        return true
     }
 
     private func handleWatchFinishedWorkout(_ event: WatchFinishedWorkoutEvent) async {

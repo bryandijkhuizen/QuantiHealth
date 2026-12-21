@@ -19,7 +19,7 @@ struct RDMindSessionScreen: View {
         VStack(spacing: 0) {
             topBar
             Text(remainingLabel)
-                .font(.system(size: 15, weight: .semibold))
+                .font(RDFont.sized(15, .semibold))
                 .foregroundStyle(RDColor.mindSessionMuted)
                 .padding(.top, 36)
             circleArea
@@ -76,7 +76,7 @@ struct RDMindSessionScreen: View {
                 popOneLevel() // Minimize: the session keeps running (MindSessionController is a singleton).
             } label: {
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(RDFont.sized(18, .semibold))
                     .frame(width: 44, height: 44)
                     .background(Color.white.opacity(0.10), in: Circle())
                     .foregroundStyle(.white)
@@ -86,7 +86,7 @@ struct RDMindSessionScreen: View {
             HStack(spacing: 6) {
                 Circle().fill(Color(red: 1, green: 0.42, blue: 0.42)).frame(width: 8, height: 8)
                 Text("Recording · \(config.type.title)")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(RDFont.sized(13, .bold))
                     .foregroundStyle(RDColor.mindSessionMuted)
             }
             Spacer()
@@ -133,10 +133,10 @@ struct RDMindSessionScreen: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: scale)
             VStack(spacing: 2) {
                 Text(state.phase.instruction)
-                    .font(.system(size: 24, weight: .heavy))
+                    .font(RDFont.sized(24, .heavy))
                     .foregroundStyle(RDColor.mindSessionBackground)
                 Text("\(state.secondsRemainingInPhase)")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(RDFont.sized(15, .bold))
                     .foregroundStyle(RDColor.mindSessionBackground)
             }
         }
@@ -161,11 +161,11 @@ struct RDMindSessionScreen: View {
             Circle().fill(RDColor.mind.opacity(0.35)).frame(width: 240, height: 240)
             VStack(spacing: 6) {
                 Image(systemName: config.type.systemImage)
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(RDFont.sized(30, .semibold))
                     .foregroundStyle(RDColor.mindSessionBackground)
                 if config.type == .bodyScan {
                     Text(bodyScanCue)
-                        .font(.system(size: 15, weight: .bold))
+                        .font(RDFont.sized(15, .bold))
                         .foregroundStyle(RDColor.mindSessionBackground)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 200)
@@ -189,7 +189,7 @@ struct RDMindSessionScreen: View {
     @ViewBuilder private var instructionText: some View {
         if config.type == .calmDown {
             Text("In for 4 · hold for 4 · out for 6.\nLet your shoulders drop.")
-                .font(.system(size: 15, weight: .semibold))
+                .font(RDFont.sized(15, .semibold))
                 .foregroundStyle(Color(white: 0.9))
                 .multilineTextAlignment(.center)
         }
@@ -198,21 +198,21 @@ struct RDMindSessionScreen: View {
     private var statsRow: some View {
         HStack(spacing: 28) {
             VStack(spacing: 2) {
-                Text("Heart rate").font(.system(size: 12, weight: .semibold)).foregroundStyle(RDColor.mindSessionMuted)
+                Text("Heart rate").font(RDFont.sized(12, .semibold)).foregroundStyle(RDColor.mindSessionMuted)
                 if let bpm = mirroring.heartRateBpm {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text("\(Int(bpm))").font(.system(size: 24, weight: .heavy)).foregroundStyle(.white)
-                        Text("bpm").font(.system(size: 13, weight: .semibold)).foregroundStyle(RDColor.mindSessionMuted)
+                        Text("\(Int(bpm))").font(RDFont.sized(24, .heavy)).foregroundStyle(.white)
+                        Text("bpm").font(RDFont.sized(13, .semibold)).foregroundStyle(RDColor.mindSessionMuted)
                     }
                 } else {
-                    Text(controller.isRecordingOnWatch ? "—" : "No Watch").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                    Text(controller.isRecordingOnWatch ? "—" : "No Watch").font(RDFont.sized(15, .semibold)).foregroundStyle(.white)
                 }
             }
             if config.type == .calmDown {
                 VStack(spacing: 2) {
-                    Text("Breaths").font(.system(size: 12, weight: .semibold)).foregroundStyle(RDColor.mindSessionMuted)
-                    Text("\(breathingState.completedBreaths)").font(.system(size: 24, weight: .heavy)).foregroundStyle(.white)
-                    Text("guided, not measured").font(.system(size: 11, weight: .regular)).foregroundStyle(RDColor.mindSessionMuted)
+                    Text("Breaths").font(RDFont.sized(12, .semibold)).foregroundStyle(RDColor.mindSessionMuted)
+                    Text("\(breathingState.completedBreaths)").font(RDFont.sized(24, .heavy)).foregroundStyle(.white)
+                    Text("guided, not measured").font(RDFont.sized(11, .regular)).foregroundStyle(RDColor.mindSessionMuted)
                 }
             }
         }
@@ -226,7 +226,7 @@ struct RDMindSessionScreen: View {
                 controller.isPaused ? controller.resume() : controller.pause()
             } label: {
                 Text(controller.isPaused ? "Resume" : "Pause")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(RDFont.sized(16, .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)
@@ -240,7 +240,7 @@ struct RDMindSessionScreen: View {
                 }
             } label: {
                 Text("End")
-                    .font(.system(size: 16, weight: .heavy))
+                    .font(RDFont.sized(16, .heavy))
                     .foregroundStyle(RDColor.mindSessionBackground)
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)

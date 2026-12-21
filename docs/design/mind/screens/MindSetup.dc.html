@@ -8,54 +8,55 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 body{margin:0;font-family:Inter,system-ui,sans-serif}
-a{color:#3F4FD1;text-decoration:none}a:hover{color:#2A37A3}
+a{color:#4FE3C1;text-decoration:none}a:hover{color:#4FE3C1}
 button,input{font-family:inherit;cursor:pointer}
-input[type=checkbox]{width:22px;height:22px;accent-color:#2E7D74;margin:0}
+input[type=checkbox]{width:22px;height:22px;accent-color:#4FE3C1;margin:0}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
 </style>
 </helmet>
-<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F2F2F7; color: #15161A; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 980px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; display: flex; flex-direction: column; position: relative; overflow: hidden">
   <div style="padding: 16px 16px 0; display: flex; justify-content: space-between; align-items: center">
-    <a href="MindHome.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 17px; font-weight: 500">Cancel</a>
-    <div style="font-size: 17px; font-weight: 700">New session</div>
+    <a href="MindHome.dc.html" style="height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 400">Cancel</a>
+    <div style="font-size: 16px; font-weight: 600">New session</div>
     <div style="width: 56px"></div>
   </div>
 
-  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 14px">
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 16px">
     <div style="display: flex; flex-direction: column; gap: 8px">
-      <div style="font-size: 13px; font-weight: 600; color: #5F6068; padding-left: 4px">Type</div>
+      <div style="font-size: 14px; font-weight: 600; color: #A9B3C1; padding-left: 4px">Type</div>
       <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
         <sc-for list="{{ types }}" as="t" hint-placeholder-count="4">
-          <button onClick="{{ t.pick }}" style="{{ t.style }}"><span style="font-size: 15px; font-weight: 700; color: #15161A">{{ t.label }}</span><span style="font-size: 12px; color: #5F6068">{{ t.hint }}</span></button>
+          <button onClick="{{ t.pick }}" style="{{ t.style }}"><span style="font-size: 16px; font-weight: 600; color: #F4F6F8">{{ t.label }}</span><span style="font-size: 12px; color: #A9B3C1">{{ t.hint }}</span></button>
         </sc-for>
       </div>
     </div>
 
-    <div style="background: #FFFFFF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
-      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 15px; font-weight: 600">Duration</span><span style="font-size: 13px; color: #5F6068">{{ durHint }}</span></div>
-      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px">
+    <div style="background: #121821; border-radius: 16px; padding: 16px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 16px; font-weight: 600">Duration</span><span style="font-size: 14px; color: #A9B3C1">{{ durHint }}</span></div>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px">
         <sc-for list="{{ durs }}" as="d" hint-placeholder-count="6">
           <button onClick="{{ d.pick }}" style="{{ d.style }}">{{ d.label }}</button>
         </sc-for>
       </div>
     </div>
 
-    <div style="background: #FFFFFF; border-radius: 20px; padding: 6px 16px; display: flex; flex-direction: column">
-      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2"><span style="font-size: 15px; font-weight: 600">Sound</span><span style="font-size: 15px; color: #3F4FD1; font-weight: 600">Silence ›</span></div>
-      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #EEEEF2"><span style="font-size: 15px; font-weight: 600">Interval bell</span><span style="font-size: 15px; color: #3F4FD1; font-weight: 600">Every 5 min ›</span></div>
-      <label style="min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">Record with Apple Watch</span><span style="font-size: 13px; color: #5F6068">Heart rate and HRV during the session</span></span><input type="checkbox" checked></label>
+    <div style="background: #121821; border-radius: 16px; padding: 8px 16px; display: flex; flex-direction: column">
+      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,.10)"><span style="font-size: 16px; font-weight: 600">Sound</span><span style="font-size: 16px; color: #4FE3C1; font-weight: 600">Silence ›</span></div>
+      <div style="min-height: 52px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,.10)"><span style="font-size: 16px; font-weight: 600">Interval bell</span><span style="font-size: 16px; color: #4FE3C1; font-weight: 600">Every 5 min ›</span></div>
+      <label style="min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 600">Record with Apple Watch</span><span style="font-size: 14px; color: #A9B3C1">Heart rate and HRV during the session</span></span><input type="checkbox" checked></label>
     </div>
 
-    <div style="display: flex; gap: 10px; align-items: flex-start; padding: 0 4px">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5F6068" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
-      <div style="font-size: 13px; color: #5F6068; line-height: 1.45">Saved as mindful minutes in Apple Health, so it also counts in Apple's Mindfulness app.</div>
+    <div style="display: flex; gap: 12px; align-items: flex-start; padding: 0 4px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A9B3C1" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 4px"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>
+      <div style="font-size: 14px; color: #A9B3C1; line-height: 1.45">Saved as mindful minutes in Apple Health, so it also counts in Apple's Mindfulness app.</div>
     </div>
   </div>
 
-  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.97); border-top: 1px solid #E5E5EA; padding: 12px 16px 30px">
-    <a href="MindSession.dc.html" style="height: 52px; border-radius: 14px; background: #2E7D74; color: #FFFFFF; font-weight: 700; font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>{{ cta }}</a>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: rgba(11,15,20,0.84); border-top: 1px solid rgba(255,255,255,.10); padding: 12px 16px 32px">
+    <a href="MindSession.dc.html" style="height: 52px; border-radius: 16px; background: #4FE3C1; color: #0B0F14; font-weight: 600; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>{{ cta }}</a>
   </div>
 </div>
 </x-dc>
@@ -72,12 +73,12 @@ class Component extends DCLogic {
     ].map((t) => ({
       ...t,
       pick: () => this.setState({ type: t.id, dur: t.id === 'open' ? 0 : s.dur || 5 }),
-      style: 'min-height: 64px; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 0 14px; ' + (t.id === s.type ? 'border: 2px solid #2E7D74;' : 'border: 2px solid transparent;')
+      style: 'min-height: 64px; border-radius: 16px; background: #121821; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 0 16px; ' + (t.id === s.type ? 'border: 2px solid #4FE3C1;' : 'border: 2px solid transparent;')
     }));
     const durs = [3, 5, 10, 15, 20, 0].map((m) => ({
       label: m === 0 ? '∞' : String(m),
       pick: () => this.setState({ dur: m }),
-      style: 'height: 44px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 700; ' + (m === s.dur ? 'background: #2E7D74; color: #FFFFFF;' : 'background: #F2F2F7; color: #42434A;')
+      style: 'height: 44px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; ' + (m === s.dur ? 'background: #4FE3C1; color: #0B0F14;' : 'background: #1A222D; color: #F4F6F8;')
     }));
     return {
       types, durs,

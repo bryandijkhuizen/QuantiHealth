@@ -65,7 +65,7 @@ struct RDTrainingLoadScreen: View {
                 .font(RDFont.caption()).foregroundStyle(RDColor.muted).fixedSize(horizontal: false, vertical: true)
             if let last {
                 HStack(spacing: RDSpacing.lg) {
-                    stat("Fitness", Int(last.fitness.rounded()), RDColor.primary)
+                    stat("Fitness", Int(last.fitness.rounded()), RDColor.primaryText)
                     stat("Fatigue", Int(last.fatigue.rounded()), RDColor.health)
                     stat("Form", Int(last.form.rounded()), RDColor.ink, suffix: FormZone.from(form: last.form).rawValue)
                 }
@@ -76,7 +76,7 @@ struct RDTrainingLoadScreen: View {
 
     private func stat(_ title: String, _ value: Int, _ color: Color, suffix: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(value)").font(.system(size: 22, weight: .heavy)).foregroundStyle(color)
+            Text("\(value)").font(RDFont.sized(22, .heavy)).foregroundStyle(color)
             Text(suffix.map { "\(title) · \($0)" } ?? title).font(RDFont.caption()).foregroundStyle(RDColor.muted)
         }
     }
@@ -99,7 +99,7 @@ struct RDTrainingLoadScreen: View {
                 }
                 ForEach(points) { point in
                     LineMark(x: .value("Day", point.date, unit: .day), y: .value("Value", point.fitness), series: .value("Line", "Fitness"))
-                        .foregroundStyle(RDColor.primary)
+                        .foregroundStyle(RDColor.primaryText)
                         .lineStyle(StrokeStyle(lineWidth: 2.5))
                 }
                 ForEach(points) { point in
@@ -134,9 +134,9 @@ struct RDTrainingLoadScreen: View {
                 RuleMark(y: .value("Zero", 0)).foregroundStyle(RDColor.separatorStrong)
                 ForEach(points) { point in
                     AreaMark(x: .value("Day", point.date, unit: .day), y: .value("Form", point.form))
-                        .foregroundStyle(RDColor.primary.opacity(0.25))
+                        .foregroundStyle(RDColor.primaryText.opacity(0.25))
                     LineMark(x: .value("Day", point.date, unit: .day), y: .value("Form", point.form))
-                        .foregroundStyle(RDColor.primary)
+                        .foregroundStyle(RDColor.primaryText)
                 }
             }
             .frame(height: 120)

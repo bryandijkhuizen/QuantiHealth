@@ -63,7 +63,7 @@ struct RDPlannedSessionScreen: View {
         VStack(alignment: .leading, spacing: 2) {
             Button { path.removeLast() } label: {
                 HStack(spacing: 4) { Image(systemName: "chevron.left"); Text("Plan") }
-                    .font(.system(size: 17)).foregroundStyle(RDColor.primary)
+                    .font(RDFont.sized(17)).foregroundStyle(RDColor.primaryText)
             }
 
             HStack(spacing: 8) {
@@ -80,13 +80,13 @@ struct RDPlannedSessionScreen: View {
             Button {
                 path.append(RDTrainingRoute.planDetail(planId: plan.id))
             } label: {
-                Text("From \(plan.name) · week \(day.week)").font(RDFont.caption()).foregroundStyle(RDColor.primary)
+                Text("From \(plan.name) · week \(day.week)").font(RDFont.caption()).foregroundStyle(RDColor.primaryText)
             }
 
             Button {
                 // Move to other day is Fase 3 (plan calendar) — not wired yet.
             } label: {
-                Text("Move to other day").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                Text("Move to other day").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                     .padding(.horizontal, 12).frame(height: 36)
                     .background(RDColor.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -100,10 +100,10 @@ struct RDPlannedSessionScreen: View {
             HStack(alignment: .firstTextBaseline, spacing: RDSpacing.sm) {
                 if let distance = target.distanceKm {
                     Text(distance.formatted(.number.precision(.fractionLength(0...1))) + " km")
-                        .font(.system(size: 28, weight: .bold)).foregroundStyle(RDColor.run)
+                        .font(RDFont.sized(28, .bold)).foregroundStyle(RDColor.run)
                 } else if let minutes = target.durationMin {
                     Text(minutes.formatted(.number.precision(.fractionLength(0))) + " min")
-                        .font(.system(size: 28, weight: .bold)).foregroundStyle(RDColor.run)
+                        .font(RDFont.sized(28, .bold)).foregroundStyle(RDColor.run)
                 }
                 Text(target.style).font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }

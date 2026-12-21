@@ -86,7 +86,7 @@ struct RDLinkedWorkoutCharts: View {
             Chart {
                 if let highlight, let low = track.points.map(\.value).min(), let high = track.points.map(\.value).max() {
                     RectangleMark(xStart: .value("Start", highlight.lowerBound), xEnd: .value("End", highlight.upperBound), yStart: .value("Low", low), yEnd: .value("High", high))
-                        .foregroundStyle(RDColor.primary.opacity(0.12))
+                        .foregroundStyle(RDColor.primaryText.opacity(0.12))
                 }
                 ForEach(track.points) { point in
                     LineMark(x: .value("Minute", point.minute), y: .value(track.title, point.value))
@@ -108,7 +108,7 @@ struct RDLinkedWorkoutCharts: View {
                     AxisGridLine().foregroundStyle(RDColor.separator)
                     AxisValueLabel {
                         if let number = value.as(Double.self) {
-                            Text(axisLabel(track, number)).font(.system(size: 10))
+                            Text(axisLabel(track, number)).font(RDFont.sized(10))
                         }
                     }
                 }

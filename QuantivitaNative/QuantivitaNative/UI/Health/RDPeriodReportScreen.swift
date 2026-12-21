@@ -43,7 +43,7 @@ struct RDPeriodReportScreen: View {
                         .disabled(offset >= 0)
                         .accessibilityLabel("Next \(period.rawValue.lowercased())")
                 }
-                .foregroundStyle(RDColor.primary)
+                .foregroundStyle(RDColor.primaryText)
                 card
                 HStack(spacing: RDSpacing.md) {
                     if let image = renderedImage(card) {
@@ -55,7 +55,7 @@ struct RDPeriodReportScreen: View {
                         Label("Share text", systemImage: "text.alignleft").font(RDFont.bodyBold())
                     }
                 }
-                .foregroundStyle(RDColor.primary)
+                .foregroundStyle(RDColor.primaryText)
             }
             .padding(.horizontal, RDSpacing.lg)
             .padding(.vertical, RDSpacing.md)

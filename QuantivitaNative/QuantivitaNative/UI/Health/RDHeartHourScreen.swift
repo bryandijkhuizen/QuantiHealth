@@ -170,7 +170,7 @@ struct RDHeartHourScreen: View {
             if let sample = selectedSample, let stats = HeartAggregation.stats(of: samples) {
                 Text(sample.date.formatted(date: .omitted, time: .shortened) + " · " + sample.context.label).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(Int(sample.bpm))").font(.system(size: 30, weight: .heavy))
+                    Text("\(Int(sample.bpm))").font(RDFont.sized(30, .heavy))
                     Text("bpm").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                 }
                 Text("Hour: \(Int(stats.min))–\(Int(stats.max)) bpm · average \(Int(stats.average))").font(RDFont.caption()).foregroundStyle(RDColor.mutedAlt)

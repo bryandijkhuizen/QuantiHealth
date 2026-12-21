@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Heart rate · one hour</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#0F766E;text-decoration:none}a:hover{color:#0F766E}
+button{font-family:inherit;cursor:pointer}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 390px; height: 1180px; box-sizing: border-box; background: #F6F7F2; color: #0B0F14; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 16px 12px 0; display: flex; align-items: center; justify-content: space-between">
+    <a href="HeartDay-licht.dc.html" style="height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 400; color: #0F766E"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Day</a>
+    <div style="font-size: 16px; font-weight: 600">14:00–15:00</div>
+    <div style="width: 64px"></div>
+  </div>
+
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; background: #EBEEE3; border-radius: 12px; padding: 4px; gap: 4px">
+      <button style="flex: 1; height: 34px; border: 0; border-radius: 12px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #0B0F14; box-shadow: none">H</button>
+      <a href="HeartDay-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">D</a>
+      <a href="HeartTrend-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">W</a>
+      <a href="HeartTrend-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">M</a>
+      <a href="HeartTrend-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">6M</a>
+      <a href="HeartTrend-licht.dc.html" style="flex: 1; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 600; color: #0B0F14; display: flex; align-items: center; justify-content: center">Y</a>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 4px">
+      <button aria-label="Previous hour" style="height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #0B0F14">‹ 13:00</button>
+      <span style="font-size: 14px; color: #4B5563; font-weight: 600">Mon 14 Dec</span>
+      <button aria-label="Next hour" style="height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #0B0F14">15:00 ›</button>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="min-height: 66px">
+        <div style="font-size: 14px; color: #4B5563; font-weight: 600">{{ head.label }}</div>
+        <div style="font-size: 28px; font-weight: 600; font-family: 'Space Grotesk', Inter, sans-serif">{{ head.value }}<span style="font-size: 16px; color: #4B5563; font-weight: 600"> bpm</span></div>
+        <div style="font-size: 14px; color: #0B0F14">{{ head.sub }}</div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <div style="position: relative; flex: 1; height: 200px" onPointerLeave="{{ release }}">
+          <div style="position: absolute; left: 30%; width: 21.7%; top: 0; bottom: 0; background: rgba(255,138,138,.14); border-radius: 8px" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <svg style="position: absolute; inset: 0" width="100%" height="100%" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true">
+            <polygon fill="rgba(255,138,138,.4)" points="{{ area }}"/>
+            <polyline fill="none" stroke="#B91C1C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="{{ line }}"/>
+          </svg>
+          <div style="position: absolute; top: 0; bottom: 0; left: {{ selX }}%; border-left: 1.5px solid rgba(11,15,20,.10)" aria-hidden="true"></div>
+          <div style="position: absolute; left: {{ selX }}%; bottom: {{ selY }}%; width: 12px; height: 12px; margin: 0 0 -8px -8px; border-radius: 999px; background: #FF8A8A; border: 2px solid rgba(11,15,20,.10); box-shadow: none" aria-hidden="true"></div>
+          <sc-for list="{{ mins }}" as="m" hint-placeholder-count="60">
+            <button aria-label="{{ m.aria }}" onClick="{{ m.pick }}" onPointerEnter="{{ m.hover }}" style="position: absolute; top: 0; bottom: 0; left: {{ m.left }}%; width: 1.67%; border: 0; padding: 0; background: transparent"></button>
+          </sc-for>
+        </div>
+        <div style="width: 26px; height: 200px; position: relative; font-size: 12px; color: #4B5563" aria-hidden="true">
+          <span style="position: absolute; top: -6px; right: 0">130</span>
+          <span style="position: absolute; top: 50%; margin-top: -8px; right: 0">90</span>
+          <span style="position: absolute; bottom: -6px; right: 0">50</span>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4B5563; padding-right: 32px" aria-hidden="true"><span>14:00</span><span>14:15</span><span>14:30</span><span>14:45</span><span>15:00</span></div>
+      <div style="display: flex; gap: 16px; font-size: 12px; color: #0B0F14">
+        <span style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 999px; background: rgba(255,138,138,.14); border: 1px solid #B91C1C"></span>Walking 14:18–14:31</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Min</div><div style="font-size: 16px; font-weight: 600">63</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Max</div><div style="font-size: 16px; font-weight: 600">112</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Average</div><div style="font-size: 16px; font-weight: 600">76</div></div>
+      <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 12px"><div style="font-size: 12px; color: #4B5563; font-weight: 600">Readings</div><div style="font-size: 16px; font-weight: 600">48</div></div>
+    </div>
+
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 0 16px; display: flex; flex-direction: column">
+      <div style="font-size: 12px; font-weight: 600; color: #4B5563; letter-spacing: .08em; padding: 12px 0 4px">EVERY 5 MINUTES</div>
+      <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="12">
+        <div style="min-height: 44px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(11,15,20,.10)">
+          <span style="width: 92px; font-size: 14px; color: #0B0F14; font-variant-numeric: tabular-nums">{{ b.time }}</span>
+          <span style="flex: 1; height: 8px; position: relative; background: #EBEEE3; border-radius: 999px">
+            <span style="position: absolute; top: 0; bottom: 0; left: {{ b.from }}%; width: {{ b.width }}%; background: {{ b.color }}; border-radius: 8px"></span>
+          </span>
+          <span style="width: 64px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">{{ b.range }}</span>
+        </div>
+      </sc-for>
+      <div style="padding: 12px 0; font-size: 12px; color: #4B5563">Source: Apple Watch · readings every 5 s during walking and workouts, every few minutes at rest.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pinned: 24, hover: null };
+  }
+  bpm(i) {
+    // Example data: calm desk work, then a walk from 14:18 to 14:31.
+    var base = 68 + Math.sin(i * 0.7) * 3 + Math.sin(i * 1.9) * 2;
+    if (i >= 18 && i <= 31) base = 80 + Math.sin((i - 18) / 13 * Math.PI) * 30 + Math.sin(i * 1.3) * 2;
+    if (i > 31 && i < 36) base = 72 + (36 - i) * 2;
+    return Math.round(base);
+  }
+  renderVals() {
+    var self = this, lo = 50, hi = 130;
+    var vals = [];
+    for (var i = 0; i < 60; i++) vals.push(this.bpm(i));
+    var xOf = function (i) { return i / 59 * 300; };
+    var yOf = function (v) { return 200 - (v - lo) / (hi - lo) * 200; };
+    var line = vals.map(function (v, i) { return xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1); }).join(' ');
+    var area = '0,200 ' + line + ' 300,200';
+    var sel = this.state.hover != null ? this.state.hover : this.state.pinned;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var mins = vals.map(function (v, i) {
+      return {
+        left: (i / 60 * 100).toFixed(2),
+        aria: '14:' + pad(i) + ', ' + v + ' bpm',
+        pick: function () { self.setState({ pinned: i, hover: null }); },
+        hover: function () { self.setState({ hover: i }); }
+      };
+    });
+    var v = vals[sel];
+    var ctx = sel >= 18 && sel <= 31 ? 'Walking' : 'Resting';
+    var blocks = [];
+    for (var b = 0; b < 12; b++) {
+      var part = vals.slice(b * 5, b * 5 + 5);
+      var mn = Math.min.apply(null, part), mx = Math.max.apply(null, part);
+      blocks.push({
+        time: '14:' + pad(b * 5) + '–14:' + pad(b * 5 + 4),
+        from: ((mn - lo) / (hi - lo) * 100).toFixed(1),
+        width: Math.max(3, (mx - mn) / (hi - lo) * 100).toFixed(1),
+        color: mx > 95 ? '#FF8A8A' : '#FF8A8A',
+        range: mn === mx ? '' + mn : mn + '–' + mx
+      });
+    }
+    return {
+      line: line,
+      area: area,
+      mins: mins,
+      blocks: blocks,
+      selX: (xOf(sel) / 3).toFixed(2),
+      selY: ((v - lo) / (hi - lo) * 100).toFixed(1),
+      head: { label: '14:' + pad(sel) + ' · ' + ctx, value: '' + v, sub: 'Hour: 63–112 bpm · average 76' },
+      release: function () { self.setState({ hover: null }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

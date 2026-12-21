@@ -60,7 +60,7 @@ struct RDHeartTrendScreen: View {
                     Text(chipMetric.chipLabel)
                         .font(RDFont.captionBold())
                         .padding(.horizontal, 12).frame(height: 34)
-                        .foregroundStyle(metric == chipMetric ? .white : RDColor.ink)
+                        .foregroundStyle(metric == chipMetric ? RDColor.background : RDColor.ink)
                         .background(metric == chipMetric ? RDColor.ink : RDColor.surface)
                         .clipShape(Capsule())
                 }
@@ -89,7 +89,7 @@ struct RDHeartTrendScreen: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text(chip.label)
-                        Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                        Image(systemName: "xmark").font(RDFont.sized(10, .bold))
                     }
                     .font(RDFont.captionBold())
                     .padding(.horizontal, 12).frame(height: 32)
@@ -219,7 +219,7 @@ struct RDHeartTrendScreen: View {
                 Text(compareNote).font(RDFont.caption()).foregroundStyle(RDColor.muted)
             }
             Spacer()
-            Toggle("", isOn: $compare).labelsHidden().tint(RDColor.health).disabled(isRangeMetric)
+            Toggle("", isOn: $compare).labelsHidden().tint(RDColor.primary).disabled(isRangeMetric)
         }
         .padding(.top, RDSpacing.xs)
     }
@@ -248,9 +248,9 @@ struct RDHeartTrendScreen: View {
                 Text(bucketLabel(bucket) + (isRangeMetric ? " · range" : " · average")).font(RDFont.captionBold()).foregroundStyle(RDColor.mutedAlt)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     if isRangeMetric, let min = bucket.min, let max = bucket.max {
-                        Text("\(Int(min))–\(Int(max))").font(.system(size: 30, weight: .heavy))
+                        Text("\(Int(min))–\(Int(max))").font(RDFont.sized(30, .heavy))
                     } else {
-                        Text(bucket.average.map { formatted($0) } ?? "–").font(.system(size: 30, weight: .heavy))
+                        Text(bucket.average.map { formatted($0) } ?? "–").font(RDFont.sized(30, .heavy))
                     }
                     Text(metric.unit).font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                 }

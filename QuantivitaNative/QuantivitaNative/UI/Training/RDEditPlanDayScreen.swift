@@ -31,13 +31,13 @@ struct RDEditPlanDayScreen: View {
 
                     Button { showCopyFromWorkout = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primary)
+                            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(RDColor.primaryText)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Copy from a past workout").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                                 Text("Takes the exercises, not the logged sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(RDColor.muted)
+                            Image(systemName: "chevron.right").font(RDFont.sized(13, .bold)).foregroundStyle(RDColor.muted)
                         }
                         .padding(RDSpacing.md)
                         .background(RDColor.surface, in: RoundedRectangle(cornerRadius: RDRadius.row, style: .continuous))
@@ -82,7 +82,7 @@ struct RDEditPlanDayScreen: View {
                 }
                 .padding(.horizontal, RDSpacing.lg)
                 .padding(.vertical, RDSpacing.sm)
-                .background(.bar)
+                .background(RDColor.hudPanel).background(.ultraThinMaterial)
             }
             .sheet(isPresented: $showExercisePicker) {
                 RDExercisePickerSheet { option in
@@ -132,17 +132,17 @@ struct RDEditPlanDayScreen: View {
 
     private func miniStepper(label: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
         VStack(spacing: 4) {
-            Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(RDColor.muted)
+            Text(label).font(RDFont.sized(10, .semibold)).foregroundStyle(RDColor.muted)
             HStack(spacing: 0) {
                 Button { value.wrappedValue = max(range.lowerBound, value.wrappedValue - 1) } label: {
-                    Image(systemName: "minus").font(.system(size: 11, weight: .bold)).frame(width: 26, height: 32)
+                    Image(systemName: "minus").font(RDFont.sized(11, .bold)).frame(width: 26, height: 32)
                 }
                 Text("\(value.wrappedValue)").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink).frame(minWidth: 18)
                 Button { value.wrappedValue = min(range.upperBound, value.wrappedValue + 1) } label: {
-                    Image(systemName: "plus").font(.system(size: 11, weight: .bold)).frame(width: 26, height: 32)
+                    Image(systemName: "plus").font(RDFont.sized(11, .bold)).frame(width: 26, height: 32)
                 }
             }
-            .foregroundStyle(RDColor.primary)
+            .foregroundStyle(RDColor.primaryText)
             .background(RDColor.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .frame(maxWidth: .infinity)
@@ -189,7 +189,7 @@ private struct RDExercisePickerSheet: View {
                                 HStack {
                                     Text(option.name).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                                     Spacer()
-                                    Image(systemName: "plus.circle.fill").foregroundStyle(RDColor.primary)
+                                    Image(systemName: "plus.circle.fill").foregroundStyle(RDColor.primaryText)
                                 }
                                 .padding(.horizontal, RDSpacing.lg).frame(minHeight: 56)
                             }

@@ -64,7 +64,7 @@ struct RDStrengthProgressScreen: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(option?.name ?? "Exercise").font(RDFont.bodyBold())
-                    Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
+                    Image(systemName: "chevron.down").font(RDFont.sized(12, .bold))
                 }
                 .foregroundStyle(RDColor.ink)
                 .padding(.horizontal, 12).frame(height: 36)
@@ -74,7 +74,7 @@ struct RDStrengthProgressScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Estimated 1RM").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(reliable.map(\.e1rm).max().map(Self.kg) ?? "–").font(.system(size: 30, weight: .heavy)).foregroundStyle(RDColor.ink)
+                        Text(reliable.map(\.e1rm).max().map(Self.kg) ?? "–").font(RDFont.sized(30, .heavy)).foregroundStyle(RDColor.ink)
                         Text("kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
                     }
                 }
@@ -101,19 +101,19 @@ struct RDStrengthProgressScreen: View {
                 if let trend {
                     ForEach([trend.start, trend.end]) { point in
                         LineMark(x: .value("Date", point.date), y: .value("Trend", point.e1rm), series: .value("Series", "Trend"))
-                            .foregroundStyle(RDColor.primary.opacity(0.5))
+                            .foregroundStyle(RDColor.primaryText.opacity(0.5))
                             .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     }
                 }
                 ForEach(reliable) { point in
                     LineMark(x: .value("Date", point.date), y: .value("e1RM", point.e1rm), series: .value("Series", "Sessions"))
-                        .foregroundStyle(RDColor.primary.opacity(0.3))
+                        .foregroundStyle(RDColor.primaryText.opacity(0.3))
                 }
                 ForEach(points) { point in
                     PointMark(x: .value("Date", point.date), y: .value("e1RM", point.e1rm))
                         .symbol(point.isPersonalBest ? AnyChartSymbolShape(BasicChartSymbolShape.diamond) : AnyChartSymbolShape(BasicChartSymbolShape.circle))
                         .symbolSize(point.isPersonalBest ? 90 : 45)
-                        .foregroundStyle(point.isHighRep ? RDColor.inactiveBorder : point.isPersonalBest ? RDColor.warningText : RDColor.primary)
+                        .foregroundStyle(point.isHighRep ? RDColor.inactiveBorder : point.isPersonalBest ? RDColor.warningText : RDColor.primaryText)
                         .opacity(point.isHighRep ? 0.7 : 1)
                 }
                 if let selected {
@@ -129,7 +129,7 @@ struct RDStrengthProgressScreen: View {
             .accessibilityLabel("\(option?.name ?? "Exercise") estimated one rep max per session, best \(reliable.map(\.e1rm).max().map(Self.kg) ?? "unknown") kilograms")
             HStack(spacing: RDSpacing.md) {
                 legend(Circle().fill(RDColor.primary).frame(width: 8, height: 8), "Best set")
-                legend(Image(systemName: "diamond.fill").font(.system(size: 9)).foregroundStyle(RDColor.warningText), "New best")
+                legend(Image(systemName: "diamond.fill").font(RDFont.sized(9)).foregroundStyle(RDColor.warningText), "New best")
                 legend(Circle().fill(RDColor.inactiveBorder).frame(width: 8, height: 8), "Over 10 reps")
             }
         }
@@ -215,7 +215,7 @@ struct RDStrengthProgressScreen: View {
     // MARK: - Helpers
 
     private func legend(_ swatch: some View, _ text: String) -> some View {
-        HStack(spacing: 6) { swatch; Text(text).font(.system(size: 12)).foregroundStyle(RDColor.muted) }
+        HStack(spacing: 6) { swatch; Text(text).font(RDFont.sized(12)).foregroundStyle(RDColor.muted) }
     }
 
     static func kg(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }

@@ -60,7 +60,7 @@ struct RDPerformanceScreen: View {
                         AxisGridLine().foregroundStyle(RDColor.separator)
                         AxisValueLabel {
                             if let pace = value.as(Double.self) {
-                                Text(OutdoorActivityMetrics.formatPace(secondsPerKm: pace)).font(.system(size: 10))
+                                Text(OutdoorActivityMetrics.formatPace(secondsPerKm: pace)).font(RDFont.sized(10))
                             }
                         }
                     }
@@ -97,16 +97,16 @@ struct RDPerformanceScreen: View {
                 Chart {
                     ForEach(curve) { best in
                         LineMark(x: .value("Duration", best.label), y: .value("Watts", best.watts))
-                            .foregroundStyle(RDColor.primary)
+                            .foregroundStyle(RDColor.primaryText)
                         PointMark(x: .value("Duration", best.label), y: .value("Watts", best.watts))
-                            .foregroundStyle(RDColor.primary)
+                            .foregroundStyle(RDColor.primaryText)
                     }
                     if let ftp, ftp > 0 {
                         RuleMark(y: .value("FTP", ftp))
                             .foregroundStyle(RDColor.muted)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                             .annotation(position: .top, alignment: .leading, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                                Text("FTP \(Int(ftp.rounded())) W").font(.system(size: 10)).foregroundStyle(RDColor.muted)
+                                Text("FTP \(Int(ftp.rounded())) W").font(RDFont.sized(10)).foregroundStyle(RDColor.muted)
                             }
                     }
                 }
@@ -136,7 +136,7 @@ struct RDPerformanceScreen: View {
             if points.count > 1 {
                 Chart(points) { point in
                     PointMark(x: .value("Date", point.date), y: .value("Efficiency", point.value))
-                        .foregroundStyle(rides ? RDColor.primary : RDColor.run)
+                        .foregroundStyle(rides ? RDColor.primaryText : RDColor.run)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 140)

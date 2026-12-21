@@ -53,7 +53,7 @@ struct RDMindHomeScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Mindful minutes this week").font(RDFont.captionBold()).foregroundStyle(RDColor.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text("\(Int(weeklyStats.totalMinutesThisWeek))").font(.system(size: 30, weight: .heavy))
+                        Text("\(Int(weeklyStats.totalMinutesThisWeek))").font(RDFont.sized(30, .heavy))
                         Text("min").font(RDFont.bodyBold()).foregroundStyle(RDColor.muted)
                     }
                 }
@@ -90,7 +90,7 @@ struct RDMindHomeScreen: View {
                             .fill(minutes > 0 ? RDColor.mind : RDColor.weekDotInactive)
                             .frame(height: max(4, barAreaHeight * min(1, minutes / maxMinutes)))
                         Text(weekdayLetter(for: day))
-                            .font(.system(size: 11, weight: isToday ? .bold : .regular))
+                            .font(RDFont.sized(11, isToday ? .bold : .regular))
                             .foregroundStyle(isToday ? RDColor.ink : RDColor.muted)
                     }
                     .frame(maxWidth: .infinity)
@@ -132,7 +132,7 @@ struct RDMindHomeScreen: View {
     private func quickStartTileLabel(_ type: MindSessionType) -> some View {
         RDCard(padding: RDSpacing.md) {
             Image(systemName: type.systemImage)
-                .font(.system(size: 18, weight: .semibold))
+                .font(RDFont.sized(18, .semibold))
                 .foregroundStyle(RDColor.mind)
                 .frame(width: 36, height: 36)
                 .background(RDColor.mindTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))

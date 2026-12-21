@@ -14,7 +14,7 @@ struct RDLinkStatusRow: View {
         HStack(spacing: RDSpacing.md) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint)
-                Image(systemName: iconName).font(.system(size: 15, weight: .semibold)).foregroundStyle(iconColor)
+                Image(systemName: iconName).font(RDFont.sized(15, .semibold)).foregroundStyle(iconColor)
             }
             .frame(width: 36, height: 36)
             Text(title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
@@ -62,7 +62,7 @@ struct RDInlineStatusChip: View {
         HStack(spacing: 6) {
             if showMarker {
                 if tone == .success {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy))
+                    Image(systemName: "checkmark").font(RDFont.sized(11, .heavy))
                 } else {
                     Circle().fill(color).frame(width: 8, height: 8)
                 }

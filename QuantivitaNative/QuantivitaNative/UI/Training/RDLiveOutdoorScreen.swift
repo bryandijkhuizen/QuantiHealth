@@ -26,7 +26,7 @@ struct RDLiveOutdoorScreen: View {
                 }
                 if let current = session.route.last {
                     Annotation("", coordinate: current) {
-                        Circle().fill(.blue).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
+                        Circle().fill(RDColor.primary).frame(width: 16, height: 16).overlay(Circle().stroke(.white, lineWidth: 3))
                     }
                 }
             }
@@ -54,7 +54,7 @@ struct RDLiveOutdoorScreen: View {
     private var topBar: some View {
         HStack {
             Button { path.removeLast() } label: {
-                Image(systemName: "chevron.down").font(.system(size: 16, weight: .semibold)).foregroundStyle(RDColor.ink)
+                Image(systemName: "chevron.down").font(RDFont.sized(16, .semibold)).foregroundStyle(RDColor.ink)
                     .frame(width: 44, height: 44).background(.white, in: Circle()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
             }
             Spacer()
@@ -66,7 +66,7 @@ struct RDLiveOutdoorScreen: View {
 
     private var gpsIndicator: some View {
         HStack(spacing: 4) {
-            Image(systemName: "location.fill").font(.system(size: 11))
+            Image(systemName: "location.fill").font(RDFont.sized(11))
             Text(gpsLabel).font(RDFont.captionBold())
         }
         .foregroundStyle(gpsColor)

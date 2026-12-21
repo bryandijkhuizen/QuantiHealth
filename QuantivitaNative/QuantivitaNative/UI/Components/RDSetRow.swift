@@ -44,7 +44,7 @@ struct RDSetRow: View {
 
     private func valueBox(_ text: String, width: CGFloat, weight: Font.Weight = .bold, color: Color = RDColor.ink, size: CGFloat = 16) -> some View {
         Text(text)
-            .font(.system(size: size, weight: weight))
+            .font(RDFont.sized(size, weight))
             .foregroundStyle(color)
             .frame(width: width, height: 40)
             .background(RDColor.background)

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch workout running</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif}
+a{color:#4FE3C1;text-decoration:none}a:hover{color:#4FE3C1}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif}
+</style>
+</helmet>
+<div style="font-variant-numeric: tabular-nums; width: 208px; height: 248px; box-sizing: border-box; background: #0B0F14; color: #F4F6F8; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
+  <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600"><span style="color: #4FE3C1">Push day</span><span style="color: #A9B3C1">● REC</span></div>
+  <div style="font-size: 36px; font-weight: 600; font-variant-numeric: tabular-nums; color: #FFB27A; line-height: 1.1; font-family: 'Space Grotesk', Inter, sans-serif">24:12</div>
+  <div style="display: flex; gap: 14px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums">
+    <span style="display: flex; align-items: center; gap: 4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="#FF8A8A" aria-hidden="true"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>112<span style="font-size: 11px; color: #A9B3C1; font-weight: 600">BPM</span></span>
+    <span>140<span style="font-size: 11px; color: #A9B3C1; font-weight: 600"> KCAL</span></span>
+  </div>
+  <div style="background: #121821; border-radius: 16px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; margin-top: 2px">
+    <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Incline Smith Press</span>
+    <span style="font-size: 12px; color: #A9B3C1">Set 3 of 4 · last 30 kg × 6</span>
+  </div>
+  <a href="WatchLogSet.dc.html" style="height: 40px; border-radius: 999px; background: #4FE3C1; color: #F4F6F8; font-weight: 600; font-size: 15px; display: flex; align-items: center; justify-content: center; margin-top: 2px">Log set</a>
+  <div style="display: flex; justify-content: center; gap: 4px; padding-top: 2px" aria-hidden="true"><span style="width: 5px; height: 5px; border-radius: 999px; background: #1A222D"></span><span style="width: 5px; height: 5px; border-radius: 999px; background: #F4F6F8"></span><span style="width: 5px; height: 5px; border-radius: 999px; background: #1A222D"></span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":208,"height":248}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

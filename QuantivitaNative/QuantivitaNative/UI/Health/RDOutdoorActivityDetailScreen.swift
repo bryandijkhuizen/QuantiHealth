@@ -114,7 +114,7 @@ struct RDOutdoorActivityDetailScreen: View {
                         Annotation("", coordinate: marker.coordinate) {
                             // Grows into a pill for 2–3 digit markers instead of spilling out of the dot.
                             Text("\(marker.index)")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(RDFont.sized(10, .bold))
                                 .monospacedDigit()
                                 .foregroundStyle(.black)
                                 .lineLimit(1)
@@ -168,14 +168,14 @@ struct RDOutdoorActivityDetailScreen: View {
 
     private func mapRoundButton(systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: systemImage).font(.system(size: 16, weight: .semibold)).foregroundStyle(RDColor.ink)
+            Image(systemName: systemImage).font(RDFont.sized(16, .semibold)).foregroundStyle(RDColor.ink)
                 .frame(width: 44, height: 44)
                 .background(.white, in: Circle())
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 2)
         }
     }
 
-    static let routeColor = Color(red: 0x3F / 255, green: 0x4F / 255, blue: 0xD1 / 255)
+    static let routeColor = RDColor.primary
 
     static func region(for route: [CLLocationCoordinate2D]) -> MKCoordinateRegion? {
         guard !route.isEmpty else { return nil }
@@ -239,7 +239,7 @@ struct RDOutdoorActivityDetailScreen: View {
 
     private var virtualBadge: some View {
         HStack(spacing: 4) {
-            Image(systemName: "bolt.horizontal.fill").font(.system(size: 10, weight: .bold))
+            Image(systemName: "bolt.horizontal.fill").font(RDFont.sized(10, .bold))
             Text(stravaEnrichment?.detail?.deviceName ?? "Virtual")
         }
         .font(RDFont.captionBold())
@@ -252,7 +252,7 @@ struct RDOutdoorActivityDetailScreen: View {
     /// instead of the muted capsule used next to the title.
     private var virtualMapBadge: some View {
         HStack(spacing: 4) {
-            Image(systemName: "bolt.horizontal.fill").font(.system(size: 10, weight: .bold))
+            Image(systemName: "bolt.horizontal.fill").font(RDFont.sized(10, .bold))
             Text(stravaEnrichment?.detail?.deviceName ?? "Virtual")
         }
         .font(RDFont.captionBold())
@@ -299,7 +299,7 @@ struct RDOutdoorActivityDetailScreen: View {
                     Spacer()
                     if series.heartRate.isEmpty == false {
                         NavigationLink(value: heartRateHourRoute) {
-                            Text("Heart details").font(RDFont.captionBold()).foregroundStyle(RDColor.primary)
+                            Text("Heart details").font(RDFont.captionBold()).foregroundStyle(RDColor.primaryText)
                         }
                     }
                 }
@@ -447,7 +447,7 @@ struct RDOutdoorActivityDetailScreen: View {
             }
             if splits.count > 5, !showAllSplits {
                 Button("Show all") { showAllSplits = true }
-                    .font(RDFont.bodyBold()).foregroundStyle(RDColor.primary)
+                    .font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
                     .padding(.top, RDSpacing.xs)
             }
         }
@@ -464,7 +464,7 @@ struct RDOutdoorActivityDetailScreen: View {
             Text(labelText).font(RDFont.body()).foregroundStyle(RDColor.ink).frame(width: 56, alignment: .leading)
             Text(valueLabel).font(RDFont.bodyBold()).foregroundStyle(isFastest ? RDColor.success : RDColor.ink)
             if isFastest {
-                Image(systemName: "bolt.fill").font(.system(size: 11)).foregroundStyle(RDColor.success)
+                Image(systemName: "bolt.fill").font(RDFont.sized(11)).foregroundStyle(RDColor.success)
             }
             Spacer()
             if let heartRate {

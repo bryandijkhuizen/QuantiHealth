@@ -53,7 +53,7 @@ struct RDButton: View {
     private var font: Font {
         switch size {
         case .large: RDFont.headline()
-        case .medium: .system(size: 16, weight: .semibold)
+        case .medium: RDFont.sized(16, .semibold)
         case .compact, .small: RDFont.bodyBold()
         }
     }
@@ -63,20 +63,21 @@ struct RDButton: View {
         case .tint: RDColor.primaryTint
         case .outline: RDColor.background
         case .dark: RDColor.ink
-        case .neutral: rdAdaptiveColor(light: 0xE4E4EA, dark: 0x2C2C2E)
+        case .neutral: RDColor.surfaceRaised
         }
     }
     private var foreground: Color {
         switch style {
-        case .primary, .dark: .white
+        case .primary: RDColor.onPrimary
+        case .dark: RDColor.background
         case .tint: RDColor.primaryTintText
         case .outline: RDColor.ink
-        case .neutral: RDColor.muted
+        case .neutral: RDColor.ink
         }
     }
 }
 
-/// Sticky bottom bar: white 97%, top hairline, 14/16 padding (DESIGN_HANDOFF.md).
+/// Sticky bottom bar: `hud-panel` over content, top hairline, 14/16 padding.
 /// Screens attach it with `.safeAreaInset(edge: .bottom) { RDBottomActionBar { ... } }`.
 struct RDBottomActionBar<Content: View>: View {
     @ViewBuilder var content: Content
@@ -86,7 +87,8 @@ struct RDBottomActionBar<Content: View>: View {
             .padding(.horizontal, RDSpacing.lg)
             .padding(.top, 14)
             .padding(.bottom, RDSpacing.sm)
-            .background(RDColor.surface.opacity(0.97))
+            .background(RDColor.hudPanel)
+            .background(.ultraThinMaterial)
             .overlay(alignment: .top) { Rectangle().fill(RDColor.separatorStrong).frame(height: 1) }
     }
 }

@@ -9,7 +9,7 @@ struct RDStatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value).font(.system(size: valueSize, weight: .bold)).foregroundStyle(RDColor.ink)
+                Text(value).font(RDFont.sized(valueSize, .bold)).foregroundStyle(RDColor.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let valueSuffix {
                     Text(valueSuffix).font(RDFont.captionBold()).foregroundStyle(RDColor.muted).lineLimit(1)

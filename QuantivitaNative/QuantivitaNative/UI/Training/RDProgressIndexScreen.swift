@@ -49,7 +49,7 @@ struct RDProgressIndexScreen: View {
                     Button("Exercises", systemImage: "list.bullet") { choosing = true }
                         .disabled(catalog.isEmpty)
                         .labelStyle(.iconOnly)
-                        .foregroundStyle(RDColor.primary)
+                        .foregroundStyle(RDColor.primaryText)
                 }
                 .padding(.top, RDSpacing.xs)
 
@@ -130,7 +130,7 @@ struct RDProgressIndexScreen: View {
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Your index").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    Text(overallIndex?.formatted(.number.precision(.fractionLength(2))) ?? "—").font(.system(size: 36, weight: .heavy)).foregroundStyle(RDColor.ink)
+                    Text(overallIndex?.formatted(.number.precision(.fractionLength(2))) ?? "—").font(RDFont.sized(36, .heavy)).foregroundStyle(RDColor.ink)
                 }
                 Spacer()
                 if let overallIndex {

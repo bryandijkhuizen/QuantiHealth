@@ -94,6 +94,32 @@ final class ProgressaWorkoutLinkerTests: XCTestCase {
         )
     }
 
+    func testHealthLinkCandidatesAreNearbyUnclaimedHealthWorkoutsClosestFirst() {
+        let training = progressaWorkout(id: "progressa-1", linked: false)
+        let near = healthWorkout(id: "near", start: start.addingTimeInterval(120))
+        let closer = healthWorkout(id: "closer", start: start.addingTimeInterval(-30))
+        let farAway = healthWorkout(id: "far", start: start.addingTimeInterval(8 * 3_600))
+        var claimed = healthWorkout(id: "claimed", start: start)
+        claimed.progressaDetails = details
+        let candidates = ProgressaWorkoutLinker.healthLinkCandidates(
+            for: training, in: [near, farAway, claimed, closer, training]
+        )
+        XCTAssertEqual(candidates.map(\.id), ["closer", "near"])
+    }
+
+    func testManualLinkWithHealthTimesAttachesTrainingToThatHealthWorkout() {
+        let health = healthWorkout(id: "health-1", start: start.addingTimeInterval(45))
+        var training = progressaWorkout(id: "progressa-1", linked: false)
+        let end = health.startTime.addingTimeInterval(health.effectiveDurationMinutes * 60)
+        training.healthActivityLink = HealthActivityLink(
+            healthStart: health.startTime.ISO8601Format(), healthEnd: end.ISO8601Format(),
+            activityType: "50", durationSeconds: 3_600
+        )
+        let result = ProgressaWorkoutLinker.attach([training], to: [health], keepUnmatched: true)
+        XCTAssertEqual(result.map(\.id), ["health-1"])
+        XCTAssertEqual(result.first?.externalWorkoutId, "progressa-1")
+    }
+
     private func healthWorkout(id: String, start: Date? = nil) -> Workout {
         Workout(id: id, title: "Strength Training", startTime: start ?? self.start, durationMinutes: 60, energyKcal: 300, typeCode: 50)
     }

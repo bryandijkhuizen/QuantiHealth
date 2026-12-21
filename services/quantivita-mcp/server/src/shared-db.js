@@ -546,6 +546,64 @@ export async function finishProgressaWorkoutWithClient(client, progressaUserId, 
   return data;
 }
 
+// Manual link between a training workout logged here and a Health workout the user recorded
+// themselves (e.g. the Workout app on their watch, with "Record with Apple Watch" off). Writes
+// the same workout_health_metadata row Progressa writes for its own linked workouts, using the
+// Health workout's exact start/end so ProgressaWorkoutLinker can attach it in the app.
+export function buildManualHealthLinkRow(workoutId, health = {}) {
+  const start = Date.parse(health.startTime);
+  const end = Date.parse(health.endTime);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    const invalid = new Error('A Health workout start and end time are required');
+    invalid.status = 400;
+    throw invalid;
+  }
+  const number = (value) => (value == null || value === '' || !Number.isFinite(Number(value)) ? null : Number(value));
+  return buildHealthMetadataRow(workoutId, {
+    typeCode: health.typeCode,
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(end).toISOString(),
+    durationMinutes: number(health.durationMinutes) ?? (end - start) / 60_000,
+    energyKcal: number(health.energyKcal),
+    distanceMeters: number(health.distanceMeters),
+    averageHeartRate: number(health.averageHeartRate),
+    maxHeartRate: number(health.maxHeartRate),
+  });
+}
+
+export async function linkProgressaWorkoutHealth(progressaUserId, workoutId, health) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return linkProgressaWorkoutHealthWithClient(requireClient(), progressaUserId, workoutId, health);
+}
+
+export async function linkProgressaWorkoutHealthWithClient(client, progressaUserId, workoutId, health) {
+  const row = buildManualHealthLinkRow(workoutId, health);
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { error } = await withTimeout(
+    client.from('workout_health_metadata').upsert(row, { onConflict: 'workout_id' }),
+    queryTimeoutMs,
+    'Supabase workout health-link upsert timed out',
+  );
+  if (error) throw wrapError(error);
+  return row;
+}
+
+export async function unlinkProgressaWorkoutHealth(progressaUserId, workoutId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  return unlinkProgressaWorkoutHealthWithClient(requireClient(), progressaUserId, workoutId);
+}
+
+export async function unlinkProgressaWorkoutHealthWithClient(client, progressaUserId, workoutId) {
+  await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  const { error } = await withTimeout(
+    client.from('workout_health_metadata').delete().eq('workout_id', workoutId),
+    queryTimeoutMs,
+    'Supabase workout health-link delete timed out',
+  );
+  if (error) throw wrapError(error);
+  return { ok: true };
+}
+
 export async function deleteProgressaWorkout(progressaUserId, workoutId) {
   if (!isProgressaLinked(progressaUserId)) return null;
   return deleteProgressaWorkoutWithClient(requireClient(), progressaUserId, workoutId);

@@ -706,6 +706,20 @@ final class AppModel: ObservableObject {
         } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
     }
 
+    /// Manual link (Record with Apple Watch off): attaches a training workout to a Health
+    /// workout the user recorded themselves. Returns false and sets `message` on failure.
+    func linkTrainingWorkout(_ training: Workout, to health: Workout) async -> Bool {
+        guard let account, let workoutId = training.externalWorkoutId else { return false }
+        do {
+            try await api.linkTrainingWorkoutHealth(workoutId, health: health, account: account)
+            await refreshTrainingWorkouts()
+            return true
+        } catch {
+            message = "Could not link the Apple Health workout. \(error.localizedDescription)"
+            return false
+        }
+    }
+
     private static let finishLogger = Logger(subsystem: "com.bryandijkh.quantivita", category: "training-finish")
     private static let pendingFinishesKey = "pendingTrainingWorkoutFinishes"
 

@@ -8,6 +8,7 @@ struct RDTrainingLogScreen: View {
     @ObservedObject var session: ActiveWorkoutSession
     @Binding var path: NavigationPath
     @State private var tab = Tab.workouts
+    @State private var linkingWorkout: Workout?
     private enum Tab: Hashable { case workouts, exercises }
 
     private var trainingWorkouts: [Workout] { model.displayWorkouts.filter { $0.progressaDetails != nil || $0.isProgressa } }
@@ -55,6 +56,7 @@ struct RDTrainingLogScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .sheet(item: $linkingWorkout) { RDLinkHealthWorkoutSheet(training: $0) }
     }
 
     private func logCard(_ workout: Workout) -> some View {
@@ -107,12 +109,13 @@ struct RDTrainingLogScreen: View {
 
     private func statusFooter(_ workout: Workout) -> some View {
         let healthLinked = workout.healthActivityLink != nil || workout.source == "healthkit"
+        let canLink = workout.isProgressa && workout.externalWorkoutId != nil
         return RDWorkoutStatusFooter(
             chips: [
                 RDInlineStatusChip(
-                    text: healthLinked ? "Saved to Apple Health" : "No Apple Health workout",
+                    text: healthLinked ? "Saved to Apple Health" : (canLink ? "Link Apple Health workout" : "No Apple Health workout"),
                     tone: healthLinked ? .success : .neutral,
-                    onTap: healthLinked ? openAppleHealth : nil
+                    onTap: healthLinked ? openAppleHealth : (canLink ? { linkingWorkout = workout } : nil)
                 ),
             ]
         )
@@ -152,5 +155,92 @@ struct RDExerciseLogSection: View {
             }
         }
         .task { options = await model.searchTrainingExercises("").sorted { $0.name < $1.name } }
+    }
+}
+
+/// Picks the Health workout (e.g. one started in the Workout app on Apple Watch) that belongs
+/// to a training workout logged here, for when "Record with Apple Watch" is off.
+struct RDLinkHealthWorkoutSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let training: Workout
+    @State private var linkingId: String?
+    @State private var failed = false
+
+    private var candidates: [Workout] { ProgressaWorkoutLinker.healthLinkCandidates(for: training, in: model.workouts) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: RDSpacing.md) {
+                    Text("Choose the Apple Health workout you recorded for \(training.progressaWorkoutTitle ?? training.title) on \(training.startTime.formatted(date: .abbreviated, time: .shortened)).")
+                        .font(RDFont.body()).foregroundStyle(RDColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if failed {
+                        RDUnavailableNotice(text: model.message ?? "Could not link the Apple Health workout.")
+                    }
+                    if candidates.isEmpty {
+                        RDCard {
+                            Text("No Apple Health workouts within 6 hours of this training. If you just finished it on your watch, it can take a moment to appear.")
+                                .font(RDFont.body()).foregroundStyle(RDColor.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        RDListCard {
+                            ForEach(Array(candidates.enumerated()), id: \.element.id) { index, health in
+                                if index > 0 { RDRowDivider() }
+                                candidateRow(health)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, RDSpacing.lg)
+                .padding(.vertical, RDSpacing.md)
+            }
+            .background(RDColor.background)
+            .navigationTitle("Link Apple Health workout")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .task { await model.refreshHealth() }
+        }
+    }
+
+    private func candidateRow(_ health: Workout) -> some View {
+        Button {
+            Task {
+                linkingId = health.id
+                failed = false
+                let linked = await model.linkTrainingWorkout(training, to: health)
+                linkingId = nil
+                if linked { dismiss() } else { failed = true }
+            }
+        } label: {
+            HStack(spacing: RDSpacing.md) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(health.title).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                    Text(detail(health)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                }
+                Spacer()
+                if linkingId == health.id {
+                    ProgressView()
+                } else {
+                    Image(systemName: "link").foregroundStyle(RDColor.primaryText)
+                }
+            }
+            .padding(.horizontal, RDSpacing.lg).frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(linkingId != nil)
+    }
+
+    private func detail(_ health: Workout) -> String {
+        var parts = [
+            health.startTime.formatted(date: .abbreviated, time: .shortened),
+            "\(Int(health.effectiveDurationMinutes.rounded())) min",
+        ]
+        if health.averageHeartRate > 0 { parts.append("♥ \(Int(health.averageHeartRate)) bpm") }
+        if let source = health.sourceName, !source.isEmpty { parts.append(source) }
+        return parts.joined(separator: " · ")
     }
 }

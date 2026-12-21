@@ -19,7 +19,7 @@ import {
   readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
   updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
-  readProgressaWorkoutDetail, readSharedProgressIndex,
+  readProgressaWorkoutDetail, readSharedProgressIndex, linkProgressaWorkoutHealth, unlinkProgressaWorkoutHealth,
   getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
@@ -847,6 +847,26 @@ app.post('/api/users/:accountId/training/workouts/:workoutId/finish', async (req
   try {
     const workout = await finishProgressaWorkout(progressaUserId, request.params.workoutId, request.body || {});
     response.json({ workout });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+// Links a training workout to a Health workout the user recorded themselves (body: the Health
+// workout's startTime, endTime, typeCode and optional metrics); DELETE removes the link.
+app.put('/api/users/:accountId/training/workouts/:workoutId/health-link', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    const link = await linkProgressaWorkoutHealth(progressaUserId, request.params.workoutId, request.body || {});
+    response.json({ link });
+  } catch (error) { handleTrainingError(error, response); }
+});
+
+app.delete('/api/users/:accountId/training/workouts/:workoutId/health-link', async (request, response) => {
+  const progressaUserId = await requireLinkedProgressaUserId(request.params.accountId, response);
+  if (!progressaUserId) return;
+  try {
+    await unlinkProgressaWorkoutHealth(progressaUserId, request.params.workoutId);
+    response.json({ ok: true });
   } catch (error) { handleTrainingError(error, response); }
 });
 

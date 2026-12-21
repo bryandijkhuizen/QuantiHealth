@@ -18,6 +18,9 @@ import {
   buildProgressaWorkoutRow,
   createProgressaWorkoutWithClient,
   finishProgressaWorkoutWithClient,
+  buildManualHealthLinkRow,
+  linkProgressaWorkoutHealthWithClient,
+  unlinkProgressaWorkoutHealthWithClient,
   deleteProgressaWorkoutWithClient,
   searchProgressaExercisesWithClient,
   buildProgressaCustomExerciseRow,
@@ -780,4 +783,62 @@ test('replaceProgressaExerciseWithClient updates the block and its sets to the n
   assert.deepEqual(setsUpdates, [{ exercise_id: 'e2' }]);
   const setsCall = client.calls.find((c) => c.table === 'sets');
   assert.ok(setsCall.ops.some((op) => op[0] === 'eq' && op[1] === 'exercise_block_id' && op[2] === 'b1'));
+});
+
+test('buildManualHealthLinkRow uses the Health workout\'s exact times and metrics', () => {
+  const row = buildManualHealthLinkRow('w1', {
+    typeCode: 20, startTime: '2026-12-21T07:00:00Z', endTime: '2026-12-21T07:45:30Z',
+    energyKcal: 310, averageHeartRate: 118, maxHeartRate: 162, distanceMeters: '',
+  });
+  assert.equal(row.workout_id, 'w1');
+  assert.equal(row.activity_type, '20');
+  assert.equal(row.health_start, '2026-12-21T07:00:00.000Z');
+  assert.equal(row.health_end, '2026-12-21T07:45:30.000Z');
+  assert.equal(row.duration_secs, 2730);
+  assert.equal(row.calories, 310);
+  assert.equal(row.avg_heart_rate, 118);
+  assert.equal(row.distance_m, null);
+});
+
+test('buildManualHealthLinkRow rejects missing or reversed times with a 400', () => {
+  assert.throws(() => buildManualHealthLinkRow('w1', {}), (error) => error.status === 400);
+  assert.throws(
+    () => buildManualHealthLinkRow('w1', { startTime: '2026-12-21T08:00:00Z', endTime: '2026-12-21T07:00:00Z' }),
+    (error) => error.status === 400,
+  );
+});
+
+test('linkProgressaWorkoutHealthWithClient checks ownership, then upserts the link', async () => {
+  const client = createFakeClient((state) => {
+    if (state.table === 'workouts') return { data: { id: 'w1' }, error: null };
+    if (state.table === 'workout_health_metadata') return { data: null, error: null };
+    throw new Error(`unexpected ${state.table}`);
+  });
+  await linkProgressaWorkoutHealthWithClient(client, 'prog-user', 'w1', {
+    startTime: '2026-12-21T07:00:00Z', endTime: '2026-12-21T07:45:00Z',
+  });
+  assert.deepEqual(client.calls.map((call) => call.table), ['workouts', 'workout_health_metadata']);
+  assert.ok(client.calls[0].ops.some((op) => op[0] === 'eq' && op[1] === 'user_id' && op[2] === 'prog-user'));
+  const upsert = client.calls[1].ops.find((op) => op[0] === 'upsert');
+  assert.equal(upsert[1].workout_id, 'w1');
+  assert.deepEqual(upsert[2], { onConflict: 'workout_id' });
+});
+
+test('linkProgressaWorkoutHealthWithClient refuses another user\'s workout', async () => {
+  const client = createFakeClient(() => ({ data: null, error: null }));
+  await assert.rejects(
+    () => linkProgressaWorkoutHealthWithClient(client, 'prog-user', 'w2', {
+      startTime: '2026-12-21T07:00:00Z', endTime: '2026-12-21T07:45:00Z',
+    }),
+    (error) => error.status === 404,
+  );
+  assert.equal(client.calls.some((call) => call.table === 'workout_health_metadata'), false);
+});
+
+test('unlinkProgressaWorkoutHealthWithClient deletes only that workout\'s link', async () => {
+  const client = createFakeClient((state) => (state.table === 'workouts' ? { data: { id: 'w1' }, error: null } : { data: null, error: null }));
+  await unlinkProgressaWorkoutHealthWithClient(client, 'prog-user', 'w1');
+  const remove = client.calls.find((call) => call.table === 'workout_health_metadata');
+  assert.ok(remove.ops.some((op) => op[0] === 'delete'));
+  assert.ok(remove.ops.some((op) => op[0] === 'eq' && op[1] === 'workout_id' && op[2] === 'w1'));
 });

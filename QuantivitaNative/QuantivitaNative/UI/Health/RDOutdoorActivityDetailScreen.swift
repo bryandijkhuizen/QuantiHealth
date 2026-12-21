@@ -366,7 +366,7 @@ struct RDOutdoorActivityDetailScreen: View {
     private var statTileGrid: some View {
         let distance = RDStatTile(value: String(format: "%.2f", workout.distanceMeters / 1000), label: "Distance", valueSuffix: "km", valueSize: 24)
         let time = RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Time", valueSuffix: "min", valueSize: 24)
-        let elevation = RDStatTile(value: "\(Int(workout.elevationGainMeters.rounded()))", label: "Elevation", valueSuffix: "m", valueSize: 24)
+        let elevation = RDStatTile(value: "\(Int(effectiveWorkout.effectiveElevationGainMeters.rounded()))", label: "Elevation", valueSuffix: "m", valueSize: 24)
         let calories = RDStatTile(value: "\(Int(workout.effectiveEnergyKcal.rounded()))", label: "Calories", valueSuffix: "kcal", valueSize: 24)
         let pace = OutdoorActivityMetrics.paceSecondsPerKm(distanceMeters: workout.distanceMeters, durationSeconds: workout.effectiveDurationMinutes * 60)
         let paceTile = RDStatTile(value: pace.map { OutdoorActivityMetrics.formatPace(secondsPerKm: $0) } ?? "—", label: "Avg pace", valueSize: 24)

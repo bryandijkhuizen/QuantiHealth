@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Share</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color:#A3234A;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#D9DDD1}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#4B5563;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#E6E9E0;color:#0B0F14}
+.nav{margin:0 16px 20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color:#A3234A;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#4B5563}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#C9446C}
+</style>
+</helmet>
+<div class="scr" style="height: 844px"><div style="padding: 16px 16px 0; display: flex; align-items: center; justify-content: space-between; min-height: 44px"><a href="Summary-light.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Session</a></div><div style="padding: 4px 20px 0"><h1 class="num" style="margin: 0; font-size: 28px; line-height: 34px">Share your session</h1></div><div class="bod"><div style="border-radius: 16px; background: #F4F5F0; padding: 24px; display: flex; flex-direction: column; gap: 20px"><div style="display: flex; justify-content: space-between; align-items: center"><span class="num" style="font-size: 20px">Elfstedenhal</span><svg width="36" height="36" viewBox="0 0 64 64" role="img" aria-label="Vitaskate"><circle cx="32" cy="32" r="25" fill="none" stroke="#A3234A" stroke-width="6.500"/><path d="M12 50C28 52 40 46 32 35C24 24 34 16 49.700 14.300" fill="none" stroke="#F4F5F0" stroke-width="14" stroke-linecap="round"/><path d="M12 50C28 52 40 46 32 35C24 24 34 16 49.700 14.300" fill="none" stroke="#0B0F14" stroke-width="6.500" stroke-linecap="round"/><circle cx="49.700" cy="14.300" r="7.500" fill="#A3234A" stroke="#F4F5F0" stroke-width="4"/></svg></div><div style="position: relative; height: 142px"><svg width="294" height="142" viewBox="0 0 318 154" aria-hidden="true" style="display: block"><path d="M200 144H241A67 67 0 0 0 241 10H77A67 67 0 0 0 77 144Z" fill="none" stroke="#C9446C" stroke-width="13"/><path d="M200 134V154" stroke="#0B0F14" stroke-width="3"/></svg><div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center"><span class="num" style="font-size: 56px; line-height: 56px">25</span><span class="mut sm">laps</span></div></div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px"><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mut sm">Distance</span><span class="v">10.0 <span class="u">km</span></span></div><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mut sm">Time</span><span class="v">19:15</span></div><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mut sm">Best lap</span><span class="v">43.8 <span class="u">s</span></span></div></div></div><div class="seg" role="group" aria-label="What to show"><button class="{{ a }}" onClick="{{ pa }}">Image</button><button class="{{ b }}" onClick="{{ pb }}">Lap times</button></div><div class="mut sm" style="min-height: 40px; padding: 0 4px">{{ note }}</div><button class="pri" style="margin-top: auto">Share</button><button class="sec" style="min-height: 52px; font-size: 16px">Save to Photos</button></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { b: false };
+  renderVals() { const b = this.state.b; return { a: b ? '' : 'on', b: b ? 'on' : '', pa: () => this.setState({ b: false }), pb: () => this.setState({ b: true }), note: b ? 'A table with all 25 lap times, for your trainer or your own spreadsheet.' : 'A picture for your group chat. Your start and end point stay hidden on long stretches.' }; }
+}
+</script>
+</body>
+</html>

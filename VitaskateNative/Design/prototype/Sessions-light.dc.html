@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Sessions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color:#A3234A;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#D9DDD1}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#4B5563;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#E6E9E0;color:#0B0F14}
+.nav{margin:0 16px 20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color:#A3234A;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#4B5563}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#C9446C}
+</style>
+</helmet>
+<div class="scr" style="height: 884px"><div style="padding: 20px 20px 0"><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px">Sessions</h1></div><div class="bod"><div class="seg" role="group" aria-label="Filter"><button class="{{ fa }}" onClick="{{ pa }}">All</button><button class="{{ fi }}" onClick="{{ pi }}">Ice</button><button class="{{ fr }}" onClick="{{ pr }}">Inline</button></div><sc-for list="{{ groups }}" as="g" hint-placeholder-count="2"><div class="card" style="padding: 16px 16px 4px"><div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 12px"><h2 class="num" style="margin: 0; font-size: 20px; line-height: 26px">{{ g.name }}</h2><span class="mut sm">{{ g.sum }}</span></div><sc-for list="{{ g.items }}" as="x" hint-placeholder-count="4"><a class="row" href="{{ x.href }}" style="min-height: 68px"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">{{ x.name }}</span><span class="mut sm">{{ x.sub }}</span></span><span style="text-align: right; display: flex; flex-direction: column; gap: 2px"><span class="num" style="font-size: 16px">{{ x.km }}</span><span class="mut sm">{{ x.v }}</span></span></a></sc-for></div></sc-for></div>  <nav class="nav" aria-label="Main">
+    <a class="tab" href="Main-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M14 15v6"/></svg>Skate</a>
+    <a class="tab on" href="Sessions-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Sessions</a>
+    <a href="Setup-light.dc.html" aria-label="Start a session" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #f7819f; color: #0b0f14; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg></a>
+    <a class="tab" href="Progress-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
+    <a class="tab" href="Rinks-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Rinks</a>
+  </nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":884}}'>
+class Component extends DCLogic {
+  state = { f: "a" };
+  renderVals() {
+    const A = [["i", "Elfstedenhal", "Today, 25 laps", "10.0 km", "46.2 s", "Summary"], ["i", "Elfstedenhal", "Sat 19 Dec, 20 laps", "8.0 km", "47.2 s", "Summary"], ["i", "Thialf", "Sun 13 Dec, 24 laps", "9.6 km", "46.9 s", "Summary"], ["i", "Outdoor rink Groningen", "Tue 8 Dec, 18 laps", "7.2 km", "48.4 s", "Summary"], ["r", "Leeuwarden – Dokkum", "Sun 27 Sep, long stretch", "24.6 km", "21.6 km/h", "TourSummary"], ["r", "Loop along the canal", "Wed 23 Sep, 12 laps of 1.24 km", "14.9 km", "22.4 km/h", "TourSummary"], ["r", "Round Leeuwarden", "Sat 19 Sep, long stretch", "31.8 km", "20.9 km/h", "TourSummary"]], f = this.state.f, on = (k) => f === k ? 'on' : '', p = (k) => () => this.setState({ f: k });
+    const row = (x) => ({ name: x[1], sub: x[2], km: x[3], v: x[4], href: x[5] + '-light.dc.html' });
+    const G = [{ k: 'i', name: 'December', sum: '34.8 km on ice' }, { k: 'r', name: 'September', sum: '71.3 km inline' }];
+    return { fa: on('a'), fi: on('i'), fr: on('r'), pa: p('a'), pi: p('i'), pr: p('r'), groups: G.filter((g) => f === 'a' || f === g.k).map((g) => ({ name: g.name, sum: g.sum, items: A.filter((x) => x[0] === g.k).map(row) })) };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,616 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0B65EC052C892307EC32617B /* Sensors.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA183AFD9CEE34BBB2CD7302 /* Sensors.swift */; };
+		0E277DDBD792CC366BB95233 /* VitaskateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0C283D0D795F2E00BE28BFF7 /* VitaskateKit */; };
+		1AB4F271ABD55C144F902B73 /* HealthRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59725389DEE2ACC95178C09D /* HealthRetry.swift */; };
+		223B15314B115515C7E0D56B /* SessionRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41AF84F0C25CAFA1F8C3EDEE /* SessionRecorder.swift */; };
+		225EC4ACFBB567304F7A5EE0 /* Sensors.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA183AFD9CEE34BBB2CD7302 /* Sensors.swift */; };
+		30A896C3F833B4FCA9A3A62A /* WorkoutSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A4170DAF0DE2FD7818609F /* WorkoutSaver.swift */; };
+		319239D3A827C08E95D7C66E /* WorkoutSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A4170DAF0DE2FD7818609F /* WorkoutSaver.swift */; };
+		436A3AEFFB1E42AB10DCD495 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897ACFDDBEE1DB27F104934E /* SessionStore.swift */; };
+		45361603F6164A5197E956E1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10DF609A9DE78803C3B4055 /* Assets.xcassets */; };
+		4597870F1E265256C04C966E /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0DD30469A74CC6F9BE5697 /* Engine.swift */; };
+		5B953D8D426CA10E5785FD1F /* Builders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E558B4B1A0562515EC469CA /* Builders.swift */; };
+		6836DD3C2FF98BD31E50C0DF /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6A13213C3E03E10B2DEB8F69 /* InfoPlist.strings */; };
+		6864EA1C70E098CA1A896EA5 /* PhoneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFC744E5D810A8BF5D529226 /* PhoneApp.swift */; };
+		71FABBD3DCB4E62163B07A8B /* HealthAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63191241D6DFC17287F18065 /* HealthAudit.swift */; };
+		76448A762FAB1B48C4BB60FB /* VitaskateWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DFB17986852729A24CEE48F2 /* VitaskateWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		788C91360678383C8C26F1F8 /* VitaskateUI in Frameworks */ = {isa = PBXBuildFile; productRef = 88245DDAE14EBFA75AA4E5AA /* VitaskateUI */; };
+		7FE1E07AAE6A3CFB08EEE6C3 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */; };
+		8ABE10C33A46E72014AA470C /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0DD30469A74CC6F9BE5697 /* Engine.swift */; };
+		91422B943E575859EEDB28E8 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */; };
+		97A3735990B58E91C51F4771 /* HealthRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59725389DEE2ACC95178C09D /* HealthRetry.swift */; };
+		A748CE04B21A1A385BD13F09 /* VitaskateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 843465CBABAC967CF9F63B89 /* VitaskateKit */; };
+		B4DE7BB0093600984175F514 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37423A4D4C3674B61B9C41C6 /* Library.swift */; };
+		BB60E5A672DEA826331DD449 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8AE6E4A24C97ED25405C74 /* WatchApp.swift */; };
+		CC9F1D7877D6300DCEF402E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */; };
+		E24448569B978DA2C9B48814 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CD02774AD0ACC4EC37DB2A /* Style.swift */; };
+		E2664EA8D8B5F4E08CD837E8 /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1CD02774AD0ACC4EC37DB2A /* Style.swift */; };
+		E31D2DDFB777CA61502016D8 /* SessionRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41AF84F0C25CAFA1F8C3EDEE /* SessionRecorder.swift */; };
+		EAA1847024384699290BEC63 /* VitaskateUI in Frameworks */ = {isa = PBXBuildFile; productRef = 1F49FD823A842147AE88D88A /* VitaskateUI */; };
+		F06CD25C87416FAB24E60D47 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 897ACFDDBEE1DB27F104934E /* SessionStore.swift */; };
+		FE237CB39DB2E9C27920F6CD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6A13213C3E03E10B2DEB8F69 /* InfoPlist.strings */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		23B1B00F1E00C9FA7C4E7D3A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B580BEE545368F01688B9E6D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 523B3759C320D398D71F6D88;
+			remoteInfo = VitaskateWatch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		805146DDCEDA6927456ADE2F /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				76448A762FAB1B48C4BB60FB /* VitaskateWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		37423A4D4C3674B61B9C41C6 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
+		384A47802D715F5BB33394CC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		3B8519E3426BF0F5D829A200 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nl; path = nl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		41AF84F0C25CAFA1F8C3EDEE /* SessionRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionRecorder.swift; sourceTree = "<group>"; };
+		59725389DEE2ACC95178C09D /* HealthRetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthRetry.swift; sourceTree = "<group>"; };
+		63191241D6DFC17287F18065 /* HealthAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthAudit.swift; sourceTree = "<group>"; };
+		6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		897ACFDDBEE1DB27F104934E /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		919208588124635F611F071E /* Vitaskate.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Vitaskate.entitlements; sourceTree = "<group>"; };
+		9A0DD30469A74CC6F9BE5697 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		9E558B4B1A0562515EC469CA /* Builders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Builders.swift; sourceTree = "<group>"; };
+		AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		AFC744E5D810A8BF5D529226 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
+		B10DF609A9DE78803C3B4055 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B95456636D8A693243C0EC9B /* VitaskateWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VitaskateWatch.entitlements; sourceTree = "<group>"; };
+		B9E83081D6C9E5B24F16E4CF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		BA15280ED13072DD3155E499 /* VitaskateKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = VitaskateKit; path = VitaskateKit; sourceTree = SOURCE_ROOT; };
+		BB8AE6E4A24C97ED25405C74 /* WatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchApp.swift; sourceTree = "<group>"; };
+		C1CD02774AD0ACC4EC37DB2A /* Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
+		DFB17986852729A24CEE48F2 /* VitaskateWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VitaskateWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E2A4170DAF0DE2FD7818609F /* WorkoutSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSaver.swift; sourceTree = "<group>"; };
+		F7F821DCF6F47D8B76A25F50 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		F8556308B241BB3086DA0D4D /* Vitaskate.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Vitaskate.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA183AFD9CEE34BBB2CD7302 /* Sensors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sensors.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D40F8D4B4EA6348B340E0C0D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0E277DDBD792CC366BB95233 /* VitaskateKit in Frameworks */,
+				788C91360678383C8C26F1F8 /* VitaskateUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F003949F215A09CED9452167 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A748CE04B21A1A385BD13F09 /* VitaskateKit in Frameworks */,
+				EAA1847024384699290BEC63 /* VitaskateUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		2E687452D9620E1426B863E1 /* iPhone */ = {
+			isa = PBXGroup;
+			children = (
+				6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */,
+				9E558B4B1A0562515EC469CA /* Builders.swift */,
+				63191241D6DFC17287F18065 /* HealthAudit.swift */,
+				F7F821DCF6F47D8B76A25F50 /* Info.plist */,
+				37423A4D4C3674B61B9C41C6 /* Library.swift */,
+				AFC744E5D810A8BF5D529226 /* PhoneApp.swift */,
+				919208588124635F611F071E /* Vitaskate.entitlements */,
+			);
+			name = iPhone;
+			path = App/iPhone;
+			sourceTree = "<group>";
+		};
+		32C36F62479854B323A6866C /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				BA15280ED13072DD3155E499 /* VitaskateKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		4DBF8778A0D244C2A77384BA /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				B10DF609A9DE78803C3B4055 /* Assets.xcassets */,
+				B9E83081D6C9E5B24F16E4CF /* Info.plist */,
+				B95456636D8A693243C0EC9B /* VitaskateWatch.entitlements */,
+				BB8AE6E4A24C97ED25405C74 /* WatchApp.swift */,
+			);
+			name = Watch;
+			path = App/Watch;
+			sourceTree = "<group>";
+		};
+		7196FB779F7BBAD1DD9E76F1 = {
+			isa = PBXGroup;
+			children = (
+				D1A97C9DF9210D18030C37C1 /* Gedeeld */,
+				2E687452D9620E1426B863E1 /* iPhone */,
+				32C36F62479854B323A6866C /* Packages */,
+				A65DA616ABB0B79B7354D11D /* Teksten */,
+				4DBF8778A0D244C2A77384BA /* Watch */,
+				A37A52668DBC115A15321C50 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A37A52668DBC115A15321C50 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F8556308B241BB3086DA0D4D /* Vitaskate.app */,
+				DFB17986852729A24CEE48F2 /* VitaskateWatch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A65DA616ABB0B79B7354D11D /* Teksten */ = {
+			isa = PBXGroup;
+			children = (
+				6A13213C3E03E10B2DEB8F69 /* InfoPlist.strings */,
+			);
+			name = Teksten;
+			path = App/Teksten;
+			sourceTree = "<group>";
+		};
+		D1A97C9DF9210D18030C37C1 /* Gedeeld */ = {
+			isa = PBXGroup;
+			children = (
+				9A0DD30469A74CC6F9BE5697 /* Engine.swift */,
+				59725389DEE2ACC95178C09D /* HealthRetry.swift */,
+				FA183AFD9CEE34BBB2CD7302 /* Sensors.swift */,
+				41AF84F0C25CAFA1F8C3EDEE /* SessionRecorder.swift */,
+				897ACFDDBEE1DB27F104934E /* SessionStore.swift */,
+				C1CD02774AD0ACC4EC37DB2A /* Style.swift */,
+				AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */,
+				E2A4170DAF0DE2FD7818609F /* WorkoutSaver.swift */,
+			);
+			name = Gedeeld;
+			path = App/Gedeeld;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		523B3759C320D398D71F6D88 /* VitaskateWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B6FEA6199C1C5C32D1ABE4D5 /* Build configuration list for PBXNativeTarget "VitaskateWatch" */;
+			buildPhases = (
+				1A0ECB25553E02388DC98115 /* Sources */,
+				7D64D23FE1608E99F384DA71 /* Resources */,
+				F003949F215A09CED9452167 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VitaskateWatch;
+			packageProductDependencies = (
+				843465CBABAC967CF9F63B89 /* VitaskateKit */,
+				1F49FD823A842147AE88D88A /* VitaskateUI */,
+			);
+			productName = VitaskateWatch;
+			productReference = DFB17986852729A24CEE48F2 /* VitaskateWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CCACE8B516453AA2DA1D2A2C /* Vitaskate */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 34605DD70E8198CB29C9F79E /* Build configuration list for PBXNativeTarget "Vitaskate" */;
+			buildPhases = (
+				22FF9135A85B9E984745B0AF /* Sources */,
+				59A41F10ED5F3861C0CDBAF8 /* Resources */,
+				D40F8D4B4EA6348B340E0C0D /* Frameworks */,
+				805146DDCEDA6927456ADE2F /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				58694544F41BFC7325F39D0B /* PBXTargetDependency */,
+			);
+			name = Vitaskate;
+			packageProductDependencies = (
+				0C283D0D795F2E00BE28BFF7 /* VitaskateKit */,
+				88245DDAE14EBFA75AA4E5AA /* VitaskateUI */,
+			);
+			productName = Vitaskate;
+			productReference = F8556308B241BB3086DA0D4D /* Vitaskate.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B580BEE545368F01688B9E6D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					523B3759C320D398D71F6D88 = {
+						DevelopmentTeam = 85RT3VH5D8;
+						ProvisioningStyle = Automatic;
+					};
+					CCACE8B516453AA2DA1D2A2C = {
+						DevelopmentTeam = 85RT3VH5D8;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 4C978501A8E2768480DEFCEC /* Build configuration list for PBXProject "VitaskateNative" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				nl,
+			);
+			mainGroup = 7196FB779F7BBAD1DD9E76F1;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9CC3B83EE838B8824C9FE11A /* XCLocalSwiftPackageReference "VitaskateKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A37A52668DBC115A15321C50 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CCACE8B516453AA2DA1D2A2C /* Vitaskate */,
+				523B3759C320D398D71F6D88 /* VitaskateWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		59A41F10ED5F3861C0CDBAF8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC9F1D7877D6300DCEF402E9 /* Assets.xcassets in Resources */,
+				6836DD3C2FF98BD31E50C0DF /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D64D23FE1608E99F384DA71 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				45361603F6164A5197E956E1 /* Assets.xcassets in Resources */,
+				FE237CB39DB2E9C27920F6CD /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1A0ECB25553E02388DC98115 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8ABE10C33A46E72014AA470C /* Engine.swift in Sources */,
+				1AB4F271ABD55C144F902B73 /* HealthRetry.swift in Sources */,
+				225EC4ACFBB567304F7A5EE0 /* Sensors.swift in Sources */,
+				E31D2DDFB777CA61502016D8 /* SessionRecorder.swift in Sources */,
+				F06CD25C87416FAB24E60D47 /* SessionStore.swift in Sources */,
+				E24448569B978DA2C9B48814 /* Style.swift in Sources */,
+				BB60E5A672DEA826331DD449 /* WatchApp.swift in Sources */,
+				91422B943E575859EEDB28E8 /* WatchLink.swift in Sources */,
+				30A896C3F833B4FCA9A3A62A /* WorkoutSaver.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		22FF9135A85B9E984745B0AF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B953D8D426CA10E5785FD1F /* Builders.swift in Sources */,
+				4597870F1E265256C04C966E /* Engine.swift in Sources */,
+				71FABBD3DCB4E62163B07A8B /* HealthAudit.swift in Sources */,
+				97A3735990B58E91C51F4771 /* HealthRetry.swift in Sources */,
+				B4DE7BB0093600984175F514 /* Library.swift in Sources */,
+				6864EA1C70E098CA1A896EA5 /* PhoneApp.swift in Sources */,
+				0B65EC052C892307EC32617B /* Sensors.swift in Sources */,
+				223B15314B115515C7E0D56B /* SessionRecorder.swift in Sources */,
+				436A3AEFFB1E42AB10DCD495 /* SessionStore.swift in Sources */,
+				E2664EA8D8B5F4E08CD837E8 /* Style.swift in Sources */,
+				7FE1E07AAE6A3CFB08EEE6C3 /* WatchLink.swift in Sources */,
+				319239D3A827C08E95D7C66E /* WorkoutSaver.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		58694544F41BFC7325F39D0B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 523B3759C320D398D71F6D88 /* VitaskateWatch */;
+			targetProxy = 23B1B00F1E00C9FA7C4E7D3A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		6A13213C3E03E10B2DEB8F69 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				384A47802D715F5BB33394CC /* en */,
+				3B8519E3426BF0F5D829A200 /* nl */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		1701CF7D3B76AE67127097D8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Watch/VitaskateWatch.entitlements;
+				INFOPLIST_FILE = App/Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaskate.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		18D1A8F5BD2322367EC768CD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/iPhone/Vitaskate.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/iPhone/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaskate;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		36EDB9A5A599F1DD43E4AB45 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/iPhone/Vitaskate.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/iPhone/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaskate;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C3BE3650414D43D7056770CA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				VERSIONING_SYSTEM = "apple-generic";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		D111327671FD53249342EEAE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Watch/VitaskateWatch.entitlements;
+				INFOPLIST_FILE = App/Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaskate.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		F327281C2CAA26C5845D0549 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.2.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VERSIONING_SYSTEM = "apple-generic";
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		34605DD70E8198CB29C9F79E /* Build configuration list for PBXNativeTarget "Vitaskate" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				36EDB9A5A599F1DD43E4AB45 /* Debug */,
+				18D1A8F5BD2322367EC768CD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4C978501A8E2768480DEFCEC /* Build configuration list for PBXProject "VitaskateNative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3BE3650414D43D7056770CA /* Debug */,
+				F327281C2CAA26C5845D0549 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B6FEA6199C1C5C32D1ABE4D5 /* Build configuration list for PBXNativeTarget "VitaskateWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1701CF7D3B76AE67127097D8 /* Debug */,
+				D111327671FD53249342EEAE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		9CC3B83EE838B8824C9FE11A /* XCLocalSwiftPackageReference "VitaskateKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = VitaskateKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		0C283D0D795F2E00BE28BFF7 /* VitaskateKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VitaskateKit;
+		};
+		1F49FD823A842147AE88D88A /* VitaskateUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VitaskateUI;
+		};
+		843465CBABAC967CF9F63B89 /* VitaskateKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VitaskateKit;
+		};
+		88245DDAE14EBFA75AA4E5AA /* VitaskateUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VitaskateUI;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B580BEE545368F01688B9E6D /* Project object */;
+}

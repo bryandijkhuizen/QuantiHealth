@@ -1,0 +1,4 @@
+"NSMotionUsageDescription" = "Vitaskate telt je rondes aan de hand van je bochten.";
+"NSLocationWhenInUseUsageDescription" = "Vitaskate legt buiten je route, afstand en rondelijn vast.";
+"NSHealthShareUsageDescription" = "Vitaskate toont je hartslag en bewaart hartslag en energie bij je sessie.";
+"NSHealthUpdateUsageDescription" = "Vitaskate bewaart elke sessie als één training, met afstand, rondes en route.";

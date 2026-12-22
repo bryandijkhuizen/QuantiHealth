@@ -1,0 +1,81 @@
+name: VitaskateNative
+options:
+  deploymentTarget: {iOS: "26.0", watchOS: "26.0"}
+  developmentLanguage: en
+packages:
+  VitaskateKit: {path: VitaskateKit}
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "3"
+    VERSIONING_SYSTEM: apple-generic
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 85RT3VH5D8
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  Vitaskate:
+    type: application
+    platform: iOS
+    sources: [App/Gedeeld, App/iPhone, App/Teksten]
+    dependencies:
+      - package: VitaskateKit
+        product: VitaskateKit
+      - package: VitaskateKit
+        product: VitaskateUI
+      - target: VitaskateWatch
+    info:
+      path: App/iPhone/Info.plist
+      properties:
+        CFBundleDisplayName: Vitaskate
+        CFBundleLocalizations: [en, nl]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes: [location]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        NSMotionUsageDescription: Vitaskate counts your laps from the way you turn.
+        NSLocationWhenInUseUsageDescription: Vitaskate records your route, distance and lap line outdoors, and keeps counting with the screen off.
+        NSHealthShareUsageDescription: Vitaskate shows your heart rate and keeps heart rate and energy with your session.
+        NSHealthUpdateUsageDescription: Vitaskate saves each session as one workout, with distance, laps and route.
+    entitlements:
+      path: App/iPhone/Vitaskate.entitlements
+      properties: {com.apple.developer.healthkit: true}
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.bryandijkh.vitaskate
+      TARGETED_DEVICE_FAMILY: "1"
+  VitaskateWatch:
+    type: application
+    platform: watchOS
+    sources: [App/Gedeeld, App/Watch, App/Teksten]
+    dependencies:
+      - package: VitaskateKit
+        product: VitaskateKit
+      - package: VitaskateKit
+        product: VitaskateUI
+    info:
+      path: App/Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Vitaskate
+        CFBundleLocalizations: [en, nl]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.bryandijkh.vitaskate
+        WKBackgroundModes: [workout-processing]
+        UIBackgroundModes: [audio]
+        NSMotionUsageDescription: Vitaskate counts your laps from the way you turn.
+        NSLocationWhenInUseUsageDescription: Vitaskate records your route, distance and lap line outdoors, and keeps counting with the screen off.
+        NSHealthShareUsageDescription: Vitaskate shows your heart rate and keeps heart rate and energy with your session.
+        NSHealthUpdateUsageDescription: Vitaskate saves each session as one workout, with distance, laps and route.
+    entitlements:
+      path: App/Watch/VitaskateWatch.entitlements
+      properties: {com.apple.developer.healthkit: true}
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.bryandijkh.vitaskate.watchkitapp
+schemes:
+  VitaskateNative: {build: {targets: {Vitaskate: all}}, run: {config: Debug}, archive: {config: Release}}
+  VitaskateWatch: {build: {targets: {VitaskateWatch: all}}, run: {config: Debug}}

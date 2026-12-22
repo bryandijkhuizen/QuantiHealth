@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Welcome</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#A9B3C1}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#F7819f}
+</style>
+</helmet>
+<div class="scr" style="height: 844px"><div style="flex: 1; padding: 48px 20px 24px; display: flex; flex-direction: column; gap: 24px"><svg width="88" height="88" viewBox="0 0 64 64" role="img" aria-label="Vitaskate"><circle cx="32" cy="32" r="25" fill="none" stroke="#F7819F" stroke-width="6.500"/><path d="M12 50C28 52 40 46 32 35C24 24 34 16 49.700 14.300" fill="none" stroke="#0B0F14" stroke-width="14" stroke-linecap="round"/><path d="M12 50C28 52 40 46 32 35C24 24 34 16 49.700 14.300" fill="none" stroke="#F4F6F8" stroke-width="6.500" stroke-linecap="round"/><circle cx="49.700" cy="14.300" r="7.500" fill="#F7819F" stroke="#0B0F14" stroke-width="4"/></svg><div><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px; letter-spacing: -0.01em">You skate.<br>We count.</h1><p class="mut" style="margin: 12px 0 0; font-size: 16px; line-height: 24px">Laps on the rink, kilometres on the road. On ice and on wheels.</p></div><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><button class="row" onClick="{{ t0 }}" style="border: 0; border-top: 0; background: transparent; text-align: left; min-height: 72px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Motion</span><span class="mut sm">Counts corners and strokes</span></span><span class="sm" style="font-weight: 600; color: {{ c0 }}">{{ s0 }}</span></button><button class="row" onClick="{{ t1 }}" style="border: 0; border-top: 1px solid rgba(255,255,255,.10); background: transparent; text-align: left; min-height: 72px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Location</span><span class="mut sm">Outdoors: route, speed and lap line</span></span><span class="sm" style="font-weight: 600; color: {{ c1 }}">{{ s1 }}</span></button><button class="row" onClick="{{ t2 }}" style="border: 0; border-top: 1px solid rgba(255,255,255,.10); background: transparent; text-align: left; min-height: 72px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Apple Health</span><span class="mut sm">Heart rate in, your sessions out</span></span><span class="sm" style="font-weight: 600; color: {{ c2 }}">{{ s2 }}</span></button><button class="row" onClick="{{ t3 }}" style="border: 0; border-top: 1px solid rgba(255,255,255,.10); background: transparent; text-align: left; min-height: 72px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Apple Watch</span><span class="mut sm">Start and record from your wrist</span></span><span class="sm" style="font-weight: 600; color: {{ c3 }}">{{ s3 }}</span></button></div><div style="margin-top: auto; display: flex; flex-direction: column; gap: 16px"><a class="pri" href="Main.dc.html">Continue</a><div class="mut" style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="#4FE3C1" stroke-width="6.500"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.700 49.700" fill="none" stroke="#0B0F14" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.700 49.700" fill="none" stroke="#F4F6F8" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49.700" cy="49.700" r="7.500" fill="#4FE3C1" stroke="#0B0F14" stroke-width="4"/></svg>a product by Quantivita</div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { v: [true, false, false, false] };
+  renderVals() { const o = {}; this.state.v.forEach((x, i) => { o['s' + i] = x ? 'On' : 'Allow'; o['c' + i] = x ? '#5EE08A' : '#F7819F'; o['t' + i] = () => this.setState((q) => ({ v: q.v.map((y, k) => k === i ? !y : y) })); }); return o; }
+}
+</script>
+</body>
+</html>

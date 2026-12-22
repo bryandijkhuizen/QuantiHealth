@@ -108,6 +108,15 @@ struct PlanScreen: View {
                     .map(\.title).joined(separator: ", ").lowercased().capitalizedFirst
             ) { route = .meals }
             HealthCard()
+            VPCard {
+                VStack(alignment: .leading, spacing: VPSpacing.xxs) {
+                    Text(String(localized: "Your data")).vpText(.bodyStrong)
+                    Text(String(localized: "What you log stays on this iPhone, and in Apple Health if you connect it. Vitaplate has no account and no server. Only a search or a scanned barcode goes to Open Food Facts."))
+                        .vpText(.small, color: VPColor.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
             Text(String(localized: "This is an estimate. Compare it with your weight after two or three weeks and adjust."))
                 .vpText(.small, color: VPColor.inkMuted)
                 .padding(.horizontal, VPSpacing.xxs)
@@ -321,8 +330,17 @@ struct PlanScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: VPSpacing.xs) {
                     Circle().fill(VPColor.honeyData.opacity(macro.opacity)).frame(width: 10, height: 10).accessibilityHidden(true)
-                    Text(macro.title).vpText(.bodyStrong)
-                    Text(share).vpText(.small, color: VPColor.inkMuted)
+                    // With large text the share moves under the name, so the row still fits the screen.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: VPSpacing.xs) {
+                            Text(macro.title).vpText(.bodyStrong)
+                            Text(share).vpText(.small, color: VPColor.inkMuted)
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(macro.title).vpText(.bodyStrong).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(share).vpText(.small, color: VPColor.inkMuted)
+                        }
+                    }
                 }
                 Text(detail).vpText(.small, color: VPColor.inkMuted)
             }

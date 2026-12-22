@@ -35,7 +35,33 @@ Apple Health needs the HealthKit capability (`Resources/VitaplateNative.entitlem
 
 Open Food Facts asks for a contact address in the User-Agent. Set `VPContactEmail` in `Resources/Info.plist` before release.
 
+## Screen texts
+
+The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills the catalog when you build in the app. After a build from the command line, run `Scripts/sync_strings.sh <derived data folder>`.
+
+## Scan label
+
+`Views/Scan/ScanLabelScreen.swift` takes a photo, `Services/LabelReader.swift` reads its text on the device and `Rules/LabelRule.swift` picks the values per 100 out of it. Dutch, English, German and French labels. The camera part only runs on a real iPhone; the simulator shows the state without a camera.
+
+## Privacy
+
+- Everything logged stays on the device, and in Apple Health after Connect. There is no account and no server.
+- A search term or a barcode goes to Open Food Facts. A label photo is read on the device and not kept.
+- `Resources/PrivacyInfo.xcprivacy` declares no tracking, no collected data and the use of UserDefaults (reason CA92.1).
+- Usage texts for the camera and Apple Health are in `Resources/Info.plist`.
+
+## Before TestFlight
+
+These steps need the owner of the Apple account and are not done yet:
+
+1. Confirm the bundle identifier and register it with the HealthKit capability.
+2. Create the app in App Store Connect and answer the privacy questions with the points above.
+3. Fill in `VPContactEmail` in `Resources/Info.plist`.
+4. Add Vitaplate to `release/apps.json` and the tag pattern `vitaplate-native-ios-v*.*.*` to `.github/workflows/testflight.yml`, with `scripts/test_vitaplate_native.sh` as its test step.
+5. Test on an iPhone what the simulator cannot show: the camera for barcodes and labels, the light, and reading weight and energy from Apple Health.
+
 ## Open points
 
 - The bundle identifier `com.bryandijkh.vitaplate` is provisional.
-- The font files for Space Grotesk and Inter are not bundled yet, see `VitaplateNative/Resources/Fonts/README.md`.
+- The tab bar and the number inputs stop growing at the larger text sizes, so they keep fitting the screen. All other text follows Dynamic Type.
+- Screens that are pushed have a back arrow where the design shows Cancel.

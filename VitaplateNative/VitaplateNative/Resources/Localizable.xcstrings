@@ -1,7 +1,1246 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {
 
+    },
+    " " : {
+
+    },
+    " / %@ g" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ above your maximum" : {
+
+    },
+    "%@ added to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ added to %2$@"
+          }
+        }
+      }
+    },
+    "%@ below your maximum" : {
+
+    },
+    "%@ eaten so far" : {
+
+    },
+    "%@ eaten, this portion %@, maximum %@ kilocalories" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ eaten, this portion %2$@, maximum %3$@ kilocalories"
+          }
+        }
+      }
+    },
+    "%@ g" : {
+
+    },
+    "%@ g on rest days" : {
+
+    },
+    "%@ g per kg" : {
+
+    },
+    "%@ g protein to go for today." : {
+
+    },
+    "%@ g protein, %@ g carbs and %@ g fat come to %@ kcal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ g protein, %2$@ g carbs and %3$@ g fat come to %4$@ kcal."
+          }
+        }
+      }
+    },
+    "%@ grams" : {
+
+    },
+    "%@ kcal" : {
+
+    },
+    "%@ kcal a day" : {
+
+    },
+    "%@ kcal a day %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal a day %2$@"
+          }
+        }
+      }
+    },
+    "%@ kcal below your maximum" : {
+
+    },
+    "%@ kcal left" : {
+
+    },
+    "%@ kcal left after this" : {
+
+    },
+    "%@ kcal over after this" : {
+
+    },
+    "%@ kcal over your maximum" : {
+
+    },
+    "%@ kcal per 100 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal per 100 %2$@"
+          }
+        }
+      }
+    },
+    "%@ kcal today" : {
+
+    },
+    "%@ kg" : {
+
+    },
+    "%@ kg a week" : {
+
+    },
+    "%@ kg a week, reached around %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kg a week, reached around %2$@"
+          }
+        }
+      }
+    },
+    "%@ kg to gain" : {
+
+    },
+    "%@ kg to lose" : {
+
+    },
+    "%@ of %@ grams" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ grams"
+          }
+        }
+      }
+    },
+    "%@ of %@ kilocalories" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ kilocalories"
+          }
+        }
+      }
+    },
+    "%@ servings" : {
+
+    },
+    "%@ · %@ kcal per 100 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ kcal per 100 %3$@"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@, %3$@"
+          }
+        }
+      }
+    },
+    "%@, %lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$lld weeks"
+          }
+        }
+      }
+    },
+    "%@, 1 week" : {
+
+    },
+    "%@, to %@ kg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, to %2$@ kg"
+          }
+        }
+      }
+    },
+    "%lld items" : {
+
+    },
+    "%lld items · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld items · %2$@"
+          }
+        }
+      }
+    },
+    "/ %@ g" : {
+
+    },
+    "1 item" : {
+
+    },
+    "1 item · %@" : {
+
+    },
+    "1 serving" : {
+
+    },
+    "A barcode has 8, 12 or 13 digits. Check the last digit too." : {
+
+    },
+    "A plan gives you one maximum for the day and three macros. It starts with an estimate of what you burn. Logging works without one." : {
+
+    },
+    "About you" : {
+
+    },
+    "Active" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add %@" : {
+
+    },
+    "Add all" : {
+
+    },
+    "Add ingredient" : {
+
+    },
+    "Add the foods that go in, with the amount for the whole recipe." : {
+
+    },
+    "Add to %@" : {
+
+    },
+    "Add to %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add to %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Add to dinner · %@ kcal" : {
+
+    },
+    "Add your details in Plan" : {
+
+    },
+    "Add your own" : {
+
+    },
+    "Adds all of it to %@" : {
+
+    },
+    "After breakfast" : {
+
+    },
+    "After dinner" : {
+
+    },
+    "After lunch" : {
+
+    },
+    "Afternoon snack" : {
+
+    },
+    "Age" : {
+
+    },
+    "Allow the camera in Settings to read a label, or type the values." : {
+
+    },
+    "Allow the camera in Settings to scan, or type the number." : {
+
+    },
+    "Amount" : {
+
+    },
+    "Amount of %@" : {
+
+    },
+    "Apple Health" : {
+
+    },
+    "Apple Health measures about %@ kcal a day, so that is used instead of an estimate." : {
+
+    },
+    "At this pace the plan would go below the %@ kcal your body uses at rest. It stays at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "At this pace the plan would go below the %1$@ kcal your body uses at rest. It stays at %2$@."
+          }
+        }
+      }
+    },
+    "Average burned" : {
+
+    },
+    "Average eaten" : {
+
+    },
+    "Averages appear after your first full day of logging." : {
+
+    },
+    "Averages count full days only, so today is left out." : {
+
+    },
+    "Averages count the days you logged." : {
+
+    },
+    "Barcode" : {
+
+    },
+    "Barcode %@ could not be looked up, so we do not know yet if the product exists. Try again when you are online, or do one of these now." : {
+
+    },
+    "Barcode %@ could not be looked up. Try again later, or do one of these now." : {
+
+    },
+    "Barcode %@ could not be looked up. Wait a minute and try again, or do one of these now." : {
+
+    },
+    "Barcode %@ is saved with this food, so the next scan finds it." : {
+
+    },
+    "Barcode %@. Do one of these once, and the next scan finds it." : {
+
+    },
+    "Based on the %@ kcal a day you burn, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Based on the %1$@ kcal a day you burn, %2$@."
+          }
+        }
+      }
+    },
+    "Breakfast" : {
+
+    },
+    "Build muscle" : {
+
+    },
+    "Calories" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Carbs" : {
+
+    },
+    "Carbs (optional)" : {
+
+    },
+    "Change or remove" : {
+
+    },
+    "Change recipe" : {
+
+    },
+    "Change your details" : {
+
+    },
+    "Check the numbers." : {
+
+    },
+    "Check the spelling, or add it as a new food." : {
+
+    },
+    "Choose a slower pace." : {
+
+    },
+    "Choose another amount" : {
+
+    },
+    "Choose which moments you see on Today. They stay in the order of your day." : {
+
+    },
+    "Choose your meals" : {
+
+    },
+    "Clear search" : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect Apple Health" : {
+
+    },
+    "Connected" : {
+
+    },
+    "Create it" : {
+
+    },
+    "Decrease %@" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Delete %@?" : {
+
+    },
+    "Delete food" : {
+
+    },
+    "Desk work, little exercise" : {
+
+    },
+    "Dinner" : {
+
+    },
+    "Done" : {
+
+    },
+    "Eat on average" : {
+
+    },
+    "Eat what you burn" : {
+
+    },
+    "Eaten %@" : {
+
+    },
+    "Eaten today" : {
+
+    },
+    "Energy" : {
+
+    },
+    "Entered on %@. Tap to change." : {
+
+    },
+    "Estimate" : {
+
+    },
+    "Estimate from your details" : {
+
+    },
+    "Evening snack" : {
+
+    },
+    "Extra on those days" : {
+
+    },
+    "Extra on training days" : {
+
+    },
+    "Fat" : {
+
+    },
+    "Fat (optional)" : {
+
+    },
+    "Favourite" : {
+
+    },
+    "Favourites" : {
+
+    },
+    "Female" : {
+
+    },
+    "Fibre" : {
+
+    },
+    "Fill in the values from the label" : {
+
+    },
+    "Fixed amounts" : {
+
+    },
+    "Flat, sharp and with enough light. You check the numbers afterwards." : {
+
+    },
+    "Foods" : {
+
+    },
+    "For a restaurant meal or anything you estimate" : {
+
+    },
+    "From Apple Health" : {
+
+    },
+    "From Apple Health, %@. Tap to change." : {
+
+    },
+    "From Open Food Facts" : {
+
+    },
+    "Gaining faster than %@ kg a week is mostly fat." : {
+
+    },
+    "Go back and create the product instead." : {
+
+    },
+    "Goal" : {
+
+    },
+    "Goal reached" : {
+
+    },
+    "Goal weight" : {
+
+    },
+    "Height" : {
+
+    },
+    "Hold the barcode inside the frame" : {
+
+    },
+    "Hold the nutrition table inside the frame" : {
+
+    },
+    "How active you are" : {
+
+    },
+    "Increase %@" : {
+
+    },
+    "Ingredients" : {
+
+    },
+    "It scans by itself." : {
+
+    },
+    "Left today" : {
+
+    },
+    "Light off" : {
+
+    },
+    "Light on" : {
+
+    },
+    "Lightly active" : {
+
+    },
+    "Link it to a food you know" : {
+
+    },
+    "Link to a food" : {
+
+    },
+    "Log food" : {
+
+    },
+    "Log only the calories" : {
+
+    },
+    "Log this food" : {
+
+    },
+    "Log to %@" : {
+
+    },
+    "Log what you eat.\nKnow what is left." : {
+
+    },
+    "Log without a plan" : {
+
+    },
+    "Look up" : {
+
+    },
+    "Looking it up" : {
+
+    },
+    "Lose weight" : {
+
+    },
+    "Losing faster than %@ kg a week is hard to keep up." : {
+
+    },
+    "Lunch" : {
+
+    },
+    "Macros" : {
+
+    },
+    "Macros and energy match." : {
+
+    },
+    "Macros, daily average" : {
+
+    },
+    "Maintain" : {
+
+    },
+    "Maintain, at %@ kg" : {
+
+    },
+    "Make a food once and log it in a few taps from then on." : {
+
+    },
+    "Make your plan" : {
+
+    },
+    "Male" : {
+
+    },
+    "Maximum of that day, higher when you train" : {
+
+    },
+    "Maximum on rest days" : {
+
+    },
+    "Meal" : {
+
+    },
+    "Meals and recipes" : {
+
+    },
+    "Meals in your day" : {
+
+    },
+    "Measured in" : {
+
+    },
+    "Morning snack" : {
+
+    },
+    "Mostly sitting" : {
+
+    },
+    "Move closer so the table fills the frame, or type the values yourself." : {
+
+    },
+    "Moving a lot, training 3 to 5 times a week" : {
+
+    },
+    "Name" : {
+
+    },
+    "New barcode" : {
+
+    },
+    "New food" : {
+
+    },
+    "New recipe" : {
+
+    },
+    "Next day" : {
+
+    },
+    "Next week" : {
+
+    },
+    "Next: calories and macros" : {
+
+    },
+    "No connection" : {
+
+    },
+    "No connection." : {
+
+    },
+    "No energy found for 7 full days, so what you burn is an estimate. If you did not allow reading, turn it on in Settings, under Health, Data Access & Devices." : {
+
+    },
+    "No food found" : {
+
+    },
+    "No foods yet" : {
+
+    },
+    "No full days yet" : {
+
+    },
+    "No plan on this day" : {
+
+    },
+    "No plan yet" : {
+
+    },
+    "No plan yet, so there is no maximum." : {
+
+    },
+    "No values found." : {
+
+    },
+    "Not in your foods" : {
+
+    },
+    "Nothing found for %@" : {
+
+    },
+    "Nothing logged" : {
+
+    },
+    "Nothing logged yet" : {
+
+    },
+    "Nothing picked yet" : {
+
+    },
+    "Now" : {
+
+    },
+    "Often at %@" : {
+
+    },
+    "On your feet now and then, training 1 to 3 times a week" : {
+
+    },
+    "One daily maximum, three macros, nothing else to keep track of." : {
+
+    },
+    "One moment." : {
+
+    },
+    "One place for everything in between" : {
+
+    },
+    "Only calories" : {
+
+    },
+    "Only foods you saved show up here. Log or create the product first, then add it." : {
+
+    },
+    "Open Food Facts does not answer" : {
+
+    },
+    "Open Food Facts does not answer." : {
+
+    },
+    "Open Food Facts does not have them all. Fill in the rest from the label." : {
+
+    },
+    "Open Settings" : {
+
+    },
+    "Over your maximum" : {
+
+    },
+    "Pace" : {
+
+    },
+    "Pace per week" : {
+
+    },
+    "Per 100 %@" : {
+
+    },
+    "Per serving" : {
+
+    },
+    "Physical work, or training almost every day" : {
+
+    },
+    "Pick the days you usually train. The chosen days count, not whether you trained." : {
+
+    },
+    "Pick the food that barcode %@ belongs to. The next scan opens it directly." : {
+
+    },
+    "Plan" : {
+
+    },
+    "Plan saved" : {
+
+    },
+    "Portion" : {
+
+    },
+    "Previous day" : {
+
+    },
+    "Previous week" : {
+
+    },
+    "Product data from [Open Food Facts](https://world.openfoodfacts.org), under the Open Database License. Check the label if something looks off." : {
+
+    },
+    "Protein" : {
+
+    },
+    "Protein %@, carbs %@, fat %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protein %1$@, carbs %2$@, fat %3$@"
+          }
+        }
+      }
+    },
+    "Protein (optional)" : {
+
+    },
+    "Protein and fat already fill the day, so no carbs are left. Lower one of them or raise the maximum." : {
+
+    },
+    "Protein for today is covered." : {
+
+    },
+    "Quick, without saving the product" : {
+
+    },
+    "Read from the label. Check the numbers before you save." : {
+
+    },
+    "Read label" : {
+
+    },
+    "Reading the label" : {
+
+    },
+    "Reads your weight and energy, saves what you log" : {
+
+    },
+    "Recipe" : {
+
+    },
+    "Recipe, %@" : {
+
+    },
+    "Recipe, 1 serving · %@" : {
+
+    },
+    "Remove %@" : {
+
+    },
+    "Remove %@ from the selection" : {
+
+    },
+    "Remove from favourites" : {
+
+    },
+    "Remove from this day" : {
+
+    },
+    "Results" : {
+
+    },
+    "Salt" : {
+
+    },
+    "Same as the day before" : {
+
+    },
+    "Same as yesterday" : {
+
+    },
+    "Saturated" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save and add 1 serving to %@" : {
+
+    },
+    "Save and add to %@" : {
+
+    },
+    "Save as favourite" : {
+
+    },
+    "Save as meal" : {
+
+    },
+    "Save food" : {
+
+    },
+    "Save plan" : {
+
+    },
+    "Save recipe" : {
+
+    },
+    "Save · %@" : {
+
+    },
+    "Scan again" : {
+
+    },
+    "Scan barcode" : {
+
+    },
+    "Scan label" : {
+
+    },
+    "Search Open Food Facts" : {
+
+    },
+    "Search Open Food Facts, or add it as a new food below." : {
+
+    },
+    "Search and pick, for example the same product in a bigger pack" : {
+
+    },
+    "Search food or brand" : {
+
+    },
+    "Search or scan a product, or add your own below." : {
+
+    },
+    "Search your foods" : {
+
+    },
+    "Search your foods and meals" : {
+
+    },
+    "Searching Open Food Facts" : {
+
+    },
+    "Servings" : {
+
+    },
+    "Set up my plan" : {
+
+    },
+    "Sex" : {
+
+    },
+    "Share of energy" : {
+
+    },
+    "Snacks" : {
+
+    },
+    "Some values are missing." : {
+
+    },
+    "Start with your first meal." : {
+
+    },
+    "Tap + at a meal, then search, scan or type what you ate. What you log comes back faster next time." : {
+
+    },
+    "Tap the number to type an amount" : {
+
+    },
+    "That comes to about %@ kcal a day. It is an estimate." : {
+
+    },
+    "That fits building muscle." : {
+
+    },
+    "That fits keeping your weight." : {
+
+    },
+    "That fits losing weight." : {
+
+    },
+    "That is %@ kcal less than you burn, about %@ kg down a week." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "That is %1$@ kcal less than you burn, about %2$@ kg down a week."
+          }
+        }
+      }
+    },
+    "That is %@ kcal more than you burn, about %@ kg up a week." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "That is %1$@ kcal more than you burn, about %2$@ kg up a week."
+          }
+        }
+      }
+    },
+    "That is not a full barcode." : {
+
+    },
+    "That is what you burn, so your weight stays about the same." : {
+
+    },
+    "The camera cannot read labels here" : {
+
+    },
+    "The camera cannot scan here" : {
+
+    },
+    "The digits under the barcode." : {
+
+    },
+    "The extra goes to carbs, your fuel for training." : {
+
+    },
+    "The formula for energy at rest differs between the two." : {
+
+    },
+    "The plan does not go below the %@ kcal your body uses at rest." : {
+
+    },
+    "This is an estimate. Compare it with your weight after two or three weeks and adjust." : {
+
+    },
+    "This portion %@" : {
+
+    },
+    "To save a meal, touch and hold its name on Today." : {
+
+    },
+    "Today" : {
+
+    },
+    "Too many lookups in a minute" : {
+
+    },
+    "Too many searches in a minute. Wait a moment." : {
+
+    },
+    "Training" : {
+
+    },
+    "Training days" : {
+
+    },
+    "Try again" : {
+
+    },
+    "Try fewer words or the brand, scan the barcode, or add it as a new food." : {
+
+    },
+    "Turn one off while it has food today? It stays visible until tomorrow." : {
+
+    },
+    "Type the number" : {
+
+    },
+    "Type the number under the barcode instead." : {
+
+    },
+    "Type the values from the label instead." : {
+
+    },
+    "Undo" : {
+
+    },
+    "Unit" : {
+
+    },
+    "Usual portion" : {
+
+    },
+    "Very active" : {
+
+    },
+    "Vitaplate cannot use the camera" : {
+
+    },
+    "Vitaplate may not save food to Apple Health. You can allow it in the same place." : {
+
+    },
+    "Vitaplate uses this to estimate what you burn in a day. It stays on this iPhone." : {
+
+    },
+    "We do not know this product yet" : {
+
+    },
+    "Week" : {
+
+    },
+    "Weight" : {
+
+    },
+    "Weight now" : {
+
+    },
+    "What came above your maximum" : {
+
+    },
+    "What is left after protein and fat" : {
+
+    },
+    "What that means" : {
+
+    },
+    "What to add" : {
+
+    },
+    "What you already logged stays as it is." : {
+
+    },
+    "What you burn is %@." : {
+
+    },
+    "What you log stays on this iPhone, and in Apple Health if you connect it. Vitaplate has no account and no server. Only a search or a scanned barcode goes to Open Food Facts." : {
+
+    },
+    "Yesterday" : {
+
+    },
+    "You are there already" : {
+
+    },
+    "You ate" : {
+
+    },
+    "You burn, average per day" : {
+
+    },
+    "You can still add it as a new food, or log only the calories." : {
+
+    },
+    "You find it under Foods and log it again in one tap. Estimates and recipes are left out." : {
+
+    },
+    "Your average in Apple Health" : {
+
+    },
+    "Your data" : {
+
+    },
+    "Your day after this" : {
+
+    },
+    "Your foods" : {
+
+    },
+    "Your goal" : {
+
+    },
+    "Your own foods" : {
+
+    },
+    "Your plan, average per day" : {
+
+    },
+    "a product by Quantivita" : {
+
+    },
+    "a week" : {
+
+    },
+    "about %@ g" : {
+
+    },
+    "an estimate from your details" : {
+
+    },
+    "every day" : {
+
+    },
+    "g" : {
+
+    },
+    "kcal" : {
+
+    },
+    "kcal eaten" : {
+
+    },
+    "kcal left" : {
+
+    },
+    "kcal over" : {
+
+    },
+    "less" : {
+
+    },
+    "makes %@" : {
+
+    },
+    "more" : {
+
+    },
+    "of %@ kcal, rest day" : {
+
+    },
+    "of %@ kcal, training day" : {
+
+    },
+    "of %@ kcal, training day\n%@ eaten so far" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "of %1$@ kcal, training day\n%2$@ eaten so far"
+          }
+        }
+      }
+    },
+    "on a training day" : {
+
+    },
+    "than you burned." : {
+
+    },
+    "the average of %lld days in Apple Health" : {
+
+    },
+    "yr" : {
+
+    },
+    "–" : {
+
+    }
   },
   "version" : "1.0"
 }

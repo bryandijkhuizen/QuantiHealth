@@ -7,11 +7,16 @@ struct ProgressaNativeApp: App {
     @AppStorage("progressa.theme") private var theme = ProgressaThemeMode.system.rawValue
     @AppStorage("progressa.accent") private var accent = ProgressaAccent.presets[0].id
 
+    init() {
+        PGAppearance.apply(accent: ProgressaAccent.preset(for: UserDefaults.standard.string(forKey: "progressa.accent") ?? ""))
+    }
+
     var body: some Scene {
         WindowGroup {
             ProgressaRootView()
                 .environmentObject(model)
-                .tint(ProgressaAccent.color(for: accent))
+                .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
+                .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
                 .task {
                     if ProgressaRootView.isWorkoutPreview {

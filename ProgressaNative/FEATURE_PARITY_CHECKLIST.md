@@ -108,14 +108,8 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 
 ## 10. Food and nutrition
 
-- [x] Daily diary totals and meal slots. `T`
-- [x] Food search and serving quantities. `T`
-- [x] Macro targets. `T`
-- [~] Custom food create/edit and shared-dataset permissions remain.
-- [ ] Barcode scanner and Open Food Facts fallback.
-- [ ] Recipe create/edit and ingredient calculations.
-- [ ] Goal recommendation flow and initial setup redirect.
-- [ ] Full micronutrients and export parity.
+- Removed from the native app on request (Food diary, food search, macro targets and their tests).
+  Supplements stay (section 11). Local `food-<user>.json` caches on devices are left untouched.
 
 ## 11. Supplements
 
@@ -171,7 +165,7 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 1. Finish profile avatars/posts/comments live contracts and tests.
 2. Apple Health + Watch import/link flows.
 3. Notifications inbox, push preferences and routing.
-4. Complete food/recipes/scanner and supplements.
+4. Complete supplements.
 5. Complete stats/measurements/plateaus.
 6. Premium/referrals/ads and remaining settings.
 7. Offline sync/realtime hardening, UI automation and release gates.

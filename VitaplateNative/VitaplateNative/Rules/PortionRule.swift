@@ -22,6 +22,16 @@ enum RecipeRule {
         total(ingredients).scaled(by: 1 / Double(max(1, servings)))
     }
 
+    /// A recipe needs a name and at least one ingredient with an amount.
+    static func canSave(name: String, amounts: [Double]) -> Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && !amounts.isEmpty && amounts.allSatisfy { $0 > 0 }
+    }
+
+    /// "1 serving", "2 servings", "0.5 servings".
+    static func servingsText(_ servings: Double) -> String {
+        servings == 1 ? String(localized: "1 serving") : String(localized: "\(DisplayFormat.amount(servings)) servings")
+    }
+
     /// Weight of one serving, counting ml as g. Shown as "about 425 g".
     static func amountPerServing(_ ingredients: [Ingredient], servings: Int) -> Double {
         ingredients.reduce(0) { $0 + max(0, $1.amount) } / Double(max(1, servings))

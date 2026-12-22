@@ -93,3 +93,92 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(plans.plan(for: calendar.date(byAdding: .day, value: -30, to: today)!))
     }
 }
+
+@MainActor
+final class MealStoreTests: XCTestCase {
+    private var container: ModelContainer!
+    private var context: ModelContext { container.mainContext }
+    private let day = Date(timeIntervalSince1970: 1_800_000_000)
+
+    override func setUp() async throws {
+        container = try VitaplateStore.container(inMemory: true)
+    }
+
+    override func tearDown() {
+        container = nil
+    }
+
+    private func food(_ name: String, kcal: Double, unit: FoodUnit = .gram) -> Food {
+        let food = Food(name: name, unit: unit, per100: Nutrients(kcal: kcal, protein: 10, carbs: 20, fat: 5))
+        context.insert(food)
+        return food
+    }
+
+    func testCopyKeepsTheValuesAsLogged() {
+        let skyr = food("Skyr", kcal: 60)
+        let logged = LogEntry(food: skyr, amount: 250, day: day, meal: .breakfast, portionName: "1 bowl")
+        skyr.kcalPer100 = 100
+        let next = day.addingTimeInterval(86_400)
+        let copy = logged.copy(to: next, meal: .lunch)
+        XCTAssertEqual(copy.kcal, 150, accuracy: 0.001)
+        XCTAssertEqual(copy.amount, 250)
+        XCTAssertEqual(copy.portionName, "1 bowl")
+        XCTAssertEqual(copy.foodID, skyr.id)
+        XCTAssertEqual(copy.meal, .lunch)
+        XCTAssertEqual(copy.day, Calendar.current.startOfDay(for: next))
+        XCTAssertNotEqual(copy.id, logged.id)
+    }
+
+    func testRecipeServingIsLoggedWithItsValuesNow() {
+        let pasta = food("Pasta", kcal: 348)
+        let cream = food("Cream", kcal: 169, unit: .millilitre)
+        let recipe = Recipe(name: "Old name")
+        context.insert(recipe)
+        recipe.apply(name: " Pasta with cream ", servings: 2, ingredients: [(pasta, 200), (cream, 100)], in: context)
+        XCTAssertEqual(recipe.name, "Pasta with cream")
+        XCTAssertEqual(recipe.sortedIngredients.map(\.amount), [200, 100])
+
+        let entry = LogEntry(recipe: recipe, day: day, meal: .dinner)
+        XCTAssertEqual(entry.kcal, (696 + 169) / 2, accuracy: 0.001)
+        XCTAssertEqual(entry.amount, 150, accuracy: 0.001)
+        XCTAssertEqual(entry.recipeID, recipe.id)
+        XCTAssertNil(entry.foodID)
+
+        // Changing the recipe later replaces its ingredients and leaves the entry alone.
+        recipe.apply(name: "Pasta with cream", servings: 1, ingredients: [(pasta, 100)], in: context)
+        XCTAssertEqual(recipe.ingredients.count, 1)
+        XCTAssertEqual(recipe.perServing.kcal, 348, accuracy: 0.001)
+        XCTAssertEqual(entry.kcal, 432.5, accuracy: 0.001)
+    }
+
+    func testRecipeNeedsNameAndAmounts() {
+        XCTAssertTrue(RecipeRule.canSave(name: "Soup", amounts: [100]))
+        XCTAssertFalse(RecipeRule.canSave(name: "  ", amounts: [100]))
+        XCTAssertFalse(RecipeRule.canSave(name: "Soup", amounts: []))
+        XCTAssertFalse(RecipeRule.canSave(name: "Soup", amounts: [100, 0]))
+    }
+
+    func testSavedMealFromLoggedFoodsAndBack() throws {
+        let skyr = food("Skyr, natural", kcal: 60)
+        let oats = food("Oats", kcal: 370)
+        let logged = [
+            LogEntry(food: skyr, amount: 250, day: day, meal: .breakfast, portionName: ""),
+            LogEntry(day: day, meal: .breakfast, name: "Estimate", amount: 0, nutrients: Nutrients(kcal: 300, protein: 0, carbs: 0, fat: 0)),
+            LogEntry(food: oats, amount: 60, day: day, meal: .breakfast, portionName: ""),
+        ]
+        let meal = try XCTUnwrap(SavedMeal(name: "Weekday breakfast ", from: logged, foods: [skyr, oats]))
+        context.insert(meal)
+        XCTAssertEqual(meal.name, "Weekday breakfast")
+        XCTAssertEqual(meal.sortedItems.map(\.amount), [250, 60])
+        XCTAssertEqual(meal.summary, "Skyr, oats")
+        XCTAssertEqual(meal.total.kcal, 150 + 222, accuracy: 0.001)
+
+        let entries = meal.entries(day: day, meal: .lunch)
+        XCTAssertEqual(entries.map(\.name), ["Skyr, natural", "Oats"])
+        XCTAssertEqual(entries.map(\.kcal).reduce(0, +), 372, accuracy: 0.001)
+        XCTAssertTrue(entries.allSatisfy { $0.meal == .lunch })
+
+        // Nothing to save when no entry has a food of your own.
+        XCTAssertNil(SavedMeal(name: "Empty", from: [logged[1]], foods: [skyr, oats]))
+    }
+}

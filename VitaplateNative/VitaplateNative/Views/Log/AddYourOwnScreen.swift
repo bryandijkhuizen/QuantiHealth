@@ -1,0 +1,210 @@
+import SwiftData
+import SwiftUI
+
+/// Add your own: a new food with its values per 100, or only the calories as a quick estimate.
+struct AddYourOwnScreen: View {
+    enum Tab: Hashable { case newFood, onlyCalories }
+
+    /// The day and meal to log to. `nil` when a food is only saved, from Foods.
+    private let target: (day: Date, meal: MealKind)?
+    private let editing: LogEntry?
+    private let onDone: () -> Void
+
+    @State private var tab: Tab
+    @State private var name = ""
+    @State private var unit = FoodUnit.gram
+    @State private var kcal: Double?
+    @State private var protein: Double?
+    @State private var carbs: Double?
+    @State private var fat: Double?
+    @State private var usualPortion: Double? = 100
+    @State private var estimate: Double = 0
+
+    @Environment(\.modelContext) private var context
+
+    /// From Log food: saves the food and adds it to the meal, or logs only calories.
+    init(tab: Tab, day: Date, meal: MealKind, onDone: @escaping () -> Void) {
+        target = (day, meal)
+        editing = nil
+        self.onDone = onDone
+        _tab = State(initialValue: tab)
+    }
+
+    /// From Foods: only saves a new food.
+    init(onDone: @escaping () -> Void) {
+        target = nil
+        editing = nil
+        self.onDone = onDone
+        _tab = State(initialValue: .newFood)
+    }
+
+    /// Changes an estimate that was logged as calories only.
+    init(editing entry: LogEntry, onDone: @escaping () -> Void) {
+        target = (entry.day, entry.meal)
+        editing = entry
+        self.onDone = onDone
+        _tab = State(initialValue: .onlyCalories)
+        _estimate = State(initialValue: entry.kcal)
+        _protein = State(initialValue: entry.protein > 0 ? entry.protein : nil)
+        _carbs = State(initialValue: entry.carbs > 0 ? entry.carbs : nil)
+        _fat = State(initialValue: entry.fat > 0 ? entry.fat : nil)
+    }
+
+    private var mealName: String { target?.meal.title.lowercased() ?? "" }
+
+    private var canSaveFood: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && kcal != nil && (usualPortion ?? 0) > 0
+    }
+
+    var body: some View {
+        VPDetailScreen(title: String(localized: "Add your own")) {
+            if target != nil && editing == nil {
+                VPSegment(
+                    String(localized: "What to add"),
+                    options: [
+                        .init(value: Tab.newFood, title: String(localized: "New food")),
+                        .init(value: Tab.onlyCalories, title: String(localized: "Only calories")),
+                    ],
+                    selection: $tab
+                )
+            }
+            if tab == .newFood { newFood } else { onlyCalories }
+        } bar: {
+            if tab == .newFood {
+                Button(target == nil ? String(localized: "Save food") : String(localized: "Save and add to \(mealName)"), action: saveFood)
+                    .buttonStyle(.vpPrimary)
+                    .disabled(!canSaveFood)
+            } else {
+                Button(editing == nil ? String(localized: "Add to \(mealName)") : String(localized: "Save"), action: saveEstimate)
+                    .buttonStyle(.vpPrimary)
+                    .disabled(estimate <= 0)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var newFood: some View {
+        VPCard {
+            VStack(alignment: .leading, spacing: VPSpacing.s) {
+                Text(String(localized: "Name")).vpText(.label, color: VPColor.inkMuted)
+                VPTextField(label: String(localized: "Name"), text: $name)
+            }
+        }
+        VPCard(padding: 0) {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(String(localized: "Per 100 \(unit.rawValue)")).vpText(.label, color: VPColor.inkMuted)
+                    Spacer()
+                    VPSegment(
+                        String(localized: "Unit"),
+                        options: FoodUnit.allCases.map { .init(value: $0, title: $0.rawValue) },
+                        selection: $unit
+                    )
+                    .frame(width: 120)
+                }
+                .padding(.vertical, VPSpacing.s)
+                VPLine()
+                VPValueRow(label: String(localized: "Energy"), value: $kcal, unit: "kcal")
+                VPLine()
+                VPValueRow(label: VPMacro.protein.title, value: $protein, unit: "g")
+                VPLine()
+                VPValueRow(label: VPMacro.carbs.title, value: $carbs, unit: "g")
+                VPLine()
+                VPValueRow(label: VPMacro.fat.title, value: $fat, unit: "g")
+            }
+            .padding(.horizontal, VPSpacing.m)
+        }
+        if let kcal, protein != nil || carbs != nil || fat != nil {
+            macroCheck(kcal: kcal)
+        }
+        VPCard(padding: 0) {
+            VPValueRow(label: String(localized: "Usual portion"), value: $usualPortion, unit: unit.rawValue)
+                .padding(.horizontal, VPSpacing.m)
+        }
+    }
+
+    /// Says calmly whether macros and energy belong together. It never blocks saving.
+    private func macroCheck(kcal: Double) -> some View {
+        let p = protein ?? 0, c = carbs ?? 0, f = fat ?? 0
+        let fromMacros = MacroEnergyCheck.energy(protein: p, carbs: c, fat: f)
+        let matches = MacroEnergyCheck.matches(kcal: kcal, protein: p, carbs: c, fat: f)
+        let detail = String(localized: "\(DisplayFormat.whole(p)) g protein, \(DisplayFormat.whole(c)) g carbs and \(DisplayFormat.whole(f)) g fat come to \(DisplayFormat.whole(fromMacros)) kcal.")
+        return Group {
+            if matches {
+                VPCard {
+                    (Text(String(localized: "Macros and energy match.")).font(VPTextStyle.bodyStrong.font).foregroundStyle(VPColor.ink)
+                        + Text(" " + detail).font(VPTextStyle.body.font).foregroundStyle(VPColor.inkMuted))
+                }
+            } else {
+                VPNotice(title: String(localized: "Check the numbers."), message: detail)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var onlyCalories: some View {
+        VPCard {
+            VStack(spacing: VPSpacing.m) {
+                Text(String(localized: "Calories")).vpText(.label, color: VPColor.inkMuted)
+                VPNumberInput(
+                    label: String(localized: "Calories"), value: $estimate, range: 0...10000,
+                    step: 50, unit: "kcal"
+                )
+                Text(String(localized: "For a restaurant meal or anything you estimate"))
+                    .vpText(.small, color: VPColor.inkMuted)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        VPCard(padding: 0) {
+            VStack(spacing: 0) {
+                VPValueRow(label: String(localized: "Protein (optional)"), value: $protein, unit: "g")
+                VPLine()
+                VPValueRow(label: String(localized: "Carbs (optional)"), value: $carbs, unit: "g")
+                VPLine()
+                VPValueRow(label: String(localized: "Fat (optional)"), value: $fat, unit: "g")
+            }
+            .padding(.horizontal, VPSpacing.m)
+        }
+        if editing != nil {
+            Button(String(localized: "Remove from this day"), action: removeEstimate).buttonStyle(.vpQuiet)
+        }
+    }
+
+    private func saveFood() {
+        guard let kcal, let usualPortion else { return }
+        let food = Food(
+            name: name.trimmingCharacters(in: .whitespaces), unit: unit,
+            per100: Nutrients(kcal: kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0),
+            usualPortion: usualPortion
+        )
+        context.insert(food)
+        if let target {
+            context.insert(LogEntry(food: food, amount: usualPortion, day: target.day, meal: target.meal))
+        }
+        try? context.save()
+        onDone()
+    }
+
+    private func saveEstimate() {
+        let nutrients = Nutrients(kcal: estimate, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0)
+        if let editing {
+            editing.nutrients = nutrients
+        } else if let target {
+            context.insert(LogEntry(
+                day: target.day, meal: target.meal, name: String(localized: "Only calories"),
+                amount: 0, nutrients: nutrients
+            ))
+        }
+        try? context.save()
+        onDone()
+    }
+
+    private func removeEstimate() {
+        if let editing {
+            context.delete(editing)
+            try? context.save()
+        }
+        onDone()
+    }
+}

@@ -1,0 +1,73 @@
+#if DEBUG
+import Foundation
+import SwiftData
+
+/// The example day from the design, for previews and for comparing with the PNGs.
+/// Start the app with `-VPSampleData`: it then runs on an in-memory store, never on real data.
+enum SampleData {
+    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-VPSampleData") }
+
+    @MainActor
+    static func fill(_ context: ModelContext, today: Date = .now) throws {
+        let calendar = Calendar.current
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
+        try MealSlot.seedIfNeeded(in: context)
+        for slot in try context.fetch(FetchDescriptor<MealSlot>()) where slot.kind == .afterLunch {
+            slot.isEnabled = true
+        }
+
+        func food(_ name: String, _ kcal: Double, _ p: Double, _ c: Double, _ f: Double, portion: Double, portionName: String = "", unit: FoodUnit = .gram, favourite: Bool = false, extras: (Double, Double, Double)? = nil) -> Food {
+            let item = Food(
+                name: name, unit: unit,
+                per100: Nutrients(kcal: kcal, protein: p, carbs: c, fat: f, saturatedFat: extras?.0, fibre: extras?.1, salt: extras?.2),
+                usualPortion: portion, usualPortionName: portionName, isFavourite: favourite
+            )
+            context.insert(item)
+            return item
+        }
+
+        let skyr = food("Skyr, natural", 63.2, 11, 4, 0.2, portion: 250, favourite: true)
+        let oats = food("Oats", 370, 13, 60, 7, portion: 60)
+        let blueberries = food("Blueberries", 50, 0.7, 11, 0.3, portion: 100)
+        let bread = food("Whole-wheat bread", 240, 11, 40, 3, portion: 35, portionName: "1 slice")
+        let gouda = food("Gouda cheese", 370, 23, 0, 31, portion: 20, portionName: "1 slice")
+        let chicken = food("Chicken breast slices", 105, 21, 1, 2, portion: 80)
+        let peanutButter = food("Peanut butter", 600, 25, 12, 50, portion: 20)
+        let banana = food("Banana", 89, 1.1, 20, 0.3, portion: 120, portionName: "1 medium")
+        let salmon = food("Salmon fillet", 208, 20, 0, 13.5, portion: 125, portionName: "1 fillet", favourite: true, extras: (3, 0, 0.12))
+        let potatoes = food("Potatoes, boiled", 82, 2, 17, 0.1, portion: 250)
+        let broccoli = food("Broccoli", 33, 2.8, 4, 0.4, portion: 200)
+        let pasta = food("Whole-wheat pasta", 348, 13, 62, 2.5, portion: 100)
+        let milk = food("Semi-skimmed milk", 47, 3.4, 4.8, 1.5, portion: 200, unit: .millilitre)
+        let oil = food("Olive oil", 820, 0, 0, 91, portion: 10, unit: .millilitre)
+        _ = food("Homemade granola", 452, 11, 54, 20, portion: 50, favourite: true)
+
+        func log(_ food: Food, _ amount: Double, _ meal: MealKind, on day: Date, name: String = "") {
+            let entry = LogEntry(food: food, amount: amount, day: day, meal: meal, portionName: name)
+            context.insert(entry)
+        }
+
+        for (item, amount) in [(salmon, 150.0), (potatoes, 250), (broccoli, 200), (pasta, 100), (milk, 200), (oil, 10)] {
+            log(item, amount, .dinner, on: yesterday)
+        }
+        log(skyr, 250, .breakfast, on: today)
+        log(oats, 60, .breakfast, on: today)
+        log(blueberries, 100, .breakfast, on: today)
+        log(bread, 140, .lunch, on: today, name: "4 slices")
+        log(gouda, 40, .lunch, on: today, name: "2 slices")
+        log(chicken, 80, .lunch, on: today)
+        log(peanutButter, 20, .afterLunch, on: today)
+        log(banana, 120, .afterLunch, on: today, name: "1 medium")
+
+        let settings = PlanSettings(
+            restDayMaximum: 2600, trainingExtra: 200,
+            trainingDays: [.monday, .tuesday, .wednesday, .friday], proteinGrams: 140, fatGrams: 80
+        )
+        context.insert(Plan(
+            effectiveFrom: calendar.date(byAdding: .day, value: -30, to: today)!, settings: settings,
+            goalKind: .buildMuscle, goalWeight: 80, pace: 0.15
+        ))
+        try context.save()
+    }
+}
+#endif

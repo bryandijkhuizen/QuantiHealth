@@ -24,7 +24,7 @@
       "platform": "native-ios",
       "scheme": "ProgressaNative",
       "tagPrefix": "progressa-native-ios-v",
-      "currentVersion": "2.5.0",
+      "currentVersion": "2.5.1",
       "bundleIdentifier": "com.bryandijkh.progressa",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.progressa.liveactivity"

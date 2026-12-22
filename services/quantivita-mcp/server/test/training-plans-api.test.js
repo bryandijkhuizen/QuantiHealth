@@ -149,23 +149,30 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   assert.equal(cannotDelete.isError, true);
   assert.match(cannotDelete.content[0].text, /not_directly_deletable/);
 
+  // schedule_plan needs a Monday that is not in the past.
+  const nextMonday = (() => {
+    const date = new Date();
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + (((8 - date.getUTCDay()) % 7) || 7));
+    return date.toISOString().slice(0, 10);
+  })();
   // schedule_plan: this plan is reviewed, but "assistant may schedule" is off by default, so it's a proposal.
-  const scheduleProposed = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: '2026-12-21' }] });
+  const scheduleProposed = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: nextMonday }] });
   assert.equal(scheduleProposed.data.mode, 'proposed');
   library = await (await api('')).json();
   assert.equal(library.assistantMaySchedule, false);
 
   // The user turns the setting on in Quantivita (You > Connections); now schedule_plan applies directly.
   await api('', { method: 'PUT', body: { ...library, assistantMaySchedule: true } });
-  const scheduled = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: '2026-12-21' }] });
+  const scheduled = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: nextMonday }] });
   assert.equal(scheduled.data.mode, 'applied');
   assert.equal(scheduled.data.status, 'scheduled');
   assert.equal(scheduled.data.sessionsScheduled, 2);
-  assert.equal(scheduled.data.scheduledFrom, '2026-12-21');
+  assert.equal(scheduled.data.scheduledFrom, nextMonday);
   library = await (await api('')).json();
   assert.equal(library.assistantMaySchedule, true);
   assert.equal(library.plans.find((p) => p.id === planId).status, 'scheduled');
-  assert.ok(library.sessions.some((s) => s.source?.plan?.planId === planId && s.date.startsWith('2026-12-21')));
+  assert.ok(library.sessions.some((s) => s.source?.plan?.planId === planId && s.date.startsWith(nextMonday)));
 
   // unschedule_plan follows the normal rule (not schedule_plan's special one): this plan has been
   // reviewed, so it's a proposal like any other edit, regardless of the assistant-scheduling setting.

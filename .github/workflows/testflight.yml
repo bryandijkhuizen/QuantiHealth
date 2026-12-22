@@ -5,6 +5,7 @@ on:
     tags:
       - "quantivita-native-ios-v*.*.*"
       - "progressa-native-ios-v*.*.*"
+      - "vitaplate-native-ios-v*.*.*"
   workflow_dispatch:
     inputs:
       app:
@@ -110,6 +111,10 @@ jobs:
       - name: Test Progressa before distribution
         if: matrix.app.id == 'progressa-native'
         run: bash scripts/test_progressa_native.sh
+
+      - name: Test Vitaplate before distribution
+        if: matrix.app.id == 'vitaplate-native'
+        run: bash scripts/test_vitaplate_native.sh
 
       - name: Check required secrets
         shell: bash

@@ -26,6 +26,7 @@ Use target-specific tags:
 
 - Quantivita iOS: `quantivita-native-ios-v<version>`
 - Progressa iOS: `progressa-native-ios-v<version>`
+- Vitaplate iOS: `vitaplate-native-ios-v<version>`
 - Quantivita MCP / homeserver: `quantivita-mcp-v<version>`
 - Quantivita Style Guide: `quantivita-style-guide-v<version>`
 

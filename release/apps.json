@@ -31,6 +31,19 @@
       ],
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_progressa_native.sh"
+    },
+    {
+      "id": "vitaplate-native",
+      "name": "Vitaplate",
+      "path": "VitaplateNative",
+      "platform": "native-ios",
+      "scheme": "VitaplateNative",
+      "tagPrefix": "vitaplate-native-ios-v",
+      "currentVersion": "0.1.0",
+      "bundleIdentifier": "com.bryandijkh.vitaplate",
+      "extensionBundleIdentifiers": [],
+      "teamId": "85RT3VH5D8",
+      "testCommand": "bash ../scripts/test_vitaplate_native.sh"
     }
   ]
 }

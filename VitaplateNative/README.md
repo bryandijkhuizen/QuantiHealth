@@ -54,14 +54,13 @@ The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills
 
 These steps need the owner of the Apple account and are not done yet:
 
-1. Confirm the bundle identifier and register it with the HealthKit capability.
+1. Register the bundle identifier `com.bryandijkh.vitaplate` with the HealthKit capability.
 2. Create the app in App Store Connect and answer the privacy questions with the points above.
 3. Fill in `VPContactEmail` in `Resources/Info.plist`.
-4. Add Vitaplate to `release/apps.json` and the tag pattern `vitaplate-native-ios-v*.*.*` to `.github/workflows/testflight.yml`, with `scripts/test_vitaplate_native.sh` as its test step.
+4. Run the TestFlight workflow once for `vitaplate-native` with `bootstrap_signing` on, so fastlane match makes the signing assets. After that the tag `vitaplate-native-ios-v<version>` deploys.
 5. Test on an iPhone what the simulator cannot show: the camera for barcodes and labels, the light, and reading weight and energy from Apple Health.
 
 ## Open points
 
-- The bundle identifier `com.bryandijkh.vitaplate` is provisional.
 - The tab bar and the number inputs stop growing at the larger text sizes, so they keep fitting the screen. All other text follows Dynamic Type.
 - Screens that are pushed have a back arrow where the design shows Cancel.

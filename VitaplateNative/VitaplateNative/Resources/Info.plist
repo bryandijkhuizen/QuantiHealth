@@ -13,10 +13,10 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>UIAppFonts</key>
     <array>
-        <string>SpaceGrotesk-SemiBold.ttf</string>
-        <string>Inter-Regular.ttf</string>
-        <string>Inter-Medium.ttf</string>
-        <string>Inter-SemiBold.ttf</string>
+        <string>SpaceGrotesk-Variable.ttf</string>
+        <string>Inter-Regular.otf</string>
+        <string>Inter-Medium.otf</string>
+        <string>Inter-SemiBold.otf</string>
     </array>
     <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Ground</string></dict>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>

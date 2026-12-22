@@ -1,8 +1,8 @@
 # Fonts
 
-Put these files here, together with each family's `OFL.txt`, then run `ruby Scripts/generate_project.rb`:
+Both families are bundled under the SIL Open Font License 1.1; the licence texts sit next to the files.
 
-- `SpaceGrotesk-SemiBold.ttf`
-- `Inter-Regular.ttf`, `Inter-Medium.ttf`, `Inter-SemiBold.ttf`
+- `SpaceGrotesk-Variable.ttf`: Space Grotesk, variable weight, from github.com/floriankarsten/space-grotesk. The design uses weight 600, which has no static file, so `VPTextStyle` sets the weight axis.
+- `Inter-Regular.otf`, `Inter-Medium.otf`, `Inter-SemiBold.otf`: Inter 3.19, from github.com/rsms/inter.
 
-Until they are present, `VPFont` falls back to the system font.
+After adding or removing a file, list it under `UIAppFonts` in `Info.plist` and run `ruby Scripts/generate_project.rb`.

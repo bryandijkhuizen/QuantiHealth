@@ -62,6 +62,16 @@ platform :ios do
     profiles = identifiers.to_h { |identifier| [identifier, "match AppStore #{identifier}"] }
 
     if ENV.fetch("QUANTI_MATCH_BOOTSTRAP", "false") == "true"
+      # A new app has no App ID yet. Register it, with the capabilities its manifest entry
+      # names, before match asks for a profile. An App ID that exists is left as it is.
+      unless Spaceship::ConnectAPI::BundleId.find(app_identifier)
+        bundle_id = Spaceship::ConnectAPI::BundleId.create(
+          identifier: app_identifier, name: app_scheme, platform: "IOS"
+        )
+        ENV.fetch("IOS_CAPABILITIES", "").split(",").reject(&:empty?).each do |capability|
+          bundle_id.create_capability(capability)
+        end
+      end
       identifiers.drop(1).each do |identifier|
         next if Spaceship::ConnectAPI::BundleId.find(identifier)
         Spaceship::ConnectAPI::BundleId.create(

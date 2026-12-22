@@ -66,6 +66,8 @@ jobs:
       IOS_TEAM_ID: ${{ matrix.app.teamId }}
       IOS_APP_IDENTIFIER: ${{ matrix.app.bundleIdentifier }}
       IOS_EXTENSION_IDENTIFIERS: ${{ join(matrix.app.extensionBundleIdentifiers, ',') }}
+      # Only used when bootstrap_signing registers a new App ID.
+      IOS_CAPABILITIES: ${{ join(matrix.app.capabilities, ',') }}
 
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

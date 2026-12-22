@@ -54,10 +54,10 @@ The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills
 
 These steps need the owner of the Apple account and are not done yet:
 
-1. Register the bundle identifier `com.bryandijkh.vitaplate` with the HealthKit capability.
+1. Run the TestFlight workflow once for `vitaplate-native` with `bootstrap_signing` on. It registers the bundle identifier `com.bryandijkh.vitaplate` with HealthKit and makes the signing assets.
 2. Create the app in App Store Connect and answer the privacy questions with the points above.
 3. Fill in `VPContactEmail` in `Resources/Info.plist`.
-4. Run the TestFlight workflow once for `vitaplate-native` with `bootstrap_signing` on, so fastlane match makes the signing assets. After that the tag `vitaplate-native-ios-v<version>` deploys.
+4. Run the workflow again, or push the tag `vitaplate-native-ios-v<version>`, to upload a build.
 5. Test on an iPhone what the simulator cannot show: the camera for barcodes and labels, the light, and reading weight and energy from Apple Health.
 
 ## Open points

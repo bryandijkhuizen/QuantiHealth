@@ -13,7 +13,7 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSHealthShareUsageDescription</key><string>Vitaplate reads your weight, height, age, sex and the energy you burn to estimate your daily maximum.</string>
     <key>NSHealthUpdateUsageDescription</key><string>Vitaplate saves the energy and nutrients of what you log to Apple Health.</string>
-    <key>NSCameraUsageDescription</key><string>Vitaplate uses the camera to scan the barcode of a product.</string>
+    <key>NSCameraUsageDescription</key><string>Vitaplate uses the camera to scan the barcode of a product and to read a nutrition label.</string>
     <!-- Contact address in the User-Agent for Open Food Facts. Fill in before release. -->
     <key>VPContactEmail</key><string></string>
     <key>UIAppFonts</key>

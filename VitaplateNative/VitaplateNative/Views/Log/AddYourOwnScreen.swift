@@ -23,6 +23,9 @@ struct AddYourOwnScreen: View {
     @State private var fat: Double?
     @State private var usualPortion: Double? = 100
     @State private var estimate: Double = 0
+    /// Values read from the label that have no field of their own. They are saved with the food.
+    @State private var fromLabel: LabelValues?
+    @State private var scansLabel = false
 
     @Environment(\.modelContext) private var context
 
@@ -104,6 +107,12 @@ struct AddYourOwnScreen: View {
                     .disabled(estimate <= 0)
             }
         }
+        .navigationDestination(isPresented: $scansLabel) {
+            ScanLabelScreen { values in
+                take(values)
+                scansLabel = false
+            }
+        }
     }
 
     @ViewBuilder
@@ -125,12 +134,10 @@ struct AddYourOwnScreen: View {
                 HStack {
                     Text(String(localized: "Per 100 \(unit.rawValue)")).vpText(.label, color: VPColor.inkMuted)
                     Spacer()
-                    VPSegment(
-                        String(localized: "Unit"),
-                        options: FoodUnit.allCases.map { .init(value: $0, title: $0.rawValue) },
-                        selection: $unit
-                    )
-                    .frame(width: 120)
+                    Button { scansLabel = true } label: {
+                        Label(String(localized: "Scan label"), systemImage: "text.viewfinder")
+                    }
+                    .buttonStyle(.vpSecondaryCompact)
                 }
                 .padding(.vertical, VPSpacing.s)
                 VPLine()
@@ -148,9 +155,28 @@ struct AddYourOwnScreen: View {
         if let kcal, prefill == nil ? (protein != nil || carbs != nil || fat != nil) : (protein != nil && carbs != nil && fat != nil) {
             macroCheck(kcal: kcal)
         }
+        if fromLabel != nil {
+            Text(String(localized: "Read from the label. Check the numbers before you save."))
+                .vpText(.small, color: VPColor.inkMuted)
+                .padding(.horizontal, VPSpacing.xxs)
+        }
         VPCard(padding: 0) {
-            VPValueRow(label: String(localized: "Usual portion"), value: $usualPortion, unit: unit.rawValue)
-                .padding(.horizontal, VPSpacing.m)
+            VStack(spacing: 0) {
+                VPValueRow(label: String(localized: "Usual portion"), value: $usualPortion, unit: unit.rawValue)
+                VPLine()
+                HStack {
+                    Text(String(localized: "Measured in")).vpText(.body)
+                    Spacer()
+                    VPSegment(
+                        String(localized: "Unit"),
+                        options: FoodUnit.allCases.map { .init(value: $0, title: $0.rawValue) },
+                        selection: $unit
+                    )
+                    .frame(width: 120)
+                }
+                .frame(minHeight: 56)
+            }
+            .padding(.horizontal, VPSpacing.m)
         }
         if let barcode {
             Text(String(localized: "Barcode \(barcode) is saved with this food, so the next scan finds it."))
@@ -207,13 +233,23 @@ struct AddYourOwnScreen: View {
         }
     }
 
+    /// Fills in what the label gave. What it did not give stays as it was.
+    private func take(_ values: LabelValues) {
+        kcal = values.kcal ?? kcal
+        protein = values.protein ?? protein
+        carbs = values.carbs ?? carbs
+        fat = values.fat ?? fat
+        fromLabel = values
+    }
+
     private func saveFood() {
         guard let kcal, let usualPortion else { return }
         let food = Food(
             name: name.trimmingCharacters(in: .whitespaces), brand: prefill?.brand ?? "", unit: unit,
             per100: Nutrients(
                 kcal: kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0,
-                saturatedFat: prefill?.saturatedFat, fibre: prefill?.fibre, salt: prefill?.salt
+                saturatedFat: fromLabel?.saturatedFat ?? prefill?.saturatedFat,
+                fibre: fromLabel?.fibre ?? prefill?.fibre, salt: fromLabel?.salt ?? prefill?.salt
             ),
             usualPortion: usualPortion, barcodes: barcode.map { [$0] } ?? [],
             source: prefill?.source ?? .own

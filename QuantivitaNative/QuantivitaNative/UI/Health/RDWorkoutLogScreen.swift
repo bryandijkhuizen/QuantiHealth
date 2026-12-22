@@ -112,13 +112,11 @@ struct RDWorkoutLogScreen: View {
                 HStack {
                     Text(dateLabel(workout)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     Spacer()
+                    if workout.isMobilitySession {
+                        tag("MOBILITY", color: RDColor.success, tint: RDColor.successTint)
+                    }
                     if workout.progressaDetails != nil {
-                        Text("PROGRESSA")
-                            .font(RDFont.micro()).tracking(0.3)
-                            .foregroundStyle(RDColor.progressa)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(RDColor.progressaTint)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        tag("PROGRESSA", color: RDColor.progressa, tint: RDColor.progressaTint)
                     }
                 }
                 Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
@@ -127,6 +125,15 @@ struct RDWorkoutLogScreen: View {
             RDRowDivider()
             statusFooter(workout)
         }
+    }
+
+    private func tag(_ text: String, color: Color, tint: Color) -> some View {
+        Text(text)
+            .font(RDFont.micro()).tracking(0.3)
+            .foregroundStyle(color)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(tint)
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 
     private func statTiles(_ workout: Workout) -> [RDStatTile] {

@@ -60,6 +60,11 @@ enum WorkoutSaver {
         m["VitaskateSport"] = plan.sport.rawValue
         m["VitaskateSessionKind"] = plan.sessionKind
         if let l = plan.lapLength { m[HKMetadataKeyLapLength] = HKQuantity(unit: .meter(), doubleValue: l) }
+        // KO-29: HealthKit kent geen snelheidsmeting voor schaatsen. Gemiddelde en hoogste snelheid
+        // gaan daarom mee als gegevens van de training; de snelheid per punt zit in de route.
+        let mps = HKUnit.meter().unitDivided(by: .second())
+        if let v = plan.averageSpeed { m[HKMetadataKeyAverageSpeed] = HKQuantity(unit: mps, doubleValue: v) }
+        if let v = plan.maximumSpeed { m[HKMetadataKeyMaximumSpeed] = HKQuantity(unit: mps, doubleValue: v) }
         try await b.addMetadata(m)
 
         if plan.route.count > 1, mayShare(HKSeriesType.workoutRoute()),

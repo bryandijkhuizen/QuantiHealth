@@ -59,6 +59,14 @@ enum SampleData {
         log(peanutButter, 20, .afterLunch, on: today)
         log(banana, 120, .afterLunch, on: today, name: "1 medium")
 
+        // The rest of the week, as whole days, so Week has something to show. One day is above its maximum.
+        for (daysAgo, kcal) in [(6, 2700.0), (5, 2520), (4, 2890), (3, 2580), (2, 2560), (1, 1663)] {
+            context.insert(LogEntry(
+                day: calendar.date(byAdding: .day, value: -daysAgo, to: today)!, meal: .lunch, name: "Example day",
+                amount: 0, nutrients: Nutrients(kcal: kcal, protein: daysAgo == 1 ? 70 : 132, carbs: kcal / 7.6, fat: daysAgo == 1 ? 40 : 80)
+            ))
+        }
+
         let settings = PlanSettings(
             restDayMaximum: 2600, trainingExtra: 200,
             trainingDays: [.monday, .tuesday, .wednesday, .friday], proteinGrams: 140, fatGrams: 80
@@ -67,6 +75,7 @@ enum SampleData {
             effectiveFrom: calendar.date(byAdding: .day, value: -30, to: today)!, settings: settings,
             goalKind: .buildMuscle, goalWeight: 80, pace: 0.15
         ))
+        context.insert(Profile(facts: PersonFacts(weightKg: 77.9, heightCm: 182, birthYear: 1994, sex: .male, activity: .light)))
         try context.save()
     }
 }

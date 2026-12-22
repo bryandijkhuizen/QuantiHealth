@@ -353,4 +353,45 @@ final class HealthWorkoutSyncTests: XCTestCase {
         XCTAssertEqual(workout.distanceAvailable, false)
         XCTAssertEqual(APIClient().workoutPayload(workout)["id"] as? String, "5A3F-UUID")
     }
+
+    func testWatchFinishedEventCarriesRoutePointsAndStaysCompatibleWithOlderWatches() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = WatchFinishedWorkoutEvent(
+            hkWorkoutUUID: "RUN-UUID", externalId: "q-run", title: nil,
+            activityTypeRaw: HKWorkoutActivityType.running.rawValue,
+            start: start, end: start.addingTimeInterval(1800), durationSeconds: 1800,
+            energyKcal: 410, distanceMeters: 5200, averageHeartRate: 151, maxHeartRate: 178,
+            finishedAt: start.addingTimeInterval(1801), routePointCount: 640
+        )
+        XCTAssertEqual(WatchFinishedWorkoutEvent.decode(from: event.asEventPayload)?.routePointCount, 640)
+
+        // A watch on an older build sends no routePointCount: the iPhone treats that as
+        // "no watch route" and attaches its own GPS track.
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(event)) as? [String: Any])
+        legacy.removeValue(forKey: "routePointCount")
+        let payload: [String: Any] = ["kind": WatchFinishedWorkoutEvent.kind, "payload": try JSONSerialization.data(withJSONObject: legacy)]
+        let decoded = try XCTUnwrap(WatchFinishedWorkoutEvent.decode(from: payload))
+        XCTAssertNil(decoded.routePointCount)
+        XCTAssertEqual(decoded.hkWorkoutUUID, "RUN-UUID")
+    }
+
+    @MainActor
+    func testLiveActivityKindPicksSymbolAndDistance() {
+        XCTAssertEqual(WorkoutLiveActivityController.Kind.strength.symbol, "dumbbell.fill")
+        XCTAssertFalse(WorkoutLiveActivityController.Kind.strength.showsDistance)
+        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("cycling").symbol, "figure.outdoor.cycle")
+        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("walking").symbol, "figure.walk")
+        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("running").symbol, "figure.run")
+        XCTAssertTrue(WorkoutLiveActivityController.Kind.outdoor("running").showsDistance)
+    }
+
+    func testWatchControlsDefaultToSilent() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "watchShowsControls")
+        defer { defaults.set(saved, forKey: "watchShowsControls") }
+        defaults.removeObject(forKey: "watchShowsControls")
+        XCTAssertFalse(PhoneWorkoutMirroringService.watchShowsControls)
+        defaults.set(true, forKey: "watchShowsControls")
+        XCTAssertTrue(PhoneWorkoutMirroringService.watchShowsControls)
+    }
 }

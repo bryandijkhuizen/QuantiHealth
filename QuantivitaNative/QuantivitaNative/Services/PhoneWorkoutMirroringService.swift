@@ -22,6 +22,8 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     @Published var isRecordingOnWatch = false
     @Published var isRecordingOnPhone = false
     @Published var heartRateBpm: Double?
+    /// Latest heart-rate reading (heartRateBpm is the session average, for the Finish screen).
+    @Published var currentHeartRateBpm: Double?
     @Published var activeEnergyKcal: Double = 0
     @Published var lastError: String?
     @Published var noticeText: String?
@@ -37,9 +39,20 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     private var mirroredBuilder: HKLiveWorkoutBuilder?
     private var localBuilder: HKWorkoutBuilder?
     private var externalId: String?
+    /// WatchFinishedWorkoutEvent per externalId, plus anyone awaiting one (outdoor Finish).
+    private var finishedEvents: [String: WatchFinishedWorkoutEvent] = [:]
+    private var finishedWaiters: [String: [CheckedContinuation<WatchFinishedWorkoutEvent?, Never>]] = [:]
+
+    /// "Control from Apple Watch" (RDYouScreen). Off (default): the watch only measures and
+    /// every control stays on the iPhone.
+    nonisolated static var watchShowsControls: Bool { UserDefaults.standard.bool(forKey: "watchShowsControls") }
 
     private override init() {
         super.init()
+        WorkoutLinkMessenger.shared.addEventHandler { [weak self] event in
+            guard let finished = WatchFinishedWorkoutEvent.decode(from: event), let id = finished.externalId else { return }
+            Task { @MainActor in self?.deliverFinished(finished, for: id) }
+        }
         // HKHealthStore only calls one workoutSessionMirroringStartHandler per app, so this
         // single registration also dispatches Mindfulness's .mindAndBody mirrored sessions to
         // PhoneMindMirroringService — see its attachIfMindSession(_:).
@@ -56,9 +69,17 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     /// Called from ActiveWorkoutSession.start(): tries the watch first, falls back to a
     /// local iPhone-only HKWorkout (no heart rate, but still a real Health/Fitness workout)
     /// when no watch is reachable. Records nothing when "Record with Apple Watch" is off. Never blocks the Quantivita workout itself on failure.
-    func start(workoutId: String, activityType: HKWorkoutActivityType = .traditionalStrengthTraining) async {
+    /// `localFallback` false (outdoor recordings): no iPhone-only HKWorkout when the watch is
+    /// unreachable, because ActiveOutdoorSession saves its own GPS workout in that case.
+    func start(
+        workoutId: String, activityType: HKWorkoutActivityType = .traditionalStrengthTraining,
+        locationType: HKWorkoutSessionLocationType = .indoor, localFallback: Bool = true
+    ) async {
         externalId = workoutId
-        WorkoutLinkMessenger.shared.send(["externalId": workoutId])
+        heartRateBpm = nil
+        currentHeartRateBpm = nil
+        activeEnergyKcal = 0
+        WorkoutLinkMessenger.shared.send(["externalId": workoutId, "watchControls": Self.watchShowsControls])
 
         guard HKHealthStore.isHealthDataAvailable() else { return }
         // "Record with Apple Watch" toggle in the You tab (RDYouScreen) — same UserDefaults
@@ -70,9 +91,12 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         guard watchRecordingEnabled else { return }
         let watchReachable = WCSession.isSupported() && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled
         if watchReachable {
+            // Asks only for write types not decided yet (e.g. running power and cycling
+            // cadence, added for watch-recorded runs/rides); a no-op once answered.
+            try? await HealthKitService().requestAuthorization()
             let configuration = HKWorkoutConfiguration()
             configuration.activityType = activityType
-            configuration.locationType = .indoor
+            configuration.locationType = locationType
             do {
                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                     store.startWatchApp(with: configuration) { success, error in
@@ -87,7 +111,31 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
                 lastError = error.localizedDescription
             }
         }
+        guard localFallback else { return }
         await startLocalFallback()
+    }
+
+    /// Waits for the watch to report the HKWorkout it saved for `externalId` (after a
+    /// finish() relayed the end), or nil after `timeout`.
+    func awaitFinishedWorkout(externalId: String, timeout: TimeInterval = 20) async -> WatchFinishedWorkoutEvent? {
+        if let known = finishedEvents[externalId] { return known }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            self.resumeWaiters(for: externalId, with: nil)
+        }
+        return await withCheckedContinuation { continuation in
+            finishedWaiters[externalId, default: []].append(continuation)
+        }
+    }
+
+    private func deliverFinished(_ event: WatchFinishedWorkoutEvent, for externalId: String) {
+        finishedEvents[externalId] = event
+        resumeWaiters(for: externalId, with: event)
+    }
+
+    private func resumeWaiters(for externalId: String, with event: WatchFinishedWorkoutEvent?) {
+        let waiters = finishedWaiters.removeValue(forKey: externalId) ?? []
+        for waiter in waiters { waiter.resume(returning: event) }
     }
 
     func pause() { mirroredSession?.pause() }
@@ -263,6 +311,7 @@ extension PhoneWorkoutMirroringService: HKLiveWorkoutBuilderDelegate {
                     let unit = HKUnit.count().unitDivided(by: .minute())
                     // Average, not most-recent: this doubles as the Finish screen's "avg N bpm".
                     self.heartRateBpm = statistics.averageQuantity()?.doubleValue(for: unit)
+                    self.currentHeartRateBpm = statistics.mostRecentQuantity()?.doubleValue(for: unit)
                 case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
                     self.activeEnergyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
                 default:

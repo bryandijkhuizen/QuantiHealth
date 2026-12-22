@@ -11,7 +11,8 @@
       "bundleIdentifier": "com.bryandijkh.quantivita",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.quantivita.watchkitapp",
-        "com.bryandijkh.quantivita.watchkitapp.widgets"
+        "com.bryandijkh.quantivita.watchkitapp.widgets",
+        "com.bryandijkh.quantivita.liveactivity"
       ],
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_quantivita_native.sh"

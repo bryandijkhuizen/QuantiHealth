@@ -42,6 +42,20 @@ enum SampleData {
         let oil = food("Olive oil", 820, 0, 0, 91, portion: 10, unit: .millilitre)
         _ = food("Homemade granola", 452, 11, 54, 20, portion: 50, favourite: true)
 
+        let cream = food("Cooking cream", 169, 3, 8, 14, portion: 100, unit: .millilitre)
+
+        let breakfast = SavedMeal(name: "Weekday breakfast", isFavourite: true)
+        context.insert(breakfast)
+        breakfast.items = [(skyr, 250.0), (oats, 60), (blueberries, 100)].enumerated().map {
+            SavedMealItem(food: $1.0, amount: $1.1, position: $0)
+        }
+        let pastaWithSalmon = Recipe(name: "Pasta with salmon")
+        context.insert(pastaWithSalmon)
+        pastaWithSalmon.apply(
+            name: "Pasta with salmon", servings: 2,
+            ingredients: [(pasta, 200), (salmon, 250), (broccoli, 300), (cream, 100)], in: context
+        )
+
         func log(_ food: Food, _ amount: Double, _ meal: MealKind, on day: Date, name: String = "") {
             let entry = LogEntry(food: food, amount: amount, day: day, meal: meal, portionName: name)
             context.insert(entry)

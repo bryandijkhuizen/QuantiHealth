@@ -8,6 +8,8 @@ struct LogFoodSheet: View {
 
     @Query private var slots: [MealSlot]
     @Query(sort: \Food.name) private var foods: [Food]
+    @Query(sort: \Recipe.name) private var recipes: [Recipe]
+    @Query(sort: \SavedMeal.name) private var savedMeals: [SavedMeal]
     @Query private var plans: [Plan]
     @Query private var dayEntries: [LogEntry]
     @Query private var history: [LogEntry]
@@ -21,6 +23,8 @@ struct LogFoodSheet: View {
     @State private var picked: [Pick] = []
     @State private var path: [Route] = []
     @State private var online = Online.idle
+    /// Meals that already got yesterday's copy in this sheet.
+    @State private var copied: Set<MealKind> = []
 
     /// Where the search in Open Food Facts stands. It only starts when asked, never per keystroke.
     private enum Online: Equatable {
@@ -30,9 +34,70 @@ struct LogFoodSheet: View {
         case failed(FoodDatabaseError)
     }
 
-    private struct Pick: Equatable {
-        let food: Food
+    /// Something that + adds: a food with an amount, one serving of a recipe, or a whole saved meal.
+    private struct Pick: Identifiable {
+        enum Source {
+            case food(Food)
+            case recipe(Recipe)
+            case meal(SavedMeal)
+        }
+
+        let source: Source
+        /// Amount of the food. Not used for a recipe or a meal.
         let amount: Double
+
+        init(food: Food, amount: Double) {
+            source = .food(food)
+            self.amount = amount
+        }
+
+        init(_ source: Source) {
+            self.source = source
+            amount = 0
+        }
+
+        var food: Food? { if case let .food(food) = source { food } else { nil } }
+
+        var id: UUID {
+            switch source {
+            case let .food(food): food.id
+            case let .recipe(recipe): recipe.id
+            case let .meal(meal): meal.id
+            }
+        }
+
+        var name: String {
+            switch source {
+            case let .food(food): food.name
+            case let .recipe(recipe): recipe.name
+            case let .meal(meal): meal.name
+            }
+        }
+
+        var nutrients: Nutrients {
+            switch source {
+            case let .food(food): food.nutrients(for: amount)
+            case let .recipe(recipe): recipe.perServing
+            case let .meal(meal): meal.total
+            }
+        }
+
+        var detail: String {
+            let energy = vpKcal(nutrients.kcal)
+            switch source {
+            case let .food(food): return "\(food.unit.text(amount)) · \(energy)"
+            case .recipe: return String(localized: "Recipe, 1 serving · \(energy)")
+            case let .meal(meal): return "\(meal.summary) · \(energy)"
+            }
+        }
+
+        func entries(day: Date, meal: MealKind) -> [LogEntry] {
+            switch source {
+            case let .food(food): [LogEntry(food: food, amount: amount, day: day, meal: meal)]
+            case let .recipe(recipe): [LogEntry(recipe: recipe, day: day, meal: meal)]
+            case let .meal(saved): saved.entries(day: day, meal: meal)
+            }
+        }
     }
 
     private enum Route: Hashable {
@@ -41,6 +106,7 @@ struct LogFoodSheet: View {
         case scan
         case unknown(String, UnknownBarcodeScreen.Reason)
         case link(String)
+        case recipe
     }
 
     init(day: Date, meal: MealKind?) {
@@ -66,14 +132,16 @@ struct LogFoodSheet: View {
     }
 
     private var pickedNutrients: Nutrients {
-        picked.map { $0.food.nutrients(for: $0.amount) }.total()
+        picked.map(\.nutrients).total()
     }
 
     /// The rows to show, each with the amount that a tap on + adds.
     private var rows: (title: String, items: [Pick]) {
         if !query.isEmpty {
             let found = foods.filter { FoodSearch.matches(query: query, name: $0.name, brand: $0.brand) }
-            return (String(localized: "Results"), found.map { Pick(food: $0, amount: lastAmount(of: $0) ?? $0.usualPortion) })
+            let sets = savedMeals.filter { FoodSearch.matches(query: query, name: $0.name, brand: "") }.map { Pick(.meal($0)) }
+                + recipes.filter { FoodSearch.matches(query: query, name: $0.name, brand: "") }.map { Pick(.recipe($0)) }
+            return (String(localized: "Results"), sets + found.map { Pick(food: $0, amount: lastAmount(of: $0) ?? $0.usualPortion) })
         }
         let byID = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let logged = history.compactMap { entry in
@@ -86,7 +154,17 @@ struct LogFoodSheet: View {
             return (String(localized: "Often at \(meal.title.lowercased())"), often)
         }
         let own = foods.sorted { ($0.isFavourite ? 0 : 1, $0.name) < ($1.isFavourite ? 0 : 1, $1.name) }
-        return (String(localized: "Your foods"), own.prefix(30).map { Pick(food: $0, amount: lastAmount(of: $0) ?? $0.usualPortion) })
+        return (
+            String(localized: "Your foods"),
+            savedMeals.map { Pick(.meal($0)) } + recipes.map { Pick(.recipe($0)) }
+                + own.prefix(30).map { Pick(food: $0, amount: lastAmount(of: $0) ?? $0.usualPortion) }
+        )
+    }
+
+    /// What was logged at this meal the day before.
+    private var dayBefore: [LogEntry] {
+        guard let before = Calendar.current.date(byAdding: .day, value: -1, to: day) else { return [] }
+        return history.filter { $0.day == before && $0.meal == meal }.sorted { $0.createdAt < $1.createdAt }
     }
 
     private func lastAmount(of food: Food) -> Double? {
@@ -115,10 +193,12 @@ struct LogFoodSheet: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(String(localized: "Scan barcode"))
                 }
+                sameAsYesterday
                 list
                 onlineResults
                 HStack(spacing: VPSpacing.xs) {
                     Button(String(localized: "New food")) { path.append(.addOwn(.newFood, barcode: nil, prefill: nil)) }.buttonStyle(.vpSecondary)
+                    Button(String(localized: "New recipe")) { path.append(.recipe) }.buttonStyle(.vpSecondary)
                     Button(String(localized: "Only calories")) { path.append(.addOwn(.onlyCalories, barcode: nil, prefill: nil)) }.buttonStyle(.vpSecondary)
                 }
                 .padding(.top, VPSpacing.xs)
@@ -152,7 +232,7 @@ struct LogFoodSheet: View {
                 case let .portion(food):
                     PortionScreen(food: food, day: day, meal: meal, lastAmount: lastAmount(of: food)) {
                         // The portion is logged. With other foods still picked, come back for those.
-                        picked.removeAll { $0.food.id == food.id }
+                        picked.removeAll { $0.id == food.id }
                         if picked.isEmpty { dismiss() } else { path.removeAll() }
                     }
                 case let .addOwn(tab, barcode, prefill):
@@ -170,6 +250,10 @@ struct LogFoodSheet: View {
                     )
                 case let .link(code):
                     LinkFoodScreen(code: code) { path = [.portion($0)] }
+                case .recipe:
+                    RecipeScreen(day: day, meal: meal) { logged in
+                        if logged && picked.isEmpty { dismiss() } else { path.removeAll() }
+                    }
                 }
             }
             .onChange(of: search) { online = .idle }
@@ -177,6 +261,36 @@ struct LogFoodSheet: View {
         .tint(VPColor.honeyText)
         .presentationCornerRadius(VPRadius.sheet)
         .presentationBackground(VPColor.ground)
+    }
+
+    /// 'Same as yesterday': the whole meal of the day before, added in one tap.
+    @ViewBuilder
+    private var sameAsYesterday: some View {
+        let entries = dayBefore
+        if query.isEmpty, !entries.isEmpty, !copied.contains(meal) {
+            let count = entries.count == 1 ? String(localized: "1 item") : String(localized: "\(entries.count) items")
+            let detail = "\(meal.title) · \(count) · \(vpKcal(entries.map(\.nutrients).total().kcal))"
+            VPCard {
+                HStack(spacing: VPSpacing.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Calendar.current.isDateInToday(day)
+                            ? String(localized: "Same as yesterday")
+                            : String(localized: "Same as the day before"))
+                            .vpText(.bodyStrong)
+                        Text(detail).vpText(.small, color: VPColor.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    Button(String(localized: "Add all")) {
+                        for entry in entries { context.insert(entry.copy(to: day, meal: meal)) }
+                        try? context.save()
+                        if picked.isEmpty { dismiss() } else { copied.insert(meal) }
+                    }
+                    .buttonStyle(.vpSecondaryCompact)
+                    .accessibilityHint(String(localized: "Adds all of it to \(meal.title.lowercased())"))
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -198,7 +312,7 @@ struct LogFoodSheet: View {
             VPSectionLabel(text: rows.title)
             VPCard(padding: 0) {
                 VStack(spacing: 0) {
-                    ForEach(Array(rows.items.enumerated()), id: \.element.food.id) { index, item in
+                    ForEach(Array(rows.items.enumerated()), id: \.element.id) { index, item in
                         if index > 0 { VPLine().padding(.horizontal, VPSpacing.m) }
                         row(item)
                     }
@@ -332,33 +446,35 @@ struct LogFoodSheet: View {
     }
 
     private func row(_ item: Pick) -> some View {
-        let isPicked = picked.contains { $0.food.id == item.food.id }
-        let detail = "\(item.food.unit.text(item.amount)) · \(vpKcal(item.food.nutrients(for: item.amount).kcal))"
+        let isPicked = picked.contains { $0.id == item.id }
+        func toggle() {
+            if isPicked {
+                picked.removeAll { $0.id == item.id }
+            } else {
+                picked.append(item)
+            }
+        }
         return HStack(spacing: VPSpacing.s) {
-            Button { path.append(.portion(item.food)) } label: {
+            // A food opens Portion for another amount. A recipe or meal is picked as it is.
+            Button { if let food = item.food { path.append(.portion(food)) } else { toggle() } } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.food.name).vpText(.body).multilineTextAlignment(.leading)
-                    Text(detail).vpText(.small, color: VPColor.inkMuted)
+                    Text(item.name).vpText(.body).multilineTextAlignment(.leading)
+                    Text(item.detail).vpText(.small, color: VPColor.inkMuted).multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(item.food.name), \(detail)")
-            .accessibilityHint(String(localized: "Choose another amount"))
+            .accessibilityLabel("\(item.name), \(item.detail)")
+            .accessibilityHint(item.food == nil ? "" : String(localized: "Choose another amount"))
             VPIconButton(
                 systemImage: isPicked ? "checkmark" : "plus",
                 label: isPicked
-                    ? String(localized: "Remove \(item.food.name) from the selection")
-                    : String(localized: "Add \(item.food.name)"),
-                kind: isPicked ? .honey : .raised
-            ) {
-                if isPicked {
-                    picked.removeAll { $0.food.id == item.food.id }
-                } else {
-                    picked.append(item)
-                }
-            }
+                    ? String(localized: "Remove \(item.name) from the selection")
+                    : String(localized: "Add \(item.name)"),
+                kind: isPicked ? .honey : .raised,
+                action: toggle
+            )
         }
         .padding(.horizontal, VPSpacing.m)
         .padding(.vertical, VPSpacing.s)
@@ -367,7 +483,7 @@ struct LogFoodSheet: View {
 
     private func addPicked() {
         for item in picked {
-            context.insert(LogEntry(food: item.food, amount: item.amount, day: day, meal: meal))
+            item.entries(day: day, meal: meal).forEach(context.insert)
         }
         try? context.save()
         dismiss()

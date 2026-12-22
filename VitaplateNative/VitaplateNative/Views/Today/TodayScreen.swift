@@ -25,9 +25,14 @@ private struct DayView: View {
     @Query private var entries: [LogEntry]
     @Query private var slots: [MealSlot]
     @Query private var plans: [Plan]
+    @Query private var foods: [Food]
+    @Environment(\.modelContext) private var context
 
     @State private var logContext: LogContext?
     @State private var editing: LogEntry?
+    /// The meal being saved for later, and the name typed for it.
+    @State private var saving: MealKind?
+    @State private var savedName = ""
 
     init(day: Binding<Date>) {
         _day = day
@@ -73,8 +78,13 @@ private struct DayView: View {
                     meal: meal,
                     entries: entries.filter { $0.meal == meal },
                     isHighlighted: meal == firstEmpty,
+                    canSave: entries.contains { entry in entry.meal == meal && foods.contains { $0.id == entry.foodID } },
                     onAdd: { logContext = LogContext(day: day, meal: meal) },
-                    onOpen: { editing = $0 }
+                    onOpen: { editing = $0 },
+                    onSave: {
+                        savedName = meal.title
+                        saving = meal
+                    }
                 )
             }
             NavigationLink {
@@ -90,6 +100,24 @@ private struct DayView: View {
         .sheet(item: $editing) { entry in
             EntryEditor(entry: entry)
         }
+        .alert(
+            String(localized: "Save as meal"),
+            isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } })
+        ) {
+            TextField(String(localized: "Name"), text: $savedName)
+            Button(String(localized: "Save")) { saveMeal() }
+            Button(String(localized: "Cancel"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "You find it under Foods and log it again in one tap. Estimates and recipes are left out."))
+        }
+    }
+
+    private func saveMeal() {
+        guard let meal = saving, !savedName.trimmingCharacters(in: .whitespaces).isEmpty,
+              let saved = SavedMeal(name: savedName, from: entries.filter { $0.meal == meal }, foods: foods)
+        else { return }
+        context.insert(saved)
+        try? context.save()
     }
 
     private func move(_ days: Int) {
@@ -102,14 +130,23 @@ private struct MealCard: View {
     let meal: MealKind
     let entries: [LogEntry]
     let isHighlighted: Bool
+    let canSave: Bool
     let onAdd: () -> Void
     let onOpen: (LogEntry) -> Void
+    let onSave: () -> Void
 
     var body: some View {
         VPCard(padding: 0) {
             VStack(spacing: 0) {
                 HStack(spacing: VPSpacing.s) {
                     Text(meal.title).vpText(.cardTitle).accessibilityAddTraits(.isHeader)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            if canSave {
+                                Button(String(localized: "Save as meal"), systemImage: "square.and.arrow.down", action: onSave)
+                            }
+                        }
+                        .accessibilityAction(named: String(localized: "Save as meal")) { if canSave { onSave() } }
                     Spacer(minLength: VPSpacing.xs)
                     Text(entries.isEmpty
                         ? String(localized: "Nothing logged yet")

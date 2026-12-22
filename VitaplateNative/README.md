@@ -29,6 +29,9 @@ bash ../scripts/test_vitaplate_native.sh
 
 Open the component gallery in a debug build with the launch argument `-VPGallery`.
 `-VPSampleData` fills an in-memory store with an example day, and `-VPSampleDatabase` replaces Open Food Facts with a stand-in that sends no requests.
+`-VPSampleHealth` shows Apple Health as connected with 28 example days without touching HealthKit, and `-VPWelcome` opens the Welcome screen again.
+
+Apple Health needs the HealthKit capability (`Resources/VitaplateNative.entitlements`). All HealthKit code is in `Services/VitaplateHealthKitService.swift`. Build for the simulator with signing left on, otherwise the entitlement is missing and Connect does nothing.
 
 Open Food Facts asks for a contact address in the User-Agent. Set `VPContactEmail` in `Resources/Info.plist` before release.
 

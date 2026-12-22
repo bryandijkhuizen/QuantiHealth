@@ -93,4 +93,19 @@ enum SampleData {
         try context.save()
     }
 }
+
+/// Apple Health as in the design: 28 full days of 2,550 kcal. Start with `-VPSampleHealth`; HealthKit is not touched.
+enum SampleHealth {
+    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-VPSampleHealth") }
+
+    static func snapshot(today: Date = .now) -> HealthSnapshot {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: today)
+        return HealthSnapshot(
+            weightKg: 77.9, weightDate: today, heightCm: 182, birthYear: 1994, sex: .male,
+            energyDays: (1...28).compactMap { calendar.date(byAdding: .day, value: -$0, to: start) }
+                .map { EnergyDay(date: $0, active: 750, resting: 1800) }
+        )
+    }
+}
 #endif

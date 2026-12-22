@@ -42,6 +42,7 @@ app.build_configurations.each do |config|
     'PRODUCT_BUNDLE_IDENTIFIER' => 'com.bryandijkh.vitaplate',
     'INFOPLIST_FILE' => 'VitaplateNative/Resources/Info.plist',
     'CODE_SIGN_STYLE' => 'Automatic',
+    'CODE_SIGN_ENTITLEMENTS' => 'VitaplateNative/Resources/VitaplateNative.entitlements',
     'DEVELOPMENT_TEAM' => '85RT3VH5D8',
     'SWIFT_VERSION' => '5.9',
     'MARKETING_VERSION' => '0.1.0',

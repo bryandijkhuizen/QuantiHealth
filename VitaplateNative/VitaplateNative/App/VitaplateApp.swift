@@ -5,6 +5,7 @@ import UIKit
 @main
 struct VitaplateApp: App {
     private let container: ModelContainer
+    @State private var health: VitaplateHealthKitService
 
     init() {
         let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -21,6 +22,16 @@ struct VitaplateApp: App {
             fatalError("Could not open the Vitaplate store: \(error)")
         }
         Self.styleNavigationBar()
+        #if DEBUG
+        if SampleHealth.isRequested {
+            _health = State(initialValue: VitaplateHealthKitService(sample: SampleHealth.snapshot()))
+        } else {
+            // Example data never goes to Apple Health.
+            _health = State(initialValue: VitaplateHealthKitService(isEnabled: !isRunningTests && !SampleData.isRequested))
+        }
+        #else
+        _health = State(initialValue: VitaplateHealthKitService(isEnabled: !isRunningTests))
+        #endif
     }
 
     /// Inline titles in Inter on the ground color, without a line under the bar.
@@ -54,5 +65,6 @@ struct VitaplateApp: App {
             #endif
         }
         .modelContainer(container)
+        .environment(health)
     }
 }

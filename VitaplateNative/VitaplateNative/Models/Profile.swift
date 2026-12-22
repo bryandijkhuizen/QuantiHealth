@@ -11,6 +11,8 @@ final class Profile {
     var birthYear: Int
     var sexRaw: String
     var activityRaw: String
+    /// True when the weight was read from Apple Health instead of typed.
+    var weightFromHealth: Bool = false
 
     init(facts: PersonFacts, weightDate: Date = .now) {
         weightKg = facts.weightKg
@@ -30,13 +32,26 @@ final class Profile {
             )
         }
         set {
-            if newValue.weightKg != weightKg { weightDate = .now }
+            if newValue.weightKg != weightKg {
+                weightDate = .now
+                weightFromHealth = false
+            }
             weightKg = newValue.weightKg
             heightCm = newValue.heightCm
             birthYear = newValue.birthYear
             sexRaw = newValue.sex.rawValue
             activityRaw = newValue.activity.rawValue
         }
+    }
+}
+
+extension Profile {
+    /// Takes the weight from Apple Health when it was measured after the one known here.
+    func take(_ snapshot: HealthSnapshot) {
+        guard let weight = snapshot.weightKg, let date = snapshot.weightDate, weight > 0, date > weightDate else { return }
+        weightKg = weight
+        weightDate = date
+        weightFromHealth = true
     }
 }
 

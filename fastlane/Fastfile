@@ -47,7 +47,9 @@ def signing_xcargs
     "CODE_SIGN_STYLE=Manual",
     ("PROVISIONING_PROFILE_SPECIFIER=\"#{provisioning_profile_name}\"" if ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").empty?),
     "CODE_SIGN_IDENTITY=\"Apple Distribution\"",
-    "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}"
+    "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}",
+    # Vitaplate's contact address for Open Food Facts. It is a secret so it stays out of the repo.
+    ("VP_CONTACT_EMAIL=\"#{ENV["VP_CONTACT_EMAIL"]}\"" if app_scheme == "VitaplateNative" && !ENV.fetch("VP_CONTACT_EMAIL", "").empty?)
   ].compact.join(" ")
 end
 

@@ -46,6 +46,7 @@ app.build_configurations.each do |config|
     'DEVELOPMENT_TEAM' => '85RT3VH5D8',
     'SWIFT_VERSION' => '5.9',
     'MARKETING_VERSION' => '0.1.0',
+    'VP_CONTACT_EMAIL' => '',
     'CURRENT_PROJECT_VERSION' => '1',
     'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
     'ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME' => 'AccentColor',

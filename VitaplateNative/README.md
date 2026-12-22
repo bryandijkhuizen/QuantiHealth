@@ -33,7 +33,7 @@ Open the component gallery in a debug build with the launch argument `-VPGallery
 
 Apple Health needs the HealthKit capability (`Resources/VitaplateNative.entitlements`). All HealthKit code is in `Services/VitaplateHealthKitService.swift`. Build for the simulator with signing left on, otherwise the entitlement is missing and Connect does nothing.
 
-Open Food Facts asks for a contact address in the User-Agent. Set `VPContactEmail` in `Resources/Info.plist` before release.
+Open Food Facts asks for a contact address in the User-Agent. The TestFlight workflow takes it from the GitHub secret `VITAPLATE_CONTACT_EMAIL` and passes it as the build setting `VP_CONTACT_EMAIL`. Do not put the address in the repo. Local builds send none.
 
 ## Screen texts
 
@@ -56,7 +56,7 @@ These steps need the owner of the Apple account and are not done yet:
 
 1. Run the TestFlight workflow once for `vitaplate-native` with `bootstrap_signing` on. It registers the bundle identifier `com.bryandijkh.vitaplate` with HealthKit and makes the signing assets.
 2. Create the app in App Store Connect and answer the privacy questions with the points above.
-3. Fill in `VPContactEmail` in `Resources/Info.plist`.
+3. Set the GitHub secret `VITAPLATE_CONTACT_EMAIL`.
 4. Run the workflow again, or push the tag `vitaplate-native-ios-v<version>`, to upload a build.
 5. Test on an iPhone what the simulator cannot show: the camera for barcodes and labels, the light, and reading weight and energy from Apple Health.
 

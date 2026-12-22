@@ -187,6 +187,7 @@ Shared:
 - `MATCH_PASSWORD`
 - `MATCH_GIT_URL`
 - `MATCH_GIT_BASIC_AUTHORIZATION`
+- `VITAPLATE_CONTACT_EMAIL` (Vitaplate only: contact address in the User-Agent for Open Food Facts)
 
 MCP deploy:
 

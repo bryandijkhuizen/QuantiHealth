@@ -14,8 +14,9 @@
     <key>NSHealthShareUsageDescription</key><string>Vitaplate reads your weight, height, age, sex and the energy you burn to estimate your daily maximum.</string>
     <key>NSHealthUpdateUsageDescription</key><string>Vitaplate saves the energy and nutrients of what you log to Apple Health.</string>
     <key>NSCameraUsageDescription</key><string>Vitaplate uses the camera to scan the barcode of a product and to read a nutrition label.</string>
-    <!-- Contact address in the User-Agent for Open Food Facts. Fill in before release. -->
-    <key>VPContactEmail</key><string></string>
+    <!-- Contact address in the User-Agent for Open Food Facts. It comes from the build setting
+         VP_CONTACT_EMAIL, which the TestFlight workflow fills from a secret. Never type it here. -->
+    <key>VPContactEmail</key><string>$(VP_CONTACT_EMAIL)</string>
     <key>UIAppFonts</key>
     <array>
         <string>SpaceGrotesk-Variable.ttf</string>

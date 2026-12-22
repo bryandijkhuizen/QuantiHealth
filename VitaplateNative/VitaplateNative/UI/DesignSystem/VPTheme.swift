@@ -78,14 +78,18 @@ enum VPTextStyle {
     case screenTitle, metricXL, metricInput, metricMedium, metric, cardTitle
     case body, bodyStrong, small, label, tab
 
-    var font: Font {
+    var font: Font { font(at: nil) }
+
+    /// The font at a text size. Space Grotesk is scaled by hand, so a limit a view sets with
+    /// `dynamicTypeSize` only reaches it when the size is passed in. Inter follows it by itself.
+    func font(at size: DynamicTypeSize?) -> Font {
         switch self {
-        case .screenTitle: Self.display(40, relativeTo: .largeTitle)
-        case .metricXL: Self.display(56, relativeTo: .largeTitle)
-        case .metricInput: Self.display(48, relativeTo: .largeTitle)
-        case .metricMedium: Self.display(32, relativeTo: .title1)
-        case .metric: Self.display(24, relativeTo: .title2)
-        case .cardTitle: Self.display(20, relativeTo: .title3)
+        case .screenTitle: Self.display(40, relativeTo: .largeTitle, at: size)
+        case .metricXL: Self.display(56, relativeTo: .largeTitle, at: size)
+        case .metricInput: Self.display(48, relativeTo: .largeTitle, at: size)
+        case .metricMedium: Self.display(32, relativeTo: .title1, at: size)
+        case .metric: Self.display(24, relativeTo: .title2, at: size)
+        case .cardTitle: Self.display(20, relativeTo: .title3, at: size)
         case .body: Font.custom("Inter-Medium", size: 16, relativeTo: .body)
         case .bodyStrong: Font.custom("Inter-SemiBold", size: 16, relativeTo: .body)
         case .small: Font.custom("Inter-Regular", size: 14, relativeTo: .subheadline)
@@ -100,7 +104,7 @@ enum VPTextStyle {
 
     /// Space Grotesk at weight 600. The family ships as one variable font without a
     /// SemiBold instance, so the weight is set on its `wght` axis.
-    private static func display(_ size: CGFloat, relativeTo style: UIFont.TextStyle) -> Font {
+    private static func display(_ size: CGFloat, relativeTo style: UIFont.TextStyle, at typeSize: DynamicTypeSize?) -> Font {
         let weightAxis = 0x7767_6874 // 'wght'
         let descriptor = UIFontDescriptor(fontAttributes: [
             .family: "Space Grotesk",
@@ -108,7 +112,8 @@ enum VPTextStyle {
         ])
         let base = UIFont(descriptor: descriptor, size: size)
         let font = base.familyName == "Space Grotesk" ? base : UIFont.systemFont(ofSize: size, weight: .semibold)
-        return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: font))
+        let traits = typeSize.map { UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory($0)) }
+        return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: font, compatibleWith: traits))
     }
 }
 
@@ -120,7 +125,7 @@ private struct VPTextModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(style.font)
+            .font(style.font(at: dynamicTypeSize))
             .monospacedDigit()
             .tracking(style.tracking)
             .textCase(style.isUppercase ? .uppercase : nil)

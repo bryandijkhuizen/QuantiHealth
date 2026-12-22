@@ -3,6 +3,7 @@ import SwiftUI
 /// The card at the top of Today: what is left of the maximum, the ring and the three macros.
 struct DaySummaryCard: View {
     let summary: DaySummary
+    @Environment(VPChrome.self) private var chrome: VPChrome?
 
     var body: some View {
         VPCard {
@@ -59,8 +60,12 @@ struct DaySummaryCard: View {
                 Text("kcal").vpText(.cardTitle, color: VPColor.inkMuted)
             }
             Text(String(localized: "No plan yet, so there is no maximum.")).vpText(.small, color: VPColor.inkMuted)
+            if let chrome {
+                Button(String(localized: "Set up my plan")) { chrome.asksPlanSetup = true }
+                    .buttonStyle(.vpSecondaryCompact)
+                    .padding(.top, VPSpacing.xs)
+            }
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func macro(_ macro: VPMacro, eaten: Double, target: Double?) -> some View {

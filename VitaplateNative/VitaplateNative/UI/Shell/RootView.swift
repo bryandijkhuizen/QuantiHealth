@@ -68,6 +68,12 @@ struct RootView: View {
         }
         .tint(VPColor.honeyText)
         .environment(chrome)
+        .onChange(of: chrome.asksPlanSetup) { _, asked in
+            guard asked else { return }
+            chrome.asksPlanSetup = false
+            tab = .plan
+            planSetup = true
+        }
     }
 }
 
@@ -75,6 +81,8 @@ struct RootView: View {
 @Observable
 final class VPChrome {
     var detailDepth = 0
+    /// Set by 'Set up my plan' on Today. The frame then opens Plan and its first steps.
+    var asksPlanSetup = false
 }
 
 /// Title and scrolling content of a tab screen. The tab bar stays in place below it.

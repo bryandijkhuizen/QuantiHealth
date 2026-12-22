@@ -73,6 +73,12 @@ private struct DayView: View {
             }
         } content: {
             DaySummaryCard(summary: summary)
+            if entries.isEmpty && foods.isEmpty {
+                VPNotice(
+                    title: String(localized: "Start with your first meal."),
+                    message: String(localized: "Tap + at a meal, then search, scan or type what you ate. What you log comes back faster next time.")
+                )
+            }
             ForEach(meals, id: \.self) { meal in
                 MealCard(
                     meal: meal,
@@ -140,6 +146,8 @@ private struct MealCard: View {
             VStack(spacing: 0) {
                 HStack(spacing: VPSpacing.s) {
                     Text(meal.title).vpText(.cardTitle).accessibilityAddTraits(.isHeader)
+                        // With large text the name keeps its width and the calories wrap.
+                        .layoutPriority(1)
                         .contentShape(Rectangle())
                         .contextMenu {
                             if canSave {

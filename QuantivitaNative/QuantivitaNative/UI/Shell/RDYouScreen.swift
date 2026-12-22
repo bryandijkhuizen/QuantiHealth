@@ -13,6 +13,7 @@ struct RDYouScreen: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("recordWithAppleWatch") private var recordWithAppleWatch = true
+    @AppStorage("watchShowsControls") private var watchShowsControls = false
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
@@ -110,6 +111,17 @@ struct RDYouScreen: View {
             .onChange(of: recordWithAppleWatch) { _, isOn in
                 guard isOn, model.healthConnectionLabel == "Not connected" else { return }
                 showWatchRecordingExplainer = true
+            }
+            if recordWithAppleWatch {
+                RDRowDivider()
+                Toggle(isOn: $watchShowsControls) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Control from Apple Watch").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+                        Text(watchShowsControls ? "Your watch shows the workout with its own buttons" : "Your watch records silently; you control everything on your iPhone").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    }
+                }
+                .tint(RDColor.primary)
+                .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
             }
             RDRowDivider()
             connectionRow(

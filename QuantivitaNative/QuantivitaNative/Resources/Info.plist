@@ -16,8 +16,9 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads selected Apple Health data to calculate recovery, sleep and workout insights.</string>
     <key>NSHealthUpdateUsageDescription</key><string>So your Quantivita workouts show up in Apple Fitness and count towards your rings.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>To draw your route on the map.</string>
-    <key>UIBackgroundModes</key><array><string>fetch</string></array>
+    <key>NSLocationWhenInUseUsageDescription</key><string>To draw your route on the map and keep recording it while your iPhone is locked.</string>
+    <key>UIBackgroundModes</key><array><string>fetch</string><string>location</string></array>
+    <key>NSSupportsLiveActivities</key><true/>
     <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.bryandijkh.quantivita.health-sync</string></array>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>

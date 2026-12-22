@@ -1100,6 +1100,11 @@ final class AppModel: ObservableObject {
             Task { await syncPlans() }
             return
         }
+        // Tap on the workout Live Activity: back to the running workout (strength or outdoor).
+        if url.scheme == "quantivita", url.host == "workout" {
+            handoffToActiveWorkoutRequested = true
+            return
+        }
         if progressaAuth.handleCallback(url) { return }
         _ = stravaAuth.handle(url)
     }
@@ -1177,6 +1182,25 @@ final class AppModel: ObservableObject {
             message = "Couldn't save the activity. \(error.localizedDescription)"
             return nil
         }
+    }
+
+    /// Outdoor Finish when the Apple Watch recorded the activity: waits (up to ~30 s) for the
+    /// watch's HKWorkout to sync to this iPhone, attaches `routeLocations` if the watch had no
+    /// route of its own, and returns it for the detail screen. Nil if it hasn't arrived yet;
+    /// it still shows up in the log on a later refresh.
+    func adoptWatchOutdoorWorkout(uuid: String, routeLocations: [CLLocation]) async -> Workout? {
+        for attempt in 0..<7 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+            do {
+                guard try await health.adoptWatchWorkout(uuid: uuid, attachingRoute: routeLocations) != nil else { continue }
+            } catch {
+                // Route couldn't be attached: the watch workout (heart rate etc.) still stands.
+                message = "Saved from your Apple Watch, but the route couldn't be added. \(error.localizedDescription)"
+            }
+            await refreshHealth(showErrors: false)
+            return workouts.first { $0.id == uuid }
+        }
+        return nil
     }
 
     func exportMergedWorkout(ids: Set<String>) async -> Bool {

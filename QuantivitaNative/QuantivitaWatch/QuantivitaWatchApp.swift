@@ -23,7 +23,13 @@ final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
                 Self.mindManager.start(type: type, externalId: externalId)
             } else {
                 guard !Self.manager.isActive else { return }
-                Self.manager.start(activityType: workoutConfiguration.activityType, externalId: externalId)
+                // Started from the iPhone: silent (no watch controls) unless the user turned
+                // "Control from Apple Watch" on there. A missing flag also means silent.
+                let controls = WorkoutLinkMessenger.shared.lastKnownContext["watchControls"] as? Bool ?? false
+                Self.manager.start(
+                    activityType: workoutConfiguration.activityType, externalId: externalId,
+                    locationType: workoutConfiguration.locationType, silent: !controls
+                )
             }
         }
     }

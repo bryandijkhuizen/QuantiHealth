@@ -13,6 +13,7 @@
     <key>WKCompanionAppBundleIdentifier</key><string>com.bryandijkh.quantivita</string>
     <key>WKBackgroundModes</key>
     <array><string>workout-processing</string></array>
+    <key>NSLocationWhenInUseUsageDescription</key><string>To record the route of runs, rides and walks you start on your iPhone.</string>
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads your heart rate and active energy so your workout shows live data.</string>
     <key>NSHealthUpdateUsageDescription</key><string>Quantivita saves your workout to Apple Health so it shows up in Fitness and counts towards your rings.</string>
     <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>

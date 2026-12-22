@@ -28,6 +28,9 @@ bash ../scripts/test_vitaplate_native.sh
 - `VitaplateNative/Views`: the screens.
 
 Open the component gallery in a debug build with the launch argument `-VPGallery`.
+`-VPSampleData` fills an in-memory store with an example day, and `-VPSampleDatabase` replaces Open Food Facts with a stand-in that sends no requests.
+
+Open Food Facts asks for a contact address in the User-Agent. Set `VPContactEmail` in `Resources/Info.plist` before release.
 
 ## Open points
 

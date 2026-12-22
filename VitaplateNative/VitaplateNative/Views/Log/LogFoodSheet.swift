@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Log food: pick the meal, search your foods, and add what you often eat with its last portion.
+/// Log food: pick the meal, search or scan a product, and add what you often eat with its last portion.
 /// A food you eat often takes three taps from Today: + on the meal, + on the food, Add.
 struct LogFoodSheet: View {
     let day: Date
@@ -14,11 +14,21 @@ struct LogFoodSheet: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.foodDatabase) private var database
 
     @State private var chosenMeal: MealKind?
     @State private var search = ""
     @State private var picked: [Pick] = []
     @State private var path: [Route] = []
+    @State private var online = Online.idle
+
+    /// Where the search in Open Food Facts stands. It only starts when asked, never per keystroke.
+    private enum Online: Equatable {
+        case idle
+        case searching
+        case found([DatabaseFood])
+        case failed(FoodDatabaseError)
+    }
 
     private struct Pick: Equatable {
         let food: Food
@@ -27,7 +37,10 @@ struct LogFoodSheet: View {
 
     private enum Route: Hashable {
         case portion(Food)
-        case addOwn(AddYourOwnScreen.Tab)
+        case addOwn(AddYourOwnScreen.Tab, barcode: String?, prefill: DatabaseFood?)
+        case scan
+        case unknown(String, UnknownBarcodeScreen.Reason)
+        case link(String)
     }
 
     init(day: Date, meal: MealKind?) {
@@ -58,7 +71,6 @@ struct LogFoodSheet: View {
 
     /// The rows to show, each with the amount that a tap on + adds.
     private var rows: (title: String, items: [Pick]) {
-        let query = search.trimmingCharacters(in: .whitespaces)
         if !query.isEmpty {
             let found = foods.filter { FoodSearch.matches(query: query, name: $0.name, brand: $0.brand) }
             return (String(localized: "Results"), found.map { Pick(food: $0, amount: lastAmount(of: $0) ?? $0.usualPortion) })
@@ -91,11 +103,23 @@ struct LogFoodSheet: View {
                         selection: Binding(get: { meal }, set: { chosenMeal = $0 })
                     )
                 }
-                VPSearchField(prompt: String(localized: "Search your foods"), text: $search)
-                list
                 HStack(spacing: VPSpacing.xs) {
-                    Button(String(localized: "New food")) { path.append(.addOwn(.newFood)) }.buttonStyle(.vpSecondary)
-                    Button(String(localized: "Only calories")) { path.append(.addOwn(.onlyCalories)) }.buttonStyle(.vpSecondary)
+                    VPSearchField(prompt: String(localized: "Search food or brand"), text: $search) { searchOnline() }
+                    Button { path.append(.scan) } label: {
+                        Image(systemName: "barcode.viewfinder")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(VPColor.ink)
+                            .frame(width: VPSize.buttonHeight, height: VPSize.buttonHeight)
+                            .background(VPColor.surfaceRaised, in: RoundedRectangle(cornerRadius: VPRadius.button, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "Scan barcode"))
+                }
+                list
+                onlineResults
+                HStack(spacing: VPSpacing.xs) {
+                    Button(String(localized: "New food")) { path.append(.addOwn(.newFood, barcode: nil, prefill: nil)) }.buttonStyle(.vpSecondary)
+                    Button(String(localized: "Only calories")) { path.append(.addOwn(.onlyCalories, barcode: nil, prefill: nil)) }.buttonStyle(.vpSecondary)
                 }
                 .padding(.top, VPSpacing.xs)
             } bar: {
@@ -131,10 +155,24 @@ struct LogFoodSheet: View {
                         picked.removeAll { $0.food.id == food.id }
                         if picked.isEmpty { dismiss() } else { path.removeAll() }
                     }
-                case let .addOwn(tab):
-                    AddYourOwnScreen(tab: tab, day: day, meal: meal) { dismiss() }
+                case let .addOwn(tab, barcode, prefill):
+                    AddYourOwnScreen(tab: tab, day: day, meal: meal, barcode: barcode, prefill: prefill) { dismiss() }
+                case .scan:
+                    ScanScreen { await lookUp($0) }
+                case let .unknown(code, reason):
+                    UnknownBarcodeScreen(
+                        code: code, reason: reason,
+                        onCreate: { path.append(.addOwn(.newFood, barcode: code, prefill: nil)) },
+                        onLink: { path.append(.link(code)) },
+                        onCalories: { path.append(.addOwn(.onlyCalories, barcode: nil, prefill: nil)) },
+                        onScanAgain: { path = [.scan] },
+                        onRetry: { await lookUp(code) }
+                    )
+                case let .link(code):
+                    LinkFoodScreen(code: code) { path = [.portion($0)] }
                 }
             }
+            .onChange(of: search) { online = .idle }
         }
         .tint(VPColor.honeyText)
         .presentationCornerRadius(VPRadius.sheet)
@@ -147,13 +185,14 @@ struct LogFoodSheet: View {
         if rows.items.isEmpty {
             VPCard {
                 VStack(alignment: .leading, spacing: VPSpacing.xxs) {
-                    Text(foods.isEmpty ? String(localized: "No foods yet") : String(localized: "No food found"))
+                    Text(query.isEmpty ? String(localized: "No foods yet") : String(localized: "Not in your foods"))
                         .vpText(.bodyStrong)
-                    Text(foods.isEmpty
-                        ? String(localized: "Add your first food below, or log only the calories.")
-                        : String(localized: "Check the spelling, or add it as a new food."))
+                    Text(query.isEmpty
+                        ? String(localized: "Search or scan a product, or add your own below.")
+                        : String(localized: "Search Open Food Facts, or add it as a new food below."))
                         .vpText(.small, color: VPColor.inkMuted)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         } else {
             VPSectionLabel(text: rows.title)
@@ -164,6 +203,130 @@ struct LogFoodSheet: View {
                         row(item)
                     }
                 }
+            }
+        }
+    }
+
+    private var query: String { search.trimmingCharacters(in: .whitespaces) }
+
+    /// Products from Open Food Facts, under your own foods.
+    @ViewBuilder
+    private var onlineResults: some View {
+        switch online {
+        case .idle:
+            if query.count >= 2 {
+                Button { searchOnline() } label: {
+                    Label(String(localized: "Search Open Food Facts"), systemImage: "magnifyingglass")
+                }
+                .buttonStyle(.vpSecondary)
+            }
+        case .searching:
+            HStack(spacing: VPSpacing.xs) {
+                ProgressView().tint(VPColor.inkMuted)
+                Text(String(localized: "Searching Open Food Facts")).vpText(.small, color: VPColor.inkMuted)
+            }
+            .frame(maxWidth: .infinity, minHeight: VPSize.buttonHeight)
+        case let .failed(error):
+            VPNotice(title: failureTitle(error), message: String(localized: "You can still add it as a new food, or log only the calories."))
+            Button(String(localized: "Try again")) { searchOnline() }.buttonStyle(.vpSecondary)
+        case let .found(items):
+            VPSectionLabel(text: String(localized: "From Open Food Facts"))
+            if items.isEmpty {
+                VPCard {
+                    VStack(alignment: .leading, spacing: VPSpacing.xxs) {
+                        Text(String(localized: "Nothing found for \(query)")).vpText(.bodyStrong)
+                        Text(String(localized: "Try fewer words or the brand, scan the barcode, or add it as a new food."))
+                            .vpText(.small, color: VPColor.inkMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                VPCard(padding: 0) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 { VPLine().padding(.horizontal, VPSpacing.m) }
+                            onlineRow(item)
+                        }
+                    }
+                }
+                Text("Product data from [Open Food Facts](https://world.openfoodfacts.org), under the Open Database License. Check the label if something looks off.")
+                    .vpText(.small, color: VPColor.inkMuted)
+                    .padding(.horizontal, VPSpacing.xxs)
+            }
+        }
+    }
+
+    private func failureTitle(_ error: FoodDatabaseError) -> String {
+        switch error {
+        case .offline: String(localized: "No connection.")
+        case .busy: String(localized: "Too many searches in a minute. Wait a moment.")
+        case .unavailable: String(localized: "Open Food Facts does not answer.")
+        }
+    }
+
+    private func onlineRow(_ item: DatabaseFood) -> some View {
+        let energy = String(localized: "\(DisplayFormat.whole(item.kcal ?? 0)) kcal per 100 \(item.unit.rawValue)")
+        let detail = item.brand.isEmpty ? energy : "\(item.brand) · \(energy)"
+        return Button { open(item) } label: {
+            HStack(spacing: VPSpacing.s) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).vpText(.body).multilineTextAlignment(.leading)
+                    Text(detail).vpText(.small, color: VPColor.inkMuted).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: VPSpacing.xs)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(VPColor.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, VPSpacing.m)
+            .padding(.vertical, VPSpacing.s)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(item.name), \(detail)")
+    }
+
+    private func searchOnline() {
+        let asked = query
+        guard asked.count >= 2, online != .searching else { return }
+        online = .searching
+        Task {
+            let result: Online
+            do {
+                let own = foods.flatMap(\.barcodes)
+                // What is already in your foods is shown above, not twice.
+                result = .found(try await database.search(asked).filter { item in !own.contains { Barcode.same($0, item.code) } })
+            } catch {
+                result = .failed(error as? FoodDatabaseError ?? .unavailable)
+            }
+            if asked == query { online = result }
+        }
+    }
+
+    /// Opens a database product: Portion when it is complete, otherwise the form to fill in what is missing.
+    private func open(_ item: DatabaseFood, replacing: Bool = false) {
+        let route: Route = context.food(for: item).map { .portion($0) }
+            ?? .addOwn(.newFood, barcode: item.code, prefill: item)
+        if replacing { path = [route] } else { path.append(route) }
+    }
+
+    /// A scanned or typed code: your own foods first, then Open Food Facts.
+    private func lookUp(_ code: String) async {
+        let outcome = await BarcodeLookup.resolve(code, own: foods.map { ($0.id, $0.barcodes) }, database: database)
+        switch outcome {
+        case let .own(id):
+            if let food = foods.first(where: { $0.id == id }) { path = [.portion(food)] }
+        case let .found(item):
+            open(item, replacing: true)
+        case .unknown:
+            path = [.unknown(code, .notFound)]
+        case let .unreachable(error):
+            switch error {
+            case .offline: path = [.unknown(code, .offline)]
+            case .busy: path = [.unknown(code, .busy)]
+            case .unavailable: path = [.unknown(code, .unavailable)]
             }
         }
     }

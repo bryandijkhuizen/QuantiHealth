@@ -44,6 +44,8 @@ struct VitaplateApp: App {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-VPGallery") {
                 ComponentGallery()
+            } else if SampleDatabase.isRequested {
+                RootView().environment(\.foodDatabase, SampleDatabase())
             } else {
                 RootView()
             }

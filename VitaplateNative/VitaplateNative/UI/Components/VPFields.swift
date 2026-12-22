@@ -16,6 +16,8 @@ struct VPSectionLabel: View {
 struct VPSearchField: View {
     let prompt: String
     @Binding var text: String
+    /// Runs when Search is tapped on the keyboard.
+    var onSubmit: () -> Void = {}
 
     var body: some View {
         HStack(spacing: VPSpacing.s) {
@@ -27,6 +29,7 @@ struct VPSearchField: View {
                 .vpText(.body)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .onSubmit(onSubmit)
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(VPColor.inkMuted)

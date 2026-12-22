@@ -105,7 +105,7 @@ struct VPDetailScreen<Content: View, Bar: View>: View {
         .background(VPColor.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // While typing, the bar would sit on top of the fields. 'Done' brings it back.
-            if !keyboardIsUp {
+            if !keyboardIsUp, Bar.self != EmptyView.self {
                 VStack(spacing: 0) {
                     VPLine()
                     VStack(spacing: VPSpacing.xs) { bar }

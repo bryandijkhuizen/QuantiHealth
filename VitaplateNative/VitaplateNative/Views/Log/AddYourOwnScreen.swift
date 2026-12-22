@@ -8,6 +8,10 @@ struct AddYourOwnScreen: View {
     /// The day and meal to log to. `nil` when a food is only saved, from Foods.
     private let target: (day: Date, meal: MealKind)?
     private let editing: LogEntry?
+    /// A scanned code to keep with the new food, so the next scan finds it.
+    private let barcode: String?
+    /// A database product with values missing. They are filled in here before anything is logged.
+    private let prefill: DatabaseFood?
     private let onDone: () -> Void
 
     @State private var tab: Tab
@@ -23,17 +27,33 @@ struct AddYourOwnScreen: View {
     @Environment(\.modelContext) private var context
 
     /// From Log food: saves the food and adds it to the meal, or logs only calories.
-    init(tab: Tab, day: Date, meal: MealKind, onDone: @escaping () -> Void) {
+    init(
+        tab: Tab, day: Date, meal: MealKind, barcode: String? = nil, prefill: DatabaseFood? = nil,
+        onDone: @escaping () -> Void
+    ) {
         target = (day, meal)
         editing = nil
+        self.barcode = barcode ?? prefill?.code
+        self.prefill = prefill
         self.onDone = onDone
         _tab = State(initialValue: tab)
+        if let prefill {
+            _name = State(initialValue: prefill.name)
+            _unit = State(initialValue: prefill.unit)
+            _kcal = State(initialValue: prefill.kcal)
+            _protein = State(initialValue: prefill.protein)
+            _carbs = State(initialValue: prefill.carbs)
+            _fat = State(initialValue: prefill.fat)
+            _usualPortion = State(initialValue: prefill.serving ?? 100)
+        }
     }
 
     /// From Foods: only saves a new food.
     init(onDone: @escaping () -> Void) {
         target = nil
         editing = nil
+        barcode = nil
+        prefill = nil
         self.onDone = onDone
         _tab = State(initialValue: .newFood)
     }
@@ -42,6 +62,8 @@ struct AddYourOwnScreen: View {
     init(editing entry: LogEntry, onDone: @escaping () -> Void) {
         target = (entry.day, entry.meal)
         editing = entry
+        barcode = nil
+        prefill = nil
         self.onDone = onDone
         _tab = State(initialValue: .onlyCalories)
         _estimate = State(initialValue: entry.kcal)
@@ -53,12 +75,14 @@ struct AddYourOwnScreen: View {
     private var mealName: String { target?.meal.title.lowercased() ?? "" }
 
     private var canSaveFood: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && kcal != nil && (usualPortion ?? 0) > 0
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, kcal != nil, (usualPortion ?? 0) > 0 else { return false }
+        // What the database left open has to be filled in before it is logged.
+        return prefill == nil || (protein != nil && carbs != nil && fat != nil)
     }
 
     var body: some View {
         VPDetailScreen(title: String(localized: "Add your own")) {
-            if target != nil && editing == nil {
+            if target != nil && editing == nil && prefill == nil {
                 VPSegment(
                     String(localized: "What to add"),
                     options: [
@@ -84,6 +108,12 @@ struct AddYourOwnScreen: View {
 
     @ViewBuilder
     private var newFood: some View {
+        if prefill != nil {
+            VPNotice(
+                title: String(localized: "Some values are missing."),
+                message: String(localized: "Open Food Facts does not have them all. Fill in the rest from the label.")
+            )
+        }
         VPCard {
             VStack(alignment: .leading, spacing: VPSpacing.s) {
                 Text(String(localized: "Name")).vpText(.label, color: VPColor.inkMuted)
@@ -114,12 +144,18 @@ struct AddYourOwnScreen: View {
             }
             .padding(.horizontal, VPSpacing.m)
         }
-        if let kcal, protein != nil || carbs != nil || fat != nil {
+        // With values still missing from the database, the check waits until they are all there.
+        if let kcal, prefill == nil ? (protein != nil || carbs != nil || fat != nil) : (protein != nil && carbs != nil && fat != nil) {
             macroCheck(kcal: kcal)
         }
         VPCard(padding: 0) {
             VPValueRow(label: String(localized: "Usual portion"), value: $usualPortion, unit: unit.rawValue)
                 .padding(.horizontal, VPSpacing.m)
+        }
+        if let barcode {
+            Text(String(localized: "Barcode \(barcode) is saved with this food, so the next scan finds it."))
+                .vpText(.small, color: VPColor.inkMuted)
+                .padding(.horizontal, VPSpacing.xxs)
         }
     }
 
@@ -174,9 +210,13 @@ struct AddYourOwnScreen: View {
     private func saveFood() {
         guard let kcal, let usualPortion else { return }
         let food = Food(
-            name: name.trimmingCharacters(in: .whitespaces), unit: unit,
-            per100: Nutrients(kcal: kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0),
-            usualPortion: usualPortion
+            name: name.trimmingCharacters(in: .whitespaces), brand: prefill?.brand ?? "", unit: unit,
+            per100: Nutrients(
+                kcal: kcal, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0,
+                saturatedFat: prefill?.saturatedFat, fibre: prefill?.fibre, salt: prefill?.salt
+            ),
+            usualPortion: usualPortion, barcodes: barcode.map { [$0] } ?? [],
+            source: prefill?.source ?? .own
         )
         context.insert(food)
         if let target {

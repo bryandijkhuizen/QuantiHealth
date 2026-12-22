@@ -7,15 +7,52 @@ struct RootView: View {
     @State private var tab: VPTab = .today
     @State private var showsLogFood = false
     @State private var chrome = VPChrome()
+    @State private var planSetup = false
+    @AppStorage("VPWelcomeDone") private var welcomeDone = false
+    @State private var welcomeForced = ProcessInfo.processInfo.arguments.contains("-VPWelcome")
+    @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
+
+    /// The first start, or asked for with `-VPWelcome`. Example data goes straight to the app.
+    private var showsWelcome: Bool {
+        if welcomeForced { return true }
+        #if DEBUG
+        if SampleData.isRequested { return false }
+        #endif
+        return !welcomeDone
+    }
 
     var body: some View {
+        if showsWelcome {
+            WelcomeScreen(
+                onPlan: {
+                    tab = .plan
+                    planSetup = true
+                    finishWelcome()
+                },
+                onLog: finishWelcome
+            )
+            .tint(VPColor.honeyText)
+        } else {
+            tabs
+        }
+    }
+
+    private func finishWelcome() {
+        welcomeDone = true
+        welcomeForced = false
+    }
+
+    private var tabs: some View {
         Group {
             switch tab {
             case .today: TodayScreen()
             case .week: WeekScreen()
             case .foods: FoodsScreen()
-            case .plan: PlanScreen()
+            case .plan: PlanScreen(setup: $planSetup)
             }
+        }
+        .background {
+            if let health, health.state == .connected { HealthSyncView(health: health) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(VPColor.ground.ignoresSafeArea())

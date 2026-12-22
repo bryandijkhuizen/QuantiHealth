@@ -4,6 +4,10 @@ import SwiftUI
 /// Plan: the maximum on rest days, the training days with their extra, and the macros.
 /// Nothing counts until 'Save plan', and a saved change counts from today.
 struct PlanScreen: View {
+    /// True when Welcome sent the user here to set up a plan: About you first, then Goal.
+    @Binding var setup: Bool
+    @State private var inSetup = false
+    @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
     @Query private var plans: [Plan]
     @Query private var profiles: [Profile]
     @Query private var slots: [MealSlot]
@@ -42,17 +46,24 @@ struct PlanScreen: View {
             .navigationDestination(item: $route) { route in
                 switch route {
                 case .profile:
-                    ProfileScreen { self.route = nil }
+                    ProfileScreen { self.route = inSetup ? .goal : nil }
                 case .goal:
                     if let profile = profiles.first {
                         GoalScreen(draft: draft(profile), profile: profile) { result in
                             edited = result
+                            inSetup = false
                             self.route = nil
                         }
                     }
                 case .meals:
                     MealsScreen(day: today)
                 }
+            }
+            .onAppear {
+                guard setup else { return }
+                setup = false
+                inSetup = true
+                route = profiles.isEmpty ? .profile : .goal
             }
         }
     }
@@ -62,7 +73,7 @@ struct PlanScreen: View {
         let facts = profile.facts
         if let savedPlan { return savedPlan.draft(currentWeight: facts.weightKg) }
         var first = PlanDraft.starting(weightKg: facts.weightKg)
-        first.follow(currentWeight: facts.weightKg, expenditure: facts.expenditure(in: year).kcal, floor: facts.planFloor(in: year))
+        first.follow(currentWeight: facts.weightKg, expenditure: health.expenditure(for: facts).kcal, floor: facts.planFloor(in: year))
         return first
     }
 
@@ -70,7 +81,8 @@ struct PlanScreen: View {
 
     private func editor(_ profile: Profile) -> some View {
         let facts = profile.facts
-        let expenditure = facts.expenditure(in: year).kcal
+        let burn = health.expenditure(for: facts)
+        let expenditure = burn.kcal
         let floor = facts.planFloor(in: year)
         let draft = draft(profile)
         let hasChanges = savedPlan == nil || draft != saved(profile)
@@ -85,7 +97,7 @@ struct PlanScreen: View {
 
         return VPScreen(title: String(localized: "Plan")) {
             goalCard(draft, facts: facts, expenditure: expenditure, floor: floor)
-            maximumCard(draft, expenditure: expenditure, floor: floor) { value in
+            maximumCard(draft, burn: burn, floor: floor) { value in
                 change { $0.setMaximum(value) }
             }
             trainingCard(draft, change: change)
@@ -95,6 +107,7 @@ struct PlanScreen: View {
                 slots.filter(\.isEnabled).map(\.kind).sorted { $0.position < $1.position }
                     .map(\.title).joined(separator: ", ").lowercased().capitalizedFirst
             ) { route = .meals }
+            HealthCard()
             Text(String(localized: "This is an estimate. Compare it with your weight after two or three weeks and adjust."))
                 .vpText(.small, color: VPColor.inkMuted)
                 .padding(.horizontal, VPSpacing.xxs)
@@ -145,8 +158,9 @@ struct PlanScreen: View {
     }
 
     private func maximumCard(
-        _ draft: PlanDraft, expenditure: Double, floor: Double, set: @escaping (Double) -> Void
+        _ draft: PlanDraft, burn: Expenditure, floor: Double, set: @escaping (Double) -> Void
     ) -> some View {
+        let expenditure = burn.kcal
         let average = PlanRule.weeklyAverage(draft.settings)
         let difference = average.rounded() - expenditure.rounded()
         let change = PlanRule.weeklyWeightChange(draft.settings, expenditure: expenditure)
@@ -170,6 +184,7 @@ struct PlanScreen: View {
                 VStack(alignment: .leading, spacing: VPSpacing.xs) {
                     row(String(localized: "Your plan, average per day"), vpKcal(average))
                     row(String(localized: "You burn, average per day"), vpKcal(expenditure))
+                    Text(String(localized: "What you burn is \(burn.sourceText).")).vpText(.small, color: VPColor.inkMuted)
                     Text(effect).vpText(.small, color: VPColor.inkMuted)
                     if draft.settings.restDayMaximum <= floor {
                         Text(String(localized: "The plan does not go below the \(DisplayFormat.whole(floor)) kcal your body uses at rest."))

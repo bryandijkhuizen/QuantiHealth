@@ -21,6 +21,7 @@ private struct WeekView: View {
     @Query private var plans: [Plan]
     @Query private var profiles: [Profile]
     @State private var selected: Date
+    @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
 
     private let start: Date
 
@@ -173,8 +174,18 @@ private struct WeekView: View {
     // MARK: Averages
 
     private func averagesCard(_ summary: WeekSummary) -> some View {
-        let year = calendar.component(.year, from: .now)
-        let burned = profiles.first?.facts.expenditure(in: year).kcal
+        // This week as Apple Health measured it, otherwise the usual burn.
+        let week = ExpenditureRule.average(health?.snapshot.energyDays ?? [], from: start, through: end)
+        let usual = profiles.first.map { health.expenditure(for: $0.facts) }
+        let burned = week ?? usual?.kcal
+        let source: String
+        if week != nil {
+            source = String(localized: "From Apple Health")
+        } else if case .measured = usual {
+            source = String(localized: "Your average in Apple Health")
+        } else {
+            source = String(localized: "Estimate from your details")
+        }
         return VPCard {
             VStack(alignment: .leading, spacing: VPSpacing.m) {
                 HStack(alignment: .top, spacing: VPSpacing.m) {
@@ -188,7 +199,7 @@ private struct WeekView: View {
                     )
                     figure(
                         String(localized: "Average burned"), burned,
-                        burned == nil ? String(localized: "Add your details in Plan") : String(localized: "Estimate from your details")
+                        burned == nil ? String(localized: "Add your details in Plan") : source
                     )
                 }
                 if let eaten = summary.averageEaten?.kcal, let burned {

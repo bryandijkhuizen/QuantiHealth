@@ -8,6 +8,7 @@ struct GoalScreen: View {
 
     @State private var draft: PlanDraft
     @State private var editsProfile = false
+    @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
 
     init(draft: PlanDraft, profile: Profile, onDone: @escaping (PlanDraft) -> Void) {
         self.profile = profile
@@ -17,7 +18,8 @@ struct GoalScreen: View {
 
     private var year: Int { Calendar.current.component(.year, from: .now) }
     private var facts: PersonFacts { profile.facts }
-    private var expenditure: Double { facts.expenditure(in: year).kcal }
+    private var burn: Expenditure { health.expenditure(for: facts) }
+    private var expenditure: Double { burn.kcal }
     private var floor: Double { facts.planFloor(in: year) }
 
     private var outcome: GoalOutcome {
@@ -68,7 +70,9 @@ struct GoalScreen: View {
                 HStack(spacing: VPSpacing.s) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "Weight now")).vpText(.bodyStrong)
-                        Text(String(localized: "Entered on \(profile.weightDate.formatted(.dateTime.day().month(.wide))). Tap to change."))
+                        Text(profile.weightFromHealth
+                            ? String(localized: "From Apple Health, \(profile.weightDate.formatted(.dateTime.day().month(.wide))). Tap to change.")
+                            : String(localized: "Entered on \(profile.weightDate.formatted(.dateTime.day().month(.wide))). Tap to change."))
                             .vpText(.small, color: VPColor.inkMuted)
                             .multilineTextAlignment(.leading)
                     }
@@ -129,7 +133,7 @@ struct GoalScreen: View {
                     line(String(localized: "Goal reached"), reached)
                 }
                 line(String(localized: "Eat on average"), String(localized: "\(DisplayFormat.whole(max(outcome.averageNeeded, 0))) kcal a day"))
-                Text(String(localized: "Based on the \(DisplayFormat.whole(expenditure)) kcal a day you burn, an estimate from your details."))
+                Text(String(localized: "Based on the \(DisplayFormat.whole(expenditure)) kcal a day you burn, \(burn.sourceText)."))
                     .vpText(.small, color: VPColor.inkMuted)
             }
         }

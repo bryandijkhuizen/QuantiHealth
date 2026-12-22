@@ -7,6 +7,7 @@ struct ProfileScreen: View {
 
     @Query private var profiles: [Profile]
     @Environment(\.modelContext) private var context
+    @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
 
     @State private var weight: Double?
     @State private var height: Double?
@@ -16,6 +17,10 @@ struct ProfileScreen: View {
     @State private var isLoaded = false
 
     private var year: Int { Calendar.current.component(.year, from: .now) }
+
+    private var measured: Expenditure? {
+        ExpenditureRule.measuredAverage(health?.snapshot.energyDays ?? [], today: .now)
+    }
 
     private var facts: PersonFacts? {
         guard let weight, let height, let age, let sex,
@@ -64,7 +69,8 @@ struct ProfileScreen: View {
                 }
             }
             if let facts {
-                Text(String(localized: "That comes to about \(DisplayFormat.whole(facts.expenditure(in: year).kcal)) kcal a day. It is an estimate."))
+                Text(measured.map { String(localized: "Apple Health measures about \(DisplayFormat.whole($0.kcal)) kcal a day, so that is used instead of an estimate.") }
+                    ?? String(localized: "That comes to about \(DisplayFormat.whole(facts.expenditure(in: year).kcal)) kcal a day. It is an estimate."))
                     .vpText(.small, color: VPColor.inkMuted)
                     .padding(.horizontal, VPSpacing.xxs)
             }
@@ -102,7 +108,15 @@ struct ProfileScreen: View {
     private func load() {
         guard !isLoaded else { return }
         isLoaded = true
-        guard let known = profiles.first?.facts else { return }
+        guard let known = profiles.first?.facts else {
+            // A first time: start from what Apple Health knows.
+            guard let snapshot = health?.snapshot else { return }
+            weight = snapshot.weightKg.map { ($0 * 10).rounded() / 10 }
+            height = snapshot.heightCm?.rounded()
+            age = snapshot.birthYear.map { Double(year - $0) }
+            sex = snapshot.sex
+            return
+        }
         weight = known.weightKg
         height = known.heightCm
         age = known.age(in: year)

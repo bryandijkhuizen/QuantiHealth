@@ -55,7 +55,7 @@ final class InsightsAnalysisTests: XCTestCase {
         var ride = Workout(id: "vitaride", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
         ride.sourceBundleIdentifier = StravaEnrichmentService.stravaBundleIdentifier
         XCTAssertTrue(StravaEnrichmentService.needsEnrichment(ride))
-        ride.stravaEnrichment = StravaEnrichment(status: "matched", computed: .init(isVirtual: true, hasPowerMeter: true))
+        ride.stravaEnrichment = StravaEnrichment(status: "matched", computed: .init(isVirtual: true, hasPowerMeter: true), deviceNameVersion: 1)
         XCTAssertFalse(StravaEnrichmentService.needsEnrichment(ride))
         var watch = Workout(id: "watch", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
         watch.sourceBundleIdentifier = "com.apple.health"
@@ -71,6 +71,27 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertEqual(ride.effectiveElevationGainMeters, 168)
         ride.elevationGainMeters = 120
         XCTAssertEqual(ride.effectiveElevationGainMeters, 120)
+    }
+
+    func testUnnamedVirtualRideIsFetchedAgainForItsDeviceName() {
+        var ride = Workout(id: "vitaride", title: "Cycling", startTime: now, durationMinutes: 36, energyKcal: 301, typeCode: 3)
+        ride.sourceBundleIdentifier = StravaEnrichmentService.stravaBundleIdentifier
+        ride.stravaEnrichment = StravaEnrichment(status: "matched", detail: .init(), computed: .init(isVirtual: true))
+        XCTAssertTrue(StravaEnrichmentService.needsEnrichment(ride))
+        ride.stravaEnrichment?.deviceNameVersion = 1
+        XCTAssertFalse(StravaEnrichmentService.needsEnrichment(ride))
+        ride.stravaEnrichment?.deviceNameVersion = nil
+        ride.stravaEnrichment?.detail?.deviceName = "Zwift"
+        XCTAssertFalse(StravaEnrichmentService.needsEnrichment(ride))
+    }
+
+    func testYogaAndPilatesAreMobilitySessions() {
+        let yoga = Workout(id: "yoga", title: "Yoga", startTime: now, durationMinutes: 10, energyKcal: 50, typeCode: 7)
+        let pilates = Workout(id: "pilates", title: "Pilates", startTime: now, durationMinutes: 30, energyKcal: 120, typeCode: 12)
+        let strength = Workout(id: "strength", title: "Strength training", startTime: now, durationMinutes: 45, energyKcal: 300, typeCode: 5)
+        XCTAssertTrue(yoga.isMobilitySession)
+        XCTAssertTrue(pilates.isMobilitySession)
+        XCTAssertFalse(strength.isMobilitySession)
     }
 
     // MARK: - Training load

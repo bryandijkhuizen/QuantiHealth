@@ -22,7 +22,9 @@ final class StravaEnrichmentService {
 
     /// A Strava-written workout without (complete) enrichment yet.
     static func needsEnrichment(_ workout: Workout) -> Bool {
-        isFromStrava(workout) && workout.stravaEnrichment?.computed == nil
+        guard isFromStrava(workout) else { return false }
+        guard let enrichment = workout.stravaEnrichment, enrichment.computed != nil else { return true }
+        return enrichment.needsDeviceNameRefresh
     }
 
     private var inFlightHealthKitIds: Set<String> = []

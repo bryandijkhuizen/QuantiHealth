@@ -125,6 +125,9 @@ struct Workout: Codable, Identifiable, Hashable {
     /// outdoor-activity detail/map screen covers (RDOutdoorActivityDetailScreen), as opposed
     /// to the strength-training detail screen every other type still uses.
     var isOutdoorActivityType: Bool { !isProgressa && [1, 2, 3, 8].contains(typeCode) }
+    /// Yoga and Pilates: movement for range of motion and control, tagged "Mobility" in the
+    /// log. Not mindfulness — that stays Mind's own sessions.
+    var isMobilitySession: Bool { !isProgressa && [7, 12].contains(typeCode) }
     var effectiveDurationMinutes: Double {
         guard durationMinutes <= 0, let details = progressaDetails else { return durationMinutes }
         return min(180, Double(details.totalSets) * 2.5 + Double(details.exerciseCount) * 4)
@@ -320,6 +323,14 @@ struct StravaEnrichment: Codable, Hashable {
     var streams: Streams?
     var computed: Computed?
     var fetchedAt: String?
+    /// Server-side version of the derived device name (e.g. "Vitaride"); missing on records
+    /// cached before Vitaride rides were recognised.
+    var deviceNameVersion: Int?
+
+    /// A virtual ride cached without a device name before the server could derive one.
+    var needsDeviceNameRefresh: Bool {
+        computed?.isVirtual == true && detail?.deviceName == nil && (deviceNameVersion ?? 0) < 1
+    }
 }
 
 struct AppleWorkoutPlan: Codable, Hashable {

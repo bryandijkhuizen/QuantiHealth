@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   findBestMatch, computeNormalizedPower, computeBestPowers, computeZoneMinutes,
   zoneDistributionToMinutes, computeDecoupling, isVirtualActivity, decodePolyline, StravaRateLimiter,
+  activityDeviceName, needsDeviceNameRefresh,
 } from '../src/strava-enrichment.js';
 
 test('findBestMatch picks the activity closest in start time and elapsed time within tolerance', () => {
@@ -116,4 +117,18 @@ test('StravaRateLimiter backs off on 429 using Retry-After and succeeds on the n
   const result = await fetchStravaJson(limiter, fetchImpl, 'http://example.invalid', {});
   assert.deepEqual(result, { ok: true });
   assert.equal(calls, 2);
+});
+
+test('activityDeviceName keeps Strava device_name and recognises Vitaride uploads', () => {
+  assert.equal(activityDeviceName({ device_name: 'Zwift', name: 'x · Vitaride' }), 'Zwift');
+  assert.equal(activityDeviceName({ name: 'Mont Ventoux · Vitaride' }), 'Vitaride');
+  assert.equal(activityDeviceName({ name: 'Evening ride', description: 'Gereden met Vitaride – a product by Quantivita' }), 'Vitaride');
+  assert.equal(activityDeviceName({ name: 'Evening ride' }), null);
+});
+
+test('needsDeviceNameRefresh only flags unnamed virtual rides cached before the name was derived', () => {
+  assert.equal(needsDeviceNameRefresh({ detail: { sportType: 'VirtualRide', deviceName: null } }), true);
+  assert.equal(needsDeviceNameRefresh({ detail: { sportType: 'VirtualRide', deviceName: null }, deviceNameVersion: 1 }), false);
+  assert.equal(needsDeviceNameRefresh({ detail: { sportType: 'VirtualRide', deviceName: 'Zwift' } }), false);
+  assert.equal(needsDeviceNameRefresh({ detail: { sportType: 'Ride', deviceName: null } }), false);
 });

@@ -167,6 +167,29 @@ function averageRatio(primary, heartRate) {
   return sumPrimary / count / (sumHeartRate / count);
 }
 
+/**
+ * The app or device that recorded the activity. Strava fills device_name from known FIT
+ * manufacturers (Zwift, Garmin…); Vitaride writes FIT files as a development manufacturer,
+ * so Strava leaves it empty there — Vitaride is recognised by the name/description it uploads
+ * with ("… · Vitaride", "Gereden met Vitaride…").
+ */
+export function activityDeviceName(detail) {
+  if (detail?.device_name) return detail.device_name;
+  const text = `${detail?.name || ''} ${detail?.description || ''}`;
+  return /vitaride/i.test(text) ? 'Vitaride' : null;
+}
+
+/** Bumped when the derived device name changes, so older cached records get refetched. */
+export const DEVICE_NAME_VERSION = 1;
+
+/** A cached virtual ride without a device name, stored before Vitaride was recognised. */
+export function needsDeviceNameRefresh(record) {
+  const detail = record?.detail;
+  if (!detail || detail.deviceName) return false;
+  const virtual = detail.sportType === 'VirtualRide' || detail.trainer === true;
+  return virtual && Number(record.deviceNameVersion || 0) < DEVICE_NAME_VERSION;
+}
+
 export function isVirtualActivity(detail) {
   return detail?.sport_type === 'VirtualRide' || detail?.trainer === true;
 }
@@ -219,7 +242,7 @@ export function computeFromStreams(detail, streams) {
   return {
     isVirtual: isVirtualActivity(detail),
     hasPowerMeter: detail?.device_watts === true,
-    deviceName: detail?.device_name || null,
+    deviceName: activityDeviceName(detail),
     normalizedPowerWatts: normalizedPower,
     bestPowerWatts: bestPowers,
     decouplingPercent,
@@ -337,6 +360,7 @@ export async function fetchAndBuildEnrichment(rateLimiter, fetchImpl, stravaApiB
     streams: streams ? pickStreamFields(streams) : null,
     computed,
     fetchedAt: new Date().toISOString(),
+    deviceNameVersion: DEVICE_NAME_VERSION,
   };
 }
 
@@ -346,7 +370,7 @@ function pickDetailFields(detail) {
     sportType: detail?.sport_type,
     type: detail?.type,
     trainer: detail?.trainer === true,
-    deviceName: detail?.device_name || null,
+    deviceName: activityDeviceName(detail),
     deviceWatts: detail?.device_watts === true,
     averageWatts: detail?.average_watts ?? null,
     weightedAverageWatts: detail?.weighted_average_watts ?? null,

@@ -24,7 +24,7 @@ import {
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
 import {
-  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, findRunMatch, fetchAndBuildEnrichment,
+  readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, needsDeviceNameRefresh, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
 } from './strava-enrichment.js';
 import crypto from 'node:crypto';
@@ -1157,15 +1157,17 @@ app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', asy
     return;
   }
   let record = cache.activities[link.stravaActivityId];
-  if (!record) {
+  if (!record || needsDeviceNameRefresh(record)) {
     const accessToken = await validStravaAccessToken(accountId);
     if (!accessToken) {
-      response.status(409).json({ error: 'Strava is not connected' });
+      if (record) response.json({ status: 'matched', stravaActivityId: link.stravaActivityId, ...record });
+      else response.status(409).json({ error: 'Strava is not connected' });
       return;
     }
     try {
       record = await fetchStravaDetailsOnce(accountId, accessToken, link.stravaActivityId);
     } catch (error) {
+      if (record) { response.json({ status: 'matched', stravaActivityId: link.stravaActivityId, ...record }); return; }
       observability.log('warn', 'strava_enrichment_fetch_failed', 'Fetching Strava activity enrichment failed', {
         error_code: 'STRAVA-ENRICH-002', user_id_hash: userHash(accountId), metadata: { cause: error.message },
       });
@@ -1388,7 +1390,7 @@ function fetchStravaDetailsOnce(accountId, accessToken, activityId) {
   if (stravaDetailFetches.has(key)) return stravaDetailFetches.get(key);
   const pending = (async () => {
     const existing = (await readEnrichment(accountId)).activities[activityId];
-    if (existing) return existing;
+    if (existing && !needsDeviceNameRefresh(existing)) return existing;
     const record = await fetchAndBuildEnrichment(stravaRateLimiter, fetch, stravaApiBaseUrl, accessToken, activityId);
     await mutateEnrichmentCache(accountId, (latest) => { latest.activities[activityId] = record; });
     return record;
@@ -1400,7 +1402,8 @@ function fetchStravaDetailsOnce(accountId, accessToken, activityId) {
 async function fetchMissingStravaDetails(accountId) {
   const cache = await readEnrichment(accountId);
   const missing = [...new Set(Object.values(cache.links)
-    .filter((link) => link?.status === 'matched' && link.stravaActivityId && !cache.activities[link.stravaActivityId])
+    .filter((link) => link?.status === 'matched' && link.stravaActivityId
+      && (!cache.activities[link.stravaActivityId] || needsDeviceNameRefresh(cache.activities[link.stravaActivityId])))
     .sort((a, b) => String(b.lastAttemptAt || '').localeCompare(String(a.lastAttemptAt || '')))
     .map((link) => String(link.stravaActivityId)))].slice(0, STRAVA_DETAILS_PER_PASS);
   if (!missing.length) return;

@@ -6,6 +6,7 @@ on:
       - "quantivita-native-ios-v*.*.*"
       - "progressa-native-ios-v*.*.*"
       - "vitaplate-native-ios-v*.*.*"
+      - "vitaskate-native-ios-v*.*.*"
   workflow_dispatch:
     inputs:
       app:
@@ -118,6 +119,10 @@ jobs:
       - name: Test Vitaplate before distribution
         if: matrix.app.id == 'vitaplate-native'
         run: bash scripts/test_vitaplate_native.sh
+
+      - name: Test Vitaskate before distribution
+        if: matrix.app.id == 'vitaskate-native'
+        run: bash scripts/test_vitaskate_native.sh
 
       - name: Check required secrets
         shell: bash

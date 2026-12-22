@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Rinks, empty</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#A9B3C1}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#F7819f}
+</style>
+</helmet>
+<div class="scr" style="height: 844px"><div style="padding: 20px 20px 0"><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px">Rinks</h1></div><div class="bod"><div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 16px 40px"><div style="padding: 24px 4px 12px; display: flex; flex-direction: column; gap: 20px"><div style="width: 72px; height: 72px; border-radius: 999px; background: #1A222D; color: #F4F6F8; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M14 15v6"/></svg></div><div><h1 class="num" style="margin: 0; font-size: 28px; line-height: 34px">No rinks yet</h1><p class="mut" style="margin: 8px 0 0; font-size: 16px; line-height: 24px">Save your rink once and laps count by themselves from then on.</p></div></div><div style="padding-top: 12px"><a class="pri" href="LapLine.dc.html">Add a rink</a></div></div></div>  <nav class="nav" aria-label="Main">
+    <a class="tab" href="EmptyMain.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M14 15v6"/></svg>Skate</a>
+    <a class="tab" href="EmptySessions.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Sessions</a>
+    <a href="Setup.dc.html" aria-label="Start a session" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #f7819f; color: #0b0f14; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg></a>
+    <a class="tab" href="EmptyProgress.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
+    <a class="tab on" href="EmptyRinks.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Rinks</a>
+  </nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Functies en route door de app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#A9B3C1}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#F7819f}
+</style>
+</helmet>
+<div class="scr" style="width: 1200px; height: 1120px; padding: 64px; gap: 40px"><div><h1 class="num" style="margin: 0; font-size: 56px; line-height: 60px; letter-spacing: -0.02em">Functies en route door de app</h1><p class="mut" style="margin: 12px 0 0; font-size: 18px; line-height: 28px; max-width: 780px">Op het ijs heb je handschoenen aan en kijk je vooruit. Daarom: grote cijfers, weinig knoppen en een tik op je pols.</p></div><div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px"><div class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; "><div class="num" style="font-size: 24px; line-height: 30px">Openen</div><div class="mut" style="font-size: 16px; line-height: 24px">De app kent je baan</div></div><div class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; "><div class="num" style="font-size: 24px; line-height: 30px">Starten</div><div class="mut" style="font-size: 16px; line-height: 24px">Eén tik, op pols of telefoon</div></div><div class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; "><div class="num" style="font-size: 24px; line-height: 30px">Rijden</div><div class="mut" style="font-size: 16px; line-height: 24px">Voel een tik, zie je tijd</div></div><div class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; "><div class="num" style="font-size: 24px; line-height: 30px">Stoppen</div><div class="mut" style="font-size: 16px; line-height: 24px">Eén tik, alles bewaard</div></div><div class="card" style="padding: 24px 20px; display: flex; flex-direction: column; gap: 8px; "><div class="num" style="font-size: 24px; line-height: 30px">Terugkijken</div><div class="mut" style="font-size: 16px; line-height: 24px">Elke ronde, elk stuk</div></div></div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px"><div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 0px; "><h2 class="num" style="margin: 0 0 8px; font-size: 28px; line-height: 34px">Eerste versie</h2><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Rondjes tellen, binnen en buiten</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Lange stukken met GPS en tussentijden</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Opnemen op Apple Watch of iPhone</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Rondelijn per baan instellen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Rondjes splitsen of zelf toevoegen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Tijden via je oortjes</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Opslaan in Apple Gezondheid</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Licht en donker</div></div><div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 0px; "><h2 class="num" style="margin: 0 0 8px; font-size: 28px; line-height: 34px">Daarna</h2><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Records per aantal rondes</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Rondje buiten vanzelf herkennen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Kilometers per paar schaatsen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Herinnering voor slijpen en wielen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Slagen per ronde</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Intervallen vanaf de rondelijn</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Delen als plaatje of tabel</div></div><div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 0px; "><h2 class="num" style="margin: 0 0 8px; font-size: 28px; line-height: 34px">Later</h2><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Transpondertijden koppelen</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Rijden tegen je eigen beste tijd</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Trainingsplan uit Quantivita</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Ruw asfalt op de kaart</div><div style="font-size: 16px; line-height: 24px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.10)">Samen rijden met vrienden</div></div></div><div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 20px; "><h2 class="num" style="margin: 0; font-size: 28px; line-height: 34px">Keuzes in het ontwerp</h2><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; font-size: 16px; line-height: 24px"><div><strong>Eén groot getal per scherm</strong><br><span class="mut">Je rondetijd op de baan, je snelheid buiten.</span></div><div><strong>De Watch neemt alleen op</strong><br><span class="mut">Terugkijken en instellen doe je op je iPhone.</span></div><div><strong>Eerlijk over meten</strong><br><span class="mut">De app zegt erbij wat gemeten is en wat een schatting is.</span></div></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

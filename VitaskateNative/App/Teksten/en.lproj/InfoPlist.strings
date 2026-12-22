@@ -1,0 +1,4 @@
+"NSMotionUsageDescription" = "Vitaskate counts your laps from the way you turn.";
+"NSLocationWhenInUseUsageDescription" = "Vitaskate records your route, distance and lap line outdoors.";
+"NSHealthShareUsageDescription" = "Vitaskate shows your heart rate and keeps heart rate and energy with your session.";
+"NSHealthUpdateUsageDescription" = "Vitaskate saves each session as one workout, with distance, laps and route.";

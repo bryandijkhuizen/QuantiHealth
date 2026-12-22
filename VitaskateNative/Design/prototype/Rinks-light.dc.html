@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Rinks and routes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color:#A3234A;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#D9DDD1}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#4B5563;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#E6E9E0;color:#0B0F14}
+.nav{margin:0 16px 20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color:#A3234A;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#4B5563}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#C9446C}
+</style>
+</helmet>
+<div class="scr" style="height: 890px"><div style="padding: 20px 20px 0; display: flex; justify-content: space-between; align-items: center"><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px">Rinks</h1><a class="rnd" href="LapLine-light.dc.html" aria-label="Add a rink"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></div><div class="bod"><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div style="display: flex; justify-content: space-between; padding: 12px 0 0"><span class="lbl">Rinks</span><span class="lbl">Best lap</span></div><a class="row" href="LapLine-light.dc.html" style="min-height: 68px; border-top: 0"><svg width="44" height="26" viewBox="0 0 40 24" fill="none" aria-hidden="true" style="flex: none"><rect x="2" y="2" width="36" height="20" rx="10" stroke="#4B5563" stroke-width="3"/><path d="M24 17v7" stroke="#C9446C" stroke-width="3"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Elfstedenhal</span><span class="mut sm">Indoor, 400 m</span></span><span class="num" style="font-size: 16px">43.8 s</span></a><a class="row" href="LapLine-light.dc.html" style="min-height: 68px;"><svg width="44" height="26" viewBox="0 0 40 24" fill="none" aria-hidden="true" style="flex: none"><rect x="2" y="2" width="36" height="20" rx="10" stroke="#4B5563" stroke-width="3"/><path d="M24 17v7" stroke="#C9446C" stroke-width="3"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Thialf</span><span class="mut sm">Indoor, 400 m</span></span><span class="num" style="font-size: 16px">44.1 s</span></a><a class="row" href="LapLine-light.dc.html" style="min-height: 68px;"><svg width="44" height="26" viewBox="0 0 40 24" fill="none" aria-hidden="true" style="flex: none"><rect x="2" y="2" width="36" height="20" rx="10" stroke="#4B5563" stroke-width="3"/><path d="M24 17v7" stroke="#C9446C" stroke-width="3"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Outdoor rink Groningen</span><span class="mut sm">Outdoor, 400 m</span></span><span class="num" style="font-size: 16px">46.0 s</span></a><a class="row" href="LapLine-light.dc.html" style="min-height: 68px;"><svg width="44" height="26" viewBox="0 0 40 24" fill="none" aria-hidden="true" style="flex: none"><rect x="2" y="2" width="36" height="20" rx="10" stroke="#4B5563" stroke-width="3"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Village rink</span><span class="mut sm">Natural ice, no lap line yet</span></span><span class="num" style="font-size: 16px">Set line</span></a></div><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div style="display: flex; justify-content: space-between; padding: 12px 0 0"><span class="lbl">Routes and loops</span><span class="lbl">Best time</span></div><a class="row" href="TourSummary-light.dc.html" style="min-height: 68px; border-top: 0"><svg width="44" height="26" viewBox="0 0 44 26" fill="none" aria-hidden="true" style="flex: none"><path d="M4 22C12 20 10 10 20 12S32 14 40 4" stroke="#C9446C" stroke-width="3" stroke-linecap="round"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Leeuwarden – Dokkum</span><span class="mut sm">Long stretch, 24.6 km</span></span><span class="num" style="font-size: 16px">1:08:20</span></a><a class="row" href="TourSummary-light.dc.html" style="min-height: 68px;"><svg width="44" height="26" viewBox="0 0 44 26" fill="none" aria-hidden="true" style="flex: none"><path d="M4 22C12 20 10 10 20 12S32 14 40 4" stroke="#C9446C" stroke-width="3" stroke-linecap="round"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Round Leeuwarden</span><span class="mut sm">Long stretch, 31.8 km</span></span><span class="num" style="font-size: 16px">1:31:18</span></a><a class="row" href="TourSummary-light.dc.html" style="min-height: 68px;"><svg width="44" height="26" viewBox="0 0 44 26" fill="none" aria-hidden="true" style="flex: none"><path d="M4 22C12 20 10 10 20 12S32 14 40 4" stroke="#C9446C" stroke-width="3" stroke-linecap="round"/></svg><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Loop along the canal</span><span class="mut sm">Loop found by the app, 1.24 km</span></span><span class="num" style="font-size: 16px">3:14</span></a></div><a class="sec" href="LapLine-light.dc.html">Add a rink</a><div class="mut sm" style="padding: 0 4px">On natural ice, check with the local ice club first. The app doesn’t measure ice.</div></div>  <nav class="nav" aria-label="Main">
+    <a class="tab" href="Main-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M14 15v6"/></svg>Skate</a>
+    <a class="tab" href="Sessions-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Sessions</a>
+    <a href="Setup-light.dc.html" aria-label="Start a session" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #f7819f; color: #0b0f14; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg></a>
+    <a class="tab" href="Progress-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
+    <a class="tab on" href="Rinks-light.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Rinks</a>
+  </nav></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":890}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

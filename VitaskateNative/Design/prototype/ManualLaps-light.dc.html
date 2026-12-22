@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Count laps yourself</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color:#A3234A;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#D9DDD1}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#4B5563;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#E6E9E0;color:#0B0F14}
+.nav{margin:0 16px 20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color:#A3234A;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#4B5563}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#C9446C}
+</style>
+</helmet>
+<div class="scr" style="height: 844px"><div style="padding: 20px 20px 0; display: flex; justify-content: space-between; align-items: center"><span style="font-size: 16px; font-weight: 600">You count</span><span class="num" style="font-size: 20px">{{ total }}</span></div><div style="flex: 1; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 12px"><button onClick="{{ tap }}" style="flex: 1; border: 0; border-radius: 24px; background: #f7819f; color: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 20px; line-height: 26px; font-weight: 600">Laps</span><span class="num" style="font-size: 136px; line-height: 140px; letter-spacing: -0.03em">{{ n }}</span><span style="font-size: 20px; line-height: 28px; font-weight: 600">Tap anywhere at the lap line</span></button><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button class="sec" onClick="{{ undo }}" style="min-height: 64px; font-size: 16px">Undo lap</button><a class="sec" href="Summary-light.dc.html" style="min-height: 64px; font-size: 16px">End</a></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { n: 7 };
+  renderVals() { const n = this.state.n, t = Math.round(n * 46.4 + 12); return { n, total: Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), tap: () => this.setState({ n: n + 1 }), undo: () => this.setState({ n: Math.max(0, n - 1) }) }; }
+}
+</script>
+</body>
+</html>

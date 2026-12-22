@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Skate</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+</style>
+</helmet>
+<div class="scr" style="height: 900px">
+  <div style="padding: 20px 20px 0; display: flex; align-items: center; justify-content: space-between">
+    <div>
+      <div class="mut" style="font-size: 14px; font-weight: 600">Tuesday 22 December</div>
+      <h1 class="num" style="margin: 4px 0 0; font-size: 40px; line-height: 44px; letter-spacing: -0.01em">Skate</h1>
+    </div>
+    <div style="display: flex; gap: 8px"><a class="rnd" href="Gear.dc.html" aria-label="Your skates"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h6l1 5c4 .500 6 1.800 6 5H6zM9 13v5M16 13v5M4 18h15l2-1.500"/></svg></a><a class="rnd" href="Settings.dc.html" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></a></div>
+  </div>
+  <div class="bod">
+    <div class="seg" role="group" aria-label="Discipline">
+      <button class="{{ iceOn }}" onClick="{{ pickIce }}">Ice</button>
+      <button class="{{ inlineOn }}" onClick="{{ pickInline }}">Inline</button>
+    </div>
+
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 20px">
+      <div style="position: relative; height: 154px">
+        <svg width="318" height="154" viewBox="0 0 318 154" role="img" aria-label="{{ s.aria }}" style="display: block"><path d="M200 144H241A67 67 0 0 0 241 10H77A67 67 0 0 0 77 144Z" fill="none" stroke="#1A222D" stroke-width="13"/><path d="M200 144H241A67 67 0 0 0 241 10H77A67 67 0 0 0 77 144Z" pathLength="100" fill="none" stroke="#F7819f" stroke-width="13" stroke-linecap="round" stroke-dasharray="{{ s.dash }}"/><path d="M200 134V154" stroke="#F4F6F8" stroke-width="3"/></svg>
+        <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+          <div class="lbl">{{ s.label }}</div>
+          <div class="num" style="font-size: 48px; line-height: 48px; letter-spacing: -0.02em">{{ s.km }} <span class="mut" style="font: 600 16px Inter, sans-serif; letter-spacing: 0">km</span></div>
+          <div class="mut sm">of {{ s.goal }} km</div>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; border-top: 1px solid rgba(255,255,255,.10); padding-top: 16px">
+        <div><div class="num" style="font-size: 24px; line-height: 28px">{{ s.a }}</div><div class="mut sm">{{ s.aName }}</div></div>
+        <div><div class="num" style="font-size: 24px; line-height: 28px">{{ s.b }}</div><div class="mut sm">Sessions</div></div>
+        <div><div class="num" style="font-size: 24px; line-height: 28px">{{ s.c }}</div><div class="mut sm">{{ s.cName }}</div></div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 8px">
+      <a class="row" href="Rinks.dc.html" style="border-top: 0">
+        <svg width="40" height="24" viewBox="0 0 40 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="36" height="20" rx="10" stroke="#A9B3C1" stroke-width="3"/><path d="M24 17v7" stroke="#F7819f" stroke-width="3"/></svg>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">{{ s.place }}</span><span class="mut sm">{{ s.placeInfo }}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9B3C1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </a>
+      <a class="pri" href="{{ s.primaryHref }}">{{ s.primary }}</a>
+      <a class="sec" href="Setup.dc.html">Choose another session</a>
+    </div>
+
+    <a class="card" href="{{ s.lastHref }}" style="padding: 16px; display: flex; flex-direction: column; gap: 4px; color: #F4F6F8">
+      <span style="display: flex; justify-content: space-between; align-items: baseline"><span class="num" style="font-size: 20px; line-height: 26px">Last session</span><span class="mut sm">{{ s.when }}</span></span>
+      <span class="sm">{{ s.last }}</span>
+      <span class="mut sm">{{ s.lastNote }}</span>
+    </a>
+  </div>
+  <nav class="nav" aria-label="Main">
+    <a class="tab on" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M14 15v6"/></svg>Skate</a>
+    <a class="tab" href="Sessions.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Sessions</a>
+    <a href="Setup.dc.html" aria-label="Start a session" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #f7819f; color: #0b0f14; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.500v15l13-7.500z"/></svg></a>
+    <a class="tab" href="Progress.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Progress</a>
+    <a class="tab" href="Rinks.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Rinks</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  state = { mode: 'ice' };
+  renderVals() {
+    const ice = { aria: '186.4 of 400 kilometres this ice season', dash: '46.6 100', label: 'Ice season', km: '186.4', goal: '400', a: '466', aName: 'Laps', b: '17', c: '44.1', cName: 'Best lap (s)', place: 'Elfstedenhal', placeInfo: '400 m rink, lap line saved', primary: 'Start counting laps', primaryHref: 'LiveLaps.dc.html', when: 'Sat 19 Dec', last: '20 laps, 8.0 km in 15:44', lastNote: 'Average lap 47.2 s', lastHref: 'Sessions.dc.html' };
+    const inline = { aria: '412 of 500 kilometres this inline season', dash: '82.4 100', label: 'Inline season', km: '412', goal: '500', a: '21.6', aName: 'Average km/h', b: '19', c: '38.2', cName: 'Longest (km)', place: 'Free route', placeInfo: 'GPS, no lap line needed', primary: 'Start a tour', primaryHref: 'LiveTour.dc.html', when: 'Sun 27 Sep', last: 'Leeuwarden – Dokkum, 24.6 km in 1:08:20', lastNote: 'Average 21.6 km/h', lastHref: 'TourSummary.dc.html' };
+    const m = this.state.mode;
+    return { s: m === 'ice' ? ice : inline, iceOn: m === 'ice' ? 'on' : '', inlineOn: m === 'ice' ? '' : 'on', pickIce: () => this.setState({ mode: 'ice' }), pickInline: () => this.setState({ mode: 'inline' }) };
+  }
+}
+</script>
+</body>
+</html>

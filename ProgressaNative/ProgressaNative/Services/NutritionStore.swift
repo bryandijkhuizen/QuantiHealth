@@ -7,10 +7,6 @@ final class NutritionStore {
             .appendingPathComponent("ProgressaNative/Nutrition", isDirectory: true)
     }
 
-    func loadFood(userId: String) -> FoodSnapshot {
-        load(FoodSnapshot.self, name: "food", userId: userId) ?? FoodSnapshot(entries: [], goal: .default)
-    }
-    func saveFood(_ value: FoodSnapshot, userId: String) throws { try save(value, name: "food", userId: userId) }
     func loadSupplements(userId: String) -> SupplementSnapshot? { load(SupplementSnapshot.self, name: "supplements", userId: userId) }
     func saveSupplements(_ value: SupplementSnapshot, userId: String) throws { try save(value, name: "supplements", userId: userId) }
 

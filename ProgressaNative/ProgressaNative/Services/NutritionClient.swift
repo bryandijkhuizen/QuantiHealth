@@ -1,7 +1,6 @@
 import Foundation
 
 protocol NutritionServing {
-    func searchFoods(_ query: String, session: ProgressaSession) async throws -> [FoodItem]
     func fetchSupplements(session: ProgressaSession) async throws -> SupplementSnapshot
     func createSupplement(name: String, session: ProgressaSession) async throws -> Supplement
     func deleteSupplement(id: String, session: ProgressaSession) async throws
@@ -23,23 +22,6 @@ final class NutritionClient: NutritionServing {
         anonKey = bundle.object(forInfoDictionaryKey: "ProgressaSupabaseAnonKey") as? String ?? ""
         self.baseURL = baseURL
         self.urlSession = urlSession
-    }
-
-    func searchFoods(_ query: String, session: ProgressaSession) async throws -> [FoodItem] {
-        let clean = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
-        guard !clean.isEmpty else { return [] }
-        let rows = try await rpcRows("search_progressa_foods", body: ["q": clean, "lim": 30], session: session)
-        return rows.compactMap { row in
-            guard let id = string(row["id"]), let title = string(row["title"]) else { return nil }
-            return FoodItem(
-                id: id, title: title, brand: string(row["brand"]) ?? "",
-                servingGrams: number(row["serving_grams"], fallback: 100),
-                macrosPerServing: FoodMacros(
-                    calories: number(row["calories"]), protein: number(row["protein"]),
-                    carbs: number(row["carbs"]), fat: number(row["fat"])
-                )
-            )
-        }
     }
 
     func fetchSupplements(session: ProgressaSession) async throws -> SupplementSnapshot {

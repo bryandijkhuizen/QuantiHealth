@@ -23,7 +23,7 @@ struct ProgressaAvatarView: View {
     private var fallbackView: some View {
         ZStack {
             Circle().fill(.purple.opacity(0.16))
-            Text(String(fallback.trimmingCharacters(in: .whitespacesAndNewlines).first ?? "?").uppercased()).font(.headline)
+            Text(String(fallback.trimmingCharacters(in: .whitespacesAndNewlines).first ?? "?").uppercased()).font(PGFont.headline())
         }
     }
 }

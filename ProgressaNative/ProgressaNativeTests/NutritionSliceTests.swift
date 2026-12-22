@@ -5,17 +5,15 @@ import XCTest
 final class NutritionSliceTests: XCTestCase {
     private let session = ProgressaSession(accessToken: "a", refreshToken: "r", userId: "user-a", expiresAt: .distantFuture)
 
-    func testServingCalculationAndAccountIsolation() throws {
-        let directory = temporaryDirectory()
-        let store = NutritionStore(directory: directory)
-        let item = FoodItem(id: "food", title: "Oats", brand: "", servingGrams: 100, macrosPerServing: FoodMacros(calories: 380, protein: 13, carbs: 68, fat: 7))
-        let entry = FoodEntry(id: "entry", loggedAt: .now, mealSlot: .breakfast, quantity: 0.5, food: item)
-        XCTAssertEqual(entry.totalMacros.calories, 190, accuracy: 0.001)
-        XCTAssertEqual(entry.totalMacros.protein, 6.5, accuracy: 0.001)
-
-        try store.saveFood(FoodSnapshot(entries: [entry], goal: .default), userId: "user-a")
-        XCTAssertEqual(store.loadFood(userId: "user-a").entries.count, 1)
-        XCTAssertTrue(store.loadFood(userId: "user-b").entries.isEmpty)
+    func testSupplementCacheIsIsolatedPerAccount() throws {
+        let store = NutritionStore(directory: temporaryDirectory())
+        let supplement = Supplement(
+            id: "supp", userId: "user-a", name: "Creatine", unitKind: .mass,
+            countUnit: "scoop", perCountGrams: nil, massInputUnit: "g", createdAt: .now
+        )
+        try store.saveSupplements(SupplementSnapshot(supplements: [supplement], intakes: [:], preferences: [:], savedAt: .now), userId: "user-a")
+        XCTAssertEqual(store.loadSupplements(userId: "user-a")?.supplements.count, 1)
+        XCTAssertNil(store.loadSupplements(userId: "user-b"))
     }
 
     func testCountIntakeConvertsToGramsAndRefreshes() async {
@@ -55,7 +53,6 @@ private final class FakeNutritionService: NutritionServing {
     var snapshot = SupplementSnapshot(supplements: [], intakes: [:], preferences: [:], savedAt: .now)
     var loggedAmount = 0.0
     var savedPreferences: SupplementPreferences?
-    func searchFoods(_ query: String, session: ProgressaSession) async throws -> [FoodItem] { [] }
     func fetchSupplements(session: ProgressaSession) async throws -> SupplementSnapshot { snapshot }
     func createSupplement(name: String, session: ProgressaSession) async throws -> Supplement { Supplement(id: "new", userId: session.userId, name: name, unitKind: .mass, countUnit: "tablet", massInputUnit: "g", createdAt: .now) }
     func deleteSupplement(id: String, session: ProgressaSession) async throws {}

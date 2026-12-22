@@ -2,9 +2,6 @@ import Foundation
 
 @MainActor
 final class NutritionModel: ObservableObject {
-    @Published var selectedDay = Date.now
-    @Published var food = FoodSnapshot(entries: [], goal: .default)
-    @Published var foodResults: [FoodItem] = []
     @Published var supplements: [Supplement] = []
     @Published var intakes: [String: [SupplementIntake]] = [:]
     @Published var preferences: [String: SupplementPreferences] = [:]
@@ -24,34 +21,8 @@ final class NutritionModel: ObservableObject {
     func configure(session: ProgressaSession) async {
         guard self.session?.userId != session.userId else { return }
         self.session = session
-        food = store.loadFood(userId: session.userId)
         if let cached = store.loadSupplements(userId: session.userId) { apply(cached); supplementsAreCached = true }
         await refreshSupplements()
-    }
-
-    var dayEntries: [FoodEntry] {
-        food.entries.filter { Calendar.current.isDate($0.loggedAt, inSameDayAs: selectedDay) }.sorted { $0.loggedAt < $1.loggedAt }
-    }
-    var dayTotals: FoodMacros { dayEntries.reduce(.zero) { $0 + $1.totalMacros } }
-
-    func searchFoods(_ query: String) async {
-        guard let session else { return }
-        do { foodResults = try await service.searchFoods(query, session: session) }
-        catch { message = error.localizedDescription }
-    }
-
-    func addFood(_ item: FoodItem, grams: Double, slot: MealSlot) {
-        guard let session, grams > 0, item.servingGrams > 0 else { return }
-        let components = Calendar.current.dateComponents([.year, .month, .day], from: selectedDay)
-        let loggedAt = Calendar.current.date(from: components) ?? selectedDay
-        food.entries.append(FoodEntry(id: UUID().uuidString, loggedAt: loggedAt, mealSlot: slot, quantity: grams / item.servingGrams, food: item))
-        try? store.saveFood(food, userId: session.userId)
-    }
-    func deleteFood(_ entry: FoodEntry) {
-        guard let session else { return }; food.entries.removeAll { $0.id == entry.id }; try? store.saveFood(food, userId: session.userId)
-    }
-    func saveGoal(_ goal: FoodGoal) {
-        guard let session else { return }; food.goal = goal; try? store.saveFood(food, userId: session.userId)
     }
 
     func refreshSupplements() async {

@@ -70,29 +70,30 @@ struct ProgressaHealthSessionPicker: View {
 
     var body: some View {
         NavigationStack {
-            List(model.healthSessions) { session in
+            PGList { ForEach(model.healthSessions) { session in
                 Button {
                     Task { if await selection(session) { dismiss() } }
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(session.activityType).font(.headline).foregroundStyle(.primary)
+                        Text(session.activityType).font(PGFont.headline()).foregroundStyle(.primary)
                         Text("\(session.start.formatted(date: .abbreviated, time: .shortened)) · \(duration(session.durationSeconds))")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PGColor.muted)
                         let metrics = [
                             session.calories.map { "\(Int($0)) kcal" },
                             session.distanceMeters.map { String(format: "%.2f km", $0 / 1_000) },
                         ].compactMap { $0 }.joined(separator: " · ")
-                        if !metrics.isEmpty { Text(metrics).font(.caption).foregroundStyle(.secondary) }
+                        if !metrics.isEmpty { Text(metrics).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                     }
                 }
             }
+}
             .overlay {
                 if model.isLoadingHealth { ProgressView() }
                 else if model.healthSessions.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "heart.text.square").font(.largeTitle)
-                        Text("No Apple Health workouts found").font(.headline)
-                        Text("Try a date closer to the workout.").foregroundStyle(.secondary)
+                        Text("No Apple Health workouts found").font(PGFont.headline())
+                        Text("Try a date closer to the workout.").foregroundStyle(PGColor.muted)
                     }
                 }
             }
@@ -115,7 +116,7 @@ struct ProgressaHealthMetadataSection: View {
 
     var body: some View {
         Section("Apple Health") {
-            Label(value.activityType, systemImage: "heart.fill").foregroundStyle(.red)
+            Label(value.activityType, systemImage: "heart.fill").foregroundStyle(PGColor.danger)
             LabeledContent("Time", value: "\(value.start.formatted(date: .omitted, time: .shortened))–\(value.end.formatted(date: .omitted, time: .shortened))")
             if let heartRate = value.averageHeartRate { LabeledContent("Average heart rate", value: "\(Int(heartRate)) bpm") }
             if let maximum = value.maxHeartRate { LabeledContent("Maximum heart rate", value: "\(Int(maximum)) bpm") }
@@ -220,6 +221,7 @@ final class WorkoutLocationRecorder: NSObject, ObservableObject, CLLocationManag
 }
 
 struct WorkoutRecordingView: View {
+    @Environment(\.pgAccent) private var accent
     @EnvironmentObject private var model: ProgressaModel
     @Environment(\.dismiss) private var dismiss
     @StateObject private var recorder = WorkoutLocationRecorder()
@@ -238,9 +240,9 @@ struct WorkoutRecordingView: View {
                         .frame(height: 240)
                         .overlay {
                             VStack(spacing: 6) {
-                                Image(systemName: "location.viewfinder").font(.largeTitle).foregroundStyle(.secondary)
+                                Image(systemName: "location.viewfinder").font(.largeTitle).foregroundStyle(PGColor.muted)
                                 Text(recorder.phase == .idle ? "Press start to record your route." : "Waiting for GPS…")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                             }
                         }
                 }
@@ -254,7 +256,7 @@ struct WorkoutRecordingView: View {
                 }
                 if recorder.permissionDenied {
                     Text("Location access is off. Enable it in Settings to record a route.")
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(PGFont.caption()).foregroundStyle(PGColor.muted).multilineTextAlignment(.center)
                 }
                 Spacer()
                 controls
@@ -304,19 +306,21 @@ struct WorkoutRecordingView: View {
 
     private func stat(_ title: String, _ value: String) -> some View {
         VStack(spacing: 2) {
-            Text(value).font(.title2.monospacedDigit().weight(.semibold))
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(PGFont.display(24)).foregroundStyle(PGColor.ink)
+            Text(title).font(PGFont.caption()).foregroundStyle(PGColor.muted)
         }
     }
 
     private func primaryLabel(_ title: String, _ icon: String) -> some View {
-        Label(title, systemImage: icon).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(Color.accentColor, in: Capsule()).foregroundStyle(.white)
+        Label(title, systemImage: icon).font(PGFont.headline()).frame(maxWidth: .infinity, minHeight: PGMetrics.primaryButtonHeight)
+            .background(accent.color, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+            .foregroundStyle(PGColor.onAccent)
     }
 
     private func secondaryLabel(_ title: String, _ icon: String) -> some View {
-        Label(title, systemImage: icon).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-            .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+        Label(title, systemImage: icon).font(PGFont.headline()).frame(maxWidth: .infinity, minHeight: PGMetrics.primaryButtonHeight)
+            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+            .foregroundStyle(PGColor.ink)
     }
 
     private func durationText(_ seconds: TimeInterval) -> String {

@@ -8,20 +8,23 @@ struct ProgressaFeedView: View {
     @State private var showingSearch = false
 
     var body: some View {
-        List {
+        PGList {
             Picker("Feed", selection: Binding(
                 get: { model.mode }, set: { value in Task { await model.select(value) } }
             )) {
                 ForEach(FeedMode.allCases) { Text($0.rawValue).tag($0) }
-            }.pickerStyle(.segmented)
+            }
+            .pickerStyle(.segmented)
+            .pgPlainRow()
 
             if case let .cached(savedAt) = model.syncState {
                 Label(savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy", systemImage: "icloud.slash")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                    .pgPlainRow()
             }
 
             ForEach(model.posts) { post in
-                SocialPostRow(post: post, model: model)
+                SocialPostRow(post: post, model: model).pgPlainRow()
             }
         }
         .overlay { if model.posts.isEmpty && !model.isLoading { SocialEmptyState() } }
@@ -29,7 +32,7 @@ struct ProgressaFeedView: View {
         .refreshable { await model.refresh() }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { showingSearch = true } label: { Label("Find people", systemImage: "person.badge.plus") }
+                Button { showingSearch = true } label: { Label("Find people", systemImage: "magnifyingglass") }
                 Button { showingComposer = true } label: { Label("New post", systemImage: "square.and.pencil") }
             }
         }
@@ -46,18 +49,24 @@ private struct SocialPostRow: View {
     let post: SocialPost
     @ObservedObject var model: SocialModel
     @State private var showingDetail = false
+    @Environment(\.pgAccent) private var accent
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        PGCard {
             SocialPostContent(post: post, model: model, onOpen: { showingDetail = true })
-            HStack {
+            HStack(spacing: PGSpacing.sm) {
+                let liked = model.likedPostIDs.contains(post.id)
                 Button { Task { await model.toggleLike(post) } } label: {
-                    Label("\(post.likeCount)", systemImage: model.likedPostIDs.contains(post.id) ? "heart.fill" : "heart")
-                }.tint(model.likedPostIDs.contains(post.id) ? .red : .secondary)
-                Button { showingDetail = true } label: { Label("\(post.commentsCount)", systemImage: "bubble.left") }
-                    .tint(.secondary)
-            }.font(.caption).buttonStyle(.borderless)
-        }.padding(.vertical, 4)
+                    Label("\(post.likeCount) like\(post.likeCount == 1 ? "" : "s")", systemImage: liked ? "heart.fill" : "heart")
+                }
+                .buttonStyle(PGSecondaryButtonStyle(tint: liked ? accent.text : nil))
+                .accessibilityAddTraits(liked ? .isSelected : [])
+                Button { showingDetail = true } label: {
+                    Label("\(post.commentsCount) comment\(post.commentsCount == 1 ? "" : "s")", systemImage: "bubble.left")
+                }
+                .buttonStyle(.pgSecondary)
+            }
+        }
         .task { await model.loadLikeStatus(post) }
         .sheet(isPresented: $showingDetail) { SocialPostDetailView(post: post, model: model) }
     }
@@ -73,24 +82,27 @@ private struct SocialPostContent: View {
     @State private var deleting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PGSpacing.lg) {
             HStack {
                 NavigationLink { SocialProfileView(user: author, model: model) } label: {
-                    HStack {
-                        ProgressaAvatarView(path: post.avatarPath, fallback: post.authorName, session: model.activeSession)
-                        VStack(alignment: .leading) {
-                            Text(post.authorName).font(.headline)
-                            if let handle = post.authorHandle { Text("@\(handle)").font(.caption).foregroundStyle(.secondary) }
+                    HStack(spacing: PGSpacing.md) {
+                        ProgressaAvatarView(path: post.avatarPath, fallback: post.authorName, session: model.activeSession, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(post.authorName).font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                            Text(post.createdAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                     }
                 }
+                .buttonStyle(.plain)
                 Spacer()
-                Text(post.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
                 if model.isMine(post) {
                     Menu {
                         Button("Edit") { editing = true }
                         Button("Delete", role: .destructive) { deleting = true }
                     } label: { Image(systemName: "ellipsis") }
+                    .buttonStyle(.pgRound)
+                    .accessibilityLabel("Edit or delete post")
                 }
             }
             postBody
@@ -111,7 +123,9 @@ private struct SocialPostContent: View {
 
     private var bodyContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let text = post.text { Text(text).frame(maxWidth: .infinity, alignment: .leading) }
+            if let text = post.text {
+                Text(text).font(PGFont.body()).foregroundStyle(PGColor.ink).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if let share = post.workoutShare { WorkoutShareCard(snapshot: share) }
             else if let title = post.workoutTitle { WorkoutTitleCard(title: title) }
         }.contentShape(Rectangle())
@@ -130,40 +144,33 @@ private struct WorkoutShareCard: View {
     private var isFitness: Bool { !snapshot.groups.isEmpty }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: isFitness ? "dumbbell.fill" : activityIcon)
-                    .font(.title2).foregroundStyle(.white).frame(width: 44, height: 44)
-                    .background(isFitness ? Color.accentColor.gradient : Color.orange.gradient, in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snapshot.workoutTitle).font(.headline).foregroundStyle(.primary).lineLimit(2)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
-                }
+        VStack(alignment: .leading, spacing: PGSpacing.md) {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: isFitness ? "dumbbell" : activityIcon).foregroundStyle(PGColor.muted)
+                Text(snapshot.workoutTitle).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink).lineLimit(2)
                 Spacer()
+                Text(isFitness ? "\(snapshot.groups.count) exercises, \(snapshot.totalSets) sets" : subtitle)
+                    .font(PGFont.caption()).foregroundStyle(PGColor.muted).lineLimit(1)
             }
             if isFitness {
-                HStack(spacing: 8) {
-                    metric("\(snapshot.groups.count) exercises", icon: "figure.strengthtraining.traditional")
-                    metric("\(snapshot.totalSets) sets", icon: "list.number")
-                }
                 ForEach(snapshot.groups.prefix(3)) { group in
                     HStack {
                         Text(group.exerciseName).lineLimit(1)
                         Spacer()
-                        Text(group.sets.isEmpty ? "No sets" : "\(group.sets.count) sets")
-                            .foregroundStyle(.secondary)
-                    }.font(.subheadline)
+                        Text(group.sets.isEmpty ? "No sets" : "\(group.sets.count) sets").fontWeight(.semibold)
+                    }
+                    .font(PGFont.caption()).foregroundStyle(PGColor.ink)
                 }
             } else {
                 let chips = activityMetrics
                 if chips.isEmpty {
-                    Text("Activity logged").font(.caption).foregroundStyle(.secondary)
+                    Text("Activity logged").font(PGFont.caption()).foregroundStyle(PGColor.muted)
                 } else {
                     HStack(spacing: 6) { ForEach(chips, id: \.icon) { metric($0.value, icon: $0.icon) } }
                 }
                 if let heartRate = snapshot.averageHeartRate, heartRate > 0 {
                     Label("Avg \(Int(heartRate)) bpm" + (snapshot.maxHeartRate.map { " · Max \(Int($0))" } ?? ""), systemImage: "heart.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        .font(PGFont.captionBold()).foregroundStyle(PGColor.heart)
                 }
             }
             if !snapshot.routePoints.isEmpty {
@@ -173,12 +180,11 @@ private struct WorkoutShareCard: View {
                 )
             }
             if let location = snapshot.location {
-                Label(location, systemImage: "location.fill").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Label(location, systemImage: "location.fill").font(PGFont.caption()).foregroundStyle(PGColor.muted).lineLimit(1)
             }
         }
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 18).stroke(.quaternary) }
+        .padding(PGSpacing.lg)
+        .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
     }
 
     private var subtitle: String {
@@ -210,8 +216,10 @@ private struct WorkoutShareCard: View {
         meters >= 1_000 ? "\((meters / 1_000).formatted(.number.precision(.fractionLength(1)))) km" : "\(Int(meters)) m"
     }
     private func metric(_ value: String, icon: String) -> some View {
-        Label(value, systemImage: icon).font(.caption.weight(.semibold)).padding(.horizontal, 9).padding(.vertical, 7)
-            .background(.thinMaterial, in: Capsule()).lineLimit(1).minimumScaleFactor(0.75)
+        Label(value, systemImage: icon).font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
+            .padding(.horizontal, PGSpacing.sm).padding(.vertical, 6)
+            .background(PGColor.surface, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
+            .lineLimit(1).minimumScaleFactor(0.75)
     }
 }
 
@@ -221,18 +229,15 @@ private struct WorkoutTitleCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "figure.mixed.cardio").font(.title2).foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(Color.orange.gradient, in: RoundedRectangle(cornerRadius: 14))
+            Image(systemName: "figure.mixed.cardio").foregroundStyle(PGColor.muted)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).lineLimit(2)
-                Text("Activity").font(.caption).foregroundStyle(.secondary)
+                Text(title).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink).lineLimit(2)
+                Text("Activity").font(PGFont.caption()).foregroundStyle(PGColor.muted)
             }
             Spacer()
         }
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 18).stroke(.quaternary) }
+        .padding(PGSpacing.lg)
+        .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
     }
 }
 
@@ -252,15 +257,23 @@ private struct SocialPostEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextEditor(text: $text).frame(minHeight: 140)
+            PGForm {
+                Section {
+                    TextEditor(text: $text).frame(minHeight: 160).font(PGFont.body())
+                        .scrollContentBackground(.hidden)
+                        .accessibilityLabel("Post text")
+                }
                 if post == nil {
-                    Picker("Visibility", selection: $visibility) {
-                        Text("Public").tag("public"); Text("Friends").tag("friends"); Text("Private").tag("private")
-                    }
+                    Section {
+                        Picker("Visibility", selection: $visibility) {
+                            Text("Public").tag("public"); Text("Friends").tag("friends"); Text("Private").tag("private")
+                        }
+                        .pickerStyle(.segmented)
+                    } header: { Text("Who can see it").pgHeader() }
                 }
             }
             .navigationTitle(post == nil ? "New post" : "Edit post")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -273,7 +286,9 @@ private struct SocialPostEditor: View {
                             saving = false
                             if success { dismiss() }
                         }
-                    }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
                 }
             }
         }
@@ -281,24 +296,30 @@ private struct SocialPostEditor: View {
 }
 
 private struct SocialSearchView: View {
+    @Environment(\.pgAccent) private var accent
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: SocialModel
     @State private var query = ""
 
     var body: some View {
         NavigationStack {
-            List(model.people) { user in
+            PGList { ForEach(model.people) { user in
                 NavigationLink { SocialProfileView(user: user, model: model) } label: {
-                    HStack {
-                        ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession)
-                        VStack(alignment: .leading) { Text(user.fullName); if let handle = user.handle { Text("@\(handle)").font(.caption).foregroundStyle(.secondary) } }
+                    HStack(spacing: PGSpacing.md) {
+                        ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(user.fullName).font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                            if let handle = user.handle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
+                        }
                         Spacer()
                         followLabel(user)
                     }
+                    .padding(.vertical, 4)
                 }
                 .swipeActions {
-                    Button { Task { await model.toggleFollow(user) } } label: { followLabel(user) }.tint(.purple)
+                    Button { Task { await model.toggleFollow(user) } } label: { followLabel(user) }.tint(accent.text)
                 }
+            }
             }
             .navigationTitle("Find people")
             .searchable(text: $query, prompt: "Name or handle")
@@ -309,8 +330,8 @@ private struct SocialSearchView: View {
     }
 
     private func followLabel(_ user: SocialUser) -> some View {
-        Text(model.followStatuses[user.id] == "accepted" ? "Following" : model.followStatuses[user.id] == "requested" ? "Requested" : "Follow")
-            .font(.caption).foregroundStyle(.secondary)
+        PGTag(model.followStatuses[user.id] == "accepted" ? "Following" : model.followStatuses[user.id] == "requested" ? "Requested" : "Follow",
+              accent: model.followStatuses[user.id] == nil || model.followStatuses[user.id] == "none")
     }
 }
 
@@ -319,33 +340,41 @@ private struct SocialProfileView: View {
     @ObservedObject var model: SocialModel
 
     var body: some View {
-        List {
+        PGList {
             Section {
-                HStack(spacing: 14) {
-                    ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession, size: 72)
-                    VStack(alignment: .leading) {
-                        Text(user.fullName).font(.title2.bold())
-                        if let handle = user.handle { Text("@\(handle)").foregroundStyle(.secondary) }
-                        if let country = user.country { Text(country) }
+                VStack(alignment: .leading, spacing: PGSpacing.lg) {
+                    HStack(spacing: PGSpacing.lg) {
+                        ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession, size: 72)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(user.fullName).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+                            let details = [user.handle.map { "@\($0)" }, user.country].compactMap { $0 }.joined(separator: ", ")
+                            if !details.isEmpty { Text(details).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
+                        }
+                    }
+                    if !model.isCurrentUser(user) {
+                        if model.followStatuses[user.id] == "accepted" || model.followStatuses[user.id] == "requested" {
+                            Button(actionTitle) { Task { await model.toggleFollow(user) } }
+                                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                        } else {
+                            Button(actionTitle) { Task { await model.toggleFollow(user) } }.buttonStyle(.pgPrimary)
+                        }
                     }
                 }
-                if !model.isCurrentUser(user) {
-                    Button(actionTitle) { Task { await model.toggleFollow(user) } }
-                }
+                .padding(.vertical, PGSpacing.sm)
             }
             Section {
                 NavigationLink {
                     SocialUserListView(title: "Followers", model: model) { await model.followers(of: user.id) }
-                } label: { Label("Followers", systemImage: "person.2") }
+                } label: { PGNavRow(title: "Followers", systemImage: "person.2") }
                 NavigationLink {
                     SocialUserListView(title: "Following", model: model) { await model.following(of: user.id) }
-                } label: { Label("Following", systemImage: "person.2.fill") }
+                } label: { PGNavRow(title: "Following", systemImage: "person.2.fill") }
             }
-            Section("Posts") {
+            Section {
                 ForEach(model.profilePosts[user.id] ?? []) { post in
-                    SocialPostRow(post: post, model: model)
+                    SocialPostRow(post: post, model: model).pgPlainRow()
                 }
-            }
+            } header: { Text("Posts").pgHeader() }
         }.navigationTitle("Profile").task { await model.loadProfile(user) }
     }
 
@@ -363,20 +392,21 @@ private struct SocialUserListView: View {
     @State private var loaded = false
 
     var body: some View {
-        List(users) { user in
+        PGList { ForEach(users) { user in
             NavigationLink { SocialProfileView(user: user, model: model) } label: {
                 HStack {
                     ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession)
                     VStack(alignment: .leading) {
                         Text(user.fullName)
-                        if let handle = user.handle { Text("@\(handle)").font(.caption).foregroundStyle(.secondary) }
+                        if let handle = user.handle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                     }
                 }
             }
         }
+}
         .overlay {
             if users.isEmpty && loaded {
-                Text("Nobody yet").foregroundStyle(.secondary)
+                Text("Nobody yet").foregroundStyle(PGColor.muted)
             }
         }
         .navigationTitle(title)
@@ -386,6 +416,7 @@ private struct SocialUserListView: View {
 
 /// Twitter-style detail: the post on top, comments below, with a reply composer.
 private struct SocialPostDetailView: View {
+    @Environment(\.pgAccent) private var accent
     @Environment(\.dismiss) private var dismiss
     let post: SocialPost
     @ObservedObject var model: SocialModel
@@ -397,25 +428,29 @@ private struct SocialPostDetailView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PGList {
                 Section {
                     SocialPostContent(post: post, model: model)
-                    HStack(spacing: 18) {
+                    HStack(spacing: PGSpacing.sm) {
+                        let liked = model.likedPostIDs.contains(post.id)
                         Button { Task { await model.toggleLike(post) } } label: {
-                            Image(systemName: model.likedPostIDs.contains(post.id) ? "heart.fill" : "heart")
-                        }.tint(model.likedPostIDs.contains(post.id) ? .red : .secondary)
-                        Button { showingLikers = true } label: { Text("\(post.likeCount) likes") }
-                            .tint(.secondary).disabled(post.likeCount == 0)
-                        Label("\(post.commentsCount)", systemImage: "bubble.left").foregroundStyle(.secondary)
+                            Label(liked ? "Liked" : "Like", systemImage: liked ? "heart.fill" : "heart")
+                        }
+                        .buttonStyle(PGSecondaryButtonStyle(tint: liked ? accent.text : nil))
+                        Button { showingLikers = true } label: { Text("See \(post.likeCount) like\(post.likeCount == 1 ? "" : "s")") }
+                            .buttonStyle(.pgSecondary).disabled(post.likeCount == 0)
                         Spacer()
-                    }.font(.caption).buttonStyle(.borderless)
+                    }
+                    .buttonStyle(.borderless)
                 }
-                Section("Comments") {
+                Section {
                     let comments = model.commentsByPost[post.id] ?? []
                     if comments.isEmpty {
-                        Text("No comments yet. Start the conversation.").foregroundStyle(.secondary).font(.subheadline)
+                        Text("No comments yet. Start the conversation.").foregroundStyle(PGColor.muted).font(PGFont.caption())
                     }
                     ForEach(comments) { comment in commentRow(comment) }
+                } header: {
+                    HStack { Text("Comments").pgHeader(); Spacer(); Text("\(post.commentsCount)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -423,22 +458,29 @@ private struct SocialPostDetailView: View {
                     if let replyTarget {
                         HStack {
                             Text("Replying to \(replyTarget.authorHandle.map { "@\($0)" } ?? replyTarget.authorName)")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                             Spacer()
-                            Button { self.replyTarget = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            Button { self.replyTarget = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PGColor.muted) }
                         }
                     }
                     HStack {
-                        TextField(replyTarget == nil ? "Write a comment" : "Write a reply", text: $draft, axis: .vertical).textFieldStyle(.roundedBorder)
-                        Button("Post") {
+                        TextField(replyTarget == nil ? "Write a comment" : "Write a reply", text: $draft, axis: .vertical)
+                            .padding(.horizontal, PGSpacing.md).padding(.vertical, 10)
+                            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+                            .accessibilityLabel("Add a comment")
+                        Button("Send") {
                             Task {
                                 if await model.createComment(postId: post.id, text: draft, parentId: replyTarget?.id) {
                                     draft = ""; replyTarget = nil
                                 }
                             }
-                        }.disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                        .buttonStyle(PGSecondaryButtonStyle(tint: accent.text))
+                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                }.padding().background(.bar)
+                }
+                .padding(.horizontal, PGSpacing.lg).padding(.vertical, PGSpacing.sm)
+                .background(PGColor.background.opacity(0.96))
             }
             .navigationTitle("Post")
             .navigationBarTitleDisplayMode(.inline)
@@ -452,7 +494,7 @@ private struct SocialPostDetailView: View {
             .task { await model.loadLikeStatus(post); await model.loadComments(postId: post.id) }
             .sheet(item: $editingComment) { comment in
                 NavigationStack {
-                    Form { TextEditor(text: $editText).frame(minHeight: 120) }
+                    PGForm { TextEditor(text: $editText).frame(minHeight: 120) }
                         .navigationTitle("Edit comment")
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editingComment = nil } }
@@ -470,18 +512,18 @@ private struct SocialPostDetailView: View {
             ProgressaAvatarView(path: comment.avatarPath, fallback: comment.authorName, session: model.activeSession, size: 34)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(comment.authorName).font(.subheadline.bold())
-                    if let handle = comment.authorHandle { Text("@\(handle)").font(.caption).foregroundStyle(.secondary) }
+                    Text(comment.authorName).font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
+                    if let handle = comment.authorHandle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                 }
                 Text(comment.text)
-                Text(comment.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.caption2).foregroundStyle(.secondary)
+                Text(comment.createdAt.formatted(date: .abbreviated, time: .shortened)).font(PGFont.micro()).foregroundStyle(PGColor.muted)
                 HStack(spacing: 16) {
                     Button { Task { await model.toggleCommentLike(comment) } } label: {
                         Label("\(comment.likeCount)", systemImage: comment.isLiked ? "heart.fill" : "heart")
-                    }.tint(comment.isLiked ? .red : .secondary)
+                    }.tint(comment.isLiked ? accent.text : PGColor.muted)
                     Button { replyTarget = comment } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
-                        .tint(.secondary)
-                }.font(.caption2).buttonStyle(.borderless).padding(.top, 1)
+                        .tint(PGColor.muted)
+                }.font(PGFont.micro()).buttonStyle(.borderless).padding(.top, 1)
             }
             Spacer()
             if comment.userId == model.activeSession?.userId || post.authorId == model.activeSession?.userId {
@@ -498,10 +540,10 @@ private struct SocialPostDetailView: View {
 
 private struct SocialEmptyState: View {
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "bubble.left.and.bubble.right").font(.largeTitle)
-            Text("No posts yet").font(.headline)
-            Text("Follow people or write the first post.").foregroundStyle(.secondary)
+        VStack(spacing: PGSpacing.sm) {
+            Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 32)).foregroundStyle(PGColor.muted)
+            Text("No posts yet").font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+            Text("Follow people or write the first post.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
         }
     }
 }

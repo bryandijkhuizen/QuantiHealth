@@ -243,6 +243,10 @@ final class ProgressaClient: ProgressaWorkoutServing {
             query: [
                 .init(name: "select", value: "id,title,created_at,source,location,start_time,end_time"),
                 .init(name: "user_id", value: "eq.\(session.userId)"),
+                // Since the Quantivita hard link, Quantivita's own Health/Strava workouts are
+                // mirrored into this table (quantivita_workout_id set). They have no sets and
+                // are not Progressa workouts, so they stay out of every Progressa list.
+                .init(name: "quantivita_workout_id", value: "is.null"),
                 // id breaks created_at ties: restRows pages with Range, and without a stable
                 // order the same workout could come back on two pages (and another on none).
                 .init(name: "order", value: "created_at.desc,id.desc"),
@@ -259,6 +263,7 @@ final class ProgressaClient: ProgressaWorkoutServing {
                 .init(name: "select", value: "id,title,created_at,source,location,start_time,end_time"),
                 .init(name: "id", value: "eq.\(id)"),
                 .init(name: "user_id", value: "eq.\(session.userId)"),
+                .init(name: "quantivita_workout_id", value: "is.null"),
                 .init(name: "limit", value: "1"),
             ], session: session
         )

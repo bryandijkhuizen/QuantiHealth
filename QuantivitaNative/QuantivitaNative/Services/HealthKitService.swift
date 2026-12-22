@@ -460,11 +460,11 @@ final class HealthKitService {
         await cumulative(identifier, unit: unit, start: calendar.startOfDay(for: .now))
     }
 
-    private func cumulative(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date) async -> Double {
+    private func cumulative(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, start: Date, end: Date? = nil) async -> Double {
         guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return 0 }
         return await withCheckedContinuation { continuation in
             let query = HKStatisticsQuery(
-                quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+                quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
                 options: .cumulativeSum
             ) { _, result, _ in continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit) ?? 0) }
             store.execute(query)
@@ -810,9 +810,14 @@ final class HealthKitService {
         result.runningStrideLengthMeters = average(.runningStrideLength, unit: .meter())
         result.runningGroundContactTimeMilliseconds = average(.runningGroundContactTime, unit: .secondUnit(with: .milli))
         result.runningVerticalOscillationMeters = average(.runningVerticalOscillation, unit: .meter())
-        if let type = HKQuantityType.quantityType(forIdentifier: .stepCount), workout.duration > 0,
-           let steps = workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .count()), steps > 0 {
-            result.cadenceStepsPerMinute = steps / (workout.duration / 60)
+        if let type = HKQuantityType.quantityType(forIdentifier: .stepCount), workout.duration > 0 {
+            // Apple rarely attaches step samples to a workout, so a walk, hike or run falls back
+            // to the steps Health counted during the workout (deduplicated across iPhone and Watch).
+            var steps = workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+            if steps <= 0, [1, 2, 8].contains(workout.workoutActivityType.quantivitaCode) {
+                steps = await cumulative(.stepCount, unit: .count(), start: workout.startDate, end: workout.endDate)
+            }
+            if steps > 0 { result.cadenceStepsPerMinute = steps / (workout.duration / 60) }
         }
         return result
     }

@@ -23,20 +23,29 @@ struct ProgressaRootView: View {
             else {
                 switch model.profileState {
                 case .loading:
-                    ProgressView("Loading your profile…")
+                    VStack(spacing: PGSpacing.lg) {
+                        PGLogoMark(size: 64)
+                        ProgressView("Loading your profile…").foregroundStyle(PGColor.muted)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PGColor.background.ignoresSafeArea())
                 case .required:
                     ProgressaOnboardingView()
                 case .complete:
                     ProgressaTabs()
                 case .failed:
-                    VStack(spacing: 16) {
-                        Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 54))
-                        Text("Profile unavailable").font(.title2.bold())
+                    VStack(spacing: PGSpacing.lg) {
+                        Image(systemName: "person.crop.circle.badge.exclamationmark").font(.system(size: 54)).foregroundStyle(PGColor.muted)
+                        Text("Profile unavailable").font(PGFont.title()).foregroundStyle(PGColor.ink)
                         Text("Progressa could not verify your profile. Your session is still safe on this device.")
-                            .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                        Button("Try again") { Task { await model.loadProfile() } }
+                            .font(PGFont.body()).multilineTextAlignment(.center).foregroundStyle(PGColor.muted)
+                        Button("Try again") { Task { await model.loadProfile() } }.buttonStyle(.pgPrimary)
                         Button("Sign out", role: .destructive) { model.signOut() }
-                    }.padding()
+                            .buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
+                    }
+                    .padding(PGSpacing.xl)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PGColor.background.ignoresSafeArea())
                 }
             }
         }
@@ -58,48 +67,103 @@ private struct ProgressaLoginView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    SignInWithAppleButton(.continue) { request in
-                        let nonce = randomNonce()
-                        appleNonce = nonce
-                        request.requestedScopes = [.fullName, .email]
-                        request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
-                    } onCompletion: { result in
-                        switch result {
-                        case let .success(authorization):
-                            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                                  let tokenData = credential.identityToken,
-                                  let token = String(data: tokenData, encoding: .utf8),
-                                  !appleNonce.isEmpty else {
-                                model.appleSignInFailed(ProgressaClientError.invalidResponse)
-                                return
-                            }
-                            let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
-                            Task { await model.signInWithApple(idToken: token, nonce: appleNonce, fullName: name) }
-                        case let .failure(error):
-                            model.appleSignInFailed(error)
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: PGSpacing.xxl) {
+                    PGLogo().padding(.top, PGSpacing.xxl)
+                    VStack(alignment: .leading, spacing: PGSpacing.sm) {
+                        Text("Welcome back").font(PGFont.title()).foregroundStyle(PGColor.ink)
+                        Text("Sign in with your email and password, or continue with Apple.")
+                            .font(PGFont.body()).foregroundStyle(PGColor.muted)
                     }
-                    .signInWithAppleButtonStyle(.black).frame(height: 50)
+                    VStack(alignment: .leading, spacing: PGSpacing.md) {
+                        PGFieldLabel("Email")
+                        TextField("Email address", text: $email)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .pgInput()
+                        PGFieldLabel("Password")
+                        SecureField("Password", text: $password).textContentType(.password).pgInput()
+                        Button("Forgot password?") { showingReset = true }
+                            .font(PGFont.captionBold()).frame(minHeight: 44)
+                    }
+                    VStack(spacing: PGSpacing.md) {
+                        Button {
+                            Task { await model.signIn(email: email, password: password) }
+                        } label: {
+                            HStack { if model.isLoading { ProgressView().tint(PGColor.onAccent) }; Text("Sign in") }
+                        }
+                        .buttonStyle(.pgPrimary)
+                        .disabled(email.isEmpty || password.isEmpty || model.isLoading)
+                        SignInWithAppleButton(.signIn) { request in
+                            let nonce = randomNonce()
+                            appleNonce = nonce
+                            request.requestedScopes = [.fullName, .email]
+                            request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+                        } onCompletion: { result in
+                            switch result {
+                            case let .success(authorization):
+                                guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                                      let tokenData = credential.identityToken,
+                                      let token = String(data: tokenData, encoding: .utf8),
+                                      !appleNonce.isEmpty else {
+                                    model.appleSignInFailed(ProgressaClientError.invalidResponse)
+                                    return
+                                }
+                                let name = credential.fullName.map { PersonNameComponentsFormatter().string(from: $0) }
+                                Task { await model.signInWithApple(idToken: token, nonce: appleNonce, fullName: name) }
+                            case let .failure(error):
+                                model.appleSignInFailed(error)
+                            }
+                        }
+                        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                        .frame(height: PGMetrics.primaryButtonHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+                        Button("Create an account") { showingRegistration = true }
+                            .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                    }
                 }
-                Section { TextField("Email", text: $email).textContentType(.emailAddress).textInputAutocapitalization(.never); SecureField("Password", text: $password).textContentType(.password) }
-                Button("Sign in") { Task { await model.signIn(email: email, password: password) } }
-                    .disabled(email.isEmpty || password.isEmpty || model.isLoading)
-                Section {
-                    Button("Forgot password?") { showingReset = true }
-                    Button("Create account") { showingRegistration = true }
-                }
-            }.navigationTitle("Progressa")
-                .sheet(isPresented: $showingRegistration) { ProgressaRegistrationView(email: email) }
-                .sheet(isPresented: $showingReset) { ProgressaRequestResetView(email: email) }
+                .padding(.horizontal, PGSpacing.xl)
+                .padding(.bottom, PGSpacing.xxl)
+            }
+            .pgScreen()
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showingRegistration) { ProgressaRegistrationView(email: email) }
+            .sheet(isPresented: $showingReset) { ProgressaRequestResetView(email: email) }
         }
     }
+
+    @Environment(\.colorScheme) private var colorScheme
 
     private func randomNonce() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return UUID().uuidString }
         return Data(bytes).base64EncodedString().replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// Sheet scaffold for the auth flows: large title, intro, content, primary action at the bottom.
+private struct PGAuthSheet<Content: View>: View {
+    let title: String
+    let intro: String
+    var closeTitle = "Close"
+    let onClose: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: PGSpacing.xl) {
+                    VStack(alignment: .leading, spacing: PGSpacing.sm) {
+                        Text(title).font(PGFont.largeTitle()).foregroundStyle(PGColor.ink)
+                        Text(intro).font(PGFont.body()).foregroundStyle(PGColor.muted)
+                    }
+                    content
+                }
+                .padding(.horizontal, PGSpacing.xl).padding(.vertical, PGSpacing.lg)
+            }
+            .pgScreen()
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(closeTitle, action: onClose) } }
+        }
     }
 }
 
@@ -111,16 +175,20 @@ private struct ProgressaRegistrationView: View {
     @State private var confirmation = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Email", text: $email).textContentType(.emailAddress).textInputAutocapitalization(.never)
-                SecureField("Password", text: $password).textContentType(.newPassword)
-                SecureField("Repeat password", text: $confirmation).textContentType(.newPassword)
-                Button("Create account") { Task { await model.signUp(email: email, password: password, confirmation: confirmation) } }
-                    .disabled(model.isLoading)
+        PGAuthSheet(title: "Create account", intro: "After this we email you a link to confirm your address.", onClose: { dismiss() }) {
+            VStack(alignment: .leading, spacing: PGSpacing.md) {
+                PGFieldLabel("Email")
+                TextField("Email address", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().pgInput()
+                PGFieldLabel("Password")
+                SecureField("Password", text: $password).textContentType(.newPassword).pgInput()
+                PGFieldLabel("Repeat password")
+                SecureField("Repeat password", text: $confirmation).textContentType(.newPassword).pgInput()
             }
-            .navigationTitle("Create account")
-            .toolbar { Button("Close") { dismiss() } }
+            Button("Create account") { Task { await model.signUp(email: email, password: password, confirmation: confirmation) } }
+                .buttonStyle(.pgPrimary).disabled(model.isLoading)
+            Button("I already have an account") { dismiss() }
+                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
         }
     }
 }
@@ -131,13 +199,14 @@ private struct ProgressaRequestResetView: View {
     @State var email: String
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Email", text: $email).textContentType(.emailAddress).textInputAutocapitalization(.never)
-                Button("Send reset link") { Task { await model.requestPasswordReset(email: email) } }.disabled(model.isLoading)
+        PGAuthSheet(title: "Reset password", intro: "We email you a reset link. Open it on this phone to continue here.", onClose: { dismiss() }) {
+            VStack(alignment: .leading, spacing: PGSpacing.md) {
+                PGFieldLabel("Email")
+                TextField("Email address", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().pgInput()
             }
-            .navigationTitle("Reset password")
-            .toolbar { Button("Close") { dismiss() } }
+            Button("Send reset link") { Task { await model.requestPasswordReset(email: email) } }
+                .buttonStyle(.pgPrimary).disabled(model.isLoading)
         }
     }
 }
@@ -148,16 +217,19 @@ private struct ProgressaResetPasswordView: View {
     @State private var confirmation = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Choose a new password") {
-                    SecureField("New password", text: $password).textContentType(.newPassword)
-                    SecureField("Repeat new password", text: $confirmation).textContentType(.newPassword)
-                }
-                Button("Save password") { Task { _ = await model.updateRecoveredPassword(password, confirmation: confirmation) } }
-                    .disabled(model.isLoading)
-                Button("Back to sign in", role: .cancel) { model.isRecoveringPassword = false; model.signOut() }
-            }.navigationTitle("Reset password")
+        PGAuthSheet(
+            title: "Reset password", intro: "Choose a new password.", closeTitle: "Back to sign in",
+            onClose: { model.isRecoveringPassword = false; model.signOut() }
+        ) {
+            VStack(alignment: .leading, spacing: PGSpacing.md) {
+                PGFieldLabel("New password")
+                SecureField("New password", text: $password).textContentType(.newPassword).pgInput()
+                PGFieldLabel("Repeat new password")
+                SecureField("Repeat new password", text: $confirmation).textContentType(.newPassword).pgInput()
+            }
+            Button("Save password") { Task { _ = await model.updateRecoveredPassword(password, confirmation: confirmation) } }
+                .buttonStyle(.pgPrimary).disabled(model.isLoading)
+            Text("Link expired? Request a new one from the sign-in screen.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
         }
     }
 }
@@ -165,17 +237,36 @@ private struct ProgressaResetPasswordView: View {
 private struct ProgressaTabs: View {
     @EnvironmentObject private var model: ProgressaModel
     @State private var selection = 0
-    @AppStorage("progressa.accent") private var accent = ProgressaAccent.presets[0].id
+    @State private var keyboardVisible = false
+
+    private let items = [
+        PGTabItem(title: "Feed", systemImage: "bubble.left.and.bubble.right"),
+        PGTabItem(title: "Workouts", systemImage: "dumbbell"),
+        PGTabItem(title: "Stats", systemImage: "chart.bar"),
+        PGTabItem(title: "Measure", systemImage: "ruler"),
+        PGTabItem(title: "Me", systemImage: "person"),
+    ]
+
     var body: some View {
         TabView(selection: $selection) {
-            NavigationStack { ProgressaFeedView() }.tabItem { Label("Feed", systemImage: "bubble.left.and.bubble.right") }.tag(0)
-            NavigationStack { ProgressaWorkoutsView() }.tabItem { Label("Workouts", systemImage: "dumbbell") }.tag(1)
-            NavigationStack { ProgressaStatsView() }.tabItem { Label("Stats", systemImage: "chart.bar") }.tag(2)
-            NavigationStack { ProgressaMeasurementsView() }.tabItem { Label("Measure", systemImage: "ruler") }.tag(3)
-            NavigationStack { ProgressaMoreView() }.tabItem { Label("Me", systemImage: "person") }.tag(4)
-        }.tint(ProgressaAccent.color(for: accent))
-            .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
-            .onAppear { if model.workoutRoute != nil { selection = 1 } }
+            NavigationStack { ProgressaFeedView() }.toolbar(.hidden, for: .tabBar).tag(0)
+            NavigationStack { ProgressaWorkoutsView() }.toolbar(.hidden, for: .tabBar).tag(1)
+            NavigationStack { ProgressaStatsView() }.toolbar(.hidden, for: .tabBar).tag(2)
+            NavigationStack { ProgressaMeasurementsView() }.toolbar(.hidden, for: .tabBar).tag(3)
+            NavigationStack { ProgressaMoreView() }.toolbar(.hidden, for: .tabBar).tag(4)
+        }
+        // The pill floats over the tabs; screens reserve its height through `pgTabBarInset`
+        // so list ends and bottom bars (such as Finish workout) stay above it.
+        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset)
+        .overlay(alignment: .bottom) {
+            if !keyboardVisible {
+                PGTabBar(items: items, selection: $selection).padding(.bottom, 4)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
+        .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
+        .onAppear { if model.workoutRoute != nil { selection = 1 } }
     }
 }
 
@@ -187,44 +278,72 @@ private struct ProgressaWorkoutsView: View {
     @State private var showingRecorder = false
     @State private var importAround: Date = .now
     @State private var isStartingWorkout = false
+    @Environment(\.pgAccent) private var accent
+
+    /// Finished workouts grouped by calendar month, newest first, as in the design.
+    private var monthGroups: [(month: Date, workouts: [ProgressaWorkout])] {
+        let calendar = Calendar.current
+        var groups: [(month: Date, workouts: [ProgressaWorkout])] = []
+        for workout in model.workouts where !workout.isInProgress {
+            let month = calendar.date(from: calendar.dateComponents([.year, .month], from: workout.createdAt)) ?? workout.createdAt
+            if let index = groups.firstIndex(where: { $0.month == month }) { groups[index].workouts.append(workout) }
+            else { groups.append((month, [workout])) }
+        }
+        return groups
+    }
 
     var body: some View {
-        List {
+        PGList {
             if let active = model.activeWorkout {
                 Section {
                     NavigationLink(value: active.id) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("Continue Workout", systemImage: "dumbbell.fill").font(.headline)
-                            Text(active.title)
-                            if let start = active.startedAt { Text(start, style: .timer).monospacedDigit().foregroundStyle(.secondary) }
-                        }.padding(.vertical, 4)
+                        HStack(spacing: PGSpacing.md) {
+                            Image(systemName: "dumbbell.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(PGColor.onAccent)
+                                .frame(width: 44, height: 44)
+                                .background(accent.color, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Continue workout").font(PGFont.micro()).tracking(0.96).textCase(.uppercase).foregroundStyle(accent.text)
+                                Text(active.title).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+                            }
+                            Spacer()
+                            if let start = active.startedAt {
+                                Text(start, style: .timer).font(PGFont.display(20)).monospacedDigit().foregroundStyle(PGColor.ink)
+                            }
+                        }
+                        .padding(.vertical, PGSpacing.sm)
                     }
                 }
+                .listRowBackground(accent.tint)
             } else {
                 Section {
                     Button { Task { await startWorkout() } } label: {
-                        Label("Start Workout", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 44)
-                    }.buttonStyle(.borderedProminent).disabled(isStartingWorkout || model.isChangingWorkout)
+                        Label("New workout", systemImage: "plus")
+                    }
+                    .buttonStyle(.pgPrimary).disabled(isStartingWorkout || model.isChangingWorkout)
                 }
+                .pgPlainRow()
             }
             if case let .cached(savedAt) = model.workoutSyncState {
-                Section {
-                    Label(
-                        savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy",
-                        systemImage: "icloud.slash"
-                    ).font(.footnote).foregroundStyle(.secondary)
-                }
+                Label(
+                    savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy",
+                    systemImage: "icloud.slash"
+                )
+                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                .pgPlainRow()
             }
-            Section {
-                ForEach(model.workouts.filter { !$0.isInProgress }) { workout in
-                    NavigationLink(value: workout.id) {
-                        VStack(alignment: .leading) {
-                            Text(workout.title).font(.headline)
-                            Text(workout.exercises.isEmpty
-                                 ? workout.createdAt.formatted(date: .abbreviated, time: .shortened)
-                                 : "\(workout.createdAt.formatted(date: .abbreviated, time: .shortened)) · \(workout.totalSets) sets")
-                                .foregroundStyle(.secondary)
-                        }
+            ForEach(monthGroups, id: \.month) { group in
+                Section {
+                    ForEach(group.workouts) { workout in
+                        NavigationLink(value: workout.id) { WorkoutListRow(workout: workout) }
+                    }
+                } header: {
+                    HStack {
+                        Text(group.month.formatted(.dateTime.month(.wide).year())).pgHeader()
+                        Spacer()
+                        Text("\(group.workouts.count) workout\(group.workouts.count == 1 ? "" : "s")")
+                            .font(PGFont.caption()).foregroundStyle(PGColor.muted).textCase(nil)
                     }
                 }
             }
@@ -292,7 +411,36 @@ private struct ProgressaWorkoutsView: View {
     }
 }
 
+private struct WorkoutListRow: View {
+    @EnvironmentObject private var model: ProgressaModel
+    let workout: ProgressaWorkout
+
+    var body: some View {
+        HStack(spacing: PGSpacing.md) {
+            Image(systemName: isCardio ? "figure.run" : "dumbbell")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(PGColor.ink)
+                .frame(width: 44, height: 44)
+                .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(workout.title).font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                Text(workout.createdAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                if !workout.exercises.isEmpty {
+                    Text("\(workout.exercises.count) exercise\(workout.exercises.count == 1 ? "" : "s"), \(workout.totalSets) set\(workout.totalSets == 1 ? "" : "s")")
+                        .font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var isCardio: Bool { workout.exercises.isEmpty && model.healthMetadata[workout.id] != nil }
+}
+
 private struct ProgressaWorkoutDetail: View {
+    @Environment(\.pgTabBarInset) private var tabBarInset
     @EnvironmentObject private var model: ProgressaModel
     @Environment(\.dismiss) private var dismiss
     let workoutId: String
@@ -309,7 +457,7 @@ private struct ProgressaWorkoutDetail: View {
     private var workout: ProgressaWorkout? { model.workouts.first { $0.id == workoutId } }
 
     var body: some View {
-        List {
+        PGList {
             if let workout {
                 Section {
                     if let start = workout.startedAt {
@@ -318,20 +466,26 @@ private struct ProgressaWorkoutDetail: View {
                             LabeledContent("Finished", value: end.formatted(date: .abbreviated, time: .shortened))
                             LabeledContent("Duration", value: Duration.seconds(end.timeIntervalSince(start)).formatted(.time(pattern: .hourMinute)))
                         } else {
-                            HStack { Label("In Progress", systemImage: "timer"); Spacer(); Text(start, style: .timer).monospacedDigit() }
+                            HStack {
+                                Label("In progress", systemImage: "timer").foregroundStyle(PGColor.muted)
+                                Spacer()
+                                Text(start, style: .timer).font(PGFont.display(24)).monospacedDigit().foregroundStyle(PGColor.ink)
+                            }
                         }
                     } else {
                         LabeledContent("Date", value: workout.createdAt.formatted(date: .long, time: .shortened))
                     }
-                    Button("Edit Workout Times") { showingTimes = true }
+                    Button("Edit workout times") { showingTimes = true }.font(PGFont.captionBold())
                     if let location = workout.location { LabeledContent("Location", value: location) }
                 }
                 if workout.exercises.isEmpty {
                     Section {
-                        VStack(spacing: 8) {
-                            Image(systemName: "dumbbell").font(.largeTitle).foregroundStyle(.secondary)
-                            Text("No exercises added yet").font(.headline)
-                            Text("Add exercises to start tracking sets.").foregroundStyle(.secondary)
+                        VStack(spacing: PGSpacing.md) {
+                            Image(systemName: "dumbbell").font(.system(size: 32)).foregroundStyle(PGColor.muted)
+                            Text("No exercises added yet").font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+                            Text("Add exercises to start tracking sets.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                            Button { showingAddExercise = true } label: { Label("Add exercise", systemImage: "plus") }
+                                .buttonStyle(.pgPrimary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 24)
@@ -349,29 +503,35 @@ private struct ProgressaWorkoutDetail: View {
                         .onDelete { offsets in
                             for index in offsets { Task { await model.deleteSet(workoutId: workoutId, blockId: exercise.id, setId: exercise.sets[index].id) } }
                         }
-                        if !exercise.sets.isEmpty {
-                            Button("Edit logged base weight", systemImage: "scalemass") { editingBase = exercise }
+                        HStack(spacing: PGSpacing.sm) {
+                            Button { setTarget = SetEditTarget(workoutId: workoutId, block: exercise, workoutSet: nil) } label: {
+                                Label("Add set", systemImage: "plus")
+                            }
+                            .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                            if !exercise.sets.isEmpty {
+                                Button { editingBase = exercise } label: { Label("Base weight", systemImage: "scalemass") }
+                                    .buttonStyle(PGSecondaryButtonStyle())
+                            }
                         }
-                        Button { setTarget = SetEditTarget(workoutId: workoutId, block: exercise, workoutSet: nil) } label: {
-                            Label("Add set", systemImage: "plus.circle")
-                        }
+                        .buttonStyle(.borderless)
+                        .padding(.vertical, 4)
                     } header: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(exercise.name)
+                                Text(exercise.name).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink).textCase(nil)
                                 if let sequence = exercise.sequenceID, let round = exercise.sequenceRound {
                                     let ids = workout.exercises.compactMap(\.sequenceID).reduce(into: [String]()) { ids, id in
                                         if !ids.contains(id) { ids.append(id) }
                                     }
                                     Text("Sequence \((ids.firstIndex(of: sequence) ?? 0) + 1) · Round \(round)")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(PGFont.caption()).foregroundStyle(PGColor.muted).textCase(nil)
                                 }
                             }
-                            Text("· \(exercise.sets.count) set\(exercise.sets.count == 1 ? "" : "s")").foregroundStyle(.secondary)
+                            Text("\(exercise.sets.count) set\(exercise.sets.count == 1 ? "" : "s")").font(PGFont.caption()).foregroundStyle(PGColor.muted).textCase(nil)
                             Spacer()
                             Button(role: .destructive) { Task { await model.deleteExercise(workoutId: workoutId, blockId: exercise.id) } } label: {
                                 Image(systemName: "trash")
-                            }.buttonStyle(.borderless).accessibilityLabel("Delete \(exercise.name)").frame(minWidth: 44, minHeight: 44)
+                            }.buttonStyle(PGRoundButtonStyle(tint: PGColor.danger)).accessibilityLabel("Delete \(exercise.name)").frame(minWidth: 44, minHeight: 44)
                         }
                     }
                 }
@@ -382,22 +542,26 @@ private struct ProgressaWorkoutDetail: View {
                         Button("Unlink Apple Health", role: .destructive) { Task { await model.unlinkHealthSession(workoutId: workoutId) } }
                     }
                 } else {
-                    Section("Apple Health") {
+                    Section {
                         Button { showingHealthPicker = true } label: { Label("Link Apple Health workout", systemImage: "heart") }
-                    }
+                            .foregroundStyle(PGColor.heart)
+                    } header: { Text("Apple Health").pgHeader() }
                 }
             }
         }
+        // The Finish bar carries the tab-bar room itself, so the list does not add it twice.
+        .environment(\.pgTabBarInset, workout?.isInProgress == true && workout?.startedAt != nil ? 0 : tabBarInset)
         .safeAreaInset(edge: .bottom) {
             if let workout, workout.isInProgress, let start = workout.startedAt {
                 Button {
                     Task { _ = await model.saveWorkoutTiming(id: workoutId, startedAt: start, endedAt: .now) }
                 } label: {
-                    HStack { if model.isChangingWorkout { ProgressView() }; Label("Finish Workout", systemImage: "checkmark.circle.fill") }
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    HStack { if model.isChangingWorkout { ProgressView().tint(PGColor.onAccent) }; Label("Finish workout", systemImage: "checkmark") }
                 }
-                .buttonStyle(.borderedProminent).disabled(model.isChangingWorkout)
-                .padding(.horizontal).padding(.vertical, 8).background(.bar)
+                .buttonStyle(.pgPrimary).disabled(model.isChangingWorkout)
+                .padding(.horizontal, PGSpacing.lg).padding(.top, PGSpacing.sm)
+                .padding(.bottom, PGSpacing.sm + tabBarInset)
+                .background(PGColor.background.opacity(0.94))
             }
         }
         .navigationTitle(workout?.title ?? "Workout")
@@ -459,11 +623,11 @@ private struct WorkoutTimesEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 DatePicker("Started", selection: $start, in: ...Date.now)
                 Toggle("Finished", isOn: $finished)
                 if finished { DatePicker("Finished", selection: $end, in: start...max(start, .now)) }
-                if !finished { Text("Without an end time, this workout stays in progress.").foregroundStyle(.secondary) }
+                if !finished { Text("Without an end time, this workout stays in progress.").foregroundStyle(PGColor.muted) }
             }
             .navigationTitle("Workout Times")
             .toolbar {
@@ -488,13 +652,13 @@ private struct WorkoutSequenceEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 Section {
                     Stepper("\(rounds) rounds", value: $rounds, in: 1...20)
                 } footer: { Text("Complete these exercises in order, then repeat. Log your sets as you go.") }
                 Section("Exercises in Each Round") {
                     ForEach(Array(exercises.enumerated()), id: \.element.id) { index, input in
-                        HStack { Text("\(index + 1)").foregroundStyle(.secondary); Text(input.exercise.name) }
+                        HStack { Text("\(index + 1)").foregroundStyle(PGColor.muted); Text(input.exercise.name) }
                     }
                     .onDelete { exercises.remove(atOffsets: $0) }
                     .onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
@@ -503,7 +667,7 @@ private struct WorkoutSequenceEditor: View {
                 if exercises.count >= 2 {
                     Section("Preview") {
                         Text("\(exercises.map { $0.exercise.name }.joined(separator: " → "))")
-                        Text("Repeat \(rounds) times · \(rounds * exercises.count) exercise blocks").foregroundStyle(.secondary)
+                        Text("Repeat \(rounds) times · \(rounds * exercises.count) exercise blocks").foregroundStyle(PGColor.muted)
                     }
                 }
             }
@@ -549,7 +713,7 @@ private struct ProgressaWorkoutEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 TextField("Workout title", text: $title)
                 DatePicker("Date", selection: $createdAt)
                 if workout == nil {
@@ -561,14 +725,14 @@ private struct ProgressaWorkoutEditor: View {
                         if selectedRoutineID != nil {
                             Toggle("Copy weights", isOn: $copyRoutineWeights)
                             Text(copyRoutineWeights ? "Copies reps and weights" : "Copies reps only")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                     }
                     Section("Exercises") {
                         ForEach(exercises) { item in
                             VStack(alignment: .leading) {
-                                Text(item.exercise.name).font(.headline)
-                                Text("\(item.sets.count) set\(item.sets.count == 1 ? "" : "s")").foregroundStyle(.secondary)
+                                Text(item.exercise.name).font(PGFont.headline())
+                                Text("\(item.sets.count) set\(item.sets.count == 1 ? "" : "s")").foregroundStyle(PGColor.muted)
                             }
                         }.onDelete { exercises.remove(atOffsets: $0) }.onMove { exercises.move(fromOffsets: $0, toOffset: $1) }
                         Button { showingExercisePicker = true } label: { Label("Add exercise", systemImage: "plus.circle") }
@@ -652,30 +816,45 @@ private struct InlineSetRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Set \(index + 1)").font(.caption).foregroundStyle(.secondary).frame(width: 44, alignment: .leading)
-            if set.isWarmup { Text("W").font(.caption2.bold()).foregroundStyle(.orange) }
-            TextField(model.workoutWeightUnit, text: $weightText)
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                .frame(width: 56)
-            Text(model.workoutWeightUnit).font(.caption2).foregroundStyle(.secondary)
-            Spacer(minLength: 4)
-            TextField("Reps", text: $repsText)
-                .keyboardType(.numberPad).multilineTextAlignment(.trailing)
-                .frame(width: 40)
-            Text("reps").font(.caption2).foregroundStyle(.secondary)
+            Text(set.isWarmup ? "W" : "\(index + 1)")
+                .font(PGFont.display(16))
+                .foregroundStyle(set.isWarmup ? PGColor.warning : PGColor.ink)
+                .frame(width: 32, height: 32)
+                .background(PGColor.surfaceRaised, in: Circle())
+                .accessibilityLabel(set.isWarmup ? "Warm-up set" : "Set \(index + 1)")
+            HStack(spacing: 4) {
+                TextField(model.workoutWeightUnit, text: $weightText)
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .font(PGFont.display(18))
+                    .accessibilityLabel("Weight, set \(index + 1)")
+                Text(model.workoutWeightUnit).font(PGFont.micro()).foregroundStyle(PGColor.muted)
+            }
+            .padding(.horizontal, 10).frame(width: 96, height: 40)
+            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
+            Text("×").foregroundStyle(PGColor.muted)
+            HStack(spacing: 4) {
+                TextField("Reps", text: $repsText)
+                    .keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                    .font(PGFont.display(18))
+                    .accessibilityLabel("Reps, set \(index + 1)")
+                Text("reps").font(PGFont.micro()).foregroundStyle(PGColor.muted)
+            }
+            .padding(.horizontal, 10).frame(width: 84, height: 40)
+            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
+            Spacer(minLength: 0)
             if isSaving {
                 ProgressView().controlSize(.mini).frame(width: 20)
             } else if isDirty {
                 Button { Task { await commitIfChanged() } } label: { Image(systemName: "checkmark.circle.fill") }
-                    .buttonStyle(.borderless).foregroundStyle(.green)
+                    .buttonStyle(.borderless).foregroundStyle(PGColor.success)
             }
             Button(action: onDelete) { Image(systemName: "minus.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.red.opacity(0.8))
+                .buttonStyle(.borderless).foregroundStyle(PGColor.danger)
         }
         .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
             if let base = set.baseWeightKg, base > 0, let total = set.weightKg {
                 Text("Base \(model.workoutWeightText(base)) + added \(model.workoutWeightText(set.addedWeightKg ?? 0)) = \(model.workoutWeightText(total))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
             }
         }
         .onChange(of: displayedAddedWeight) { weightText = $0 }
@@ -727,10 +906,10 @@ private struct ProgressaExercisePicker: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            Form {
+            PGForm {
                 Section {
                     HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        Image(systemName: "magnifyingglass").foregroundStyle(PGColor.muted)
                         TextField("Search exercises", text: $query)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .accessibilityIdentifier("exerciseSearch")
@@ -743,20 +922,24 @@ private struct ProgressaExercisePicker: View {
                 Section("Exercise") {
                     if trimmedQuery.isEmpty {
                         Label("Search for an exercise by name.", systemImage: "magnifyingglass")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(PGColor.muted)
                     } else if isSearching {
                         ProgressView()
                     } else if results.isEmpty {
-                        Text("No exercises match “\(trimmedQuery)”.").foregroundStyle(.secondary)
+                        Text("No exercises match “\(trimmedQuery)”.").foregroundStyle(PGColor.muted)
                     } else {
                         ForEach(results) { exercise in
                             Button {
                                 if configureSets { path.append(exercise) }
                                 else { onSave(ProgressaExerciseInput(exercise: exercise, sets: [])) }
                             } label: {
-                                VStack(alignment: .leading) {
-                                    Text(exercise.name).foregroundStyle(.primary)
-                                    if let group = exercise.muscleGroup { Text(group).font(.caption).foregroundStyle(.secondary) }
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(exercise.name).font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                                        if let group = exercise.muscleGroup { Text(group).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
+                                    }
+                                    Spacer()
+                                    Image(systemName: configureSets ? "chevron.right" : "plus").foregroundStyle(PGColor.muted)
                                 }
                             }
                         }
@@ -783,6 +966,7 @@ private struct ProgressaExercisePicker: View {
                 }
             }
             .navigationTitle("Add exercise")
+            .navigationBarTitleDisplayMode(.inline)
             .task(id: query) {
                 guard !trimmedQuery.isEmpty else { results = []; isSearching = false; return }
                 isSearching = true
@@ -832,7 +1016,7 @@ private struct LoggedBaseEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 Section {
                     LabeledContent("Base (\(model.workoutWeightUnit))") {
                         TextField("0", text: $value).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
@@ -851,7 +1035,7 @@ private struct LoggedBaseEditor: View {
                         }
                     }
                 }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(PGColor.danger) }
             }
             .navigationTitle("Logged base weight")
             .navigationBarTitleDisplayMode(.inline)
@@ -909,7 +1093,7 @@ private struct ExerciseBaseSection: View {
                     } catch { self.error = error.localizedDescription }
                 }
             }.disabled(busy || parsedDouble(value) == nil || (parsedDouble(value) ?? -1) < 0 || parsedDouble(value) == saved)
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error { Text(error).foregroundStyle(PGColor.danger) }
         } footer: { Text("Enter the added weight for each set. The total includes this base.") }
         .task(id: exerciseID) {
             do {
@@ -935,10 +1119,13 @@ private struct ExerciseSetupStep: View {
     @State private var isLoadingHistory = true
 
     var body: some View {
-        Form {
+        PGForm {
             Section {
-                Text(exercise.name).font(.headline)
-                if let group = exercise.muscleGroup { Text(group).font(.caption).foregroundStyle(.secondary) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Step 2 of 2").font(PGFont.micro()).tracking(0.96).textCase(.uppercase).foregroundStyle(PGColor.muted)
+                    Text(exercise.name).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+                    if let group = exercise.muscleGroup { Text(group).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
+                }
             }
             ExerciseBaseSection(exerciseID: exercise.id)
             Section("Previous data") {
@@ -950,21 +1137,22 @@ private struct ExerciseSetupStep: View {
                             ? "Previous set values are suggested below. Last used: \(model.workoutWeightText(lastUsedWeightKg))"
                             : "Last used: \(model.workoutWeightText(lastUsedWeightKg))",
                         systemImage: "clock.arrow.circlepath"
-                    ).font(.footnote)
+                    ).font(PGFont.caption()).foregroundStyle(PGColor.muted)
                 } else {
-                    Text("No previous data available yet.").foregroundStyle(.secondary)
+                    Text("No previous data available yet.").foregroundStyle(PGColor.muted)
                 }
             }
             Section("Sets · added weight") {
                 ForEach($rows) { $row in
                     HStack {
-                        Text("Set \(rowNumber(row))").frame(width: 44, alignment: .leading).foregroundStyle(.secondary)
+                        Text("\(rowNumber(row))").font(PGFont.display(16)).frame(width: 32, height: 32)
+                            .background(PGColor.surfaceRaised, in: Circle()).accessibilityLabel("Set \(rowNumber(row))")
                         TextField(row.suggestedWeightText.isEmpty ? "Weight" : row.suggestedWeightText, text: $row.weightText)
                             .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                        Text(model.workoutWeightUnit).font(.caption2).foregroundStyle(.secondary)
+                        Text(model.workoutWeightUnit).font(PGFont.micro()).foregroundStyle(PGColor.muted)
                         TextField(row.suggestedRepsText.isEmpty ? "Reps" : row.suggestedRepsText, text: $row.repsText)
                             .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 44)
-                        Text("reps").font(.caption2).foregroundStyle(.secondary)
+                        Text("reps").font(PGFont.micro()).foregroundStyle(PGColor.muted)
                     }
                 }.onDelete { rows.remove(atOffsets: $0) }
                 Button {
@@ -974,13 +1162,15 @@ private struct ExerciseSetupStep: View {
                         suggestedWeightText: rows.last?.suggestedWeightText ?? "",
                         suggestedRepsText: rows.last?.suggestedRepsText ?? ""
                     ))
-                } label: { Label("Add set", systemImage: "plus.circle") }
+                } label: { Label("Add set", systemImage: "plus") }
+                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).buttonStyle(.borderless)
             }
             Section("Advanced (applies to all sets above)") {
                 TextField("RIR (optional)", text: $rir).keyboardType(.decimalPad)
                 Picker("Side", selection: $side) {
                     Text("Both").tag(""); Text("Left").tag("L"); Text("Right").tag("R")
                 }
+                .pickerStyle(.segmented)
                 Toggle("Warm-up sets", isOn: $isWarmup)
             }
         }
@@ -1053,19 +1243,32 @@ private struct ProgressaSetEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 if target.workoutSet == nil { ExerciseBaseSection(exerciseID: target.block.exerciseId) }
-                Section(target.block.name) {
-                    TextField("Added weight (\(model.workoutWeightUnit))", text: $weight).keyboardType(.decimalPad)
-                    TextField("Reps", text: $reps).keyboardType(.numberPad)
+                Section {
+                    PGStepperField(label: "Added weight", text: $weight, unit: model.workoutWeightUnit, step: model.workoutWeightUnit == "lb" ? 5 : 2.5)
+                        .padding(.vertical, 4)
+                    PGStepperField(label: "Reps", text: $reps, unit: "reps", step: 1, keyboard: .numberPad)
+                        .padding(.vertical, 4)
+                } header: {
+                    Text(target.block.name).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink).textCase(nil)
+                }
+                Section {
                     TextField("RIR (optional)", text: $rir).keyboardType(.decimalPad)
                     Picker("Side", selection: $side) {
                         Text("Both").tag(""); Text("Left").tag("L"); Text("Right").tag("R")
                     }
-                    Toggle("Warm-up set", isOn: $isWarmup)
+                    .pickerStyle(.segmented)
+                    Toggle(isOn: $isWarmup) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Warm-up set")
+                            Text("Shown as W").font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                        }
+                    }
                 }
             }
             .navigationTitle(target.workoutSet == nil ? "Add set" : "Edit set")
+            .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 guard !didPrepareWeight else { return }
                 didPrepareWeight = true
@@ -1117,20 +1320,27 @@ private struct QuantivitaConsentView: View {
                     .safeAreaInset(edge: .bottom) {
                         Button("Cancel connection", role: .cancel) {
                             Task { await model.finishQuantivitaConnect(approved: false) }
-                        }.disabled(model.isLoading).padding()
+                        }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(model.isLoading).padding()
                     }
             } else {
                 NavigationStack {
-                    VStack(spacing: 20) {
-                        Image(systemName: "link.circle.fill").font(.system(size: 62)).foregroundStyle(.purple)
-                        Text("Connect Quantivita?").font(.title.bold())
-                        Text("Quantivita may read your Progressa workouts, exercises, sets, reps, weight and volume.").multilineTextAlignment(.center)
+                    VStack(spacing: PGSpacing.xl) {
+                        Spacer(minLength: 0)
+                        PGLogoMark(size: 72)
+                        Text("Connect Quantivita?").font(PGFont.title()).foregroundStyle(PGColor.ink)
+                        Text("Quantivita may read your Progressa workouts, exercises, sets, reps, weight and volume.")
+                            .font(PGFont.body()).multilineTextAlignment(.center).foregroundStyle(PGColor.muted)
                         if model.isLoading { ProgressView("Connecting…") }
+                        Spacer(minLength: 0)
                         Button("Allow") { Task { await model.finishQuantivitaConnect(approved: true) } }
-                            .buttonStyle(.borderedProminent).disabled(model.isLoading)
+                            .buttonStyle(.pgPrimary).disabled(model.isLoading)
                         Button("Cancel", role: .cancel) { Task { await model.finishQuantivitaConnect(approved: false) } }
-                            .disabled(model.isLoading)
-                    }.padding().navigationTitle("App connection")
+                            .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(model.isLoading)
+                    }
+                    .padding(PGSpacing.xl)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PGColor.background.ignoresSafeArea())
+                    .navigationTitle("App connection").navigationBarTitleDisplayMode(.inline)
                 }
             }
         }

@@ -12,26 +12,27 @@ struct WhatsNewSheet: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("What’s new in \(appName)")
-                            .font(.largeTitle.bold())
+                            .font(PGFont.largeTitle()).foregroundStyle(PGColor.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Version \(release.version)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .font(PGFont.caption())
+                            .foregroundStyle(PGColor.muted)
                     }
                     .padding(.top, 36)
 
                     ForEach(release.items) { item in
                         HStack(alignment: .top, spacing: 16) {
                             Image(systemName: item.symbol)
-                                .font(.title2)
+                                .font(.system(size: 18, weight: .semibold))
                                 .foregroundStyle(.tint)
-                                .frame(width: 36)
+                                .frame(width: 44, height: 44)
+                                .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(item.title).font(.headline)
+                                Text(item.title).font(PGFont.headline()).foregroundStyle(PGColor.ink)
                                 Text(item.detail)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .font(PGFont.caption())
+                                    .foregroundStyle(PGColor.muted)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -45,15 +46,13 @@ struct WhatsNewSheet: View {
 
             Button(action: onDone) {
                 Text("OK")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 50)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.pgPrimary)
             .padding(.horizontal, 28)
             .padding(.vertical, 16)
             .accessibilityIdentifier("whatsNewDone")
         }
+        .background(PGColor.background.ignoresSafeArea())
     }
 }
 

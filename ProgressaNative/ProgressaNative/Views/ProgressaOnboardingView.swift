@@ -23,12 +23,14 @@ struct ProgressaOnboardingView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Let’s set up your profile")
-                        .font(.title2.bold())
-                    Text("Your country and birthdate help Progressa personalize units and recommendations.")
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: PGSpacing.sm) {
+                        Text("About you").font(PGFont.largeTitle()).foregroundStyle(PGColor.ink)
+                        Text("We need these before you start. Your country and birthdate help Progressa personalize units and recommendations.")
+                            .font(PGFont.body()).foregroundStyle(PGColor.muted)
+                    }
                 }
-                Section("Personal details") {
+                .pgPlainRow()
+                Section {
                     TextField(model.session?.isAppleUser == true ? "Full name (optional)" : "Full name", text: $fullName)
                         .textContentType(.name)
                     Picker("Country", selection: $country) {
@@ -43,22 +45,28 @@ struct ProgressaOnboardingView: View {
                     } label: {
                         LabeledContent("Birthdate", value: birthdate?.formatted(date: .numeric, time: .omitted) ?? "Select")
                     }
+                } header: { Text("Personal details").pgHeader() } footer: {
+                    Text("Your birthdate is used for estimates and is not shown on your profile.").foregroundStyle(PGColor.muted)
                 }
+                .pgRow()
                 Section {
                     Button {
                         guard let birthdate else { return }
                         Task { await model.saveProfile(fullName: fullName, country: country, birthdate: birthdate) }
                     } label: {
-                        if model.isLoading { ProgressView().frame(maxWidth: .infinity) }
-                        else { Text("Continue").frame(maxWidth: .infinity) }
+                        if model.isLoading { ProgressView().tint(PGColor.onAccent) }
+                        else { Text("Continue") }
                     }
+                    .buttonStyle(.pgPrimary)
                     .disabled(!canContinue || model.isLoading)
-                }
-                Section {
                     Button("Sign out", role: .destructive) { model.signOut() }
+                        .buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
                 }
+                .pgPlainRow()
             }
+            .pgScreen()
             .navigationTitle("Personal details")
+            .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled()
             .task {
                 guard fullName.isEmpty, country.isEmpty, birthdate == nil else { return }

@@ -6,19 +6,19 @@ struct ProgressaRoutinesView: View {
     @State private var name = ""
 
     var body: some View {
-        List {
+        PGList {
             if model.routines.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "list.bullet.rectangle").font(.largeTitle)
-                    Text("No routines").font(.headline)
-                    Text("Create a reusable workout template.").foregroundStyle(.secondary)
+                    Text("No routines").font(PGFont.headline())
+                    Text("Create a reusable workout template.").foregroundStyle(PGColor.muted)
                 }.frame(maxWidth: .infinity).padding(.vertical, 32)
             } else {
                 ForEach(model.routines) { routine in
                     NavigationLink { ProgressaRoutineDetailView(routineId: routine.id) } label: {
                         VStack(alignment: .leading) {
-                            Text(routine.name).font(.headline)
-                            Text(routine.createdAt.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                            Text(routine.name).font(PGFont.headline())
+                            Text(routine.createdAt.formatted(date: .abbreviated, time: .omitted)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                     }.swipeActions { Button("Delete", role: .destructive) { Task { await model.deleteRoutine(id: routine.id) } } }
                 }
@@ -47,13 +47,13 @@ private struct ProgressaRoutineDetailView: View {
     private var detail: ProgressaRoutineDetail? { model.routineDetails[routineId] }
 
     var body: some View {
-        List {
+        PGList {
             if let detail {
                 if detail.exercises.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "dumbbell").font(.largeTitle)
-                        Text("No exercises").font(.headline)
-                        Text("Add an exercise to build this routine.").foregroundStyle(.secondary)
+                        Text("No exercises").font(PGFont.headline())
+                        Text("Add an exercise to build this routine.").foregroundStyle(PGColor.muted)
                     }.frame(maxWidth: .infinity).padding(.vertical, 32)
                 }
                 ForEach(detail.exercises) { entry in
@@ -66,7 +66,7 @@ private struct ProgressaRoutineDetailView: View {
                                     Spacer()
                                     Text([
                                         set.weightKg.map(model.workoutWeightText), set.rir.map { "RIR \($0)" }, set.side
-                                    ].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                                    ].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(PGColor.muted)
                                 }
                             }.buttonStyle(.plain)
                         }.onDelete { offsets in
@@ -123,13 +123,13 @@ private struct RoutineExercisePicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PGList {
                 Section {
                     ForEach(results) { exercise in
                         Button { selection(exercise) } label: {
                             VStack(alignment: .leading) {
                                 Text(exercise.name).foregroundStyle(.primary)
-                                if let group = exercise.muscleGroup { Text(group).font(.caption).foregroundStyle(.secondary) }
+                                if let group = exercise.muscleGroup { Text(group).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                             }
                         }
                     }
@@ -174,7 +174,7 @@ private struct RoutineSetEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 TextField("Reps", text: $reps).keyboardType(.numberPad)
                 TextField("Added weight (\(model.workoutWeightUnit))", text: $weight).keyboardType(.decimalPad)
                 TextField("RIR", text: $rir).keyboardType(.numberPad)

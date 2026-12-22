@@ -8,26 +8,26 @@ struct ProgressaCustomExercisesView: View {
     @State private var isLoading = false
 
     var body: some View {
-        List {
+        PGList {
             if exercises.isEmpty && !isLoading {
                 VStack(spacing: 8) {
-                    Image(systemName: "figure.strengthtraining.traditional").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("No custom exercises").font(.headline)
+                    Image(systemName: "figure.strengthtraining.traditional").font(.largeTitle).foregroundStyle(PGColor.muted)
+                    Text("No custom exercises").font(PGFont.headline())
                     Text("Create exercises that are missing from the Progressa catalogue.")
-                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .font(PGFont.caption()).foregroundStyle(PGColor.muted).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.vertical, 28)
             }
             ForEach(exercises) { exercise in
                 Button { editing = exercise } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "dumbbell.fill").foregroundStyle(.tint).frame(width: 32, height: 32)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                        Image(systemName: "dumbbell").foregroundStyle(PGColor.ink).frame(width: 40, height: 40)
+                            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
                         VStack(alignment: .leading) {
-                            Text(exercise.name).font(.headline).foregroundStyle(.primary)
-                            Text(exercise.weightType.rawValue.capitalized).font(.caption).foregroundStyle(.secondary)
+                            Text(exercise.name).font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                            Text(exercise.weightType.rawValue.capitalized).font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(PGFont.caption()).foregroundStyle(PGColor.muted)
                     }.padding(.vertical, 3)
                 }
                 .swipeActions {
@@ -76,7 +76,7 @@ private struct EditCustomExerciseSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 TextField("Exercise name", text: $name)
                 Picker("Weight type", selection: $weightType) {
                     ForEach([ProgressaWeightType.standard, .bodyweight, .assisted], id: \.rawValue) {
@@ -119,7 +119,7 @@ private struct CreateCustomExerciseSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 TextField("Exercise name", text: $name)
                 Picker("Weight type", selection: $weightType) {
                     ForEach([ProgressaWeightType.standard, .bodyweight, .assisted], id: \.rawValue) {

@@ -5,54 +5,56 @@ struct ProgressaStatsView: View {
     private var summary: ProgressaStatsSummary { model.statsSummary }
 
     var body: some View {
-        List {
-            Section("Overview") {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    stat("Workouts", "\(summary.workoutCount)", "calendar")
-                    stat("Sets", "\(summary.setCount)", "square.stack.3d.up")
-                    stat("Reps", "\(summary.repCount)", "repeat")
-                    stat("Volume", weight(summary.volumeKg), "scalemass")
-                }.padding(.vertical, 6)
+        PGList {
+            Section {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: PGSpacing.md), GridItem(.flexible())], spacing: PGSpacing.md) {
+                    stat("Workouts", "\(summary.workoutCount)")
+                    stat("Sets", "\(summary.setCount)")
+                    stat("Reps", "\(summary.repCount)")
+                    let volume = weightParts(summary.volumeKg)
+                    stat("Volume", volume.value, unit: volume.unit)
+                }
+                .pgPlainRow()
                 if let latest = summary.latestTraining {
                     LabeledContent("Last training", value: latest.formatted(date: .abbreviated, time: .omitted))
                 }
-            }
-            Section("Personal records") {
+            } header: { Text("Overview").pgHeader() }
+            Section {
                 if summary.personalRecords.isEmpty {
-                    Text("Complete workouts with sets to build your records.").foregroundStyle(.secondary)
+                    Text("Complete workouts with sets to build your records.").foregroundStyle(PGColor.muted)
                 }
                 ForEach(summary.personalRecords.prefix(12)) { record in
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(record.exerciseName).font(.headline)
-                            Text(record.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                            Text(record.exerciseName).font(PGFont.headline())
+                            Text(record.date.formatted(date: .abbreviated, time: .omitted)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                         Spacer()
                         Text(record.weightType == .bodyweight ? "\(Int(record.value)) reps" : weight(record.value))
-                            .bold().monospacedDigit()
+                            .font(PGFont.display(18)).foregroundStyle(PGColor.ink)
                     }
                 }
-            }
-            Section("Cardio") {
+            } header: { Text("Personal records").pgHeader() }
+            Section {
                 if model.cardioSessions.isEmpty {
-                    Text("No Apple Health cardio metadata yet.").foregroundStyle(.secondary)
+                    Text("No Apple Health cardio metadata yet.").foregroundStyle(PGColor.muted)
                 }
                 ForEach(model.cardioSessions.prefix(20)) { session in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
-                            Text(session.activityType.isEmpty ? session.title : session.activityType).font(.headline)
+                            Text(session.activityType.isEmpty ? session.title : session.activityType).font(PGFont.headline())
                             Spacer()
-                            Text(session.date.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary)
+                            Text(session.date.formatted(date: .abbreviated, time: .omitted)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                         HStack(spacing: 12) {
                             if let seconds = session.durationSeconds { Label("\(seconds / 60) min", systemImage: "clock") }
                             if let meters = session.distanceMeters { Label(distance(meters), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                             if let bpm = session.averageHeartRate { Label("\(Int(bpm)) bpm", systemImage: "heart") }
-                        }.font(.caption).foregroundStyle(.secondary)
-                        if let location = session.location, !location.isEmpty { Text(location).font(.caption).foregroundStyle(.secondary) }
+                        }.font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                        if let location = session.location, !location.isEmpty { Text(location).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                     }.padding(.vertical, 3)
                 }
-            }
+            } header: { Text("Cardio").pgHeader() }
         }
         .navigationTitle("Stats")
         .refreshable { await model.refreshStats() }
@@ -60,11 +62,17 @@ struct ProgressaStatsView: View {
         .task { if model.statsSets.isEmpty && model.cardioSessions.isEmpty { await model.refreshStats() } }
     }
 
-    private func stat(_ title: String, _ value: String, _ icon: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label(title, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.bold()).monospacedDigit()
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+    private func stat(_ title: String, _ value: String, unit: String? = nil) -> some View {
+        PGStat(label: title, value: value, unit: unit, size: 28)
+            .padding(PGSpacing.lg)
+            .background(PGColor.surface, in: RoundedRectangle(cornerRadius: PGRadius.card, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: PGRadius.card, style: .continuous).strokeBorder(PGColor.line) }
+    }
+
+    private func weightParts(_ kg: Double) -> (value: String, unit: String) {
+        let units = model.measurementUnitSystem
+        let value = units == .imperial ? kg * 2.204_622_621_8 : kg
+        return (value.formatted(.number.precision(.fractionLength(0...1))), units == .imperial ? "lb" : "kg")
     }
 
     private func weight(_ kg: Double) -> String {
@@ -91,35 +99,35 @@ struct ProgressaMeasurementsView: View {
     }
 
     var body: some View {
-        List {
-            Section("Latest") {
-                if latest.isEmpty { Text("No measurements yet.").foregroundStyle(.secondary) }
+        PGList {
+            Section {
+                if latest.isEmpty { Text("No measurements yet.").foregroundStyle(PGColor.muted) }
                 ForEach(latest) { measurement in
                     HStack {
-                        Text(measurement.type.title)
+                        Text(measurement.type.title).foregroundStyle(PGColor.ink)
                         Spacer()
-                        Text(display(measurement)).bold().monospacedDigit()
+                        Text(display(measurement)).font(PGFont.display(18)).foregroundStyle(PGColor.ink)
                     }
                 }
-            }
-            Section("History") {
+            } header: { Text("Latest").pgHeader() }
+            Section {
                 ForEach(model.measurements) { measurement in
                     Button { noteTarget = measurement } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(measurement.type.title).foregroundStyle(.primary)
+                                Text(measurement.type.title).font(PGFont.headline()).foregroundStyle(PGColor.ink)
                                 Spacer()
-                                Text(display(measurement)).bold().foregroundStyle(.primary)
+                                Text(display(measurement)).font(PGFont.display(16)).foregroundStyle(PGColor.ink)
                             }
-                            Text(measurement.measuredAt.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
-                            if let note = measurement.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+                            Text(measurement.measuredAt.formatted(date: .abbreviated, time: .shortened)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                            if let note = measurement.note, !note.isEmpty { Text(note).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
                         }.padding(.vertical, 3)
                     }
                     .swipeActions {
                         Button("Delete", role: .destructive) { Task { await model.deleteMeasurement(id: measurement.id) } }
                     }
                 }
-            }
+            } header: { Text("History").pgHeader() }
         }
         .navigationTitle("Measurements")
         .toolbar { Button { showingAdd = true } label: { Label("Add", systemImage: "plus") } }
@@ -147,11 +155,11 @@ private struct AddMeasurementView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PGForm {
                 Picker("Type", selection: $type) { ForEach(ProgressaMeasurementType.allCases) { Text($0.title).tag($0) } }
                 HStack {
                     TextField("Value", text: $value).keyboardType(.decimalPad)
-                    Text(model.measurementUnitSystem.unit(for: type)).foregroundStyle(.secondary)
+                    Text(model.measurementUnitSystem.unit(for: type)).foregroundStyle(PGColor.muted)
                 }
                 DatePicker(
                     "Measured", selection: $date,
@@ -186,7 +194,7 @@ private struct EditMeasurementNoteView: View {
 
     var body: some View {
         NavigationStack {
-            Form { TextField("Note", text: $note, axis: .vertical).lineLimit(3...8) }
+            PGForm { TextField("Note", text: $note, axis: .vertical).lineLimit(3...8) }
                 .navigationTitle("Measurement note")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

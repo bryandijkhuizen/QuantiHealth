@@ -37,6 +37,22 @@ final class WorkoutAPIContractTests: XCTestCase {
         XCTAssertEqual(paths, ["/rest/v1/workouts"])
     }
 
+    func testWorkoutQueriesSkipQuantivitaMirrorRows() async throws {
+        var queries: [String] = []
+        WorkoutURLProtocol.handler = { request in
+            queries.append(request.url!.query ?? "")
+            return (200, Data("[]".utf8))
+        }
+
+        _ = try await client.fetchWorkouts(session: session)
+        _ = try await client.fetchWorkout(id: "workout-1", session: session)
+
+        XCTAssertEqual(queries.count, 2)
+        for query in queries {
+            XCTAssertTrue(query.contains("quantivita_workout_id=is.null"), query)
+        }
+    }
+
     func testWorkoutListLoadsHeadersWithoutEagerSetHistory() async throws {
         var paths: [String] = []
         WorkoutURLProtocol.handler = { request in

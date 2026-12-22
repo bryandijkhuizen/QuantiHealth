@@ -897,6 +897,9 @@ its grants, and RLS (own rows only, no writes, no tokens). All pass.
 - Health-originated rows in `workouts` become visible to ProgressaNative's own workout
   queries (accepted in §2.2). If Progressa should keep showing only strength sessions, its
   queries need a `source` filter — check this in Phase F before cut-over.
+  **Resolved in Progressa 2.5.1**: `ProgressaClient.fetchWorkouts`/`fetchWorkout` filter on
+  `quantivita_workout_id=is.null`, like the MCP's `readSharedWorkoutsWithClient`. Before
+  that, every Quantivita Health workout showed up in Progressa as an empty workout.
 - Legacy accounts that are not Apple-based (device ids) can only be claimed through the
   merge screen (Phase C), since there is no Apple `sub` to match.
 - `dry-run-shared-db-migration.js` treats `.plans.json`/`.settings.json`/

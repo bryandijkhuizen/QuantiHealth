@@ -46,7 +46,7 @@ jobs:
   testflight:
     name: TestFlight ${{ matrix.app.name }}
     needs: matrix
-    runs-on: ${{ matrix.app.id == 'quantivita-native' && 'macos-15' || 'macos-26' }}
+    runs-on: macos-15
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -54,7 +54,7 @@ jobs:
         app: ${{ fromJson(needs.matrix.outputs.apps) }}
 
     env:
-      DEVELOPER_DIR: ${{ matrix.app.id == 'quantivita-native' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode.app/Contents/Developer' }}
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       APP_PATH: ${{ matrix.app.path }}
       APP_PLATFORM: ${{ matrix.app.platform }}
       IOS_SCHEME: ${{ matrix.app.scheme }}

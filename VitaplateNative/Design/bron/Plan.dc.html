@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaplate – Plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F2B84B;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.trk{height:8px;border-radius:999px;background:#1A222D;overflow:hidden;display:flex}
+.fil{height:8px;border-radius:999px;background:#F2B84B;flex:none}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.pri{height:52px;border:0;border-radius:12px;background:#F2B84B;color:#0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sec{height:52px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.row{min-height:56px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8}
+.nav{position:absolute;left:16px;right:16px;bottom:20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F2B84B;font-weight:600}
+</style>
+</helmet>
+<div class="scr" style="height: 1387px">
+  <div style="padding: 20px 20px 0"><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px; letter-spacing: -0.01em">Plan</h1></div>
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <a class="card" href="Goal.dc.html" style="padding: 16px 20px; display: flex; align-items: center; gap: 12px; color: #F4F6F8"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Build muscle, to 80.0 kg</span><span class="mut" style="font-size: 14px; line-height: 20px">0.15 kg a week, reached around 30 March</span></span><span class="mut" style="display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div class="lbl" style="text-align: center">{{ baseLabel }}</div>
+      <div style="display: flex; align-items: center; justify-content: space-between"><button class="rnd" onClick="{{ max.less }}" aria-label="Less, daily maximum" style="width: 52px; height: 52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px"><label style="display: inline-flex; align-items: baseline; gap: 6px; cursor: text; border-bottom: 2px solid #F2B84B; padding: 0 2px"><input class="num" type="text" inputmode="decimal" aria-label="Daily maximum" value="{{ max.txt }}" onChange="{{ max.type }}" onFocus="{{ max.focus }}" onBlur="{{ max.blur }}" onKeyDown="{{ max.key }}" style="{{ max.style }}"><span class="mut" style="font-size: 18px; font-weight: 600">kcal</span></label></div><button class="rnd" onClick="{{ max.more }}" aria-label="More, daily maximum" style="width: 52px; height: 52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div style="border-top: 1px solid rgba(255,255,255,.10); padding-top: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px"><div style="display: flex; justify-content: space-between"><span class="mut">Your plan, average per day</span><span style="font-weight: 600">{{ avg }} kcal</span></div><div style="display: flex; justify-content: space-between"><span class="mut">You burn, average per day</span><span style="font-weight: 600">2,550 kcal</span></div><div class="mut">{{ effect }}</div></div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 class="num" style="margin: 0; font-size: 20px; line-height: 26px">Training days</h2></div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px"><sc-for list="{{ days }}" as="d" hint-placeholder-count="7"><button onClick="{{ d.pick }}" aria-pressed="{{ d.on }}" aria-label="{{ d.full }}" style="{{ d.style }}">{{ d.name }}</button></sc-for></div>
+      <div style="font-size: 16px; font-weight: 600">Extra on those days</div>
+      <div style="display: flex; align-items: center; justify-content: space-between"><button class="rnd" onClick="{{ extra.less }}" aria-label="Less, extra on training days" style="width: 52px; height: 52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><div style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px"><label style="display: inline-flex; align-items: baseline; gap: 6px; cursor: text; border-bottom: 2px solid #F2B84B; padding: 0 2px"><input class="num" type="text" inputmode="decimal" aria-label="Extra on training days" value="{{ extra.txt }}" onChange="{{ extra.type }}" onFocus="{{ extra.focus }}" onBlur="{{ extra.blur }}" onKeyDown="{{ extra.key }}" style="{{ extra.style }}"><span class="mut" style="font-size: 18px; font-weight: 600">kcal</span></label><span class="mut" style="font-size: 14px; line-height: 20px">{{ trainLabel }}</span></div><button class="rnd" onClick="{{ extra.more }}" aria-label="More, extra on training days" style="width: 52px; height: 52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="mut" style="font-size: 14px; line-height: 20px">The extra goes to carbs, your fuel for training.</div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 class="num" style="margin: 0; font-size: 20px; line-height: 26px">Macros</h2><span class="mut" style="font-size: 14px">{{ macroDay }}</span></div>
+      <div style="display: flex; gap: 4px; height: 16px" role="img" aria-label="{{ splitLabel }}"><div style="{{ barP }}"></div><div style="{{ barC }}"></div><div style="{{ barF }}"></div></div>
+      <div><div class="row" style="min-height: 76px"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 999px; background: #F2B84B; opacity: 1"></span>Protein <span class="mut" style="font-size: 14px; font-weight: 500">{{ pPct }}</span></span><span class="mut" style="font-size: 14px">{{ pSub }}</span></span><button class="rnd" onClick="{{ p.less }}" aria-label="Less protein"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><label style="display: inline-flex; align-items: baseline; gap: 6px; cursor: text; border-bottom: 2px solid #F2B84B; padding: 0 2px"><input class="num" type="text" inputmode="decimal" aria-label="Protein in grams" value="{{ p.txt }}" onChange="{{ p.type }}" onFocus="{{ p.focus }}" onBlur="{{ p.blur }}" onKeyDown="{{ p.key }}" style="{{ p.style }}"><span class="mut" style="font-size: 14px; font-weight: 600">g</span></label><button class="rnd" onClick="{{ p.more }}" aria-label="More protein"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="row" style="min-height: 76px"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 999px; background: #F2B84B; opacity: 0.6"></span>Carbs <span class="mut" style="font-size: 14px; font-weight: 500">{{ cPct }}</span></span><span class="mut" style="font-size: 14px">{{ cSub }}</span></span><span class="num" style="font-size: 20px; width: 160px; text-align: center">{{ c }} g</span></div><div class="row" style="min-height: 76px"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 999px; background: #F2B84B; opacity: 0.3"></span>Fat <span class="mut" style="font-size: 14px; font-weight: 500">{{ fatPct }}</span></span><span class="mut" style="font-size: 14px">{{ fatSub }}</span></span><button class="rnd" onClick="{{ fat.less }}" aria-label="Less fat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><label style="display: inline-flex; align-items: baseline; gap: 6px; cursor: text; border-bottom: 2px solid #F2B84B; padding: 0 2px"><input class="num" type="text" inputmode="decimal" aria-label="Fat in grams" value="{{ fat.txt }}" onChange="{{ fat.type }}" onFocus="{{ fat.focus }}" onBlur="{{ fat.blur }}" onKeyDown="{{ fat.key }}" style="{{ fat.style }}"><span class="mut" style="font-size: 14px; font-weight: 600">g</span></label><button class="rnd" onClick="{{ fat.more }}" aria-label="More fat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+    </div>
+    <a class="card" href="Meals.dc.html" style="padding: 16px 20px; display: flex; align-items: center; gap: 12px; color: #F4F6F8"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Meals in your day</span><span class="mut" style="font-size: 14px; line-height: 20px">Breakfast, lunch, after lunch, dinner</span></span><span class="mut" style="display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a>
+    <div class="mut" style="font-size: 14px; line-height: 20px">This is an estimate. Compare it with your weight after two or three weeks and adjust.</div>
+    <a class="pri" href="Main.dc.html">Save plan</a>
+  </div>
+  <nav class="nav" aria-label="Main">
+    <a class="tab" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>Today</a>
+    <a class="tab" href="Week.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Week</a>
+    <a href="AddFood.dc.html" aria-label="Log food" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #F2B84B; color: #0B0F14; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a class="tab" href="Foods.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>Foods</a>
+    <a class="tab on" href="Plan.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Plan</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1387}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { max: 2600, extra: 200, p: 140, fat: 80, days: [true, true, true, false, true, false, false], txt: {} }; }
+  num(key, lo, hi, st, dec, fs) {
+    const s = this.state, txt = s.txt || {}, ed = txt[key], v = s[key];
+    const fmt = (n) => { const [a, b] = Number(n).toFixed(dec).split('.'); return a.replace(/\B(?=(\d{3})+$)/g, ',') + (b ? '.' + b : ''); };
+    const fix = (n) => Math.min(hi, Math.max(lo, Number(n.toFixed(dec))));
+    const put = (val, t) => this.setState({ [key]: val, txt: { ...txt, [key]: t } });
+    const shown = ed == null ? fmt(v) : ed;
+    return { txt: shown,
+      type: (e) => { const t = e.target.value.replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 6), n = parseFloat(t); put(n >= lo && n <= hi ? n : v, t); },
+      focus: (e) => { const el = e.target; put(v, String(Number(Number(v).toFixed(dec)))); setTimeout(() => el.select(), 0); },
+      blur: () => { const n = parseFloat(ed); put(isNaN(n) ? v : fix(n), null); },
+      key: (e) => { if (e.key === 'Enter') e.target.blur(); },
+      less: () => put(fix(v - st), null), more: () => put(fix(v + st), null),
+      style: 'border: 0; outline: 0; background: transparent; color: #F4F6F8; padding: 0; text-align: center; cursor: text; font-size: ' + fs + 'px; height: ' + Math.round(fs * 1.1) + 'px; width: ' + Math.round(Math.max(1, shown.length) * fs * .62 + 6) + 'px' };
+  }
+  renderVals() {
+    const f = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, ',');
+    const s = this.state, n = s.days.filter(Boolean).length, full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const day = s.max + (n ? s.extra : 0), avg = s.max + s.extra * n / 7, d = avg - 2550, week = Math.abs(d) * 7 / 7700;
+    const carbs = (k) => Math.max(0, Math.round((k - s.p * 4 - s.fat * 9) / 4)), pc = (g, k) => Math.round(g * k / day * 100), pp = pc(s.p, 4), pf = pc(s.fat, 9), pcb = Math.max(0, 100 - pp - pf);
+    const bar = (w, o) => 'height: 16px; border-radius: 4px; background: #F2B84B; opacity: ' + o + '; flex: ' + w + ' 1 0';
+    return {
+      max: this.num('max', 1850, 5000, 50, 0, 48), extra: this.num('extra', 0, 1000, 50, 0, 32), p: this.num('p', 60, 260, 5, 0, 20), fat: this.num('fat', 50, 180, 5, 0, 20),
+      baseLabel: n ? 'Maximum on rest days' : 'Daily maximum', avg: f(avg),
+      effect: Math.abs(d) < 25 ? 'You stay at about the same weight.' : 'That is ' + f(Math.abs(d)) + ' kcal ' + (d > 0 ? 'more' : 'less') + ' than you burn, about ' + week.toFixed(2) + ' kg ' + (d > 0 ? 'up' : 'down') + ' a week.',
+      days: full.map((name, i) => ({ name: name.slice(0, 2), full: name, on: s.days[i], pick: () => this.setState({ days: s.days.map((x, k) => k === i ? !x : x) }), style: 'height: 44px; border: 0; border-radius: 12px; padding: 0; font-size: 14px; font-weight: 600; ' + (s.days[i] ? 'background: #F2B84B; color: #0B0F14' : 'background: #1A222D; color: #F4F6F8') })),
+      trainLabel: n ? 'makes ' + f(day) + ' kcal' : 'choose a training day first', macroDay: n ? 'on a training day' : 'every day',
+      splitLabel: 'Protein ' + pp + ' percent, carbs ' + pcb + ' percent, fat ' + pf + ' percent', barP: bar(pp, 1), barC: bar(pcb, .6), barF: bar(pf, .3),
+      pPct: pp + '%', cPct: pcb + '%', fatPct: pf + '%', pSub: (s.p / 77.9).toFixed(1) + ' g per kg', fatSub: (s.fat / 77.9).toFixed(1) + ' g per kg',
+      c: carbs(day), cSub: n && s.extra ? carbs(s.max) + ' g on rest days' : 'Fills what is left'
+    };
+  }
+}
+</script>
+</body>
+</html>

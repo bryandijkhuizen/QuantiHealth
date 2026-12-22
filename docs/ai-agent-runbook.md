@@ -8,6 +8,7 @@ This is the handoff guide for Codex, Claude, Copilot, and other code AI agents w
 - Active TestFlight apps:
   - `QuantivitaNative`, version starts at `0.1.0`
   - `ProgressaNative`, version starts at `2.0.0`
+  - `VitaplateNative`, version starts at `0.1.0`
 - Active service:
   - `services/quantivita-mcp/server`, versioned independently from apps
 - Flutter app archives have been removed from this repo.
@@ -50,6 +51,7 @@ Use only target-specific tags:
 
 - `quantivita-native-ios-v<version>`
 - `progressa-native-ios-v<version>`
+- `vitaplate-native-ios-v<version>`
 - `quantivita-mcp-v<version>`
 
 Do not create a global `v<version>` tag.

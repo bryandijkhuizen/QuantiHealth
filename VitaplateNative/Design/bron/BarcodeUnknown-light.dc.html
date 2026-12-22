@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaplate – Barcode not found</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color: #7A5300;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.trk{height:8px;border-radius:999px;background:#D9DDD1;overflow:hidden;display:flex}
+.fil{height:8px;border-radius:999px;background:#B27708;flex:none}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.pri{height:52px;border:0;border-radius:12px;background: #F2B84B; color: #0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sec{height:52px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.row{min-height:56px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14}
+.nav{position:absolute;left:16px;right:16px;bottom:20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color: #7A5300;font-weight:600}
+</style>
+</helmet>
+<div class="scr" style="height: 844px">
+  <div style="padding: 16px 16px 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px"><a href="AddFood-light.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 16px">Cancel</a><div style="font-size: 16px; font-weight: 600">New barcode</div><div style="display: flex; justify-content: flex-end"></div></div>
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="padding: 0 4px; display: flex; flex-direction: column; gap: 8px"><h1 class="num" style="margin: 0; font-size: 28px; line-height: 34px">We do not know this product yet</h1><div class="mut" style="font-size: 14px; line-height: 20px">Barcode 8712345678906. Do one of these once, and the next scan finds it.</div></div>
+    <div class="card" style="padding: 0 16px"><a class="row" href="NewFood-light.dc.html" style="min-height: 80px; border-top: 0"><span style="width: 44px; height: 44px; border-radius: 12px; background: #D9DDD1; color: #7A5300; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Create it</span><span class="mut" style="font-size: 14px; line-height: 20px">Fill in the label yourself or scan it</span></span><span class="mut" style="display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a><a class="row" href="AddFood-light.dc.html" style="min-height: 80px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #D9DDD1; color: #7A5300; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Link it to a food you know</span><span class="mut" style="font-size: 14px; line-height: 20px">Search and pick, for example the same skyr in a bigger tub</span></span><span class="mut" style="display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a><a class="row" href="NewFood-light.dc.html" style="min-height: 80px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #D9DDD1; color: #7A5300; display: flex; align-items: center; justify-content: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M5 7h14M5 17h8"/></svg></span><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Log only the calories</span><span class="mut" style="font-size: 14px; line-height: 20px">Quick, without saving the product</span></span><span class="mut" style="display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></span></a></div>
+    <a class="sec" href="Scanner-light.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M12 9v6M16 9v6"/></svg>Scan again</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

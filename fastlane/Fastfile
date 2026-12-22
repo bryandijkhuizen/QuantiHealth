@@ -47,7 +47,9 @@ def signing_xcargs
     "CODE_SIGN_STYLE=Manual",
     ("PROVISIONING_PROFILE_SPECIFIER=\"#{provisioning_profile_name}\"" if ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").empty?),
     "CODE_SIGN_IDENTITY=\"Apple Distribution\"",
-    "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}"
+    "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}",
+    # Vitaplate's contact address for Open Food Facts. It is a secret so it stays out of the repo.
+    ("VP_CONTACT_EMAIL=\"#{ENV["VP_CONTACT_EMAIL"]}\"" if app_scheme == "VitaplateNative" && !ENV.fetch("VP_CONTACT_EMAIL", "").empty?)
   ].compact.join(" ")
 end
 
@@ -61,7 +63,20 @@ platform :ios do
     identifiers = [app_identifier] + ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").split(",").reject(&:empty?)
     profiles = identifiers.to_h { |identifier| [identifier, "match AppStore #{identifier}"] }
 
+    capabilities_changed = false
     if ENV.fetch("QUANTI_MATCH_BOOTSTRAP", "false") == "true"
+      # A new app has no App ID yet. Register it, with the capabilities its manifest entry
+      # names, before match asks for a profile. Capabilities are only added, never removed.
+      bundle_id = Spaceship::ConnectAPI::BundleId.find(app_identifier) ||
+                  Spaceship::ConnectAPI::BundleId.create(identifier: app_identifier, name: app_scheme, platform: "IOS")
+      enabled = bundle_id.get_capabilities
+      UI.message("App ID #{app_identifier} has: #{enabled.map { |c| c.capability_type || c.id }.join(", ")}")
+      ENV.fetch("IOS_CAPABILITIES", "").split(",").reject(&:empty?).each do |capability|
+        next if enabled.any? { |existing| existing.is_type?(capability) }
+        bundle_id.create_capability(capability)
+        # A profile made before the capability was on does not carry it, so match renews it.
+        capabilities_changed = true
+      end
       identifiers.drop(1).each do |identifier|
         next if Spaceship::ConnectAPI::BundleId.find(identifier)
         Spaceship::ConnectAPI::BundleId.create(
@@ -73,6 +88,7 @@ platform :ios do
     match(
       type: "appstore",
       readonly: ENV.fetch("QUANTI_MATCH_BOOTSTRAP", "false") != "true",
+      force: capabilities_changed,
       git_url: ENV.fetch("MATCH_GIT_URL"),
       app_identifier: identifiers,
       api_key: api_key

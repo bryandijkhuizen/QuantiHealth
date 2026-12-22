@@ -26,6 +26,7 @@ Use target-specific tags:
 
 - Quantivita iOS: `quantivita-native-ios-v<version>`
 - Progressa iOS: `progressa-native-ios-v<version>`
+- Vitaplate iOS: `vitaplate-native-ios-v<version>`
 - Quantivita MCP / homeserver: `quantivita-mcp-v<version>`
 - Quantivita Style Guide: `quantivita-style-guide-v<version>`
 
@@ -186,6 +187,7 @@ Shared:
 - `MATCH_PASSWORD`
 - `MATCH_GIT_URL`
 - `MATCH_GIT_BASIC_AUTHORIZATION`
+- `VITAPLATE_CONTACT_EMAIL` (Vitaplate only: contact address in the User-Agent for Open Food Facts)
 
 MCP deploy:
 

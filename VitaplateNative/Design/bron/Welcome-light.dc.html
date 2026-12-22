@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaplate – Welcome</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#E6E9E0}
+a{color: #7A5300;text-decoration:none}a:hover{color:#0B0F14}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#E6E9E0;color:#0B0F14;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card{background:#F4F5F0;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#4B5563}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4B5563;font-weight:600}
+.trk{height:8px;border-radius:999px;background:#D9DDD1;overflow:hidden;display:flex}
+.fil{height:8px;border-radius:999px;background:#B27708;flex:none}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#D9DDD1;color:#0B0F14;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.pri{height:52px;border:0;border-radius:12px;background: #F2B84B; color: #0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sec{height:52px;border:0;border-radius:12px;background:#D9DDD1;color:#0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.row{min-height:56px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(11,15,20,.14);color:#0B0F14}
+.nav{position:absolute;left:16px;right:16px;bottom:20px;height:68px;background:#F4F5F0;border:1px solid rgba(11,15,20,.14);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#4B5563;font-weight:500}
+.tab.on{color: #7A5300;font-weight:600}
+</style>
+</helmet>
+<div class="scr" style="height: 844px">
+  <div style="padding: 72px 24px 0"><div style="display: flex; align-items: center; gap: 16px"><svg width="64" height="64" viewBox="0 0 64 68" role="img" aria-label="Vitaplate"><circle cx="32" cy="32" r="25" fill="none" stroke="#0B0F14" stroke-width="6.5"/><path d="M20 22V28C20 35 25 38 32 38C39 38 44 35 44 28V22M32 19V57" fill="none" stroke="#E6E9E0" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 22V28C20 35 25 38 32 38C39 38 44 35 44 28V22M32 19V57" fill="none" stroke="#0B0F14" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="57" r="7.5" fill="#7A5300" stroke="#E6E9E0" stroke-width="4"/></svg><div style="display: flex; flex-direction: column; gap: 6px"><span class="num" style="font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">vitaplate</span><span style="display: flex; align-items: center; gap: 6px; font: 500 13px Inter, sans-serif; color: #4B5563; white-space: nowrap"><svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="#0F766E" stroke-width="6.5"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.7 49.7" fill="none" stroke="#E6E9E0" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.7 49.7" fill="none" stroke="#0B0F14" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49.7" cy="49.7" r="7.5" fill="#0F766E" stroke="#E6E9E0" stroke-width="4"/></svg>a product by Quantivita</span></div></div></div>
+  <div style="padding: 56px 24px 0; display: flex; flex-direction: column; gap: 12px">
+    <h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px; letter-spacing: -0.01em">Log what you eat. Know what is left.</h1>
+    <p class="mut" style="margin: 0; font-size: 16px; line-height: 24px">One daily maximum, three macros, nothing else to keep track of.</p>
+  </div>
+  <div style="padding: 32px 24px 0; display: flex; flex-direction: column">
+    <div class="row" style="min-height: 72px"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Quantivita</span><span class="mut" style="font-size: 14px; line-height: 20px">Uses your training and energy to set the plan</span></span><button class="sec" style="height: 44px; padding: 0 16px; font-size: 14px">Connect</button></div>
+    <div class="row" style="min-height: 72px; border-bottom: 1px solid rgba(11,15,20,.14)"><span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 600">Apple Health</span><span class="mut" style="font-size: 14px; line-height: 20px">Reads your weight, saves what you log</span></span><button class="sec" style="height: 44px; padding: 0 16px; font-size: 14px">Connect</button></div>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #E6E9E0; border-top: 1px solid rgba(11,15,20,.14); padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 8px"><a class="pri" href="Goal-light.dc.html">Set up my plan</a><a class="sec" style="background: transparent" href="Main-light.dc.html">Log without a plan</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

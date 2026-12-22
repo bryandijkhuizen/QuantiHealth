@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaplate – Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F2B84B;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.trk{height:8px;border-radius:999px;background:#1A222D;overflow:hidden;display:flex}
+.fil{height:8px;border-radius:999px;background:#F2B84B;flex:none}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.pri{height:52px;border:0;border-radius:12px;background:#F2B84B;color:#0B0F14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.sec{height:52px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+.row{min-height:56px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8}
+.nav{position:absolute;left:16px;right:16px;bottom:20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F2B84B;font-weight:600}
+</style>
+</helmet>
+<div class="scr" style="height: 1319px">
+  <div style="padding: 20px 20px 0; display: flex; align-items: center; justify-content: space-between">
+    <div>
+      <div class="mut" style="font-size: 14px; font-weight: 600">Tuesday 22 December</div>
+      <h1 class="num" style="margin: 4px 0 0; font-size: 40px; line-height: 44px; letter-spacing: -0.01em">Today</h1>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <button class="rnd" aria-label="Previous day"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button class="rnd" aria-label="Next day" disabled style="opacity: .4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+
+  <div style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div class="lbl">Left today</div>
+          <div class="num" style="font-size: 56px; line-height: 56px; letter-spacing: -0.02em">1,575</div>
+          <div class="mut" style="font-size: 14px; line-height: 20px">of 2,800 kcal, training day<br>1,225 eaten so far</div>
+        </div>
+        <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="44 percent of today's maximum eaten" style="flex: none"><circle cx="62" cy="62" r="52" fill="none" stroke="#1A222D" stroke-width="13"/><circle cx="62" cy="62" r="52" fill="none" stroke="#F2B84B" stroke-width="13" stroke-linecap="round" stroke-dasharray="143 327" transform="rotate(-90 62 62)"/><text x="62" y="70" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="24" font-weight="600" fill="#F4F6F8">44%</text></svg>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; border-top: 1px solid rgba(255,255,255,.10); padding-top: 16px">
+        <div style="display: flex; flex-direction: column; gap: 8px"><div style="font-size: 14px; font-weight: 600">Protein</div><div class="trk"><div class="fil" style="width: 61%"></div></div><div class="mut" style="font-size: 14px"><span class="num" style="font-size: 16px; color: #F4F6F8">86</span> / 140 g</div></div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><div style="font-size: 14px; font-weight: 600">Carbs</div><div class="trk"><div class="fil" style="width: 38%"></div></div><div class="mut" style="font-size: 14px"><span class="num" style="font-size: 16px; color: #F4F6F8">143</span> / 380 g</div></div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><div style="font-size: 14px; font-weight: 600">Fat</div><div class="trk"><div class="fil" style="width: 40%"></div></div><div class="mut" style="font-size: 14px"><span class="num" style="font-size: 16px; color: #F4F6F8">32</span> / 80 g</div></div>
+      </div>
+    </div>
+
+    <sc-for list="{{ meals }}" as="m" hint-placeholder-count="4">
+      <div class="card" style="padding: 8px 16px">
+        <div style="min-height: 52px; display: flex; align-items: center; gap: 12px">
+          <h2 class="num" style="margin: 0; flex: 1; font-size: 20px; line-height: 26px">{{ m.name }}</h2>
+          <span style="font-size: 14px" class="mut">{{ m.total }}</span>
+          <a class="rnd" href="AddFood.dc.html" aria-label="{{ m.addLabel }}" style="{{ m.addStyle }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+        </div>
+        <sc-for list="{{ m.items }}" as="i" hint-placeholder-count="3">
+          <a class="row" href="Portion.dc.html">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 16px; font-weight: 500">{{ i.name }}</span><span class="mut" style="font-size: 14px">{{ i.amount }}</span></span>
+            <span class="num" style="font-size: 16px">{{ i.kcal }}</span>
+          </a>
+        </sc-for>
+      </div>
+    </sc-for>
+    <a class="sec" href="Meals.dc.html" style="font-size: 14px">Choose your meals</a>
+  </div>
+
+  <nav class="nav" aria-label="Main">
+    <a class="tab on" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>Today</a>
+    <a class="tab" href="Week.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Week</a>
+    <a href="AddFood.dc.html" aria-label="Log food" style="justify-self: center; width: 52px; height: 52px; border-radius: 999px; background: #F2B84B; color: #0B0F14; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+    <a class="tab" href="Foods.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>Foods</a>
+    <a class="tab" href="Plan.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>Plan</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1319}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const meal = (name, total, items) => ({ name, total, items: items.map(([name, amount, kcal]) => ({ name, amount, kcal })), addLabel: 'Add to ' + name.toLowerCase(), addStyle: items.length ? '' : 'background: #F2B84B; color: #0B0F14' });
+    return { meals: [
+      meal('Breakfast', '430 kcal', [['Skyr, natural', '250 g', '158'], ['Oats', '60 g', '222'], ['Blueberries', '100 g', '50']]),
+      meal('Lunch', '568 kcal', [['Whole-wheat bread', '4 slices · 140 g', '336'], ['Gouda cheese', '2 slices · 40 g', '148'], ['Chicken breast slices', '80 g', '84']]),
+      meal('After lunch', '227 kcal', [['Peanut butter', '20 g', '120'], ['Banana', '1 medium · 120 g', '107']]),
+      meal('Dinner', 'Nothing logged yet', [])
+    ] };
+  }
+}
+</script>
+</body>
+</html>

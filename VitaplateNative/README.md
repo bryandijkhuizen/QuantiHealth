@@ -1,0 +1,66 @@
+# Vitaplate Native
+
+iPhone app for logging food: one daily maximum in kcal, three macros and little else. SwiftUI, SwiftData, iOS 17 and later, portrait. The design and the build brief are in `Design/` (`PROMPT.md`, `SCHERMEN.md`, `merk/tokens.json`, `schermen/`).
+
+Generate the Xcode project after adding or removing files:
+
+```sh
+ruby Scripts/generate_project.rb
+```
+
+Regenerate the color sets after changing `Design/merk/tokens.json`:
+
+```sh
+python3 Scripts/generate_colors.py
+```
+
+Run the tests:
+
+```sh
+bash ../scripts/test_vitaplate_native.sh
+```
+
+## Layout
+
+- `VitaplateNative/Rules`: all calculation rules as pure Swift types without UI, covered by unit tests.
+- `VitaplateNative/Models`: SwiftData models. Version 1 stores everything on the device.
+- `VitaplateNative/UI`: design tokens (`VPTheme`), components (`VP*`) and the app shell with the tab bar.
+- `VitaplateNative/Views`: the screens.
+
+Open the component gallery in a debug build with the launch argument `-VPGallery`.
+`-VPSampleData` fills an in-memory store with an example day, and `-VPSampleDatabase` replaces Open Food Facts with a stand-in that sends no requests.
+`-VPSampleHealth` shows Apple Health as connected with 28 example days without touching HealthKit, and `-VPWelcome` opens the Welcome screen again.
+
+Apple Health needs the HealthKit capability (`Resources/VitaplateNative.entitlements`). All HealthKit code is in `Services/VitaplateHealthKitService.swift`. Build for the simulator with signing left on, otherwise the entitlement is missing and Connect does nothing.
+
+Open Food Facts asks for a contact address in the User-Agent. The TestFlight workflow takes it from the GitHub secret `VITAPLATE_CONTACT_EMAIL` and passes it as the build setting `VP_CONTACT_EMAIL`. Do not put the address in the repo. Local builds send none.
+
+## Screen texts
+
+The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills the catalog when you build in the app. After a build from the command line, run `Scripts/sync_strings.sh <derived data folder>`.
+
+## Scan label
+
+`Views/Scan/ScanLabelScreen.swift` takes a photo, `Services/LabelReader.swift` reads its text on the device and `Rules/LabelRule.swift` picks the values per 100 out of it. Dutch, English, German and French labels. The camera part only runs on a real iPhone; the simulator shows the state without a camera.
+
+## Privacy
+
+- Everything logged stays on the device, and in Apple Health after Connect. There is no account and no server.
+- A search term or a barcode goes to Open Food Facts. A label photo is read on the device and not kept.
+- `Resources/PrivacyInfo.xcprivacy` declares no tracking, no collected data and the use of UserDefaults (reason CA92.1).
+- Usage texts for the camera and Apple Health are in `Resources/Info.plist`.
+
+## Before TestFlight
+
+These steps need the owner of the Apple account and are not done yet:
+
+1. Run the TestFlight workflow once for `vitaplate-native` with `bootstrap_signing` on. It registers the bundle identifier `com.bryandijkh.vitaplate` with HealthKit and makes the signing assets.
+2. Create the app in App Store Connect and answer the privacy questions with the points above.
+3. Set the GitHub secret `VITAPLATE_CONTACT_EMAIL`.
+4. Run the workflow again, or push the tag `vitaplate-native-ios-v<version>`, to upload a build.
+5. Test on an iPhone what the simulator cannot show: the camera for barcodes and labels, the light, and reading weight and energy from Apple Health.
+
+## Open points
+
+- The tab bar and the number inputs stop growing at the larger text sizes, so they keep fitting the screen. All other text follows Dynamic Type.
+- Screens that are pushed have a back arrow where the design shows Cancel.

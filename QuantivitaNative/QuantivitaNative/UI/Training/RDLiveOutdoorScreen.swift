@@ -12,6 +12,8 @@ import SwiftUI
 struct RDLiveOutdoorScreen: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var session: ActiveOutdoorSession
+    /// Live heart rate from the Apple Watch recording alongside (silent by default).
+    @ObservedObject private var watch = PhoneWorkoutMirroringService.shared
     @Binding var path: NavigationPath
 
     @State private var cameraPosition: MapCameraPosition = .automatic
@@ -58,6 +60,9 @@ struct RDLiveOutdoorScreen: View {
                     .frame(width: 44, height: 44).background(RDColor.surface, in: Circle()).shadow(color: .black.opacity(0.15), radius: 4, y: 2)
             }
             Spacer()
+            if watch.isRecordingOnWatch {
+                heartRateIndicator
+            }
             gpsIndicator
         }
         .padding(.horizontal, RDSpacing.lg)
@@ -73,6 +78,18 @@ struct RDLiveOutdoorScreen: View {
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(RDColor.surface, in: Capsule())
         .shadow(color: .black.opacity(0.1), radius: 3, y: 1)
+    }
+
+    private var heartRateIndicator: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "heart.fill").font(RDFont.sized(11))
+            Text(watch.currentHeartRateBpm.map { "\(Int($0.rounded()))" } ?? "--").font(RDFont.captionBold()).monospacedDigit()
+        }
+        .foregroundStyle(RDColor.destructive)
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(RDColor.surface, in: Capsule())
+        .shadow(color: .black.opacity(0.1), radius: 3, y: 1)
+        .accessibilityLabel(watch.currentHeartRateBpm.map { "Heart rate \(Int($0.rounded())) beats per minute" } ?? "Heart rate not available yet")
     }
 
     private var gpsLabel: String {

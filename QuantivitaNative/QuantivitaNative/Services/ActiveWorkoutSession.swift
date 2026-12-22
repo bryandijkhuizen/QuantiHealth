@@ -172,6 +172,9 @@ final class ActiveWorkoutSession: ObservableObject {
         exercises = snapshot.exercises
         workout = snapshot.workout
         isActive = true
+        WorkoutLiveActivityController.shared.start(
+            id: snapshot.workout.id, kind: .strength, title: snapshot.workout.title, startedAt: snapshot.startedAt
+        )
     }
 
     var totalSetsLogged: Int { exercises.reduce(0) { $0 + $1.sets.filter { $0.serverId != nil }.count } }
@@ -230,6 +233,7 @@ final class ActiveWorkoutSession: ObservableObject {
         // @Published state (read reactively by RDActiveWorkoutScreen) reflects whatever happens
         // once this finishes, whether that's success, failure, or a silent local fallback.
         Task { await PhoneWorkoutMirroringService.shared.start(workoutId: created.id) }
+        WorkoutLiveActivityController.shared.start(id: created.id, kind: .strength, title: created.title, startedAt: startedAt)
     }
 
     /// "Repeat last": starts a new workout with the same exercises as `previous` (sets
@@ -357,6 +361,7 @@ final class ActiveWorkoutSession: ObservableObject {
         // isActive first, same reasoning as start(): persist() checks it before writing, so
         // clearing the other fields below can't resurrect a snapshot of the just-finished workout.
         isActive = false
+        WorkoutLiveActivityController.shared.end()
         UserDefaults.standard.removeObject(forKey: Self.snapshotKey)
         workout = nil
         exercises = []

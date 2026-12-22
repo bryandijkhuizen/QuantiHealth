@@ -19,6 +19,10 @@ struct WatchWorkoutView: View {
 
     var body: some View {
         Group {
+            if manager.isSilent && manager.isActive {
+                // Started from the iPhone with watch controls off: measure only, no buttons.
+                WatchSilentRecordingScreen()
+            } else {
             switch screen {
             case .home: WatchHomeScreen(screen: $screen)
             case .menu: WatchMenuScreen(screen: $screen)
@@ -28,6 +32,7 @@ struct WatchWorkoutView: View {
             case .controls: WatchControlsScreen(screen: $screen)
             case .summary: WatchSummaryScreen(screen: $screen)
             }
+            }
         }
         .onAppear { manager.recoverIfNeeded() }
         // Covers both paths into a running workout: tapping Strength/Run here, and the
@@ -35,6 +40,8 @@ struct WatchWorkoutView: View {
         // still showing Home/Start from a previous cold launch.
         .onChange(of: manager.isActive) { _, isActive in
             if isActive, screen == .home || screen == .start { screen = .active }
+            // A silent session ends without a summary: back to Home, not a stale Active screen.
+            if !isActive, manager.isSilent { screen = .home }
         }
         .onChange(of: manager.justFinished) { _, justFinished in
             if justFinished { screen = .summary }
@@ -522,6 +529,29 @@ private struct WatchStartScreen: View {
 }
 
 // MARK: - 30. Workout running
+
+/// Shown while the iPhone records with "Control from Apple Watch" off: the watch only
+/// measures. Deliberately no buttons or gestures; pause/finish live on the iPhone.
+private struct WatchSilentRecordingScreen: View {
+    @EnvironmentObject private var manager: WatchWorkoutManager
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "iphone").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(hex: "4FE3C1"))
+            Text(manager.runningState == .paused ? "Paused on iPhone" : "Recording on iPhone")
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(hex: "A9B3C1"))
+            Text(watchTimeText(manager.elapsedSeconds))
+                .font(WatchFont.display(30)).monospacedDigit().foregroundStyle(Color.watchInk)
+            HStack(spacing: 4) {
+                Image(systemName: "heart.fill").foregroundStyle(Color.watchDanger).font(.system(size: 12))
+                Text(manager.heartRateBpm.map { "\(Int($0))" } ?? "--").font(WatchFont.display(18)).foregroundStyle(Color.watchInk)
+                Text("BPM").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(hex: "A9B3C1"))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
 
 private struct WatchActiveScreen: View {
     @EnvironmentObject private var manager: WatchWorkoutManager

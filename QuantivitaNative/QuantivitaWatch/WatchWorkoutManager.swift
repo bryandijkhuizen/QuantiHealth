@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import HealthKit
 import WidgetKit
@@ -28,6 +29,10 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// exercise — the snapshot's own setNumber only counts sets for the single current
     /// exercise, so this is the one accurate "how many sets this workout" the watch has.
     @Published var setsLoggedThisWorkout = 0
+    /// True for a session the iPhone started while "Control from Apple Watch" is off: the
+    /// watch only measures (heart rate, energy, distance, route) and shows a passive screen,
+    /// every control stays on the iPhone. Cleared once that session is finished/discarded.
+    @Published var isSilent = false
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -35,6 +40,12 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     private var externalId: String?
     private var startDate: Date?
     private var timer: Timer?
+    private var locationType: HKWorkoutSessionLocationType = .indoor
+    /// Outdoor sessions record their own GPS route on the watch, so the HKWorkout the watch
+    /// saves carries heart rate, energy, distance *and* the map in one workout.
+    private var routeBuilder: HKWorkoutRouteBuilder?
+    private var locationManager: CLLocationManager?
+    private var routePointCount = 0
 
     var isActive: Bool { runningState == .running || runningState == .paused }
     /// The Quantivita workout id this session is recording against — needed by the Log Set
@@ -69,10 +80,13 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// Starts a brand-new session for `externalId` (the Quantivita workout id) — called
     /// either from a watch-local "Start" action or right after `startWatchApp` wakes this
     /// app from the iPhone.
-    func start(activityType: HKWorkoutActivityType, externalId: String) {
+    func start(
+        activityType: HKWorkoutActivityType, externalId: String,
+        locationType: HKWorkoutSessionLocationType = .indoor, silent: Bool = false
+    ) {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = activityType
-        configuration.locationType = .indoor
+        configuration.locationType = locationType == .outdoor ? .outdoor : .indoor
         do {
             let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
             let builder = session.associatedWorkoutBuilder()
@@ -83,6 +97,9 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             self.builder = builder
             self.externalId = externalId
             self.setsLoggedThisWorkout = 0
+            self.isSilent = silent
+            self.locationType = configuration.locationType
+            self.justFinished = false
             // Clears out whatever exercise/set text a *previous* workout's snapshot left
             // behind — a watch-started session (no linked iPhone ActiveWorkoutSession, see
             // start screen) never gets a fresh push of its own to overwrite it otherwise.
@@ -96,9 +113,28 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
                 try? await session.startMirroringToCompanionDevice()
             }
             startTimer()
+            if configuration.locationType == .outdoor { startRoute() }
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    private func startRoute() {
+        routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+        routePointCount = 0
+        let manager = CLLocationManager()
+        manager.delegate = self
+        manager.activityType = .fitness
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = 5
+        locationManager = manager
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        manager.startUpdatingLocation()
+    }
+
+    private func stopRoute() {
+        locationManager?.stopUpdatingLocation()
+        locationManager = nil
     }
 
     /// Re-attaches to a session HealthKit kept running after the app was killed/relaunched.
@@ -128,7 +164,7 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// to relay it before this was called — see PhoneWorkoutMirroringService.finish().
     func defaultMetadata() -> [String: Any] {
         var metadata: [String: Any] = [
-            HKMetadataKeyIndoorWorkout: true,
+            HKMetadataKeyIndoorWorkout: locationType != .outdoor,
             HKMetadataKeyWorkoutBrandName: "Quantivita",
         ]
         if let externalId {
@@ -150,6 +186,10 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     /// see PhoneWorkoutMirroringService.quantivitaMetadata(for:).
     func finish(metadata: [String: Any]) async {
         guard let session, let builder else { return }
+        let wasSilent = isSilent
+        let routeBuilder = self.routeBuilder
+        self.routeBuilder = nil
+        stopRoute()
         // Cleared *before* any await: session.end() below can itself trigger the
         // HKWorkoutSessionDelegate callback (didChangeTo .ended), which also calls
         // finish(metadata:) — since this type is @MainActor, that re-entrant call only
@@ -183,6 +223,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             try await builder.endCollection(at: end)
             try await builder.addMetadata(metadata)
             let saved = try await builder.finishWorkout()
+            var savedRoutePoints = 0
+            if let saved, let routeBuilder {
+                if routePointCount > 0, (try? await routeBuilder.finishRoute(with: saved, metadata: nil)) != nil {
+                    savedRoutePoints = routePointCount
+                } else {
+                    routeBuilder.discard()
+                }
+            }
             if let saved, let externalId {
                 WorkoutLinkMessenger.shared.send([
                     "externalId": externalId,
@@ -191,15 +239,20 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             }
             // Straight to the iPhone (which uploads it), without waiting for this HKWorkout
             // to sync to the phone's Health store.
-            if let saved { sendFinishedWorkout(saved) }
-            if saved != nil { justFinished = true }
+            if let saved { sendFinishedWorkout(saved, routePointCount: savedRoutePoints) }
+            // A silent session has no summary to tap away on the watch: the iPhone shows it.
+            if saved != nil, !wasSilent { justFinished = true }
         } catch {
             lastError = error.localizedDescription
         }
         stopTimer()
+        if wasSilent {
+            dismissSummary()
+            isSilent = false
+        }
     }
 
-    private func sendFinishedWorkout(_ workout: HKWorkout) {
+    private func sendFinishedWorkout(_ workout: HKWorkout, routePointCount: Int) {
         let bpm = HKUnit.count().unitDivided(by: .minute())
         let heartRate = workout.statistics(for: HKQuantityType(.heartRate))
         let energy = workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
@@ -214,7 +267,8 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
             distanceMeters: workout.totalDistance?.doubleValue(for: .meter()) ?? 0,
             averageHeartRate: heartRate?.averageQuantity()?.doubleValue(for: bpm),
             maxHeartRate: heartRate?.maximumQuantity()?.doubleValue(for: bpm),
-            finishedAt: .now
+            finishedAt: .now,
+            routePointCount: routePointCount
         )
         WorkoutLinkMessenger.shared.sendUrgentEvent(event.asEventPayload)
     }
@@ -245,7 +299,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         endingSession?.stopActivity(with: end)
         endingSession?.end()
         endingBuilder?.discardWorkout()
+        routeBuilder?.discard()
+        routeBuilder = nil
+        stopRoute()
         stopTimer()
+        if isSilent {
+            dismissSummary()
+            isSilent = false
+        }
     }
 
     /// Mirrors HealthKitService.existingLiveWorkout on the iOS side — only ever matches a
@@ -324,6 +385,27 @@ extension WatchWorkoutManager: HKLiveWorkoutBuilderDelegate {
                     break
                 }
             }
+        }
+    }
+}
+
+extension WatchWorkoutManager: CLLocationManagerDelegate {
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        // Same accuracy filter as the iPhone's ActiveOutdoorSession: a wild fix would bend the route.
+        let usable = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 }
+        guard !usable.isEmpty else { return }
+        Task { @MainActor in
+            guard let routeBuilder = self.routeBuilder, self.runningState == .running else { return }
+            if (try? await routeBuilder.insertRouteData(usable)) != nil {
+                self.routePointCount += usable.count
+            }
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        Task { @MainActor in
+            if status == .authorizedWhenInUse || status == .authorizedAlways { self.locationManager?.startUpdatingLocation() }
         }
     }
 }

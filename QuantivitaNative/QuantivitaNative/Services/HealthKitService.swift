@@ -64,14 +64,26 @@ final class HealthKitService {
                 if let type = HKObjectType.quantityType(forIdentifier: identifier) { reads.insert(type) }
             }
         }
-        let shares: Set<HKSampleType> = Set([
+        // The watch's HKLiveWorkoutDataSource only records what Quantivita may write, so
+        // every metric a run/ride/walk can produce is listed (running dynamics, cycling).
+        var shares: Set<HKSampleType> = Set([
             HKObjectType.workoutType(), HKSeriesType.workoutRoute(),
             HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
+            HKObjectType.quantityType(forIdentifier: .basalEnergyBurned),
             HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
             HKObjectType.quantityType(forIdentifier: .distanceCycling),
             HKObjectType.quantityType(forIdentifier: .distanceSwimming),
             HKObjectType.quantityType(forIdentifier: .heartRate),
+            HKObjectType.quantityType(forIdentifier: .stepCount),
+            HKObjectType.quantityType(forIdentifier: .runningSpeed),
+            HKObjectType.quantityType(forIdentifier: .runningPower),
+            HKObjectType.quantityType(forIdentifier: .runningStrideLength),
+            HKObjectType.quantityType(forIdentifier: .runningGroundContactTime),
+            HKObjectType.quantityType(forIdentifier: .runningVerticalOscillation),
         ].compactMap { $0 })
+        for identifier: HKQuantityTypeIdentifier in [.cyclingPower, .cyclingCadence, .cyclingSpeed] {
+            if let type = HKObjectType.quantityType(forIdentifier: identifier) { shares.insert(type) }
+        }
         try await store.requestAuthorization(toShare: shares, read: reads)
     }
 
@@ -1097,6 +1109,15 @@ final class HealthKitService {
         }
         try await builder.endCollection(at: end)
         guard let workout = try await builder.finishWorkout() else { throw HealthKitError.unavailable }
+        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
+        return workout
+    }
+
+    /// For an outdoor activity the Apple Watch saved (silent recording from the iPhone):
+    /// returns it once it has synced to this iPhone's Health store, attaching the iPhone's
+    /// own GPS route when the watch couldn't record one. Nil while it hasn't synced yet.
+    func adoptWatchWorkout(uuid: String, attachingRoute locations: [CLLocation]) async throws -> HKWorkout? {
+        guard let id = UUID(uuidString: uuid), let workout = try await healthKitWorkouts(ids: [id]).first else { return nil }
         if !locations.isEmpty { try await writeRoute(locations, to: workout) }
         return workout
     }

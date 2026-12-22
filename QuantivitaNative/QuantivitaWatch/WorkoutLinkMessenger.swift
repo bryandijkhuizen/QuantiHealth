@@ -147,6 +147,9 @@ struct WatchFinishedWorkoutEvent: Codable, Equatable {
     var averageHeartRate: Double?
     var maxHeartRate: Double?
     var finishedAt: Date
+    /// GPS points the watch attached as the workout's route (outdoor sessions only). 0/nil
+    /// means the iPhone should attach its own recorded route instead.
+    var routePointCount: Int? = nil
 
     var asEventPayload: [String: Any] {
         ["kind": Self.kind, "payload": (try? JSONEncoder().encode(self)) ?? Data()]

@@ -8,13 +8,13 @@ import HealthKit
 /// in-progress recording survives a Health↔Training mode switch, not just switching between
 /// Training's own tabs.
 ///
-/// Known scope cuts, not built in this pass (see the Part 4 report): iPhone-only — there is
-/// no Watch-mirrored HKWorkoutSession here, so recording without the phone in hand isn't
-/// supported yet; foreground location only (no "Always"/background mode, so locking the
-/// phone or switching apps pauses GPS collection — no entitlement/background-mode change was
-/// made without being able to verify it on a signed, real device); no live heart rate
-/// (requires either a paired Watch or an HR accessory, neither wired up here); auto-pause is
-/// not implemented.
+/// With "Record with Apple Watch" on, the iPhone also starts a (silent by default) outdoor
+/// HKWorkoutSession on the watch via PhoneWorkoutMirroringService: the watch measures heart
+/// rate, energy, distance, running/cycling metrics and its own route, and saves the one
+/// HKWorkout; this iPhone keeps all controls and its GPS track (live map, and the route
+/// fallback if the watch couldn't record one). Without a watch it saves its own GPS-only
+/// workout, as before. Location keeps running while the phone is locked (background mode
+/// "location", When-In-Use authorization). Auto-pause is not implemented.
 @MainActor
 final class ActiveOutdoorSession: NSObject, ObservableObject {
     enum ActivityKind: String, Codable, Equatable {
@@ -48,6 +48,10 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
     @Published private(set) var gpsSignal: GPSSignal = .none
     @Published private(set) var route: [CLLocationCoordinate2D] = []
     @Published var error: String?
+    /// Quantivita id for this recording; tags the watch's HKWorkout (HKMetadataKeyExternalUUID).
+    private(set) var externalId: String?
+    /// True once this recording asked the watch to record alongside it.
+    private var usesWatch = false
 
     private let locationManager = CLLocationManager()
     private var rawLocations: [CLLocation] = []
@@ -60,6 +64,9 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
         locationManager.activityType = .fitness
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.distanceFilter = 5
+        // UIBackgroundModes "location": a pocketed, locked phone keeps tracking the route.
+        locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.showsBackgroundLocationIndicator = true
     }
 
     func start(kind: ActivityKind) {
@@ -76,6 +83,19 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
         isActive = true
         isPaused = false
         startTimer()
+        let id = UUID().uuidString
+        externalId = id
+        usesWatch = !PhoneWorkoutMirroringService.shared.isActive
+        if usesWatch {
+            Task {
+                await PhoneWorkoutMirroringService.shared.start(
+                    workoutId: id, activityType: kind.hkActivityType, locationType: .outdoor, localFallback: false
+                )
+            }
+        }
+        WorkoutLiveActivityController.shared.start(
+            id: id, kind: .outdoor(kind.rawValue), title: kind.title, startedAt: startedAt
+        )
         switch locationManager.authorizationStatus {
         case .notDetermined:
             locationManager.requestWhenInUseAuthorization()
@@ -91,6 +111,8 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
         isPaused = true
         locationManager.stopUpdatingLocation()
         stopTimer()
+        if usesWatch { PhoneWorkoutMirroringService.shared.pause() }
+        WorkoutLiveActivityController.shared.setPaused(true, elapsed: elapsedSeconds)
     }
 
     func resume() {
@@ -98,6 +120,8 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
         isPaused = false
         locationManager.startUpdatingLocation()
         startTimer()
+        if usesWatch { PhoneWorkoutMirroringService.shared.resume() }
+        WorkoutLiveActivityController.shared.setPaused(false, elapsed: elapsedSeconds)
     }
 
     /// Saves the recorded route as an HKWorkout (dec11 handoff: "Finish → HKWorkout met
@@ -109,6 +133,27 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
         stopTimer()
         locationManager.stopUpdatingLocation()
         isActive = false
+        WorkoutLiveActivityController.shared.end()
+        let mirroring = PhoneWorkoutMirroringService.shared
+        if usesWatch, mirroring.isRecordingOnWatch, let externalId {
+            // The watch saves the one HKWorkout (heart rate, energy, distance, route).
+            await mirroring.finish()
+            usesWatch = false
+            guard let event = await mirroring.awaitFinishedWorkout(externalId: externalId) else {
+                model.message = "Saved on your Apple Watch. It shows up once Health has synced."
+                return nil
+            }
+            let needsPhoneRoute = (event.routePointCount ?? 0) == 0
+            if let workout = await model.adoptWatchOutdoorWorkout(
+                uuid: event.hkWorkoutUUID, routeLocations: needsPhoneRoute ? rawLocations : []
+            ) {
+                return workout
+            }
+            model.message = "Saved on your Apple Watch. It shows up once Health has synced."
+            return nil
+        }
+        if usesWatch { mirroring.discard() }
+        usesWatch = false
         guard !rawLocations.isEmpty else { return nil }
         return await model.saveOutdoorWorkout(
             activityType: activityKind.hkActivityType, start: startedAt, end: Date(),
@@ -117,6 +162,9 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
     }
 
     func discard() {
+        if usesWatch { PhoneWorkoutMirroringService.shared.discard() }
+        usesWatch = false
+        WorkoutLiveActivityController.shared.end()
         stopTimer()
         locationManager.stopUpdatingLocation()
         isActive = false
@@ -129,7 +177,11 @@ final class ActiveOutdoorSession: NSObject, ObservableObject {
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.elapsedSeconds += 1 }
+            Task { @MainActor in
+                guard let self else { return }
+                self.elapsedSeconds += 1
+                WorkoutLiveActivityController.shared.updateDistance(self.distanceMeters)
+            }
         }
     }
 

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#A9B3C1}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#F7819f}
+</style>
+</helmet>
+<div class="scr" style="height: 1260px"><div style="padding: 16px 16px 0; display: flex; align-items: center; justify-content: space-between; min-height: 44px"><a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Skate</a></div><div style="padding: 4px 20px 0"><h1 class="num" style="margin: 0; font-size: 40px; line-height: 44px">Settings</h1></div><div class="bod"><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div class="lbl" style="padding-top: 12px">While you skate</div><sc-for list="{{ sw }}" as="x" hint-placeholder-count="3"><button class="row" onClick="{{ x.tap }}" aria-pressed="{{ x.on }}" style="width: 100%; border: 0; border-top: {{ x.line }}; background: transparent; text-align: left; min-height: 68px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">{{ x.name }}</span><span class="mut sm">{{ x.sub }}</span></span><span style="flex: none; width: 52px; height: 32px; border-radius: 999px; background: {{ x.bg }}; display: flex; align-items: center; justify-content: {{ x.pos }}; padding: 3px; box-sizing: border-box"><span style="width: 26px; height: 26px; border-radius: 999px; background: {{ x.dot }}"></span></span></button></sc-for></div><div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; "><div class="lbl">Appearance</div><div class="seg" role="group" aria-label="Appearance"><button class="{{ a0 }}" onClick="{{ p0 }}">Automatic</button><button class="{{ a1 }}" onClick="{{ p1 }}">Light</button><button class="{{ a2 }}" onClick="{{ p2 }}">Dark</button></div></div><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div class="lbl" style="padding-top: 12px">Permissions</div><a class="row" href="NoLocation.dc.html" style="border-top: 0"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Location</span><span class="mut sm">Routes and outdoor laps</span></span><span class="mut sm">While using</span></a><a class="row" href="NoMotion.dc.html"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Motion</span><span class="mut sm">Counts corners indoors</span></span><span class="mut sm">On</span></a><a class="row" href="HealthFail.dc.html"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Apple Health</span><span class="mut sm">Heart rate and sessions</span></span><span class="mut sm">On</span></a></div><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div class="lbl" style="padding-top: 12px">Devices and gear</div><div class="row" style="border-top: 0"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Apple Watch</span><span class="mut sm">Connected</span></span><span style="color: #5EE08A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span></div><a class="row" href="Gear.dc.html"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Your skates</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a><a class="row" href="Rinks.dc.html"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Rinks and routes</span></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></div><div class="card" style="padding: 4px 16px; display: flex; flex-direction: column; gap: 0px; "><div class="lbl" style="padding-top: 12px">Your data</div><button class="row" style="width: 100%; border: 0; background: transparent; text-align: left"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">Export everything</span><span class="mut sm">All sessions and laps in one file</span></span></button><button class="row" onClick="{{ del }}" style="width: 100%; border-width: 1px 0 0; background: transparent; text-align: left"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600; color: #FF9C9C">{{ delT }}</span><span class="mut sm">{{ delS }}</span></span></button><sc-if value="{{ ask }}" hint-placeholder-val="{{ false }}"><button class="sec" onClick="{{ keep }}" style="margin-bottom: 12px">Keep my data</button></sc-if></div><div class="mut" style="margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="25" fill="none" stroke="#4FE3C1" stroke-width="6.500"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.700 49.700" fill="none" stroke="#0B0F14" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 32 L21 32 L26 21 L33 43 L38 32 L41 32 L49.700 49.700" fill="none" stroke="#F4F6F8" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49.700" cy="49.700" r="7.500" fill="#4FE3C1" stroke="#0B0F14" stroke-width="4"/></svg>Vitaskate 0.2, a product by Quantivita</div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1260}}'>
+class Component extends DCLogic {
+  state = { v: true, b: true, r: true, a: 0, ask: false };
+  renderVals() {
+    const s = this.state, S = [["v", "Speak my times", "Through your headphones"], ["b", "Tap on my wrist", "After every lap and split"], ["r", "Hide where routes start and end", "First and last 300 m, when shared"]], o = { ask: s.ask, del: () => this.setState({ ask: true }), keep: () => this.setState({ ask: false }), delT: s.ask ? 'Tap again to delete' : 'Delete everything', delS: s.ask ? 'This can’t be undone. Apple Health keeps its copy.' : 'From this iPhone and your Watch' };
+    [0, 1, 2].forEach((i) => { o['a' + i] = s.a === i ? 'on' : ''; o['p' + i] = () => this.setState({ a: i }); });
+    o.sw = S.map((x, i) => ({ name: x[1], sub: x[2], on: s[x[0]], line: i ? '1px solid rgba(255,255,255,.10)' : '0', bg: s[x[0]] ? '#f7819f' : '#1A222D', pos: s[x[0]] ? 'flex-end' : 'flex-start', dot: s[x[0]] ? '#0b0f14' : '#A9B3C1', tap: () => this.setState((q) => ({ [x[0]]: !q[x[0]] })) }));
+    return o;
+  }
+}
+</script>
+</body>
+</html>

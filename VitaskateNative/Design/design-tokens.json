@@ -1,0 +1,426 @@
+{
+  "name": "Vitaskate (Quantivita foundation)",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "dark",
+        "name": "Dark (default)"
+      },
+      {
+        "id": "light",
+        "name": "Light"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "ground",
+        "value": {
+          "dark": "#0B0F14",
+          "light": "#E6E9E0"
+        },
+        "usage": "Page ground. Dark is the default for the app while riding; light for the website, documents and settings."
+      },
+      {
+        "name": "surface",
+        "value": {
+          "dark": "#121821",
+          "light": "#F4F5F0"
+        },
+        "usage": "Cards and panels on ground."
+      },
+      {
+        "name": "surface-raised",
+        "value": {
+          "dark": "#1A222D",
+          "light": "#D9DDD1"
+        },
+        "usage": "Buttons (secondary), input fields, hover state on surface."
+      },
+      {
+        "name": "hud-panel",
+        "value": {
+          "dark": "rgba(11,15,20,0.84)",
+          "light": "rgba(244,245,240,0.90)"
+        },
+        "usage": "Panels over imagery (maps, 3D worlds, photos), with background blur. Only over imagery, never on ground."
+      },
+      {
+        "name": "line",
+        "value": {
+          "dark": "rgba(255,255,255,0.10)",
+          "light": "rgba(11,15,20,0.14)"
+        },
+        "usage": "Card borders, dividers."
+      },
+      {
+        "name": "ink",
+        "value": {
+          "dark": "#F4F6F8",
+          "light": "#0B0F14"
+        },
+        "usage": "Main text and numbers on ground, surface and hud-panel."
+      },
+      {
+        "name": "ink-muted",
+        "value": {
+          "dark": "#A9B3C1",
+          "light": "#4B5563"
+        },
+        "usage": "Labels, units, captions, the endorsement 'a product by Quantivita'. Contrast ≥ 4.5:1 on ground and surface."
+      },
+      {
+        "name": "mint",
+        "value": {
+          "dark": "#4FE3C1",
+          "light": "#4FE3C1"
+        },
+        "usage": "Quantivita mint: the parent brand. Fills, primary button, the logomark on dark, the endorsement in product logos. Never as text on light: use mint-text."
+      },
+      {
+        "name": "on-mint",
+        "value": {
+          "dark": "#0B0F14",
+          "light": "#0B0F14"
+        },
+        "usage": "Text and icons on a mint fill."
+      },
+      {
+        "name": "mint-text",
+        "value": {
+          "dark": "#4FE3C1",
+          "light": "#0D6B64"
+        },
+        "usage": "Mint as text or icon (active tab, link). On light, the dark variant for contrast."
+      },
+      {
+        "name": "product-quantivita",
+        "value": {
+          "dark": "{mint}",
+          "light": "{mint}"
+        },
+        "usage": "Accent of the Quantivita app (health and training). Same as mint."
+      },
+      {
+        "name": "product-vitaride",
+        "value": {
+          "dark": "#C8F25A",
+          "light": "#C8F25A"
+        },
+        "usage": "Accent of Vitaride (indoor cycling). Only in Vitaride materials and to mark Vitaride in a product overview."
+      },
+      {
+        "name": "product-vitaride-text",
+        "value": {
+          "dark": "#C8F25A",
+          "light": "#426B0B"
+        },
+        "usage": "Vitaride accent as text; on light, the dark variant."
+      },
+      {
+        "name": "summit-fill",
+        "value": {
+          "dark": "#FF8A3D",
+          "light": "#FF8A3D"
+        },
+        "usage": "Effort as a fill: hard intervals, steep sections in a profile."
+      },
+      {
+        "name": "summit",
+        "value": {
+          "dark": "#FFB27A",
+          "light": "#A0480C"
+        },
+        "usage": "Effort, gradient and warning as text."
+      },
+      {
+        "name": "sky",
+        "value": {
+          "dark": "#5EC8FF",
+          "light": "#0369A1"
+        },
+        "usage": "Rest, recovery, sleep and information; also Apple Health status."
+      },
+      {
+        "name": "heart",
+        "value": {
+          "dark": "#FF8A8A",
+          "light": "#B91C1C"
+        },
+        "usage": "Heart rate (number, zones icon). Only for heart rate."
+      },
+      {
+        "name": "success",
+        "value": {
+          "dark": "#5EE08A",
+          "light": "#166534"
+        },
+        "usage": "Connected, saved, uploaded, new PR."
+      },
+      {
+        "name": "danger",
+        "value": {
+          "dark": "#FF9C9C",
+          "light": "#B42318"
+        },
+        "usage": "End ride, error messages, connection lost."
+      },
+      {
+        "name": "strava",
+        "value": {
+          "dark": "#FC4C02",
+          "light": "#FC4C02"
+        },
+        "usage": "Only for Strava elements (logo tile, 'View on Strava'). Do not use as a Vitaride accent."
+      },
+      {
+        "name": "product-vitaskate",
+        "value": {
+          "dark": "#F7819F",
+          "light": "#F7819F"
+        },
+        "usage": "Vitaskate accent as a fill: primary button. Text on it is always #0B0F14."
+      },
+      {
+        "name": "product-vitaskate-text",
+        "value": {
+          "dark": "#F7819F",
+          "light": "#A3234A"
+        },
+        "usage": "Vitaskate accent as text or icon."
+      },
+      {
+        "name": "product-vitaskate-data",
+        "value": {
+          "dark": "#F7819F",
+          "light": "#C9446C"
+        },
+        "usage": "Vitaskate accent in charts, the oval and progress bars."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "display": "\"Space Grotesk\", \"SF Pro Display\", system-ui, sans-serif",
+      "sans": "Inter, \"SF Pro Text\", system-ui, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Display and numerals",
+        "family": "display",
+        "styles": [
+          {
+            "name": "display-xl",
+            "fontSize": "72px",
+            "lineHeight": "76px",
+            "fontWeight": 600,
+            "letterSpacing": "-0.02em",
+            "sample": "Your health and training. In one place.",
+            "usage": "Hero on the website and banners. At most one per screen."
+          },
+          {
+            "name": "h1",
+            "fontSize": "40px",
+            "lineHeight": "44px",
+            "fontWeight": 600,
+            "letterSpacing": "-0.01em",
+            "sample": "Today",
+            "usage": "Screen title."
+          },
+          {
+            "name": "h2",
+            "fontSize": "28px",
+            "lineHeight": "34px",
+            "fontWeight": 600,
+            "sample": "Your week",
+            "usage": "Section heading."
+          },
+          {
+            "name": "h3",
+            "fontSize": "20px",
+            "lineHeight": "26px",
+            "fontWeight": 600,
+            "sample": "Strength training · upper body",
+            "usage": "Card title, route name."
+          },
+          {
+            "name": "metric-xl",
+            "fontSize": "72px",
+            "lineHeight": "72px",
+            "fontWeight": 600,
+            "sample": "64",
+            "usage": "Main number of a screen (e.g. recovery score, power). Always tabular figures: font-variant-numeric: tabular-nums."
+          },
+          {
+            "name": "metric",
+            "fontSize": "28px",
+            "lineHeight": "28px",
+            "fontWeight": 600,
+            "sample": "7.842",
+            "usage": "Secondary numbers (heart rate, steps, kcal) and statistics."
+          }
+        ]
+      },
+      {
+        "name": "Text",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "body-lg",
+            "fontSize": "18px",
+            "lineHeight": "28px",
+            "fontWeight": 400,
+            "sample": "Quantivita brings Apple Health, Strava and your workouts together.",
+            "usage": "Intro text, website."
+          },
+          {
+            "name": "body",
+            "fontSize": "16px",
+            "lineHeight": "24px",
+            "fontWeight": 400,
+            "sample": "Your workout has been added to Apple Fitness.",
+            "usage": "Default body text."
+          },
+          {
+            "name": "body-sm",
+            "fontSize": "14px",
+            "lineHeight": "20px",
+            "fontWeight": 400,
+            "sample": "52 min · 412 kcal · avg 138 bpm",
+            "usage": "Meta lines, lists, card info."
+          },
+          {
+            "name": "label",
+            "fontSize": "12px",
+            "lineHeight": "16px",
+            "fontWeight": 600,
+            "letterSpacing": "0.08em",
+            "sample": "RESTING HEART RATE",
+            "usage": "Label above a number. Always uppercase (text-transform: uppercase), colour ink-muted."
+          },
+          {
+            "name": "caption",
+            "fontSize": "12px",
+            "lineHeight": "16px",
+            "fontWeight": 500,
+            "sample": "Vitaride · a product by Quantivita",
+            "usage": "Captions, the endorsement, legal lines."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-1",
+        "value": "4px",
+        "usage": "Base unit of the 4px grid; gap between label and number."
+      },
+      {
+        "name": "space-2",
+        "value": "8px",
+        "usage": "Between icon and text, between tags."
+      },
+      {
+        "name": "space-3",
+        "value": "12px",
+        "usage": "Between panels over imagery."
+      },
+      {
+        "name": "space-4",
+        "value": "16px",
+        "usage": "Small card padding; margin of panels over imagery to the screen edge on iPhone."
+      },
+      {
+        "name": "space-5",
+        "value": "20px",
+        "usage": "Card padding."
+      },
+      {
+        "name": "space-6",
+        "value": "24px",
+        "usage": "Margin of panels over imagery to the screen edge on Mac/iPad; between cards."
+      },
+      {
+        "name": "space-8",
+        "value": "32px",
+        "usage": "Page margin, between sections in a card."
+      },
+      {
+        "name": "space-12",
+        "value": "48px",
+        "usage": "Between page sections."
+      },
+      {
+        "name": "space-16",
+        "value": "64px",
+        "usage": "Large white space on the website and banners."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-sm",
+        "value": "8px",
+        "usage": "Tags, small badges, mini cards."
+      },
+      {
+        "name": "radius-md",
+        "value": "12px",
+        "usage": "Buttons and input fields."
+      },
+      {
+        "name": "radius-lg",
+        "value": "16px",
+        "usage": "Cards and HUD panels."
+      },
+      {
+        "name": "radius-xl",
+        "value": "24px",
+        "usage": "Dialogs and sheets (e.g. 'What's new')."
+      },
+      {
+        "name": "radius-pill",
+        "value": "999px",
+        "usage": "Status pills (LIVE, Uploaded to Strava) and progress bars."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-hud",
+        "value": {
+          "dark": "0 12px 32px rgba(0,0,0,0.35)",
+          "light": "0 8px 24px rgba(11,15,20,0.12)"
+        },
+        "usage": "HUD panels over the 3D map."
+      },
+      {
+        "name": "shadow-modal",
+        "value": {
+          "dark": "0 30px 80px rgba(0,0,0,0.50)",
+          "light": "0 24px 60px rgba(11,15,20,0.18)"
+        },
+        "usage": "Dialogs and sheets."
+      }
+    ]
+  },
+  "opacity": {
+    "tokens": [
+      {
+        "name": "opacity-ghost",
+        "value": "0.55",
+        "usage": "Comparison values: last week, own best time (ghost in Vitaride)."
+      },
+      {
+        "name": "opacity-disabled",
+        "value": "0.4",
+        "usage": "Disabled buttons and fields."
+      }
+    ]
+  }
+}

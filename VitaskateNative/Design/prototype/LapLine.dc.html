@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vitaskate – Set your lap line</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#F7819F;text-decoration:none}a:hover{color:#F4F6F8}
+button,input{font-family:inherit;cursor:pointer}
+.scr{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums;width:390px;box-sizing:border-box;background:#0B0F14;color:#F4F6F8;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bod{padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card{background:#121821;border-radius:16px;box-sizing:border-box}
+.num{font-family:'Space Grotesk',sans-serif;font-weight:600}
+.mut{color:#A9B3C1}
+.sm{font-size:14px;line-height:20px}
+.lbl{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:#A9B3C1;font-weight:600}
+.rnd{width:44px;height:44px;border:0;border-radius:999px;background:#1A222D;color:#F4F6F8;display:flex;align-items:center;justify-content:center;flex:none;padding:0;box-sizing:border-box}
+.pri{min-height:52px;border:0;border-radius:12px;background:#f7819f;color:#0b0f14;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.pri:hover{color:#0b0f14}
+.sec{min-height:44px;border:0;border-radius:12px;background:#1A222D;color:#F4F6F8;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;box-sizing:border-box}
+.row{min-height:60px;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,.10);color:#F4F6F8;padding:8px 0;box-sizing:border-box}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:12px;background:#1A222D}
+.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#A9B3C1;font-size:14px;font-weight:600;padding:0 4px}
+.seg button.on{background:#0B0F14;color:#F4F6F8}
+.nav{margin:0 16px 20px;height:68px;background:#121821;border:1px solid rgba(255,255,255,.10);box-sizing:border-box;border-radius:999px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;padding:0 8px;flex:none}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;font-size:12px;color:#A9B3C1;font-weight:500}
+.tab.on{color:#F7819F;font-weight:600}
+.dl{display:grid;gap:16px}.v{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:24px;line-height:28px;white-space:nowrap}.u{font:600 14px Inter,sans-serif;color:#A9B3C1}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#F7819f}
+</style>
+</helmet>
+<div class="scr" style="height: 876px"><div style="padding: 16px 16px 0; display: flex; align-items: center; justify-content: space-between; min-height: 44px"><a href="Rinks.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; font-size: 16px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Rinks</a></div><div style="padding: 4px 20px 0"><h1 class="num" style="margin: 0; font-size: 28px; line-height: 34px">Set your lap line</h1><div class="mut sm" style="margin-top: 4px">Once per rink. After that, laps count by themselves.</div></div><div class="bod"><div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; "><svg width="326" height="190" viewBox="-4 -8 326 170" role="img" aria-label="Rink with your lap line" style="display: block; width: 100%"><path d="M200 144H241A67 67 0 0 0 241 10H77A67 67 0 0 0 77 144Z" fill="none" stroke="#1A222D" stroke-width="22"/><path d="M200 144H241A67 67 0 0 0 241 10H77A67 67 0 0 0 77 144Z" fill="none" stroke="#A9B3C1" stroke-width="1.500" stroke-dasharray="5 6"/><g transform="{{ tf }}"><path d="M-16 0H16" stroke="#F7819f" stroke-width="5" stroke-linecap="round"/></g><text x="159" y="74" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="28" font-weight="600" fill="#F4F6F8">{{ len }} m</text><text x="159" y="96" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" fill="#A9B3C1">per lap</text></svg><label class="sm" for="pos" style="font-weight: 600">Move the line around the rink</label><input id="pos" type="range" min="0" max="99" value="{{ pos }}" onInput="{{ move }}"><button class="sec">Put it where I am now</button></div><div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; "><div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; font-size: 16px; font-weight: 600">Lap length</span><button class="rnd" onClick="{{ less }}" aria-label="Shorter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><span class="num" style="font-size: 20px; width: 68px; text-align: center">{{ len }} m</span><button class="rnd" onClick="{{ more }}" aria-label="Longer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div><div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px; "><div class="seg" role="group" aria-label="Rink type"><button class="{{ i }}" onClick="{{ pI }}">Indoor</button><button class="{{ o }}" onClick="{{ pO }}">Outdoor</button></div><div class="mut sm" style="min-height: 60px">{{ note }}</div></div><a class="pri" href="LiveLaps.dc.html" style="margin-top: auto">Skate one lap to check</a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":876}}'>
+class Component extends DCLogic {
+  state = { pos: 0, len: 400, out: false };
+  renderVals() {
+    const a = 164, r = 67, c = Math.PI * r, T = 2 * a + 2 * c, s = this.state;
+    let d = s.pos / 100 * T, x, y, g;
+    if (d < 41) { x = 200 + d; y = 144; g = 90; }
+    else if (d < 41 + c) { const t = (d - 41) / r; x = 241 + r * Math.sin(t); y = 77 + r * Math.cos(t); g = 90 - t * 180 / Math.PI; }
+    else if (d < 41 + c + a) { x = 241 - (d - 41 - c); y = 10; g = 90; }
+    else if (d < 41 + 2 * c + a) { const t = (d - 41 - c - a) / r; x = 77 - r * Math.sin(t); y = 77 - r * Math.cos(t); g = 90 - t * 180 / Math.PI; }
+    else { x = 77 + (d - 41 - 2 * c - a); y = 144; g = 90; }
+    return { pos: s.pos, tf: 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + g.toFixed(1) + ')', len: s.len, move: (e) => this.setState({ pos: +e.target.value }), less: () => this.setState((q) => ({ len: Math.max(50, q.len - 10) })), more: () => this.setState((q) => ({ len: q.len + 10 })), i: s.out ? '' : 'on', o: s.out ? 'on' : '', pI: () => this.setState({ out: false }), pO: () => this.setState({ out: true }), note: s.out ? 'Outdoors, GPS sees you cross the line. The corners you make confirm it.' : 'Indoors, GPS is weak under the roof. We count your two corners instead, so times are a close estimate.' };
+  }
+}
+</script>
+</body>
+</html>

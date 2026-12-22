@@ -34,7 +34,7 @@ struct ComponentGallery: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             VPTabBar(selection: $tab) {}
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)

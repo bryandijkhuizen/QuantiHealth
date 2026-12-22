@@ -55,7 +55,7 @@ struct VPNumberInput: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: VPSpacing.s) {
+        HStack(spacing: VPSpacing.xxs) {
             if showsSteppers {
                 VPIconButton(systemImage: "minus", label: String(localized: "Decrease \(label)"), diameter: size.buttonDiameter, repeats: true) {
                     nudge(up: false)
@@ -86,16 +86,7 @@ struct VPNumberInput: View {
             guard !isFocused else { return }
             text = display(newValue)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if isFocused {
-                    Spacer()
-                    Button(String(localized: "Done")) { isFocused = false }
-                        .font(VPTextStyle.bodyStrong.font)
-                        .tint(VPColor.honeyText)
-                }
-            }
-        }
+        .toolbar { keyboardDone }
     }
 
     private var field: some View {
@@ -116,7 +107,7 @@ struct VPNumberInput: View {
                         .accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, size == .compact ? 2 : VPSpacing.s)
+            .padding(.horizontal, size == .compact ? 2 : VPSpacing.xxs)
             // The line under a number says: this can be typed.
             Rectangle()
                 .fill(VPColor.honeyData)
@@ -127,6 +118,20 @@ struct VPNumberInput: View {
         .frame(minHeight: VPSize.touchMin)
         .contentShape(Rectangle())
         .onTapGesture { isFocused = true }
+        // These numbers are already 24 to 48 pt and sit between two buttons on one line,
+        // so they stop growing where the row would no longer fit the screen.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+    }
+
+    private var keyboardDone: some ToolbarContent {
+        ToolbarItemGroup(placement: .keyboard) {
+            if isFocused {
+                Spacer()
+                Button(String(localized: "Done")) { isFocused = false }
+                    .font(VPTextStyle.bodyStrong.font)
+                    .tint(VPColor.honeyText)
+            }
+        }
     }
 
     private func beginEditing() {

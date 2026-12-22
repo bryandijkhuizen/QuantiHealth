@@ -20,6 +20,25 @@ struct VPSegment<Value: Hashable>: View {
     }
 
     var body: some View {
+        // Equal widths when every title fits. With more choices than fit, the row scrolls sideways
+        // instead of cutting titles short.
+        ViewThatFits(in: .horizontal) {
+            row(fills: true)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { row(fills: false) }
+                    .onAppear { proxy.scrollTo(selection, anchor: .center) }
+                    .onChange(of: selection) { _, value in
+                        withAnimation { proxy.scrollTo(value, anchor: .center) }
+                    }
+            }
+        }
+        .padding(4)
+        .background(VPColor.surfaceRaised, in: RoundedRectangle(cornerRadius: VPRadius.button, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+    }
+
+    private func row(fills: Bool) -> some View {
         HStack(spacing: 0) {
             ForEach(options) { option in
                 let isSelected = option.value == selection
@@ -27,9 +46,9 @@ struct VPSegment<Value: Hashable>: View {
                     Text(option.title)
                         .vpText(.bodyStrong, color: isSelected ? VPColor.onHoney : VPColor.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.horizontal, VPSpacing.xs)
-                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .fixedSize()
+                        .padding(.horizontal, fills ? VPSpacing.xs : VPSpacing.m)
+                        .frame(maxWidth: fills ? .infinity : nil, minHeight: 40)
                         .background(
                             isSelected ? VPColor.honey : .clear,
                             in: RoundedRectangle(cornerRadius: VPRadius.segment, style: .continuous)
@@ -38,12 +57,9 @@ struct VPSegment<Value: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .id(Optional(option.value))
             }
         }
-        .padding(4)
-        .background(VPColor.surfaceRaised, in: RoundedRectangle(cornerRadius: VPRadius.button, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(label)
     }
 }
 

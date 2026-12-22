@@ -64,6 +64,8 @@ struct VPIconButton: View {
     let label: String
     var kind: Kind = .raised
     var diameter: CGFloat = VPSize.touchMin
+    /// Color of the symbol on a raised button. Ink when not set.
+    var tint: Color? = nil
     /// Keeps counting while held down.
     var repeats = false
     let action: () -> Void
@@ -74,7 +76,7 @@ struct VPIconButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: diameter * 0.4, weight: .medium))
-                .foregroundStyle(kind == .honey ? VPColor.onHoney : VPColor.ink)
+                .foregroundStyle(kind == .honey ? VPColor.onHoney : (tint ?? VPColor.ink))
                 .frame(width: diameter, height: diameter)
                 .background(kind == .honey ? VPColor.honey : VPColor.surfaceRaised, in: Circle())
                 .contentShape(Circle())

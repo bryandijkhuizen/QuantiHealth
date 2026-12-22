@@ -1,10 +1,12 @@
 import SwiftUI
+import UIKit
 
 /// The frame of the app: one of four tabs with the tab bar fixed at the bottom,
 /// and Log food as a sheet from the plus button.
 struct RootView: View {
     @State private var tab: VPTab = .today
     @State private var showsLogFood = false
+    @State private var chrome = VPChrome()
 
     var body: some View {
         Group {
@@ -17,34 +19,50 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(VPColor.ground.ignoresSafeArea())
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VPTabBar(selection: $tab) { showsLogFood = true }
+        .overlay(alignment: .bottom) {
+            // A pushed screen has its own button bar at the bottom, so the tab bar steps aside.
+            if chrome.detailDepth == 0 {
+                VPTabBar(selection: $tab) { showsLogFood = true }
+            }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .sheet(isPresented: $showsLogFood) {
-            LogFoodSheet()
-                .presentationCornerRadius(VPRadius.sheet)
-                .presentationBackground(VPColor.ground)
+            LogFoodSheet(day: .now, meal: nil)
         }
+        .tint(VPColor.honeyText)
+        .environment(chrome)
     }
 }
 
+/// Lets a pushed screen tell the frame that the tab bar should make room.
+@Observable
+final class VPChrome {
+    var detailDepth = 0
+}
+
 /// Title and scrolling content of a tab screen. The tab bar stays in place below it.
-struct VPScreen<Content: View>: View {
+struct VPScreen<Accessory: View, Content: View>: View {
     let title: String
     var caption: String? = nil
+    @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: VPSpacing.s) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let caption {
-                        Text(caption).vpText(.bodyStrong, color: VPColor.inkMuted)
+                HStack(alignment: .center, spacing: VPSpacing.xs) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let caption {
+                            Text(caption).vpText(.bodyStrong, color: VPColor.inkMuted)
+                        }
+                        Text(title)
+                            .vpText(.screenTitle)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .accessibilityAddTraits(.isHeader)
                     }
-                    Text(title)
-                        .vpText(.screenTitle)
-                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    accessory
                 }
                 .padding(.horizontal, VPSpacing.xxs)
                 .padding(.bottom, VPSpacing.xs)
@@ -52,9 +70,58 @@ struct VPScreen<Content: View>: View {
             }
             .padding(.horizontal, VPSize.screenMargin)
             .padding(.top, VPSpacing.m)
-            .padding(.bottom, VPSpacing.xl)
+            // Room for the tab bar that floats over the end of the content.
+            .padding(.bottom, VPSize.tabBarHeight + VPSpacing.xl)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(VPColor.ground)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+extension VPScreen where Accessory == EmptyView {
+    init(title: String, caption: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, caption: caption, accessory: { EmptyView() }, content: content)
+    }
+}
+
+/// A screen that is pushed or shown as a sheet: inline title, scrolling content
+/// and an optional bar with the main action fixed at the bottom.
+struct VPDetailScreen<Content: View, Bar: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    @ViewBuilder var bar: Bar
+    @State private var keyboardIsUp = false
+    @Environment(VPChrome.self) private var chrome: VPChrome?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: VPSpacing.s) { content }
+                .padding(.horizontal, VPSize.screenMargin)
+                .padding(.top, VPSpacing.xs)
+                .padding(.bottom, VPSpacing.xl)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(VPColor.ground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // While typing, the bar would sit on top of the fields. 'Done' brings it back.
+            if !keyboardIsUp {
+                VStack(spacing: 0) {
+                    VPLine()
+                    VStack(spacing: VPSpacing.xs) { bar }
+                        .padding(.horizontal, VPSize.screenMargin)
+                        .padding(.top, VPSpacing.s)
+                        .padding(.bottom, VPSpacing.xs)
+                }
+                .background(VPColor.ground)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardIsUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardIsUp = false }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(VPColor.ground, for: .navigationBar)
+        .onAppear { chrome?.detailDepth += 1 }
+        .onDisappear { chrome?.detailDepth -= 1 }
     }
 }

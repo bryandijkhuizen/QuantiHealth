@@ -26,6 +26,8 @@ protocol VitaplateServing: Sendable {
     func send(plan: RemotePlan?, floor: Double?, _ session: AccountSession) async throws
     func send(days: [SyncDay], _ session: AccountSession) async throws
     func answer(_ proposalID: String, accept: Bool, _ session: AccountSession) async throws
+    /// Sends the facts typed here and returns the shared profile as it is after that.
+    func profile(sending fields: [String: OutgoingField], _ session: AccountSession) async throws -> RemoteProfile
     /// Removes what Vitaplate keeps on the server and signs it out everywhere.
     func disconnect(_ session: AccountSession) async throws
 }
@@ -81,6 +83,55 @@ struct VitaplateServer: VitaplateServing {
     private struct DaysBody: Encodable { let days: [SyncDay] }
     private struct State: Decodable { let proposal: PlanProposal? }
     private struct Nothing: Encodable {}
+    private struct ProfileBody: Encodable { let fields: [String: OutgoingField] }
+
+    /// The shared profile as the server writes it: numbers or text per fact, times with milliseconds.
+    private struct ProfileAnswer: Decodable {
+        struct Field: Decodable {
+            let value: String?
+            let updatedAt: String
+            let by: String?
+            let measuredAt: String?
+
+            enum CodingKeys: String, CodingKey { case value, updatedAt, by, measuredAt }
+
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                if let number = try? container.decode(Double.self, forKey: .value) { value = String(number) }
+                else { value = try? container.decode(String.self, forKey: .value) }
+                updatedAt = try container.decode(String.self, forKey: .updatedAt)
+                by = try? container.decode(String.self, forKey: .by)
+                measuredAt = try? container.decode(String.self, forKey: .measuredAt)
+            }
+        }
+
+        struct Quantivita: Decodable { let weightKg: Double?; let weightMeasuredAt: String? }
+
+        let fields: [String: Field]?
+        let quantivita: Quantivita?
+
+        var profile: RemoteProfile {
+            var result = RemoteProfile()
+            for (name, field) in fields ?? [:] {
+                guard let updatedAt = VitaplateServer.date(field.updatedAt) else { continue }
+                result.fields[name] = RemoteField(
+                    value: field.value, updatedAt: updatedAt, by: field.by ?? "", measuredAt: field.measuredAt.flatMap(VitaplateServer.date)
+                )
+            }
+            result.quantivitaWeightKg = quantivita?.weightKg
+            result.quantivitaWeightDate = quantivita?.weightMeasuredAt.flatMap(VitaplateServer.date)
+            return result
+        }
+    }
+
+    static func date(_ text: String) -> Date? {
+        (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))) ?? (try? Date(text, strategy: .iso8601))
+    }
+
+    /// Reads the answer of the shared profile. Internal so a test can check it against the server's shape.
+    static func remoteProfile(from data: Data) throws -> RemoteProfile {
+        try JSONDecoder().decode(ProfileAnswer.self, from: data).profile
+    }
 
     private static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -108,6 +159,13 @@ struct VitaplateServer: VitaplateServing {
     func answer(_ proposalID: String, accept: Bool, _ session: AccountSession) async throws {
         let id = proposalID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? proposalID
         _ = try await send("POST", "/vitaplate/nutrition/proposals/\(id)/\(accept ? "accept" : "dismiss")", body: Nothing(), session: session)
+    }
+
+    func profile(sending fields: [String: OutgoingField], _ session: AccountSession) async throws -> RemoteProfile {
+        let data = fields.isEmpty
+            ? try await send("GET", "/vita/profile", body: Nothing?.none, session: session)
+            : try await send("PUT", "/vita/profile", body: ProfileBody(fields: fields), session: session)
+        return try Self.remoteProfile(from: data)
     }
 
     func disconnect(_ session: AccountSession) async throws {
@@ -145,6 +203,8 @@ final class VitaplateAccount {
     private(set) var problem: String?
     private(set) var isBusy = false
     private(set) var lastSync: Date?
+    /// The shared Vita profile as last read, for filling in About you the first time.
+    private(set) var shared: RemoteProfile?
 
     var isConnected: Bool { session != nil }
 
@@ -153,6 +213,7 @@ final class VitaplateAccount {
     private let defaults: UserDefaults
     private var nonce = ""
     private var isSyncing = false
+    private var isSharing = false
 
     private static let sentDaysKey = "VPSentDays"
     private static let sentPlanKey = "VPSentPlan"
@@ -257,6 +318,20 @@ final class VitaplateAccount {
         }
     }
 
+    /// Sends the facts typed here to the shared Vita profile and reads it back. Returns the
+    /// profile with what is newer elsewhere, or nil when nothing changes here.
+    func share(_ profile: ShareableProfile?, year: Int) async -> ShareableProfile? {
+        guard let session, !isSharing else { return nil }
+        isSharing = true
+        defer { isSharing = false }
+        // A failure here is not shown on its own: `sync` runs alongside and reports the connection.
+        guard let remote = try? await server.profile(sending: profile.map(ProfileShareRule.outgoing) ?? [:], session) else { return nil }
+        shared = remote
+        guard let profile else { return nil }
+        let next = ProfileShareRule.adopting(remote, into: profile, year: year)
+        return next == profile ? nil : next
+    }
+
     /// Tells the server the answer. Accepting changes the plan on this iPhone first; see `SyncRule.accepting`.
     func answer(_ proposal: PlanProposal, accept: Bool) async -> Bool {
         guard let session else { return false }
@@ -280,6 +355,7 @@ final class VitaplateAccount {
         store.delete()
         session = nil
         proposal = nil
+        shared = nil
         lastSync = nil
         forgetWhatWasSent()
         defaults.removeObject(forKey: Self.lastSyncKey)

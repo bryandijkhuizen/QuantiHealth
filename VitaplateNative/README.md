@@ -49,12 +49,13 @@ The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills
 - `Rules/SyncRule.swift` decides what is sent: the plan when it changed, and each day whose entries differ from what was sent last. A day that became empty is cleared on the server.
 - `Services/VitaplateAccount.swift` signs in, keeps the session in the keychain and talks to the server behind `VitaplateServing`.
 - A proposal never changes the plan by itself. 'Use this plan' saves it on the iPhone from today and then tells the server; a proposal below the resting energy cannot be used.
+- `Rules/ProfileShareRule.swift` decides what goes to the shared Vita profile and what is taken from it. Vitaplate sends weight, height, birth year and sex only when they were typed here, and takes a fact that another Vita app set later. A newer weight from Quantivita is taken like one from Apple Health and is not shared on. How active someone is stays in Vitaplate. A shared sex of 'other' is left alone, because the formula needs female or male.
 - The server side is `services/quantivita-mcp/server/src/nutrition.js` with the MCP tools `get_nutrition_plan`, `validate_nutrition_plan`, `propose_nutrition_plan` and `get_food_log`.
 
 ## Privacy
 
 - Everything logged stays on the device, and in Apple Health after Connect. Without an account nothing goes to a server.
-- The account is optional: 'Sign in with Apple' under Plan, the shared Vita login of the Quantivita server. Once connected, the plan and the logged days go to that server so an assistant linked there over MCP can read them and propose a plan. 'Disconnect' removes them from the server; the iPhone keeps everything.
+- The account is optional: 'Sign in with Apple' under Plan, the shared Vita login of the Quantivita server. Once connected, the plan and the logged days go to that server so an assistant linked there over MCP can read them and propose a plan. 'Disconnect' removes them from the server; the iPhone keeps everything. The shared profile stays on the server while Quantivita or another Vita app uses the account.
 - A search term or a barcode goes to Open Food Facts. A label photo is read on the device and not kept.
 - `Resources/PrivacyInfo.xcprivacy` declares no tracking, no collected data and the use of UserDefaults (reason CA92.1).
 - Usage texts for the camera and Apple Health are in `Resources/Info.plist`.

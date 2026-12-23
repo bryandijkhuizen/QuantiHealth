@@ -27,6 +27,13 @@ final class AccountTests: XCTestCase {
             answers.append("\(proposalID):\(accept)")
             waiting = nil
         }
+        var remote = RemoteProfile()
+        var sentFields: [[String: OutgoingField]] = []
+        func profile(sending fields: [String: OutgoingField], _ session: AccountSession) async throws -> RemoteProfile {
+            if let failure { throw failure }
+            sentFields.append(fields)
+            return remote
+        }
         func disconnect(_ session: AccountSession) async throws { disconnected = true }
     }
 
@@ -143,5 +150,39 @@ final class AccountTests: XCTestCase {
         await account.signIn(identityToken: "apple")
         await account.sync(days: ["2026-12-22": [entry("a")]], plan: plan, floor: nil)
         XCTAssertEqual(server.days.count, 2)
+    }
+
+    func testSharesTheProfileAndReturnsWhatIsNewerElsewhere() async {
+        let server = Server()
+        let store = Store()
+        store.session = AccountSession(accountId: "qv_test", token: "t")
+        let account = VitaplateAccount(server: server, store: store, defaults: defaults)
+        let typed = Date(timeIntervalSince1970: 1_797_800_000)
+        let mine = ShareableProfile(
+            facts: PersonFacts(weightKg: 78, heightCm: 182, birthYear: 1994, sex: .male, activity: .light),
+            weightDate: typed, weightFromHealth: false, sharing: ProfileSharing()
+        )
+
+        let unchanged = await account.share(mine, year: 2026)
+        XCTAssertNil(unchanged)
+        XCTAssertEqual(server.sentFields.last?.keys.sorted(), ["birthYear", "heightCm", "sex", "weightKg"])
+
+        server.remote = RemoteProfile(fields: ["heightCm": RemoteField(value: "184", updatedAt: typed, by: "vitaskate", measuredAt: nil)])
+        let next = await account.share(mine, year: 2026)
+        XCTAssertEqual(next?.facts.heightCm, 184)
+        XCTAssertEqual(account.shared, server.remote)
+
+        // Without a profile nothing is sent, but the shared one is read for About you.
+        let none = await account.share(nil, year: 2026)
+        XCTAssertNil(none)
+        XCTAssertEqual(server.sentFields.last, [:])
+
+        server.failure = .noConnection
+        let failed = await account.share(mine, year: 2026)
+        XCTAssertNil(failed)
+        XCTAssertNil(account.problem)
+
+        await account.disconnect()
+        XCTAssertNil(account.shared)
     }
 }

@@ -129,6 +129,10 @@ enum SampleAccount {
         func send(plan: RemotePlan?, floor: Double?, _ session: AccountSession) async throws {}
         func send(days: [SyncDay], _ session: AccountSession) async throws {}
         func answer(_ proposalID: String, accept: Bool, _ session: AccountSession) async throws {}
+        func profile(sending fields: [String: OutgoingField], _ session: AccountSession) async throws -> RemoteProfile {
+            // The height as another Vita app set it, so About you shows where it comes from.
+            RemoteProfile(fields: ["heightCm": RemoteField(value: "182", updatedAt: Date(timeIntervalSince1970: 1_797_000_000), by: "vitaskate", measuredAt: nil)])
+        }
         func disconnect(_ session: AccountSession) async throws {}
     }
 

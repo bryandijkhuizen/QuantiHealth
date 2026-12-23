@@ -73,7 +73,9 @@ platform :ios do
       UI.message("App ID #{app_identifier} has: #{enabled.map { |c| c.capability_type || c.id }.join(", ")}")
       ENV.fetch("IOS_CAPABILITIES", "").split(",").reject(&:empty?).each do |capability|
         next if enabled.any? { |existing| existing.is_type?(capability) }
-        bundle_id.create_capability(capability)
+        # Sign in with Apple cannot be switched on without saying how: this app is its own primary app.
+        settings = capability == "APPLE_ID_AUTH" ? [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }] : []
+        bundle_id.create_capability(capability, settings: settings)
         # A profile made before the capability was on does not carry it, so match renews it.
         capabilities_changed = true
       end

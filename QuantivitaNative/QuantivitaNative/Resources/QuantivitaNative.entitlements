@@ -5,5 +5,8 @@
     <key>com.apple.developer.healthkit</key><true/>
     <key>com.apple.developer.healthkit.background-delivery</key><true/>
     <key>com.apple.developer.applesignin</key><array><string>Default</string></array>
+    <!-- Shares today's scores and energy with the Home Screen widgets (VitalsWidgetState). -->
+    <key>com.apple.security.application-groups</key>
+    <array><string>group.com.bryandijkh.quantivita</string></array>
 </dict>
 </plist>

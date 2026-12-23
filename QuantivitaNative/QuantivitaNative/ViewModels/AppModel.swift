@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import WidgetKit
 import HealthKit
 import os
 import UIKit
@@ -57,11 +58,11 @@ final class AppModel: ObservableObject {
     @Published var baselineHistory = BaselineHistory()
     @Published var recovery = RecoveryScorer.calculate(summary: HealthSummary())
     /// Today's estimated stress (StressScorer), nil until an hour of still, awake time is measured.
-    @Published var stress: StressResult?
+    @Published var stress: StressResult? { didSet { pushWidgetState() } }
     // Deel C watch Home screen (screen 28): Body Battery ring, recovery %, sleep duration.
     // The watch has no HealthKit/scoring access of its own for this, so it's relayed
     // whenever it changes here, same pattern as ActiveWorkoutSession's exercise/set push.
-    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: []) { didSet { pushWatchHomeSnapshot() } }
+    @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: []) { didSet { pushWatchHomeSnapshot(); pushWidgetState() } }
     @Published var isLoading = false
     @Published var isSyncingProgressa = false
     @Published var isLoadingMoreWorkouts = false
@@ -1343,5 +1344,23 @@ final class AppModel: ObservableObject {
             snapshot.sleepLabel = sleepLabel
             snapshot.bodyBatteryTip = dailyScores.bodyBattery.title
         }
+    }
+
+    /// Today's scores and energy for the Home Screen widgets (VitalsWidgetState). An empty
+    /// summary is not written: that is the app starting up, signing out or reading Apple Health
+    /// while the phone is locked, not a day without data, and the widgets drop yesterday's
+    /// values at midnight by themselves.
+    private func pushWidgetState() {
+        guard summary.hasAnyHealthData else { return }
+        let state = VitalsWidgetState.make(
+            updatedAt: .now, hasEnoughRecoveryData: dailyScores.recovery.confidence > 0.1,
+            bodyBattery: dailyScores.bodyBattery.score, bodyBatteryTitle: dailyScores.bodyBattery.title,
+            recovery: dailyScores.recovery.score, recoveryLabel: dailyScores.recovery.label,
+            stress: stress.map { .init(score: $0.score, level: $0.level.rawValue, label: $0.level.label) },
+            activeEnergyKcal: summary.activeEnergyKcal, restingEnergyKcal: summary.basalEnergyKcal
+        )
+        if let stored = VitalsWidgetState.load(), stored.isCurrent(at: state.updatedAt), stored.hasSameValues(as: state) { return }
+        state.save()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

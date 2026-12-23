@@ -13,6 +13,18 @@ final class Profile {
     var activityRaw: String
     /// True when the weight was read from Apple Health instead of typed.
     var weightFromHealth: Bool = false
+    /// What is remembered for the shared Vita profile; see `ProfileSharing`.
+    var sharingData: Data? = nil
+
+    init(_ start: ShareableProfile) {
+        weightKg = start.facts.weightKg
+        weightDate = start.weightDate
+        heightCm = start.facts.heightCm
+        birthYear = start.facts.birthYear
+        sexRaw = start.facts.sex.rawValue
+        activityRaw = start.facts.activity.rawValue
+        shareable = start
+    }
 
     init(facts: PersonFacts, weightDate: Date = .now) {
         weightKg = facts.weightKg
@@ -31,16 +43,26 @@ final class Profile {
                 activity: ActivityLevel(rawValue: activityRaw) ?? .light
             )
         }
+        set { shareable = ProfileShareRule.typing(newValue, into: shareable) }
+    }
+
+    /// The profile as sharing sees it. Setting it writes every part back.
+    var shareable: ShareableProfile {
+        get {
+            ShareableProfile(
+                facts: facts, weightDate: weightDate, weightFromHealth: weightFromHealth,
+                sharing: sharingData.flatMap { try? JSONDecoder().decode(ProfileSharing.self, from: $0) } ?? ProfileSharing()
+            )
+        }
         set {
-            if newValue.weightKg != weightKg {
-                weightDate = .now
-                weightFromHealth = false
-            }
-            weightKg = newValue.weightKg
-            heightCm = newValue.heightCm
-            birthYear = newValue.birthYear
-            sexRaw = newValue.sex.rawValue
-            activityRaw = newValue.activity.rawValue
+            weightKg = newValue.facts.weightKg
+            heightCm = newValue.facts.heightCm
+            birthYear = newValue.facts.birthYear
+            sexRaw = newValue.facts.sex.rawValue
+            activityRaw = newValue.facts.activity.rawValue
+            weightDate = newValue.weightDate
+            weightFromHealth = newValue.weightFromHealth
+            sharingData = try? JSONEncoder().encode(newValue.sharing)
         }
     }
 }
@@ -49,9 +71,12 @@ extension Profile {
     /// Takes the weight from Apple Health when it was measured after the one known here.
     func take(_ snapshot: HealthSnapshot) {
         guard let weight = snapshot.weightKg, let date = snapshot.weightDate, weight > 0, date > weightDate else { return }
-        weightKg = weight
-        weightDate = date
-        weightFromHealth = true
+        var next = shareable
+        next.facts.weightKg = weight
+        next.weightDate = date
+        next.weightFromHealth = true
+        next.sharing.weightFromQuantivita = false
+        shareable = next
     }
 }
 

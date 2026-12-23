@@ -64,15 +64,22 @@ struct GoalScreen: View {
         }
     }
 
+    private func weightOrigin(_ date: String) -> String {
+        switch profile.shareable.weightSource {
+        case .appleHealth: String(localized: "From Apple Health, \(date). Tap to change.")
+        case .quantivita: String(localized: "From Quantivita, \(date). Tap to change.")
+        case .vitaApp: String(localized: "From another Vita app, \(date). Tap to change.")
+        case .typed: String(localized: "Entered on \(date). Tap to change.")
+        }
+    }
+
     private var weightNow: some View {
         Button { editsProfile = true } label: {
             VPCard {
                 HStack(spacing: VPSpacing.s) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "Weight now")).vpText(.bodyStrong)
-                        Text(profile.weightFromHealth
-                            ? String(localized: "From Apple Health, \(profile.weightDate.formatted(.dateTime.day().month(.wide))). Tap to change.")
-                            : String(localized: "Entered on \(profile.weightDate.formatted(.dateTime.day().month(.wide))). Tap to change."))
+                        Text(weightOrigin(profile.weightDate.formatted(.dateTime.day().month(.wide))))
                             .vpText(.small, color: VPColor.inkMuted)
                             .multilineTextAlignment(.leading)
                     }

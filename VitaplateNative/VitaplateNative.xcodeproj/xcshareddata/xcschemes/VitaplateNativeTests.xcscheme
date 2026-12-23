@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5ABC37077BFCEC9FD612AB2F"
+               BlueprintIdentifier = "25948624FED2D97A9A35A5DC"
                BuildableName = "VitaplateNativeTests.xctest"
                BlueprintName = "VitaplateNativeTests"
                ReferencedContainer = "container:VitaplateNative.xcodeproj">
@@ -32,7 +32,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5ABC37077BFCEC9FD612AB2F"
+               BlueprintIdentifier = "25948624FED2D97A9A35A5DC"
                BuildableName = "VitaplateNativeTests.xctest"
                BlueprintName = "VitaplateNativeTests"
                ReferencedContainer = "container:VitaplateNative.xcodeproj">

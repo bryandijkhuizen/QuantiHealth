@@ -1,0 +1,69 @@
+import Foundation
+
+/// Eén regel op het scherm "What's new", dat één keer verschijnt na een update.
+/// `title` en `detail` zijn de Engelse sleutels uit Localizable.strings; `icon` is een SVG-pad van 24 bij 24.
+public struct WhatsNewItem: Equatable, Sendable {
+    public let icon: String, title: String, detail: String
+    public init(icon: String, title: String, detail: String) { self.icon = icon; self.title = title; self.detail = detail }
+}
+
+/// Wat er nieuw is in één versie (CFBundleShortVersionString).
+public struct WhatsNewRelease: Equatable, Sendable {
+    public let version: String
+    public let items: [WhatsNewItem]
+    public init(version: String, items: [WhatsNewItem]) { self.version = version; self.items = items }
+}
+
+/// In gewone taal wat er nieuw is, nieuwste eerst. Voeg een regel toe voor elke versie die naar
+/// TestFlight of de App Store gaat; een versie zonder regel toont geen scherm.
+public enum WhatsNewCatalog {
+    public static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.3.0", items: [
+            WhatsNewItem(
+                icon: "M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 20c0-3.300 3.600-6 8-6s8 2.700 8 6",
+                title: "Your profile",
+                detail: "Add your name, photo and measurements. Apple Health can fill them in for you."
+            ),
+            WhatsNewItem(
+                icon: "M4 12a8 8 0 0 1 14-5.300M20 4v4h-4M20 12a8 8 0 0 1-14 5.300M4 20v-4h4",
+                title: "An account, if you want one",
+                detail: "Sign in with Apple to keep your sessions and profile with your account. Without one everything stays on this iPhone."
+            ),
+            WhatsNewItem(
+                icon: "M3 17l6-6 4 4 8-9M15 6h6v6",
+                title: "Speed in Apple Health",
+                detail: "Your average and top speed are now saved with each workout in Apple Health."
+            ),
+        ]),
+    ]
+}
+
+/// Bepaalt of het scherm "What's new" moet verschijnen en onthoudt dat het gezien is.
+/// Eén keer per versie, en alleen voor wie de app al gebruikte vóór deze start.
+public struct WhatsNewStore {
+    public static let lastSeenKey = "whatsNew.lastSeenVersion"
+
+    let defaults: UserDefaults, currentVersion: String, releases: [WhatsNewRelease]
+
+    public init(defaults: UserDefaults = .standard,
+                currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+                releases: [WhatsNewRelease] = WhatsNewCatalog.releases) {
+        self.defaults = defaults; self.currentVersion = currentVersion; self.releases = releases
+    }
+
+    public var lastSeenVersion: String? { defaults.string(forKey: Self.lastSeenKey) }
+
+    /// Wat er nu getoond moet worden, of nil. Een verse installatie (welkom nog niet doorlopen bij de start
+    /// en nog niets onthouden) en een versie zonder regels gelden stil als gezien.
+    public func pendingRelease(isReturningUser: Bool) -> WhatsNewRelease? {
+        guard lastSeenVersion != currentVersion else { return nil }
+        guard lastSeenVersion != nil || isReturningUser,
+              let release = releases.first(where: { $0.version == currentVersion }), !release.items.isEmpty else {
+            markSeen()
+            return nil
+        }
+        return release
+    }
+
+    public func markSeen() { defaults.set(currentVersion, forKey: Self.lastSeenKey) }
+}

@@ -80,17 +80,22 @@ These tags trigger `.github/workflows/testflight.yml`.
 
 ### What's New sheet
 
-Both apps show a one-time "What's New" sheet the first time someone opens a new version
+Every app shows a one-time "What's New" sheet the first time someone opens a new version
 (TestFlight or App Store). Fresh installs skip it. When you bump an app's version, add an
 entry for that exact version to `WhatsNewCatalog.releases` in:
 
 - `QuantivitaNative/QuantivitaNative/Models/WhatsNew.swift`
 - `ProgressaNative/ProgressaNative/Models/WhatsNew.swift`
+- `VitaplateNative/VitaplateNative/Rules/WhatsNew.swift`
+- `VitaskateNative/VitaskateKit/Sources/VitaskateKit/WhatsNew.swift`
 
 Write the notes for users, not developers: short titles, one plain sentence each, no
-technical terms. `WhatsNewStoreTests.testCurrentAppVersionHasReleaseNotes` fails when the
-current version has no entry. Debug builds can force the sheet with the `-whatsNewPreview`
-launch argument.
+technical terms. `testCurrentAppVersionHasReleaseNotes` fails when the current version has
+no entry. Debug builds can force the sheet with the `-whatsNewPreview` launch argument.
+
+Vitaplate: wrap the texts in `String(localized:)` and run `Scripts/sync_strings.sh` after a
+build. Vitaskate: the texts are keys, so add each one to `en.lproj` and `nl.lproj` in
+`VitaskateKit/Sources/VitaskateUI/Resources`, and give each item an SVG path as its icon.
 
 ## MCP / Homeserver
 

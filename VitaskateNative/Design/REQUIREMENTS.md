@@ -534,7 +534,7 @@ Toegevoegd op 23 december 2026. Het profiel staat altijd op het toestel. Een acc
 | PR-1 | M | Eén profiel per toestel: naam, foto of initialen, sport, vaste baan, baanlengte, gewicht, lengte, geboortejaar, geslacht. Alles is optioneel. | Het profiel opent vanuit Instellingen en is leeg bruikbaar. |
 | PR-2 | M | De foto blijft op het toestel en gaat nooit naar de server. | Geen foto in wat de app verstuurt. |
 | PR-3 | M | Bij elk lichaamsgegeven staat waar het vandaan komt: zelf ingevuld, een andere Vita-app, Quantivita of Apple Gezondheid. | Zichtbaar op het profielscherm. |
-| PR-4 | M | Voorrang: zelf ingevuld, dan een andere Vita-app, dan Quantivita, dan Apple Gezondheid. Apple Gezondheid wordt alleen gelezen als de schaatser daarom vraagt (KW-4). | Rekenregels getest in `ProfileTests`. |
+| PR-4 | M | Voorrang: zelf ingevuld, dan een andere Vita-app, dan Quantivita, dan Apple Gezondheid. Apple Gezondheid wordt alleen gelezen als de schaatser daarom vraagt (KW-4). Uitzondering: bij gewicht uit Quantivita of Apple Gezondheid wint de nieuwste meting, net als in Vitaplate. | Rekenregels getest in `ProfileTests`. |
 | PR-5 | M | Persoonlijke records worden berekend uit de sessies en niet apart bewaard: snelste ronde op de meest gereden baanlengte, langste sessie, hoogste gemiddelde snelheid over minstens 1 km, afstand en aantal sessies dit seizoen. | Wist je een sessie, dan verdwijnt haar record. |
 
 ### 14.2 Account

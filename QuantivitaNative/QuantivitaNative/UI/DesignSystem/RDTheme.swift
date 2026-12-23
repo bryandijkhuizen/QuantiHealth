@@ -209,6 +209,10 @@ enum RDFont {
 /// not from memory: SwiftUI looks fonts up again by URL, and a font without one crashes there.
 enum RDDisplayFont {
     static let isRegistered: Bool = {
+        // Never in an app extension: WidgetKit draws widget views in another process, which
+        // cannot open a font file in this extension's sandbox, and the widget then stays black
+        // on a real device (the simulator has no sandbox). Widgets use the system font.
+        guard !Bundle.main.bundlePath.hasSuffix(".appex") else { return false }
         guard let data = NSDataAsset(name: "SpaceGrotesk")?.data,
               let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return false }
         let url = caches.appendingPathComponent("SpaceGrotesk-\(data.count).ttf")

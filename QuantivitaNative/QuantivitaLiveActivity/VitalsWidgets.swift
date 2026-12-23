@@ -83,9 +83,14 @@ private struct ScoreRing: View {
     var size: CGFloat = 72
     var lineWidth: CGFloat = 8
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     var body: some View {
         ZStack {
+            // Tinted and clear Home Screens draw every color as one tint: only opacity is left
+            // to tell the track from the progress.
             Circle().stroke(RDColor.surfaceRaised, lineWidth: lineWidth)
+                .opacity(renderingMode == .fullColor ? 1 : 0.25)
             Circle()
                 .trim(from: 0, to: CGFloat(min(max(score ?? 0, 0), 100)) / 100)
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -228,6 +233,8 @@ private struct EnergySplitBar: View {
     let state: VitalsWidgetState?
     var height: CGFloat = 8
 
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
     var body: some View {
         GeometryReader { proxy in
             let active = state?.activeEnergyKcal ?? 0, resting = state?.restingEnergyKcal ?? 0
@@ -239,9 +246,9 @@ private struct EnergySplitBar: View {
                             .frame(width: resting > 0 ? max(proxy.size.width * active / total - 1, 0) : nil)
                             .widgetAccentable()
                     }
-                    if resting > 0 { Capsule().fill(RDColor.sky) }
+                    if resting > 0 { Capsule().fill(RDColor.sky).opacity(renderingMode == .fullColor ? 1 : 0.4) }
                 } else {
-                    Capsule().fill(RDColor.surfaceRaised)
+                    Capsule().fill(RDColor.surfaceRaised).opacity(renderingMode == .fullColor ? 1 : 0.25)
                 }
             }
         }

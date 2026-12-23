@@ -45,7 +45,8 @@
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_vitaplate_native.sh",
       "capabilities": [
-        "HEALTHKIT"
+        "HEALTHKIT",
+        "APPLE_ID_AUTH"
       ]
     },
     {

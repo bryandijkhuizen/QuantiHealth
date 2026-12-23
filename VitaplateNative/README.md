@@ -29,6 +29,7 @@ bash ../scripts/test_vitaplate_native.sh
 
 Open the component gallery in a debug build with the launch argument `-VPGallery`.
 `-VPSampleData` fills an in-memory store with an example day, and `-VPSampleDatabase` replaces Open Food Facts with a stand-in that sends no requests.
+`-VPSampleAccount` shows a connected account with a plan proposal waiting, without a server (add `-VPSampleAccountOff` for the card before connecting), `-VitaplateAPIBaseURL https://…` points a debug build at another server.
 `-VPSampleHealth` shows Apple Health as connected with 28 example days without touching HealthKit, and `-VPWelcome` opens the Welcome screen again.
 
 Apple Health needs the HealthKit capability (`Resources/VitaplateNative.entitlements`). All HealthKit code is in `Services/VitaplateHealthKitService.swift`. Build for the simulator with signing left on, otherwise the entitlement is missing and Connect does nothing.
@@ -43,9 +44,17 @@ The texts are English and live in `Resources/Localizable.xcstrings`. Xcode fills
 
 `Views/Scan/ScanLabelScreen.swift` takes a photo, `Services/LabelReader.swift` reads its text on the device and `Rules/LabelRule.swift` picks the values per 100 out of it. Dutch, English, German and French labels. The camera part only runs on a real iPhone; the simulator shows the state without a camera.
 
+## Account and assistant
+
+- `Rules/SyncRule.swift` decides what is sent: the plan when it changed, and each day whose entries differ from what was sent last. A day that became empty is cleared on the server.
+- `Services/VitaplateAccount.swift` signs in, keeps the session in the keychain and talks to the server behind `VitaplateServing`.
+- A proposal never changes the plan by itself. 'Use this plan' saves it on the iPhone from today and then tells the server; a proposal below the resting energy cannot be used.
+- The server side is `services/quantivita-mcp/server/src/nutrition.js` with the MCP tools `get_nutrition_plan`, `validate_nutrition_plan`, `propose_nutrition_plan` and `get_food_log`.
+
 ## Privacy
 
-- Everything logged stays on the device, and in Apple Health after Connect. There is no account and no server.
+- Everything logged stays on the device, and in Apple Health after Connect. Without an account nothing goes to a server.
+- The account is optional: 'Sign in with Apple' under Plan, the shared Vita login of the Quantivita server. Once connected, the plan and the logged days go to that server so an assistant linked there over MCP can read them and propose a plan. 'Disconnect' removes them from the server; the iPhone keeps everything.
 - A search term or a barcode goes to Open Food Facts. A label photo is read on the device and not kept.
 - `Resources/PrivacyInfo.xcprivacy` declares no tracking, no collected data and the use of UserDefaults (reason CA92.1).
 - Usage texts for the camera and Apple Health are in `Resources/Info.plist`.

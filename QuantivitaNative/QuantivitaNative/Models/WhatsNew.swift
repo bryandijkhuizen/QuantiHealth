@@ -18,6 +18,18 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.11.0", items: [
+            WhatsNewItem(
+                symbol: "square.grid.2x2",
+                title: "Widgets for your Home Screen",
+                detail: "Add Body Battery, recovery, stress and today's energy to your Home Screen or Lock Screen. Touch and hold the Home Screen, tap Edit and choose Add Widget."
+            ),
+            WhatsNewItem(
+                symbol: "flame",
+                title: "Your day at a glance",
+                detail: "The Today widget shows all three scores together, and the large one adds your active and resting energy. Open Quantivita now and then to keep them up to date."
+            ),
+        ]),
         WhatsNewRelease(version: "2.10.0", items: [
             WhatsNewItem(
                 symbol: "figure.pool.swim",

@@ -22,7 +22,9 @@ test('a computed day row replaces the Health values of its day', () => {
   assert.equal(day.steps, 9100);
   assert.equal(day.restingHeartBpm, 55);
   // null means "read, nothing measured": the old snapshot value goes, and no null is stored.
-  for (const key of ['hrvMs', 'sleepMinutes', 'sleepScore', 'bodyMassKg']) assert.equal(key in day, false, key);
+  for (const key of ['hrvMs', 'sleepMinutes', 'sleepScore']) assert.equal(key in day, false, key);
+  // A stored weight is the exception: Apple Health may no longer return an old entry.
+  assert.equal(day.bodyMassKg, 80.2);
   // Health fields the phone left out lose the old 0, so missing is no longer a number.
   for (const key of ['respiratoryRate', 'oxygenSaturation', 'dietaryEnergyKcal', 'bodyTemperatureC', 'wristTemperatureC']) {
     assert.equal(key in day, false, key);
@@ -91,4 +93,15 @@ test('get_metric_history treats cleared and null values as missing', () => {
   assert.equal(hrv.summary.mean, 51);
   assert.equal(metricHistory([{ date: '2026-12-20', hrvMs: null }], { metric: 'hrvMs' }, now).summary, null);
   assert.deepEqual(metricHistory(daily, { metric: 'recoveryScore' }, now).points.map((point) => point.value), [44, 70]);
+});
+
+test('a day without a weight measurement keeps the stored weight, a new measurement replaces it', () => {
+  const [kept] = mergeByDate([legacy], [computed({ bodyMassKg: null })]);
+  assert.equal(kept.bodyMassKg, 80.2);
+  const [again] = mergeByDate([kept], [computed({ computedAt: '2026-12-24T09:00:00Z', bodyMassKg: null })]);
+  assert.equal(again.bodyMassKg, 80.2);
+  const [measured] = mergeByDate([kept], [computed({ computedAt: '2026-12-24T09:00:00Z', bodyMassKg: 79.4 })]);
+  assert.equal(measured.bodyMassKg, 79.4);
+  const [none] = mergeByDate([], [computed({ bodyMassKg: null })]);
+  assert.equal('bodyMassKg' in none, false);
 });

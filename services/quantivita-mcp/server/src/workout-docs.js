@@ -55,10 +55,15 @@ const HEALTH_DAY_FIELDS = [
   'sleepInBedMinutes', 'sleepStart', 'sleepEnd', 'recoveryScore', 'sleepScore',
 ];
 
+// A body weight is entered rarely and by hand, and the server may hold entries Apple Health
+// no longer returns. "Nothing measured that day" therefore never removes a stored weight.
+const KEPT_WHEN_NOT_MEASURED = new Set(['bodyMassKg']);
+
 const isComputedDayRow = (row) => typeof row?.computedAt === 'string' && row.computedAt !== '';
 
 // A computed day row replaces the day's Health values instead of merging into them:
-// - a field it carries wins, and `null` (read, but nothing measured) removes the value;
+// - a field it carries wins, and `null` (read, but nothing measured) removes the value,
+//   except a stored body weight, which stays;
 // - a Health field it leaves out (the phone could not read that kind of data) keeps a real
 //   value, but loses the 0 an older app version stored for "missing";
 // - everything else on the row (fields from other sources) stays.
@@ -70,7 +75,9 @@ function replaceHealthDay(existing = {}, row) {
     if (!(key in row) && typeof next[key] === 'number' && !(next[key] > 0)) delete next[key];
   }
   for (const key of Object.keys(row)) {
-    if (row[key] === null) delete next[key];
+    if (row[key] !== null) continue;
+    if (KEPT_WHEN_NOT_MEASURED.has(key) && existing[key] > 0) next[key] = existing[key];
+    else delete next[key];
   }
   return next;
 }

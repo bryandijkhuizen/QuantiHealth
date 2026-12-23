@@ -323,6 +323,12 @@
     "Amount of %@" : {
 
     },
+    "An account, if you want one" : {
+
+    },
+    "An assistant linked to your account can propose a plan. Nothing changes until you tap Use this plan." : {
+
+    },
     "Apple Health" : {
 
     },
@@ -778,6 +784,9 @@
     "Now" : {
 
     },
+    "OK" : {
+
+    },
     "Often at %@" : {
 
     },
@@ -836,6 +845,9 @@
 
     },
     "Plan" : {
+
+    },
+    "Plan proposals" : {
 
     },
     "Plan saved" : {
@@ -998,6 +1010,9 @@
     "Share of energy" : {
 
     },
+    "Sign in with Apple under Plan to keep your plan and logged days with your account. Without an account everything stays on your iPhone." : {
+
+    },
     "Signing in did not work. Try again." : {
 
     },
@@ -1138,6 +1153,9 @@
     "Usual portion" : {
 
     },
+    "Version %@" : {
+
+    },
     "Very active" : {
 
     },
@@ -1181,6 +1199,9 @@
 
     },
     "What you log stays on this iPhone, and in Apple Health if you connect it. A search or a scanned barcode goes to Open Food Facts." : {
+
+    },
+    "What’s new in Vitaplate" : {
 
     },
     "Yesterday" : {

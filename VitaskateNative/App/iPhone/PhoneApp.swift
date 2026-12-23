@@ -77,6 +77,9 @@ struct RootView: View {
     @State private var pending: StartRequest?
     @State private var manual = false
     @State private var confirmShort = false
+    /// Welkom was al doorlopen toen de app startte: iemand die bijwerkt, geen eerste start.
+    @State private var welcomedAtLaunch = UserDefaults.standard.bool(forKey: "welcomed")
+    @State private var whatsNew: WhatsNewRelease?
 
     var body: some View {
         // Eigen stapel: het bovenste scherm van `path`, anders het gekozen hoofdscherm.
@@ -92,6 +95,28 @@ struct RootView: View {
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { if $0.startLocation.x < 28 && $0.translation.width > 70 { back() } })
         .fullScreenCover(isPresented: .constant(!library.welcomed)) { Fit { WelcomeFlow() } }
         .fullScreenCover(isPresented: .constant(library.welcomed && isLive)) { Fit { live } }
+        // Eén keer na een update: wat er nieuw is. Even wachten, een scherm dat tijdens het wisselen wordt gevraagd valt weg.
+        .task(id: library.welcomed && !isLive) {
+            guard library.welcomed, !isLive, whatsNew == nil else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-whatsNewPreview") { whatsNew = WhatsNewCatalog.releases.first; return }
+            #endif
+            whatsNew = WhatsNewStore().pendingRelease(isReturningUser: welcomedAtLaunch)
+        }
+        .sheet(isPresented: Binding(get: { whatsNew != nil }, set: { if !$0 { closeWhatsNew() } })) {
+            if let r = whatsNew {
+                Fit {
+                    WhatsNewScreen({
+                        var m = WhatsNewModel()
+                        m.version = r.version
+                        m.items = r.items.map { .init(icon: $0.icon, title: $0.title, detail: $0.detail) }
+                        return m
+                    }(), done: closeWhatsNew)
+                }
+            }
+        }
         .onChange(of: recorder.phase) { _, phase in
             guard phase == .finished else { return }
             let url = recorder.finishedURL
@@ -111,6 +136,8 @@ struct RootView: View {
         case .idle, .finished: false
         }
     }
+
+    private func closeWhatsNew() { WhatsNewStore().markSeen(); whatsNew = nil }
 
     private func go(_ t: NavTab) { if t == .start { path.append(.setup) } else { tab = t } }
     private func back() { if !path.isEmpty { path.removeLast() } }

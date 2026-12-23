@@ -10,6 +10,8 @@ struct RootView: View {
     @State private var planSetup = false
     @AppStorage("VPWelcomeDone") private var welcomeDone = false
     @State private var welcomeForced = ProcessInfo.processInfo.arguments.contains("-VPWelcome")
+    /// Welcome was already finished when the app started: someone who updates, not a first start.
+    @State private var welcomedAtLaunch = UserDefaults.standard.bool(forKey: "VPWelcomeDone")
     @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
     @Environment(VitaplateAccount.self) private var account: VitaplateAccount?
 
@@ -23,19 +25,22 @@ struct RootView: View {
     }
 
     var body: some View {
-        if showsWelcome {
-            WelcomeScreen(
-                onPlan: {
-                    tab = .plan
-                    planSetup = true
-                    finishWelcome()
-                },
-                onLog: finishWelcome
-            )
-            .tint(VPColor.honeyText)
-        } else {
-            tabs
+        Group {
+            if showsWelcome {
+                WelcomeScreen(
+                    onPlan: {
+                        tab = .plan
+                        planSetup = true
+                        finishWelcome()
+                    },
+                    onLog: finishWelcome
+                )
+                .tint(VPColor.honeyText)
+            } else {
+                tabs
+            }
         }
+        .whatsNewSheet(isEligible: !showsWelcome, isReturningUser: welcomedAtLaunch)
     }
 
     private func finishWelcome() {

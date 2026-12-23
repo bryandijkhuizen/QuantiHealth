@@ -113,6 +113,9 @@ final class AppModel: ObservableObject {
     private var stravaGeneration = 0
     private var loadedWorkoutDays = 30
     private var healthSyncObservers: [NSObjectProtocol] = []
+    /// False until the first full refresh of this launch has finished.
+    private var hasRefreshedOnce = false
+    private let homeserverSyncGate = SerialGate()
 
     func bootstrap() async {
 #if DEBUG
@@ -369,7 +372,7 @@ final class AppModel: ObservableObject {
         HealthWorkoutSync.shared.syncSoon(trigger: .refresh)
         let generation = sessionGeneration
         isLoading = true
-        defer { isLoading = false }
+        defer { isLoading = false; hasRefreshedOnce = true }
         do {
             let result = try await health.load(days: 30)
             guard generation == sessionGeneration, account != nil else { return }
@@ -1296,7 +1299,10 @@ final class AppModel: ObservableObject {
     /// Reloads Apple Health when the summary on screen was read for another day (the app
     /// stayed in memory past midnight), so yesterday is never shown as today.
     func refreshIfDayChanged() async {
-        guard account != nil, stage == .dashboard, summary.day != DailyHealthRows.dayKey(.now) else { return }
+        // Not during launch: the cached summary has an old (or no) day then, and the first
+        // refresh is already on its way.
+        guard hasRefreshedOnce, !isLoading, account != nil, stage == .dashboard,
+              summary.day != DailyHealthRows.dayKey(.now) else { return }
         await refreshAll(showErrors: false)
     }
 
@@ -1321,8 +1327,15 @@ final class AppModel: ObservableObject {
         "dayRowsHistorySent.v\(ScoreHistory.scoreVersion).\(accountId)"
     }
 
+    /// One upload at a time: a second caller waits for the running one and then sends its
+    /// own, so the full history never goes up twice at once and a later caller's fresh
+    /// values (a typed weight) are not skipped.
     @discardableResult
     private func syncHomeserver(fullHistory: Bool = false) async -> Bool {
+        await homeserverSyncGate.run { await self.performHomeserverSync(fullHistory: fullHistory) }
+    }
+
+    private func performHomeserverSync(fullHistory: Bool) async -> Bool {
         guard let account else { return false }
         let generation = sessionGeneration
         let syncedKey = "dayRowsSyncedAt.\(account.accountId)"

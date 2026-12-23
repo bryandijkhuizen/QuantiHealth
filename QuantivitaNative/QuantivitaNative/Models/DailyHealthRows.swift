@@ -158,8 +158,9 @@ enum DailyHealthRows {
     /// - A field with no value anywhere in what was read is left out of every row: Apple
     ///   Health may not allow reading it, so the server keeps what it has.
     /// - Any other field without a value on a day is `null`, which clears the server value.
-    /// - Days between the first and last day are all sent, also when empty. Nothing is
-    ///   returned when nothing at all was read (locked phone, no permission).
+    /// - Days between the first day and today are all sent, also when empty (today itself
+    ///   only once it has a value). Nothing is returned when nothing at all was read
+    ///   (locked phone, no permission).
     static func rows(from input: DayRowInput, from start: Date?, now: Date, calendar: Calendar = .current) -> [[String: Any]] {
         let today = calendar.startOfDay(for: now)
         let all = scored(days(from: input, calendar: calendar).filter { $0.date <= today }, calendar: calendar)
@@ -192,6 +193,9 @@ enum DailyHealthRows {
             guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
             day = next
         }
+        // Today without any measurement yet (just after midnight) is not sent: there is
+        // nothing to replace, and an empty row would become the server's newest day.
+        if byDay[today] == nil, rows.last?["date"] as? String == dayKey(today, calendar: calendar) { rows.removeLast() }
         return rows
     }
 

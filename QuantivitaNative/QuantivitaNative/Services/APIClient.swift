@@ -404,10 +404,11 @@ final class APIClient {
         var payload: [String: Any] = ["profile": profile, "daily": [], "workouts": []]
         let path = "/api/users/\(escaped(account.accountId))/ingest"
         if !dayRows.isEmpty {
-            // A full history is thousands of rows: same size limit as the workouts.
-            for batch in try Self.workoutBatches(dayRows, base: payload) {
+            // A full history is thousands of rows: small batches and a longer timeout, so
+            // one request never has to carry years of days over a slow connection.
+            for batch in try Self.workoutBatches(dayRows, base: payload, limit: Self.dayRowBatchLimit) {
                 payload["daily"] = batch
-                _ = try await request(path: path, method: "POST", token: account.syncToken, body: payload) as EmptyResponse
+                _ = try await request(path: path, method: "POST", token: account.syncToken, body: payload, timeout: 60) as EmptyResponse
             }
             payload["daily"] = []
         }
@@ -431,6 +432,9 @@ final class APIClient {
     func healthSyncStatus(account: QuantivitaAccount) async throws -> HealthSyncStatusResponse {
         try await request(path: "/api/users/\(escaped(account.accountId))/healthkit/sync-status", token: account.syncToken)
     }
+
+    /// About a year of day rows per request.
+    static let dayRowBatchLimit = 250_000
 
     /// Count each row once. Keep comfortably below Express's 2 MB body limit.
     static func workoutBatches(_ rows: [[String: Any]], base: [String: Any], limit: Int = 1_500_000) throws -> [[[String: Any]]] {
@@ -497,11 +501,11 @@ final class APIClient {
 
     private func request<T: Decodable>(
         path: String, method: String = "GET", token: String? = nil,
-        body: [String: Any]? = nil
+        body: [String: Any]? = nil, timeout: TimeInterval = 12
     ) async throws -> T {
         var request = URLRequest(url: baseURL.appendingPathComponent(path))
         request.httpMethod = method
-        request.timeoutInterval = 12
+        request.timeoutInterval = timeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }

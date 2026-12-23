@@ -147,6 +147,35 @@ final class DailyHealthRowsTests: XCTestCase {
         XCTAssertTrue(DailyHealthRows.rows(from: DayRowInput(), from: local(2026, 11, 20), now: local(2026, 12, 20), calendar: calendar).isEmpty)
     }
 
+    func testTodayWithoutAnyMeasurementIsNotSent() {
+        var input = DayRowInput()
+        input.totals[.steps] = [local(2026, 12, 18): 5000]
+        let rows = DailyHealthRows.rows(from: input, from: nil, now: local(2026, 12, 20, 0, 5), calendar: calendar)
+        // The empty day in between is sent to clear old values; empty today is not.
+        XCTAssertEqual(rows.map { $0["date"] as? String }, ["2026-12-18", "2026-12-19"])
+    }
+
+    func testAFullHistoryIsSplitIntoSmallBatches() throws {
+        var input = DayRowInput()
+        let start = local(2020, 1, 1)
+        for offset in 0..<2500 {
+            let day = calendar.date(byAdding: .day, value: offset, to: start)!
+            input.totals[.steps, default: [:]][day] = 8000
+            input.totals[.activeEnergyKcal, default: [:]][day] = 512.25
+            input.samples[.hrvMs, default: []].append(DatedValue(date: day.addingTimeInterval(4 * 3600), value: 55.5))
+        }
+        let now = calendar.date(byAdding: .day, value: 2499, to: start)!.addingTimeInterval(12 * 3600)
+        let rows = DailyHealthRows.rows(from: input, from: nil, now: now, calendar: calendar)
+        XCTAssertEqual(rows.count, 2500)
+        let base: [String: Any] = ["profile": [:], "daily": [], "workouts": []]
+        let batches = try APIClient.workoutBatches(rows, base: base, limit: APIClient.dayRowBatchLimit)
+        XCTAssertGreaterThan(batches.count, 1)
+        XCTAssertEqual(batches.reduce(0) { $0 + $1.count }, 2500)
+        for batch in batches {
+            XCTAssertLessThanOrEqual(try JSONSerialization.data(withJSONObject: batch).count, APIClient.dayRowBatchLimit)
+        }
+    }
+
     func testRowsStartAtTheWindowAndUseEarlierDaysOnlyForBaselines() {
         var input = DayRowInput()
         input.samples[.hrvMs] = (0..<50).map { DatedValue(date: local(2026, 12, 20 - $0, 4), value: 50 + Double($0 % 7)) }

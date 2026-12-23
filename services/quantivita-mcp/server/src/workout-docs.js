@@ -75,11 +75,23 @@ function replaceHealthDay(existing = {}, row) {
   return next;
 }
 
+// Once a day holds a computed row, an upload in the old format (an older app version on
+// another device) no longer touches its Health values: those are snapshots, zeros for
+// "missing" and UTC-dated values. Its other fields still merge.
+function withoutHealthFields(row) {
+  const rest = { ...row };
+  for (const key of HEALTH_DAY_FIELDS) delete rest[key];
+  return rest;
+}
+
 export function mergeByDate(current = [], incoming = []) {
   const rows = new Map(current.map((row) => [row.date, row]));
   for (const row of incoming) {
     if (!row?.date) continue;
-    rows.set(row.date, isComputedDayRow(row) ? replaceHealthDay(rows.get(row.date), row) : { ...rows.get(row.date), ...row });
+    const existing = rows.get(row.date);
+    if (isComputedDayRow(row)) rows.set(row.date, replaceHealthDay(existing, row));
+    else if (isComputedDayRow(existing)) rows.set(row.date, { ...existing, ...withoutHealthFields(row) });
+    else rows.set(row.date, { ...existing, ...row });
   }
   return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

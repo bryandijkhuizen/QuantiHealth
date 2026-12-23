@@ -58,6 +58,23 @@ test('rows from older app versions still merge field by field', () => {
   assert.equal(mergeByDate([], [{ date: '2026-12-22', hrvMs: 0 }])[0].hrvMs, 0);
 });
 
+test('an old-format upload cannot spoil a computed day row', () => {
+  const stored = mergeByDate([], [computed({ steps: 9100, hrvMs: 61, recoveryScore: 44, sleepMinutes: null })]);
+  const [day] = mergeByDate(stored, [{
+    date: '2026-12-20', steps: 300, hrvMs: 48, recoveryScore: 63, sleepMinutes: 412, wristTemperatureC: 0,
+    bodyMassKg: 80.2, vo2Max: 45, strainNote: 'from elsewhere',
+  }]);
+  assert.equal(day.steps, 9100);
+  assert.equal(day.hrvMs, 61);
+  assert.equal(day.recoveryScore, 44);
+  for (const key of ['sleepMinutes', 'wristTemperatureC', 'bodyMassKg', 'vo2Max']) assert.equal(key in day, false, key);
+  assert.equal(day.computedAt, '2026-12-23T09:00:00Z');
+  // Fields outside the Health values still merge.
+  assert.equal(day.strainNote, 'from elsewhere');
+  // A day without a computed row keeps the old behaviour.
+  assert.equal(mergeByDate(stored, [{ date: '2026-12-19', steps: 300 }])[0].steps, 300);
+});
+
 test('a computed row for a new date is stored without nulls', () => {
   const [day] = mergeByDate([], [computed({ steps: 5000, hrvMs: null })]);
   assert.deepEqual(day, computed({ steps: 5000 }));

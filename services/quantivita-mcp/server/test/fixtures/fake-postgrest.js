@@ -16,6 +16,8 @@ const PRIMARY_KEYS = {
   quantivita_deleted_workouts: ['user_id', 'quantivita_workout_id'],
   quantivita_workout_merges: ['id'],
   quantivita_plan_libraries: ['user_id'],
+  quantivita_vitaplate_nutrition: ['user_id'],
+  quantivita_vitaplate_food_days: ['user_id', 'date'],
   quantivita_strava_links: ['user_id', 'quantivita_workout_id'],
   quantivita_strava_activities: ['user_id', 'strava_activity_id'],
   quantivita_integrations: ['user_id', 'provider'],

@@ -11,6 +11,7 @@ struct RootView: View {
     @AppStorage("VPWelcomeDone") private var welcomeDone = false
     @State private var welcomeForced = ProcessInfo.processInfo.arguments.contains("-VPWelcome")
     @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
+    @Environment(VitaplateAccount.self) private var account: VitaplateAccount?
 
     /// The first start, or asked for with `-VPWelcome`. Example data goes straight to the app.
     private var showsWelcome: Bool {
@@ -53,6 +54,7 @@ struct RootView: View {
         }
         .background {
             if let health, health.state == .connected { HealthSyncView(health: health) }
+            if let account, account.isConnected { AccountSyncView(account: account) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(VPColor.ground.ignoresSafeArea())

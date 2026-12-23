@@ -8,6 +8,7 @@ struct PlanScreen: View {
     @Binding var setup: Bool
     @State private var inSetup = false
     @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
+    @Environment(VitaplateAccount.self) private var account: VitaplateAccount?
     @Query private var plans: [Plan]
     @Query private var profiles: [Profile]
     @Query private var slots: [MealSlot]
@@ -96,6 +97,18 @@ struct PlanScreen: View {
         }
 
         return VPScreen(title: String(localized: "Plan")) {
+            if let account, let proposal = account.proposal {
+                ProposalCard(
+                    proposal: proposal, current: savedPlan?.settings, floor: floor, isBusy: account.isBusy,
+                    accept: {
+                        // The plan changes on this iPhone first; the server then hears it was accepted.
+                        try? context.savePlan(SyncRule.accepting(proposal, into: saved(profile)))
+                        edited = nil
+                        Task { _ = await account.answer(proposal, accept: true) }
+                    },
+                    dismiss: { Task { _ = await account.answer(proposal, accept: false) } }
+                )
+            }
             goalCard(draft, facts: facts, expenditure: expenditure, floor: floor)
             maximumCard(draft, burn: burn, floor: floor) { value in
                 change { $0.setMaximum(value) }
@@ -108,10 +121,15 @@ struct PlanScreen: View {
                     .map(\.title).joined(separator: ", ").lowercased().capitalizedFirst
             ) { route = .meals }
             HealthCard()
+            AccountCard()
             VPCard {
                 VStack(alignment: .leading, spacing: VPSpacing.xxs) {
                     Text(String(localized: "Your data")).vpText(.bodyStrong)
-                    Text(String(localized: "What you log stays on this iPhone, and in Apple Health if you connect it. Vitaplate has no account and no server. Only a search or a scanned barcode goes to Open Food Facts."))
+                    Text(String(localized: "What you log stays on this iPhone, and in Apple Health if you connect it. A search or a scanned barcode goes to Open Food Facts."))
+                        .vpText(.small, color: VPColor.inkMuted)
+                    Text(account?.isConnected == true
+                        ? String(localized: "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there.")
+                        : String(localized: "Nothing goes to a server unless you connect your account above."))
                         .vpText(.small, color: VPColor.inkMuted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

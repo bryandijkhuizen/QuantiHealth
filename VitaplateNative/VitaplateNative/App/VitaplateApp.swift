@@ -6,6 +6,8 @@ import UIKit
 struct VitaplateApp: App {
     private let container: ModelContainer
     @State private var health: VitaplateHealthKitService
+    /// `nil` while testing or showing example data: those never reach the server.
+    @State private var account: VitaplateAccount?
 
     init() {
         let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -31,6 +33,15 @@ struct VitaplateApp: App {
         }
         #else
         _health = State(initialValue: VitaplateHealthKitService(isEnabled: !isRunningTests))
+        #endif
+        #if DEBUG
+        if SampleAccount.isRequested {
+            _account = State(initialValue: SampleAccount.account())
+        } else {
+            _account = State(initialValue: isRunningTests || SampleData.isRequested ? nil : VitaplateAccount())
+        }
+        #else
+        _account = State(initialValue: isRunningTests ? nil : VitaplateAccount())
         #endif
     }
 
@@ -66,5 +77,6 @@ struct VitaplateApp: App {
         }
         .modelContainer(container)
         .environment(health)
+        .environment(account)
     }
 }

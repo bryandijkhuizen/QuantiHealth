@@ -174,6 +174,49 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
   const raw = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18', includeDuplicates: true, minDurationMinutes: 0 })).structuredContent;
   assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 12);
+
+  // Running and swimming fields from Apple Health: uploaded through the incremental sync
+  // route, stored as sent and readable through the API and the MCP tools.
+  assert.equal(derived.running.avgSpeedSource, 'distance-over-duration');
+  assert.equal(derived.running.avgPowerWatts, null);
+  const swim = {
+    id: 'pool-swim', typeCode: 4, title: 'Swimming', startTime: '2026-12-10T07:00:00Z', durationMinutes: 20, distanceMeters: 1000,
+    swimmingDistanceMeters: 1000, swimmingStrokeCount: 640, swimmingLocationType: 'pool', swimmingLapLengthMeters: 25,
+    swimLaps: [
+      { startTime: '2026-12-10T07:00:00Z', endTime: '2026-12-10T07:00:28Z', durationSeconds: 28, strokeStyle: 'freestyle', strokeCount: 16 },
+      { startTime: '2026-12-10T07:00:28Z', endTime: '2026-12-10T07:01:00Z', durationSeconds: 32, strokeStyle: 'freestyle', strokeCount: 18 },
+    ],
+  };
+  const powerRun = {
+    id: 'power-run', typeCode: 1, title: 'Running', startTime: '2026-12-11T07:00:00Z', durationMinutes: 30, distanceMeters: 5400,
+    runningSpeedMetersPerSecond: 3.04, cadenceStepsPerMinute: 168, runningPowerWatts: 244, maxRunningPowerWatts: 410,
+    runningStrideLengthMeters: 1.08, runningGroundContactTimeMilliseconds: 251, runningVerticalOscillationMeters: 0.091,
+    runningPowerSamples: [{ time: '2026-12-11T07:00:00Z', endTime: '2026-12-11T07:00:03Z', value: 240 }],
+  };
+  const upload = await fetch(`${endpoint}/api/users/${accountId}/healthkit/workouts`, {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ upserts: [swim, powerRun], deletedIds: [], trigger: 'test' }),
+  });
+  assert.equal(upload.status, 202);
+  const sportList = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-10', to: '2026-12-11' })).structuredContent.workouts;
+  const swimItem = sportList.find((w) => w.id === 'workout:pool-swim').metadata.swimming;
+  assert.deepEqual([swimItem.distanceMeters, swimItem.strokeCount, swimItem.lapCount, swimItem.pacePer100m, swimItem.avgSwolf], [1000, 640, 2, '2:00', 47]);
+  assert.equal(swimItem.laps, undefined);
+  const runItem = sportList.find((w) => w.id === 'workout:power-run').metadata.running;
+  assert.deepEqual([runItem.avgSpeedKmh, runItem.cadenceStepsPerMinute, runItem.avgPowerWatts, runItem.maxPowerWatts], [10.94, 168, 244, 410]);
+  assert.deepEqual([runItem.strideLengthMeters, runItem.groundContactTimeMs, runItem.verticalOscillationCm], [1.08, 251, 9.1]);
+  const swimDetails = (await callMcpTool(endpoint, 'get_workout_details', { workoutId: 'pool-swim' })).structuredContent.workout;
+  assert.equal(swimDetails.quantivitaDerived.swimming.laps.length, 2);
+  assert.deepEqual(swimDetails.quantivitaDerived.swimming.laps[0].swolf, 44);
+  assert.equal(swimDetails.swimmingStrokeCount, 640);
+  assert.equal(swimDetails.swimLaps, undefined);
+  const runDetails = (await callMcpTool(endpoint, 'get_workout_details', { workoutId: 'power-run' })).structuredContent.workout;
+  assert.equal(runDetails.runningPowerSamples, undefined);
+  assert.ok(runDetails.streamsOmitted.fields.includes('runningPowerSamples (1)'));
+  const strokes = (await callMcpTool(endpoint, 'get_metric_history', { metric: 'swimmingStrokeCount', from: '2026-12-01', to: '2026-12-18' })).structuredContent;
+  assert.deepEqual(strokes.points, [{ date: '2026-12-10', value: 640, source: 'healthkit-workouts' }]);
+  const power = (await callMcpTool(endpoint, 'get_metric_history', { metric: 'runningPowerWatts', from: '2026-12-01', to: '2026-12-18' })).structuredContent;
+  assert.deepEqual(power.points.map((p) => [p.date, p.value]), [['2026-12-11', 244]]);
 });
 
 async function listTools(endpoint, token = 'mcp-coverage-token') {

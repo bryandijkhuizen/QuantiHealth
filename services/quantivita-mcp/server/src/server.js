@@ -9,6 +9,7 @@ import {
 import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
 import { estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
+import { sportMetricFields } from './sport-metrics.js';
 import {
   analyzedSplits, runWalkSegments, walkSpeedThresholdMps, stopSpeedThresholdMps,
   DEFAULT_MIN_SEGMENT_SECONDS, DEFAULT_MIN_START_SEGMENT_SECONDS,
@@ -1740,6 +1741,7 @@ function createQuantivitaMcpServer(accountId) {
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
         + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration. Any Progressa log without real sets (0 kg volume and no set with reps or weight) is marked emptyLog: true with a logNote, whatever its duration; the Quantivita app does not list such logs. '
+        + 'Runs carry metadata.running (speed, cadence, power, stride length, ground contact time, vertical oscillation) and swims metadata.swimming (distance, strokes, pool length, lengths, pace per 100 m, SWOLF), both from Apple Health; a value the watch did not record is null. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         from: z.string().optional(),
@@ -1777,9 +1779,11 @@ function createQuantivitaMcpServer(accountId) {
         + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
+        + 'quantivitaDerived.running (runs): distance, average/max speed, cadence (steps/min), average/max running power, stride length, ground contact time and vertical oscillation from Apple Health. '
+        + 'quantivitaDerived.swimming (swims): distance, stroke count, pool or open water, pool length, pace per 100 m, strokes per length, stroke rate, average SWOLF (seconds + strokes per length, pool only) and laps, one row per length with stroke style, strokes and SWOLF. Fields the watch did not record are null, never estimated. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
-        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
+        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples/runningPowerSamples/swimLaps and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
         + 'Heart-rate zones: timeInZonesSeconds and heartRateSamples.zoneMinutes use the same zones (get_heart_rate_zones) and samples; heartRateZoneContext names them; Strava\'s own HR zones are in heartRateSamples.stravaZoneMinutes. '
         + "powerSamples.zoneMinutes is Strava's own power distribution (its buckets, from the FTP set in Strava), not a Quantivita model. "
         + 'A final partial split shorter than 50 m has pace null and a note (too short for a meaningful pace); a split without heart-rate samples has a note. '
@@ -1839,7 +1843,7 @@ function createQuantivitaMcpServer(accountId) {
     'get_metric_history',
     {
       title: 'Get metric history',
-      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. The running* and swimming* metrics come from that day's synced Apple Health workouts (distance and stroke count are day totals, the rest duration-weighted means; only days with such a session have a value). Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
       inputSchema: {
         metric: z.enum(Object.keys(METRIC_HISTORY_METRICS)),
         from: z.string().optional().describe('Inclusive start date, YYYY-MM-DD. Default: 90 days before to.'),
@@ -1850,7 +1854,8 @@ function createQuantivitaMcpServer(accountId) {
     },
     async (args) => {
       if (!accountId) return mcpAuthRequiredToolResult();
-      return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
+      const data = await mcpData(accountId);
+      return mcpToolOutput(metricHistory(data.daily, args, Date.now(), data.workouts));
     },
   );
 
@@ -2640,7 +2645,8 @@ async function callMcpTool(accountId, params) {
     return mcpToolOutput(await heartRateSettingsFor(accountId, await readUserData(accountId)));
   }
   if (name === 'get_metric_history') {
-    return mcpToolOutput(metricHistory((await mcpData(accountId)).daily, args));
+    const data = await mcpData(accountId);
+      return mcpToolOutput(metricHistory(data.daily, args, Date.now(), data.workouts));
   }
   if (name === 'get_weight_history') {
     const data = await mcpData(accountId);
@@ -2691,6 +2697,7 @@ function mcpTools() {
       description: 'Workout list (id, title, metadata incl. type, duration, energy, average HR, power). Default: last 30 days; set all=true or from/to for older history. '
         + 'Copies of the same activity (Apple Health, Strava, Zwift, Progressa: same sport, start within 3 min; untyped "Workout" rows with the same span as a typed one) '
         + 'are collapsed into one item whose duplicateSources lists the other ids. Workouts shorter than minDurationMinutes (default 2) are left out as noise, except Progressa logs with at least one set: those stay, marked belowMinDuration. Any Progressa log without real sets (0 kg volume and no set with reps or weight) is marked emptyLog: true with a logNote, whatever its duration; the Quantivita app does not list such logs. '
+        + 'Runs carry metadata.running (speed, cadence, power, stride length, ground contact time, vertical oscillation) and swims metadata.swimming (distance, strokes, pool length, lengths, pace per 100 m, SWOLF), both from Apple Health; a value the watch did not record is null. '
         + 'Use get_workout_details with an id for splits, heart rate and segments.',
       inputSchema: {
         type: 'object',
@@ -2729,9 +2736,11 @@ function mcpTools() {
         + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
+        + 'quantivitaDerived.running (runs): distance, average/max speed, cadence (steps/min), average/max running power, stride length, ground contact time and vertical oscillation from Apple Health. '
+        + 'quantivitaDerived.swimming (swims): distance, stroke count, pool or open water, pool length, pace per 100 m, strokes per length, stroke rate, average SWOLF (seconds + strokes per length, pool only) and laps, one row per length with stroke style, strokes and SWOLF. Fields the watch did not record are null, never estimated. '
         + 'duplicateSources lists the other recordings of the same session, never the workout itself. '
         + 'Top-level fields are the raw synced recording (e.g. avgPowerWatts stays null when the device recorded none); quantivitaDerived is leading and fills HR/power/cadence from Strava where available (metricsSource says which). '
-        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
+        + 'Raw per-sample arrays (top-level heartRateSamples/speedSamples/powerSamples/cadenceSamples/runningPowerSamples/swimLaps and stravaEnrichment.streams) are left out by default (streamsOmitted lists them); pass includeStreams: true to get them. '
         + 'Heart-rate zones: timeInZonesSeconds and heartRateSamples.zoneMinutes use the same zones (get_heart_rate_zones) and samples; heartRateZoneContext names them; Strava\'s own HR zones are in heartRateSamples.stravaZoneMinutes. '
         + "powerSamples.zoneMinutes is Strava's own power distribution (its buckets, from the FTP set in Strava), not a Quantivita model. "
         + 'A final partial split shorter than 50 m has pace null and a note (too short for a meaningful pace); a split without heart-rate samples has a note. '
@@ -2777,7 +2786,7 @@ function mcpTools() {
     {
       name: 'get_metric_history',
       title: 'Get metric history',
-      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
+      description: "Trend of one daily health metric (VO2max, resting HR, HRV, body mass, sleep, recovery, strain) over a date range. The running* and swimming* metrics come from that day's synced Apple Health workouts (distance and stroke count are day totals, the rest duration-weighted means; only days with such a session have a value). Use this for any question about how a metric changed over time instead of fetch('summary:latest'), which is several MB. Default range: the last 90 days. aggregate=week (ISO weeks, Monday start) or month returns mean/min/max/count per period (periodStart/periodEnd are calendar bounds; a period cut by from/to has partial: true and coveredFrom/coveredTo); days without a measurement are skipped, never zero-filled. Values are rounded to 2 decimals.",
       inputSchema: {
         type: 'object',
         properties: {
@@ -3149,6 +3158,7 @@ function workoutDocuments(data, args) {
         combinedSourceCount: workout.merge?.sources.length ?? null,
         progressaSetCount: workout.progressaDetails?.totalSets ?? null,
         progressaVolumeKg: workout.progressaDetails?.totalVolumeKg ?? null,
+        ...sportMetricFields(workout),
       },
     }));
 }
@@ -3373,7 +3383,7 @@ function compactWorkout(workout) {
   };
 }
 
-function enrichedWorkoutForMcp(workout) {
+function enrichedWorkoutForMcp(workout, { includeLaps = false } = {}) {
   const compact = compactWorkout(workout);
   return {
     ...workout,
@@ -3389,6 +3399,7 @@ function enrichedWorkoutForMcp(workout) {
         : null,
       paceMinPerKm: paceMinPerKm(workout),
       kilometerSplits: kilometerSplitsForWorkout(workout),
+      ...sportMetricFields(workout, { includeLaps }),
       progressaStrength: workout.progressaDetails
         ? {
             exerciseCount: workout.progressaDetails.exerciseCount || 0,
@@ -3419,7 +3430,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId, { includeStrea
       ?.members.find((member) => stravaLinks[member.id]?.status === 'matched') ?? workout;
   const viaCopy = linkHolder !== workout;
   const strava = await stravaEnrichmentSummaryForMcp(accountId, linkHolder.id);
-  const enriched = enrichedWorkoutForMcp(viaCopy ? { ...workout, stravaMetrics: linkHolder.stravaMetrics } : workout);
+  const enriched = enrichedWorkoutForMcp(viaCopy ? { ...workout, stravaMetrics: linkHolder.stravaMetrics } : workout, { includeLaps: true });
   const link = stravaLinks[linkHolder.id];
   const details = {
     workout: {
@@ -3441,7 +3452,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId, { includeStrea
 
 // Raw per-sample arrays make a run's details ~130k characters (mostly Strava streams); the
 // default answer leaves them out and says so. includeStreams: true returns everything.
-const RAW_SAMPLE_FIELDS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples'];
+const RAW_SAMPLE_FIELDS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples', 'runningPowerSamples', 'swimLaps'];
 function withoutStreams(details) {
   const workout = { ...details.workout };
   const omitted = [];

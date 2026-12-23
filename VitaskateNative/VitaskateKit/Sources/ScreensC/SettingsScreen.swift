@@ -13,12 +13,17 @@ public struct SettingsModel {
     /// Waar na de eerste tik op "Delete everything": de regel vraagt dan om nog een tik.
     public var confirmingDelete = false
     public var version = "0.2"
+    /// Bovenaan: wie er schaatst (hoofdstuk 14). Nil laat de regel weg, zoals in het ontwerp van dit scherm.
+    public var profile: (name: String, initials: String, photo: Image?, status: String)?
+    /// Met een account wist "Delete everything" de sessies ook daar.
+    public var signedIn = false
     public init() {}
     public static let sample = SettingsModel()
 }
 
 public struct SettingsActions {
     public var back: () -> Void = {}
+    public var profile: () -> Void = {}
     public var speakTimes: (Bool) -> Void = { _ in }
     public var tapOnWrist: (Bool) -> Void = { _ in }
     public var hideRouteEnds: (Bool) -> Void = { _ in }
@@ -48,6 +53,17 @@ public struct SettingsScreen: View {
                     .padding(EdgeInsets(top: 4, leading: 20, bottom: 0, trailing: 20))
             }
         } content: {
+            if let p = m.profile {
+                Button(action: on.profile) {
+                    HStack(spacing: 12) {
+                        Avatar(initials: p.initials, photo: p.photo, size: 48)
+                        TitledRow(p.name.isEmpty ? T("Your profile") : V(p.name), V(p.status)) { Chevron() }
+                    }
+                    .padding(16).card()
+                }
+                .buttonStyle(.bare)
+            }
+
             group("While you skate") {
                 toggle("Speak my times", "Through your headphones", m.speakTimes, on.speakTimes, border: false)
                 toggle("Tap on my wrist", "After every lap and split", m.tapOnWrist, on.tapOnWrist)
@@ -80,7 +96,7 @@ public struct SettingsScreen: View {
                 link(on.export, border: false) { TitledRow(T("Export everything"), T("All sessions and laps in one file")) }
                 link(on.delete) {
                     TitledRow(T(m.confirmingDelete ? "Tap again to delete" : "Delete everything").foregroundStyle(Tok.danger),
-                              T(m.confirmingDelete ? "This can’t be undone. Apple Health keeps its copy." : "From this iPhone and your Watch"))
+                              T(m.confirmingDelete ? "This can’t be undone. Apple Health keeps its copy." : (m.signedIn ? "From this iPhone, your Watch and your account" : "From this iPhone and your Watch")))
                 }
                 if m.confirmingDelete {
                     Button(action: on.keep) { T("Keep my data") }.buttonStyle(.sec).padding(.bottom, 12)

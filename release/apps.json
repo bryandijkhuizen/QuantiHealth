@@ -63,7 +63,8 @@
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_vitaskate_native.sh",
       "capabilities": [
-        "HEALTHKIT"
+        "HEALTHKIT",
+        "APPLE_ID_AUTH"
       ]
     }
   ]

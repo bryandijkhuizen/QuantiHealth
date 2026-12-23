@@ -132,6 +132,8 @@ Controle van Apple Gezondheid (tests T1 tot en met T10): open een sessie en houd
 
 Werkt in de app: welkom, de vier hoofdschermen met hun lege varianten, nieuwe sessie (rondjes en lang stuk), baan toevoegen, rijden (rondjes, lang stuk, zelf tellen, geen GPS), korte sessie, herstelde sessie, samenvatting van rondjes en tocht, rondes nakijken, niet in Gezondheid, instellingen, uitvoer als tabel, alles wissen. Op de Watch: start, ronde, ronde klaar, bediening, lang stuk, geen GPS, bewaard, wachten op iPhone.
 
+Profiel en account (eisen hoofdstuk 14): het profiel werkt op het toestel. Inloggen met Apple en synchroniseren werken pas als de Quantivita-server met de routes uit `services/quantivita-mcp/server/src/vita-apps.js` is uitgerold en de app is gebouwd met de capability Sign in with Apple. Bij het testen wijst `-VitaskateAPIBaseURL http://localhost:<poort>` naar een eigen server.
+
 Nog niet werkend, het scherm is er wel:
 
 - Vaste afstand en intervallen (staan daarom niet in de keuzelijst).

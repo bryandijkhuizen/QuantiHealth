@@ -373,7 +373,7 @@ De ruwe sensorgegevens blijven los van de rondes bewaard, zodat een sessie opnie
 |---|---|---|
 | KW-1 | M | Een sessie van 2 uur kost hooguit 25% batterij op de Watch *(startwaarde)*. |
 | KW-2 | M | Alles werkt zonder internet, behalve kaartbeeld en wind. |
-| KW-3 | M | Gegevens blijven op het toestel en in Apple Gezondheid. Geen account nodig. |
+| KW-3 | M | Gegevens blijven op het toestel en in Apple Gezondheid. Geen account nodig. Wie wil kan inloggen; dan staan profiel en sessies ook op de server van Quantivita (hoofdstuk 14). |
 | KW-4 | M | Vraag een toestemming pas met uitleg erbij. De app werkt ook als er een geweigerd wordt, met minder functies. |
 | KW-5 | M | VoiceOver, grotere tekst en minder beweging worden ondersteund. |
 | KW-6 | M | Kleur is nooit de enige drager van betekenis. |
@@ -522,3 +522,35 @@ Op een echte Watch en iPhone. De simulator heeft geen ringen, geen gekoppelde Wa
 ### Buiten de eerste versie
 
 Vrienden, klassementen, coaching, trainingsschema's, Android, kunstrijden, ijshockey en skatepark.
+
+## 14. Profiel en account
+
+Toegevoegd op 23 december 2026. Het profiel staat altijd op het toestel. Een account is een keuze: de app werkt zonder precies hetzelfde. Schermen: `40-Profile`, `41-Profile-signed-in`, `42-Edit-profile`.
+
+### 14.1 Profiel
+
+| ID | Prio | Eis | Klaar als |
+|---|---|---|---|
+| PR-1 | M | Eén profiel per toestel: naam, foto of initialen, sport, vaste baan, baanlengte, gewicht, lengte, geboortejaar, geslacht. Alles is optioneel. | Het profiel opent vanuit Instellingen en is leeg bruikbaar. |
+| PR-2 | M | De foto blijft op het toestel en gaat nooit naar de server. | Geen foto in wat de app verstuurt. |
+| PR-3 | M | Bij elk lichaamsgegeven staat waar het vandaan komt: zelf ingevuld, een andere Vita-app, Quantivita of Apple Gezondheid. | Zichtbaar op het profielscherm. |
+| PR-4 | M | Voorrang: zelf ingevuld, dan een andere Vita-app, dan Quantivita, dan Apple Gezondheid. Apple Gezondheid wordt alleen gelezen als de schaatser daarom vraagt (KW-4). | Rekenregels getest in `ProfileTests`. |
+| PR-5 | M | Persoonlijke records worden berekend uit de sessies en niet apart bewaard: snelste ronde op de meest gereden baanlengte, langste sessie, hoogste gemiddelde snelheid over minstens 1 km, afstand en aantal sessies dit seizoen. | Wist je een sessie, dan verdwijnt haar record. |
+
+### 14.2 Account
+
+| ID | Prio | Eis | Klaar als |
+|---|---|---|---|
+| PR-6 | M | Inloggen kan alleen met Apple. De server controleert Apple's handtekening en dat het bewijs voor deze app is afgegeven. Het account is hetzelfde als dat van Quantivita en de andere Vita-apps bij dezelfde Apple ID. | Een bewijs voor een andere app wordt geweigerd. |
+| PR-7 | M | Het bewijs van inloggen staat in de sleutelhanger. Het opent alleen het gedeelde profiel en de gegevens van Vitaskate, niet de rest van het Quantivita-account. | Getest op de server. |
+| PR-8 | M | Naam en lichaamsgegevens die de schaatser zelf invult, worden gedeeld met de andere Vita-apps. Per veld wint de laatste wijziging. Wat uit Apple Gezondheid of Quantivita komt, gaat niet terug naar de server. | Een wijziging in de ene app staat na synchroniseren in de andere. |
+| PR-9 | M | Sessies gaan als samenvatting naar de server: tijden, afstand, rondes en de uitgedunde route. De ruwe meting blijft op het toestel. Op een ander toestel staan ze als kopie; een gewiste sessie verdwijnt overal. | Rekenregels getest in `testSyncPlan`. |
+| PR-10 | M | Vóór het inloggen staat op het scherm wat er naar de server gaat. | Tekst boven en onder de knop van Apple. |
+| PR-11 | M | Uitloggen laat alles op het toestel staan. Account verwijderen haalt de gegevens van Vitaskate van de server, na een tweede tik; gebruikt geen andere app het account, dan verdwijnt het helemaal. | Getest op de server. |
+| PR-12 | S | Synchroniseren gebeurt vanzelf bij het openen van de app en na een nieuwe of gewijzigde sessie, en kan met de hand. Zonder internet blijft alles werken (KW-2). | Een fout staat bij "Nu synchroniseren". |
+
+### 14.3 Nog open
+
+- De lichaamsgegevens worden bewaard en gedeeld, maar Vitaskate rekent er nog niets mee. Een energieschatting op de iPhone is eerder bewust weggelaten.
+- De andere Vita-apps moeten het gedeelde profiel nog gaan gebruiken.
+- Quantivita schrijft zijn eigen gegevens nog niet naar het gedeelde profiel; Vitaskate leest ze wel.

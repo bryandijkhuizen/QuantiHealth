@@ -39,11 +39,11 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSMotionUsageDescription: Vitaskate counts your laps from the way you turn.
         NSLocationWhenInUseUsageDescription: Vitaskate records your route, distance and lap line outdoors, and keeps counting with the screen off.
-        NSHealthShareUsageDescription: Vitaskate shows your heart rate and keeps heart rate and energy with your session.
+        NSHealthShareUsageDescription: Vitaskate shows your heart rate and keeps heart rate and energy with your session. If you ask for it, it reads your weight, height, birth year and sex for your profile.
         NSHealthUpdateUsageDescription: Vitaskate saves each session as one workout, with distance, laps and route.
     entitlements:
       path: App/iPhone/Vitaskate.entitlements
-      properties: {com.apple.developer.healthkit: true}
+      properties: {com.apple.developer.healthkit: true, com.apple.developer.applesignin: [Default]}
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.bryandijkh.vitaskate
       TARGETED_DEVICE_FAMILY: "1"

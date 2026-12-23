@@ -15,6 +15,9 @@ public enum CatalogC {
             CatalogEntry("19-Rinks-empty", EmptyRinksScreen(.sample)),
             CatalogEntry("22-Location-is-off", NoLocationScreen(.sample)),
             CatalogEntry("23-Motion-is-off", NoMotionScreen(.sample)),
+            CatalogEntry("40-Profile", ProfileScreen(.sample) { AppleButtonPlaceholder() }),
+            CatalogEntry("41-Profile-signed-in", ProfileScreen(.signedIn) { AppleButtonPlaceholder() }),
+            CatalogEntry("42-Edit-profile", ProfileEditScreen(.constant(.sample), initials: "SB") { T("Choose photo").inter(16, 600).foregroundStyle(.productText) }),
         ]
     }
 }

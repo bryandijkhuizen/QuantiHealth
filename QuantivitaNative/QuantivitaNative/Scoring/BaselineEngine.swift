@@ -9,8 +9,20 @@ struct BaselineHistory: Equatable {
     var oxygenSaturation: [BiomarkerSample] = []
     var wristTemperature: [BiomarkerSample] = []
     var sleepMinutes: [BiomarkerSample] = []
+    /// Stages of each night's main sleep, for the sleep score of past days.
+    var sleepDetail: [SleepDayDetail] = []
 
     var isEmpty: Bool { hrv.isEmpty && restingHeartRate.isEmpty && sleepMinutes.isEmpty }
+}
+
+/// The parts of one night's main sleep that the sleep score uses besides its duration,
+/// dated by the morning the night ends.
+struct SleepDayDetail: Equatable {
+    let date: Date
+    let remMinutes: Double
+    let deepMinutes: Double
+    let awakeMinutes: Double
+    let inBedMinutes: Double
 }
 
 /// Where one metric stands against its personal normal range.
@@ -141,6 +153,19 @@ struct DailyScorePoint: Identifiable, Equatable {
 }
 
 enum ScoreHistory {
+    /// Version of the per-day score calculation, sent with every uploaded day row.
+    /// 2: real baselines, main sleep with stages, wrist temperature against its baseline.
+    static let scoreVersion = 2
+
+    /// One day's scores from that day's own values. The app's history charts and the day
+    /// rows sent to the server both go through here, so they show the same number.
+    /// `recovery` is nil without HRV, resting heart rate or sleep; `sleep` is nil without sleep.
+    static func score(_ summary: HealthSummary, workouts: [Workout], history: BaselineHistory, day: Date, calendar: Calendar = .current) -> (recovery: Int?, sleep: Int?, scores: DailyScores) {
+        let scores = DailyScoringEngine.calculate(summary: summary, workouts: workouts, history: history, day: day, calendar: calendar)
+        let measured = summary.hrvMs > 0 || summary.restingHeartBpm > 0 || summary.sleepMinutes > 0
+        return (measured ? scores.recovery.score : nil, summary.sleepMinutes > 0 ? scores.sleep.score : nil, scores)
+    }
+
     static func build(days: Int, endingOn end: Date = .now, history: BaselineHistory, workouts: [Workout], calendar: Calendar = .current) -> [DailyScorePoint] {
         let today = calendar.startOfDay(for: end)
         func value(_ series: [BiomarkerSample], on day: Date) -> Double {
@@ -153,10 +178,16 @@ enum ScoreHistory {
             summary.restingHeartBpm = value(history.restingHeartRate, on: day)
             summary.sleepMinutes = value(history.sleepMinutes, on: day)
             summary.respiratoryRate = value(history.respiratoryRate, on: day)
+            summary.wristTemperatureC = value(history.wristTemperature, on: day)
+            if summary.sleepMinutes > 0, let detail = history.sleepDetail.first(where: { calendar.isDate($0.date, inSameDayAs: day) }) {
+                summary.sleepREMMinutes = detail.remMinutes
+                summary.sleepDeepMinutes = detail.deepMinutes
+                summary.sleepAwakeMinutes = detail.awakeMinutes
+                summary.sleepInBedMinutes = detail.inBedMinutes
+            }
             let dayWorkouts = workouts.filter { calendar.isDate($0.startTime, inSameDayAs: day) }
-            let scores = DailyScoringEngine.calculate(summary: summary, workouts: dayWorkouts, history: history, day: day, calendar: calendar)
-            let measured = summary.hrvMs > 0 || summary.restingHeartBpm > 0 || summary.sleepMinutes > 0
-            return DailyScorePoint(date: day, recovery: measured ? scores.recovery.score : nil, strain: scores.strain.score, workoutCount: dayWorkouts.count)
+            let result = score(summary, workouts: dayWorkouts, history: history, day: day, calendar: calendar)
+            return DailyScorePoint(date: day, recovery: result.recovery, strain: result.scores.strain.score, workoutCount: dayWorkouts.count)
         }
     }
 }

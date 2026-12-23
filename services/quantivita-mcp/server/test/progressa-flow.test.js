@@ -123,6 +123,10 @@ test('connects, syncs, stores and exposes Progressa exercise details through MCP
       workouts: [{
         id: 'health-activity-1', source: 'healthkit', title: 'Strength Training',
         startTime: isoAt(0), durationMinutes: 60, energyKcal: 300,
+      }, {
+        // A strength log without a Health workout, outside what the fetch below returns.
+        id: 'progressa:keep-me', source: 'progressa', externalWorkoutId: 'keep-me', title: 'Kettlebell',
+        startTime: isoAt(-7 * 24 * 60), durationMinutes: 30, progressaDetails: { exerciseCount: 1, totalSets: 4, totalVolumeKg: 500 },
       }],
     },
     auth,
@@ -146,7 +150,8 @@ test('connects, syncs, stores and exposes Progressa exercise details through MCP
 
   const stored = await fetch(`${endpoint}/api/users/${accountId}/workouts`, { headers: auth });
   const storedWorkouts = await stored.json();
-  assert.equal(storedWorkouts.some((item) => item.source === 'progressa'), false);
+  // The matched log lives on its Health workout; fetching did not drop the unmatched stored log.
+  assert.deepEqual(storedWorkouts.filter((item) => item.source === 'progressa').map((item) => item.id), ['progressa:keep-me']);
   const storedHealthActivity = storedWorkouts.find((item) => item.id === 'health-activity-1');
   assert.equal(storedHealthActivity.externalWorkoutId, 'workout-1');
   assert.equal(storedHealthActivity.progressaDetails.totalSets, 2);

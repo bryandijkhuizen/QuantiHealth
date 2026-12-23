@@ -7,6 +7,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { localDateOf } from '../src/local-date.js';
 
 const baseDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
 baseDate.setUTCHours(9, 0, 0, 0);
@@ -137,7 +138,7 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
 
   assert.equal((await postJson(
     `${endpoint}/api/users/${accountId}/ingest`,
-    { profile: {}, daily: [], workouts: [{ id: 'hk-1', source: 'healthkit', title: 'Cycling', startTime: isoAt(0), durationMinutes: 60, energyKcal: 500 }] },
+    { profile: {}, daily: [{ date: localDateOf(isoAt(0)), steps: 4000 }], workouts: [{ id: 'hk-1', source: 'healthkit', title: 'Cycling', startTime: isoAt(0), durationMinutes: 60, energyKcal: 500 }] },
     auth,
   )).status, 202);
 
@@ -204,7 +205,7 @@ test('matches, fetches, caches and exposes Strava enrichment for a HealthKit wor
   assert.equal(rideMeta.metricsSource, 'strava');
   assert.equal(rideMeta.stravaActivityId, '999');
   const day = await postJson(`${endpoint}/mcp`, {
-    jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fetch', arguments: { id: `daily:${isoAt(0).slice(0, 10)}` } },
+    jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'fetch', arguments: { id: `daily:${localDateOf(isoAt(0))}` } },
   }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
   const dayText = await day.text();
   const dayBody = JSON.parse(dayText.startsWith('event:') ? dayText.split('\n').find((line) => line.startsWith('data: ')).slice(6) : dayText);

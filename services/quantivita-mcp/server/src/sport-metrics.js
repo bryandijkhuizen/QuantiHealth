@@ -2,6 +2,7 @@
 // (running speed/power/cadence/form, swimming distance/strokes/lengths). Read-only: nothing
 // here is estimated. A field the watch did not record stays null.
 import { groupDuplicateWorkouts } from './week-progress.js';
+import { localDateOf } from './local-date.js';
 
 const RUNNING = 1;
 const SWIMMING = 4;
@@ -128,7 +129,7 @@ const DAY_FIELDS = [
 export const SPORT_DAY_METRICS = Object.freeze(DAY_FIELDS.map(([key]) => key));
 
 /**
- * Daily rows ({ date, runningDistanceKm, ... }) built from the workouts, by UTC start date.
+ * Daily rows ({ date, runningDistanceKm, ... }) built from the workouts, by local start date.
  * Duplicate recordings of one session count once (the copy with the most sport fields).
  */
 export function sportMetricDays(workouts) {
@@ -140,7 +141,7 @@ export function sportMetricDays(workouts) {
       .filter(({ fields }) => fields.running || fields.swimming)
       .sort((a, b) => filled(b.fields.running || b.fields.swimming) - filled(a.fields.running || a.fields.swimming))[0];
     if (!best) continue;
-    const date = new Date(Date.parse(best.workout.startTime || best.workout.date)).toISOString().slice(0, 10);
+    const date = localDateOf(best.workout.startTime || best.workout.date);
     const weight = positive(best.workout.durationMinutes) ?? 1;
     const day = days.get(date) || {};
     for (const [key, sport, kind, read] of DAY_FIELDS) {

@@ -4,6 +4,7 @@
 // dates), so the app can upload and download its library without a separate DTO.
 import crypto from 'node:crypto';
 import { expandTemplatePlan, isTemplateInput } from './plan-templates.js';
+import { localDateOf } from './local-date.js';
 
 export const LIMITS = Object.freeze({
   weeks: 24, sessionsPerWeek: 7, exercisesPerDay: 15, sets: 10, reps: 50, rir: 5,
@@ -546,14 +547,14 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
         const generatedDates = new Set(generated.map((s) => startOfDayMs(s.date)));
         const conflict = nextSessions.find((s) => s?.source?.plan && s.source.plan.planId !== next.id
           && !replaceIds.has(s.source.plan.planId) && generatedDates.has(startOfDayMs(s.date)));
-        if (conflict) throw new PlanError(`${label}: overlaps with an already-scheduled plan on ${conflict.date.slice(0, 10)}`, { code: 'schedule_overlap' });
+        if (conflict) throw new PlanError(`${label}: overlaps with an already-scheduled plan on ${localDateOf(conflict.date)}`, { code: 'schedule_overlap' });
         // Idempotent: replace this plan's own future sessions instead of duplicating them, so a
         // second schedule_plan call (same or different startDate) never leaves doubles behind.
         nextSessions = nextSessions.filter((s) => s?.source?.plan?.planId !== next.id || startOfDayMs(s.date) < today);
         nextSessions = [...nextSessions, ...generated];
         next.status = 'scheduled';
-        const scheduledFrom = generated[0].date.slice(0, 10);
-        const scheduledTo = [...generated].sort((a, b) => a.date.localeCompare(b.date)).at(-1).date.slice(0, 10);
+        const scheduledFrom = localDateOf(generated[0].date);
+        const scheduledTo = localDateOf([...generated].sort((a, b) => a.date.localeCompare(b.date)).at(-1).date);
         scheduleInfo = { sessionsScheduled: generated.length, scheduledFrom, scheduledTo, replacesPlanIds: [...replaceIds] };
         descriptions.push(`Schedule ${generated.length} session(s) from ${scheduledFrom} to ${scheduledTo}`);
         break;
@@ -692,7 +693,7 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
         if (nextSessions.some((s) => s.id !== session.id && startOfDayMs(s.date) === target)) {
           warnings.push(`${change.date} already has a session.`);
         }
-        descriptions.push(`Move session ${session.date.slice(0, 10)} → ${change.date}`);
+        descriptions.push(`Move session ${localDateOf(session.date)} → ${change.date}`);
         session.date = moved;
         break;
       }
@@ -725,7 +726,7 @@ export function planSummary(library, plan, { now } = {}) {
     id: plan.id, name: plan.name, type: plan.type, status: plan.status, source: plan.source,
     sourceClient: plan.sourceClient, reviewed: Boolean(plan.reviewedAt), revision: plan.revision ?? 0,
     weeks: plan.weeksCount, sessionsPerWeek: plan.sessionsPerWeek,
-    scheduledFrom: dates[0]?.slice(0, 10), scheduledTo: dates.at(-1)?.slice(0, 10),
+    scheduledFrom: localDateOf(dates[0]) ?? undefined, scheduledTo: localDateOf(dates.at(-1)) ?? undefined,
     sessionsScheduled: sessions.length,
     sessionsPast: sessions.filter((s) => startOfDayMs(s.date) < today).length,
     editMode: isDirectlyEditableByMcp(plan) ? 'direct' : 'proposal',

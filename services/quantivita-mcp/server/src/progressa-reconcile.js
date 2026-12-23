@@ -6,6 +6,8 @@
 // except it now runs only when no identifier match exists, and no longer silently picks a
 // tied "closest" candidate.
 
+import { groupDuplicateWorkouts } from './week-progress.js';
+
 const TIME_MATCH_WINDOW_MS = 5_000;
 const TIE_MARGIN_MS = 1_000;
 
@@ -60,19 +62,61 @@ function mergeProgressaIntoHealthWorkout(workout, progressaWorkout) {
   };
 }
 
-// Attaches each linked Progressa workout onto the Quantivita Health workout it belongs to.
-// Identifier match is tried first; the time-overlap heuristic is the fallback. A Progressa
-// workout matching neither, or matching ambiguously, is left out of the merged list —
-// exactly today's "no match" behavior — rather than force-attached to a guess (flagging for
-// manual reconciliation, per §5, rather than inventing a new merge UI for this case).
+const progressaIdOf = (workout) => String(workout?.externalWorkoutId || String(workout?.id || '').replace(/^progressa:/, ''));
+
+// Attaches each fetched Progressa workout onto the Quantivita Health workout it belongs to.
+// Identifier match is tried first; the time-overlap heuristic is the fallback. A log matching
+// neither, or matching ambiguously, is never force-attached to a guess: it is kept as its own
+// `source: 'progressa'` row (the shape the app uploads too), so a strength log without a Health
+// workout — or whose Health workout has not synced yet — stays in the data.
+//
+// Nothing already stored is dropped because a fetch did not return it (a fetch can be limited
+// or ranged). A stored Progressa row is replaced by its fresh copy, and removed only when this
+// fetch attached that same log to a Health workout, which then carries it.
 export function attachProgressaToHealthWorkouts(current = [], linkedProgressa = []) {
-  const healthWorkouts = current
-    .filter((workout) => workout?.source !== 'progressa')
+  const stored = (current || []).filter(Boolean);
+  const healthWorkouts = stored
+    .filter((workout) => workout.source !== 'progressa')
     .map((workout) => ({ ...workout }));
-  for (const progressaWorkout of linkedProgressa) {
+  const standalone = new Map(stored
+    .filter((workout) => workout.source === 'progressa')
+    .map((workout) => [progressaIdOf(workout) || workout.id, workout]));
+  for (const progressaWorkout of linkedProgressa || []) {
+    if (!progressaWorkout) continue;
+    const key = progressaIdOf(progressaWorkout);
     const match = findIdentifierMatch(healthWorkouts, progressaWorkout) || findTimeOverlapMatch(healthWorkouts, progressaWorkout);
-    if (!match) continue;
-    healthWorkouts[match.index] = mergeProgressaIntoHealthWorkout(match.workout, progressaWorkout);
+    if (match) {
+      healthWorkouts[match.index] = mergeProgressaIntoHealthWorkout(match.workout, progressaWorkout);
+      standalone.delete(key);
+    } else if (key) {
+      standalone.set(key, { ...standalone.get(key), ...progressaWorkout, source: 'progressa' });
+    }
   }
-  return healthWorkouts.sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
+  return [...healthWorkouts, ...standalone.values()]
+    .sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
+}
+
+/**
+ * For reading: a standalone Progressa row that is the same session as a Health workout (the
+ * duplicate grouping of get_workouts: both strength with starts within 3 minutes, or an untyped
+ * Health workout with the same span) is shown on that Health workout instead of next to it, so
+ * load, minutes and energy count once. When the Health workout already carries a log, the row
+ * is left out. A Progressa row with no such Health workout stays its own workout. Nothing is
+ * stored differently: the next fetch may still match the log properly.
+ */
+export function foldStandaloneProgressa(workouts = []) {
+  const hidden = new Set();
+  const carried = new Map();
+  for (const { members } of groupDuplicateWorkouts(workouts)) {
+    const logs = members.filter((workout) => workout.source === 'progressa');
+    const health = members.filter((workout) => workout.source !== 'progressa');
+    if (!logs.length || !health.length) continue;
+    for (const log of logs) hidden.add(log);
+    const target = health.find((workout) => !workout.progressaDetails);
+    if (!target || health.some((workout) => workout.progressaDetails)) continue;
+    const log = [...logs].sort((a, b) => Number(b.progressaDetails?.totalSets || 0) - Number(a.progressaDetails?.totalSets || 0))[0];
+    carried.set(target, mergeProgressaIntoHealthWorkout(target, log));
+  }
+  if (!hidden.size) return workouts;
+  return workouts.filter((workout) => !hidden.has(workout)).map((workout) => carried.get(workout) || workout);
 }

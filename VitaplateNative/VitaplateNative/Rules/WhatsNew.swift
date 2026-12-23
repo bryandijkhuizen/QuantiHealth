@@ -18,6 +18,13 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.3.4", items: [
+            WhatsNewItem(
+                symbol: "bolt.horizontal",
+                title: String(localized: "Changes arrive right away"),
+                detail: String(localized: "With an account and Vitaplate open, a plan your assistant proposes and a change in Quantivita or another Vita app show up at once, without opening the app again.")
+            ),
+        ]),
         WhatsNewRelease(version: "0.3.3", items: [
             WhatsNewItem(
                 symbol: "wand.and.stars",

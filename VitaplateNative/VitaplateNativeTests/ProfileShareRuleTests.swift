@@ -180,8 +180,29 @@ final class ProfileShareRuleTests: XCTestCase {
         XCTAssertEqual(mine.sharing.fromQuantivita, ["sex"])
         XCTAssertEqual(ProfileShareRule.adopting(changed, into: mine, year: 2026).facts.birthYear, 1992)
         XCTAssertEqual(Set(ProfileShareRule.outgoing(mine).keys), ["birthYear"])
-        // A profile that was typed by hand is never moved by Quantivita's height, birth year or sex.
-        XCTAssertEqual(ProfileShareRule.adopting(RemoteProfile(quantivitaHeightCm: 190, quantivitaBirthYear: 1980, quantivitaSex: "female"), into: profile(), year: 2026), profile())
+    }
+
+    func testQuantivitaWinsFromAProfileThatWasThereBeforeTheAccount() {
+        let quantivita = RemoteProfile(quantivitaHeightCm: 190, quantivitaBirthYear: 1980, quantivitaSex: "female")
+        // Nothing here has a moment: it was typed before sharing existed.
+        let next = ProfileShareRule.adopting(quantivita, into: profile(), year: 2026)
+        XCTAssertEqual(next.facts.heightCm, 190)
+        XCTAssertEqual(next.facts.birthYear, 1980)
+        XCTAssertEqual(next.facts.sex, .female)
+        XCTAssertEqual(next.facts.weightKg, 78)
+        XCTAssertEqual(next.sharing.fromQuantivita, ["heightCm", "birthYear", "sex"])
+        // Taken facts are not sent on as typed here.
+        XCTAssertEqual(Set(ProfileShareRule.outgoing(next).keys), ["weightKg"])
+        XCTAssertEqual(ProfileShareRule.adopting(quantivita, into: next, year: 2026), next)
+
+        // What was typed since the account, here or in another Vita app, stays.
+        let dated = profile(sharing: ProfileSharing(stamps: ["heightCm": tuesday, "sex": tuesday], fromVita: ["sex"]))
+        let kept = ProfileShareRule.adopting(quantivita, into: dated, year: 2026)
+        XCTAssertEqual(kept.facts.heightCm, 182)
+        XCTAssertEqual(kept.facts.sex, .male)
+        XCTAssertEqual(kept.facts.birthYear, 1980)
+        // Quantivita knowing nothing changes nothing.
+        XCTAssertEqual(ProfileShareRule.adopting(RemoteProfile(), into: profile(), year: 2026), profile())
     }
 
     func testReadsTheServersAnswer() throws {

@@ -9,7 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { createClient } from '@supabase/supabase-js';
 import { findSeedData, withoutSeedData, run as removeSeedData } from '../scripts/remove-seed-data.js';
+import { createPostgresStore } from '../src/postgres-store.js';
+import { startFakeSupabase } from './fixtures/fake-postgrest.js';
 
 const ACCOUNT = 'storage-safety-account';
 const TOKEN = 'storage-safety-token';
@@ -183,6 +186,84 @@ test('the seed cleanup writes nothing in a dry run, and keeps a backup when appl
   assert.deepEqual(after.workouts.map((w) => w.id), ['hk-real']);
   assert.equal(after.daily.length, 2);
   assert.equal((await removeSeedData({ dataDir, accountId: ACCOUNT, apply: true })).written, false);
+});
+
+test('an unreadable accounts.json is an error and is never replaced by an empty registry', async (t) => {
+  const { endpoint, dataDir, server } = await startServer(t);
+  const accountsFile = path.join(dataDir, 'accounts.json');
+  const damaged = (await readFile(accountsFile, 'utf8')).slice(0, 40);
+  await writeFile(accountsFile, damaged);
+
+  const register = await postJson(`${endpoint}/api/accounts/register`, { accountId: 'new-account', syncToken: 'new-token' });
+  assert.equal(register.status, 500);
+  assert.equal((await fetch(`${endpoint}/api/users/${ACCOUNT}/workouts`, { headers: auth })).status, 500);
+  assert.equal(await readFile(accountsFile, 'utf8'), damaged);
+  assert.equal(server.exitCode, null);
+});
+
+test('an unexpected error answers in general terms; its detail stays in the log', async (t) => {
+  const { endpoint, file } = await startServer(t);
+  await writeFile(file, JSON.stringify({ accountId: ACCOUNT, daily: [], workouts: { not: 'a list' } }));
+  const response = await fetch(`${endpoint}/api/users/${ACCOUNT}/workouts`, { headers: auth });
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'Internal server error' });
+});
+
+test('a standalone Progressa row next to its Health workout counts once in the day figures', async (t) => {
+  const { endpoint, file } = await startServer(t);
+  assert.equal((await ingest(endpoint, {
+    profile: {}, daily: [{ date: '2026-12-05', steps: 5000 }],
+    workouts: [
+      { id: 'hk-1', source: 'healthkit', typeCode: 5, title: 'Strength', startTime: '2026-12-05T18:00:00Z', durationMinutes: 45, energyKcal: 300, averageHeartRate: 120 },
+      { id: 'progressa:p1', source: 'progressa', externalWorkoutId: 'p1', typeCode: 5, title: 'Leg day', startTime: '2026-12-05T18:00:40Z', durationMinutes: 44, energyKcal: 290, progressaDetails: { exerciseCount: 3, totalSets: 12, totalVolumeKg: 3000 } },
+    ],
+  })).status, 202);
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).workouts.length, 2, 'both rows stay stored');
+
+  const listed = await (await fetch(`${endpoint}/api/users/${ACCOUNT}/workouts`, { headers: auth })).json();
+  assert.deepEqual(listed.map((w) => w.id), ['hk-1']);
+  assert.equal(listed[0].progressaDetails.totalSets, 12);
+
+  const response = await postJson(`${endpoint}/mcp`, {
+    jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'fetch', arguments: { id: 'daily:2026-12-05' } },
+  }, { authorization: 'Bearer mcp-test-token', accept: 'application/json, text/event-stream' });
+  const text = await response.text();
+  const body = JSON.parse(text.startsWith('event:') ? text.split('\n').find((line) => line.startsWith('data: ')).slice(6) : text);
+  const day = JSON.parse(body.result.structuredContent.text);
+  assert.equal(day.workoutOverview.count, 1);
+  assert.equal(day.workoutOverview.totalDurationMinutes, 45);
+});
+
+test('the seed cleanup works on a Postgres account: dry run writes nothing, apply removes only demo rows', async (t) => {
+  const supabase = await startFakeSupabase({});
+  t.after(() => supabase.close());
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-seed-cleanup-pg-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const userId = '11111111-1111-4111-8111-111111111111';
+  await writeFile(path.join(dataDir, 'accounts.json'), JSON.stringify({ [ACCOUNT]: { accountId: ACCOUNT, userId, migratedAt: '2026-12-20T16:00:00.000Z' } }));
+  const client = createClient(supabase.url, 'service-role', { auth: { persistSession: false } });
+  await createPostgresStore(client).writeUserData(userId, ACCOUNT, accountWithSeed());
+  // The detail row of a deleted workout goes with it through the database's own cascade.
+  const rows = () => ({ days: supabase.table('health_daily_entries').length, workouts: supabase.table('workouts').length });
+  assert.deepEqual(rows(), { days: 15, workouts: 2 });
+
+  const dry = await removeSeedData({ storage: 'postgres', dataDir, accountId: ACCOUNT, client });
+  assert.deepEqual(dry.workoutIds, ['seed-run']);
+  assert.equal(dry.dayDates.length, 13);
+  assert.equal(dry.written, false);
+  assert.deepEqual(rows(), { days: 15, workouts: 2 });
+  assert.deepEqual(await readdir(dataDir), ['accounts.json']);
+
+  const applied = await removeSeedData({ storage: 'postgres', dataDir, accountId: ACCOUNT, client, apply: true });
+  assert.equal(applied.written, true);
+  assert.deepEqual(rows(), { days: 2, workouts: 1 });
+  const removed = JSON.parse(await readFile(applied.backup, 'utf8'));
+  assert.deepEqual(removed.workouts.map((w) => w.id), ['seed-run']);
+  assert.equal(removed.daily.length, 13);
+  const after = await createPostgresStore(client).readUserData(userId, ACCOUNT);
+  assert.deepEqual(after.daily.map((day) => day.date), ['2026-06-12', '2026-06-13']);
+
+  await assert.rejects(removeSeedData({ storage: 'postgres', dataDir, accountId: 'unknown-account', client }), /not stored in Postgres/);
 });
 
 async function availablePort() {

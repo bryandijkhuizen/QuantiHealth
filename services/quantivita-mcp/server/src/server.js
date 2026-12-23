@@ -24,7 +24,7 @@ import {
   readProgressaWorkoutDetail, readSharedProgressIndex, linkProgressaWorkoutHealth, unlinkProgressaWorkoutHealth,
   getSharedDbClient,
 } from './shared-db.js';
-import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
+import { attachProgressaToHealthWorkouts, foldStandaloneProgressa } from './progressa-reconcile.js';
 import {
   readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, needsDeviceNameRefresh, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
@@ -616,7 +616,8 @@ async function writeEnrichment(accountId, cache) {
 
 async function readUserData(accountId) {
   const data = await readRawUserData(accountId);
-  return { ...data, workouts: canonicalWorkouts(data.workouts || [], await readMerges(accountId)) };
+  // Read-time only: the stored rows stay as they are (see foldStandaloneProgressa).
+  return { ...data, workouts: foldStandaloneProgressa(canonicalWorkouts(data.workouts || [], await readMerges(accountId))) };
 }
 async function mergeState(accountId) {
   const data = await readUserData(accountId);
@@ -1643,11 +1644,15 @@ app.post('/api/users/:accountId/observability/logs', (request, response) => {
 
 app.use((error, request, response, next) => {
   if (response.headersSent) { next(error); return; }
-  observability.log('error', 'request_failed', error?.message || 'Request failed', {
+  // The detail goes to the log. Only an error that chose its own status has a message meant
+  // for the client; anything unexpected is answered in general terms.
+  const detail = error?.cause?.message ? `${error.message}: ${error.cause.message}` : error?.message;
+  observability.log('error', 'request_failed', detail || 'Request failed', {
     error_code: error?.code || null,
     metadata: { path: request.path },
   });
-  response.status(error?.status || 500).json({ error: error?.message || 'Request failed' });
+  const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 600 ? error.status : null;
+  response.status(status || 500).json({ error: status ? error.message : 'Internal server error' });
 });
 
 app.listen(port, '0.0.0.0', () => {
@@ -4620,11 +4625,26 @@ function roundToOneDecimal(value) {
 
 async function readAccounts() {
   await mkdir(dataDir, { recursive: true });
+  let text;
   try {
-    return JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8'));
-  } catch {
-    return {};
+    text = await readFile(path.join(dataDir, 'accounts.json'), 'utf8');
+  } catch (error) {
+    // No file yet: a fresh data directory, with no accounts.
+    if (error.code === 'ENOENT') return {};
+    throw unreadableAccounts(error);
   }
+  try {
+    const accounts = JSON.parse(text);
+    if (!accounts || typeof accounts !== 'object' || Array.isArray(accounts)) throw new Error('not a JSON object');
+    return accounts;
+  } catch (error) {
+    // Answering {} here would let the next writeAccounts replace every account and token.
+    throw unreadableAccounts(error);
+  }
+}
+
+function unreadableAccounts(cause) {
+  return Object.assign(new Error('The account registry could not be read'), { status: 500, code: 'accounts_unreadable', cause });
 }
 
 async function writeAccounts(accounts) {

@@ -6,6 +6,8 @@
 // except it now runs only when no identifier match exists, and no longer silently picks a
 // tied "closest" candidate.
 
+import { groupDuplicateWorkouts } from './week-progress.js';
+
 const TIME_MATCH_WINDOW_MS = 5_000;
 const TIE_MARGIN_MS = 1_000;
 
@@ -92,4 +94,29 @@ export function attachProgressaToHealthWorkouts(current = [], linkedProgressa = 
   }
   return [...healthWorkouts, ...standalone.values()]
     .sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
+}
+
+/**
+ * For reading: a standalone Progressa row that is the same session as a Health workout (the
+ * duplicate grouping of get_workouts: both strength with starts within 3 minutes, or an untyped
+ * Health workout with the same span) is shown on that Health workout instead of next to it, so
+ * load, minutes and energy count once. When the Health workout already carries a log, the row
+ * is left out. A Progressa row with no such Health workout stays its own workout. Nothing is
+ * stored differently: the next fetch may still match the log properly.
+ */
+export function foldStandaloneProgressa(workouts = []) {
+  const hidden = new Set();
+  const carried = new Map();
+  for (const { members } of groupDuplicateWorkouts(workouts)) {
+    const logs = members.filter((workout) => workout.source === 'progressa');
+    const health = members.filter((workout) => workout.source !== 'progressa');
+    if (!logs.length || !health.length) continue;
+    for (const log of logs) hidden.add(log);
+    const target = health.find((workout) => !workout.progressaDetails);
+    if (!target || health.some((workout) => workout.progressaDetails)) continue;
+    const log = [...logs].sort((a, b) => Number(b.progressaDetails?.totalSets || 0) - Number(a.progressaDetails?.totalSets || 0))[0];
+    carried.set(target, mergeProgressaIntoHealthWorkout(target, log));
+  }
+  if (!hidden.size) return workouts;
+  return workouts.filter((workout) => !hidden.has(workout)).map((workout) => carried.get(workout) || workout);
 }

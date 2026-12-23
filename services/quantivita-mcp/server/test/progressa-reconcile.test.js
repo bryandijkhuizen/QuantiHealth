@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { attachProgressaToHealthWorkouts } from '../src/progressa-reconcile.js';
+import { attachProgressaToHealthWorkouts, foldStandaloneProgressa } from '../src/progressa-reconcile.js';
 
 test('matches by apple_health_workout_id even when the time-overlap heuristic would pick a different workout', () => {
   const current = [
@@ -91,4 +91,23 @@ test('a stored Progressa row moves onto its Health workout once that one matches
   const after = attachProgressaToHealthWorkouts([...before, { id: 'hk-1', source: 'healthkit', startTime: '2026-12-05T18:00:00.000Z', durationMinutes: 30 }], [log]);
   assert.deepEqual(after.map((w) => w.id), ['hk-1']);
   assert.equal(after[0].progressaDetails.totalSets, 3);
+});
+
+test('for reading, a standalone log of the same session is shown on its Health workout, not next to it', () => {
+  const health = { id: 'hk-1', source: 'healthkit', typeCode: 5, startTime: '2026-12-05T18:00:00.000Z', durationMinutes: 45, energyKcal: 300 };
+  // 40 s apart: outside the 5 s match window, so it was stored as its own row.
+  const log = { id: 'progressa:p1', source: 'progressa', externalWorkoutId: 'p1', title: 'Leg day', typeCode: 5, startTime: '2026-12-05T18:00:40.000Z', durationMinutes: 44, progressaDetails: { totalSets: 12, totalVolumeKg: 3000 } };
+  const lonely = { id: 'progressa:p2', source: 'progressa', externalWorkoutId: 'p2', typeCode: 5, startTime: '2026-12-07T18:00:00.000Z', durationMinutes: 30, progressaDetails: { totalSets: 8 } };
+  const ride = { id: 'ride', source: 'healthkit', typeCode: 3, startTime: '2026-12-07T18:00:10.000Z', durationMinutes: 60 };
+  const stored = [health, log, lonely, ride];
+  const result = foldStandaloneProgressa(stored);
+  assert.deepEqual(result.map((w) => w.id), ['hk-1', 'progressa:p2', 'ride']);
+  assert.equal(result[0].progressaDetails.totalSets, 12);
+  assert.equal(result[0].durationMinutes, 45, 'the Health workout keeps its own duration');
+  assert.equal(result[2].progressaDetails, undefined, 'a ride is not the same session as a strength log');
+  assert.equal(stored.length, 4, 'the stored list is not changed');
+
+  // The Health workout already carries a log: the standalone copy is only left out.
+  const carrying = { ...health, progressaDetails: { totalSets: 12 } };
+  assert.deepEqual(foldStandaloneProgressa([carrying, log]), [carrying]);
 });

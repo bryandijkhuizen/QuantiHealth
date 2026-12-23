@@ -3,13 +3,19 @@
 //
 //   node scripts/remove-seed-data.js --data-dir /data --account <accountId>            (dry run)
 //   node scripts/remove-seed-data.js --data-dir /data --account <accountId> --apply
+//   node scripts/remove-seed-data.js --storage postgres --data-dir /data --account <accountId> [--apply]
 //
-// Without --apply nothing is written. With --apply the account file is first copied to
-// <file>.before-seed-cleanup-<timestamp> and then replaced through a temporary file. Stop the
-// server while applying: it writes the same file.
+// Without --apply nothing is written, in either storage. Stop the server while applying: it
+// writes the same data, and in Postgres mode it keeps each account in memory until a restart.
 //
-// JSON storage only (QUANTIVITA_STORAGE=json). An account that already lives in Postgres is
-// not touched by this script.
+// --storage json (default): with --apply the account file is first copied to
+// <file>.before-seed-cleanup-<timestamp> and then replaced through a temporary file.
+//
+// --storage postgres: for an account that lives in Postgres (QUANTIVITA_STORAGE=postgres).
+// Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY; the user is read from accounts.json in
+// --data-dir. It reads and writes through the server's own store (src/postgres-store.js), so
+// only the demo rows are deleted. With --apply the removed rows are first saved to
+// <data-dir>/<account>.seed-cleanup-removed-<timestamp>.json.
 //
 // A day row counts as demo data only when it has exactly the demo fields and every value
 // matches the demo formula. A row the app has written to since is real (at least in part) and
@@ -17,6 +23,8 @@
 import { copyFile, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createClient } from '@supabase/supabase-js';
+import { createPostgresStore } from '../src/postgres-store.js';
 
 const SEED_WORKOUT_ID = 'seed-run';
 const SEED_WORKOUT = { title: 'Run', durationMinutes: 42, energyKcal: 480, distanceMeters: 8200, averageHeartRate: 151 };
@@ -97,13 +105,15 @@ export function withoutSeedData(data) {
 
 const safeAccountId = (accountId) => String(accountId).replace(/[^a-zA-Z0-9_-]/g, '_');
 
-export async function run({ dataDir, accountId, apply = false, now = new Date() }) {
+export async function run({ dataDir, accountId, apply = false, storage = 'json', client = null, now = new Date() }) {
+  if (storage === 'postgres') return runPostgres({ dataDir, accountId, apply, client, now });
+  if (storage !== 'json') throw new Error(`Unknown storage ${storage}`);
   const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
   const data = JSON.parse(await readFile(file, 'utf8'));
   const found = findSeedData(data);
-  const report = { file, mode: apply ? 'apply' : 'dry-run', ...found, written: false, backup: null };
+  const report = { storage, file, mode: apply ? 'apply' : 'dry-run', ...found, written: false, backup: null };
   if (!apply || (!found.workoutIds.length && !found.dayDates.length)) return report;
-  const backup = `${file}.before-seed-cleanup-${now.toISOString().replace(/[:.]/g, '-')}`;
+  const backup = `${file}.before-seed-cleanup-${stamp(now)}`;
   await copyFile(file, backup);
   const temporary = `${file}.${process.pid}.seed-cleanup.tmp`;
   await writeFile(temporary, `${JSON.stringify(withoutSeedData(data), null, 2)}\n`);
@@ -111,20 +121,49 @@ export async function run({ dataDir, accountId, apply = false, now = new Date() 
   return { ...report, written: true, backup };
 }
 
+const stamp = (now) => now.toISOString().replace(/[:.]/g, '-');
+
+async function runPostgres({ dataDir, accountId, apply, client, now }) {
+  if (!client) throw new Error('Postgres storage needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY');
+  const key = safeAccountId(accountId);
+  const accounts = JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8'));
+  const userId = accounts[key]?.userId;
+  if (!userId || !accounts[key].migratedAt) throw new Error(`Account ${key} is not stored in Postgres (no userId/migratedAt in accounts.json)`);
+  const store = createPostgresStore(client);
+  const data = await store.readUserData(userId, accountId);
+  const found = findSeedData(data);
+  const report = { storage: 'postgres', mode: apply ? 'apply' : 'dry-run', ...found, written: false, backup: null };
+  if (!apply || (!found.workoutIds.length && !found.dayDates.length)) return report;
+  const cleaned = withoutSeedData(data);
+  const backup = path.join(dataDir, `${key}.seed-cleanup-removed-${stamp(now)}.json`);
+  await writeFile(backup, `${JSON.stringify({
+    workouts: data.workouts.filter((workout) => !cleaned.workouts.includes(workout)),
+    daily: data.daily.filter((day) => !cleaned.daily.includes(day)),
+  }, null, 2)}\n`);
+  await store.writeUserData(userId, accountId, cleaned);
+  return { ...report, written: true, backup };
+}
+
 function parseArgs(argv) {
-  const args = { apply: false };
+  const args = { apply: false, storage: 'json' };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--apply') args.apply = true;
     else if (argv[i] === '--data-dir') args.dataDir = argv[++i];
     else if (argv[i] === '--account') args.accountId = argv[++i];
+    else if (argv[i] === '--storage') args.storage = argv[++i];
     else throw new Error(`Unknown argument ${argv[i]}`);
   }
-  if (!args.dataDir || !args.accountId) throw new Error('Usage: remove-seed-data.js --data-dir <dir> --account <accountId> [--apply]');
+  if (!args.dataDir || !args.accountId) throw new Error('Usage: remove-seed-data.js [--storage json|postgres] --data-dir <dir> --account <accountId> [--apply]');
+  if (args.storage === 'postgres') {
+    const url = process.env.SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (url && serviceKey) args.client = createClient(url, serviceKey, { auth: { persistSession: false } });
+  }
   return args;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  run(parseArgs(process.argv.slice(2)))
+  Promise.resolve().then(() => run(parseArgs(process.argv.slice(2))))
     .then((report) => { console.log(JSON.stringify(report, null, 2)); })
     .catch((error) => { console.error(error.message); process.exitCode = 1; });
 }

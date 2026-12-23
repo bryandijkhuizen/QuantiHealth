@@ -200,11 +200,25 @@ enum ProfileShareRule {
             next.sharing.fromQuantivita.remove(field.rawValue)
             if theirs.by == app { next.sharing.fromVita.remove(field.rawValue) } else { next.sharing.fromVita.insert(field.rawValue) }
         }
-        // Facts that came from Quantivita follow it when they change there.
-        func follows(_ field: SharedField) -> Bool { next.sharing.fromQuantivita.contains(field.rawValue) }
-        if follows(.heightCm), let value = remote.quantivitaHeightCm, (120...230).contains(value) { next.facts.heightCm = value.rounded() }
-        if follows(.birthYear), let value = remote.quantivitaBirthYear, (16...100).contains(year - value) { next.facts.birthYear = value }
-        if follows(.sex), let value = remote.quantivitaSex.flatMap({ BiologicalSex(rawValue: $0.lowercased()) }) { next.facts.sex = value }
+        // Quantivita goes before a fact that came from it earlier, and before one that has no
+        // moment: typed before the account existed, or read from Apple Health. What was typed
+        // since, here or in another Vita app, stays.
+        func follows(_ field: SharedField) -> Bool {
+            next.sharing.fromQuantivita.contains(field.rawValue)
+                || (next.sharing.stamps[field.rawValue] == nil && !next.sharing.fromVita.contains(field.rawValue))
+        }
+        if follows(.heightCm), let value = remote.quantivitaHeightCm, (120...230).contains(value) {
+            next.facts.heightCm = value.rounded()
+            next.sharing.fromQuantivita.insert(SharedField.heightCm.rawValue)
+        }
+        if follows(.birthYear), let value = remote.quantivitaBirthYear, (16...100).contains(year - value) {
+            next.facts.birthYear = value
+            next.sharing.fromQuantivita.insert(SharedField.birthYear.rawValue)
+        }
+        if follows(.sex), let value = remote.quantivitaSex.flatMap({ BiologicalSex(rawValue: $0.lowercased()) }) {
+            next.facts.sex = value
+            next.sharing.fromQuantivita.insert(SharedField.sex.rawValue)
+        }
         // Quantivita's weight is a measurement, like Apple Health's: the newest one counts and it is not shared on.
         if let weight = remote.quantivitaWeightKg, let date = remote.quantivitaWeightDate,
            (30...300).contains(weight), date > next.weightDate {

@@ -197,7 +197,7 @@ final class Account: ObservableObject {
             }
             next.adopt(theirs, app: Self.app)
             if let q = answer["quantivita"] as? [String: Any] {
-                next.fill(from: .init(weightKg: q["weightKg"] as? Double, heightCm: q["heightCm"] as? Double, birthYear: q["birthYear"] as? Int,
+                next.fill(from: .init(weightKg: q["weightKg"] as? Double, weightDate: (q["weightMeasuredAt"] as? String).flatMap(Self.measured), heightCm: q["heightCm"] as? Double, birthYear: q["birthYear"] as? Int,
                                       sex: (q["biologicalSex"] as? String).flatMap { Profile.Sex(rawValue: $0.lowercased()) }), origin: .quantivita)
             }
 
@@ -253,6 +253,14 @@ final class Account: ObservableObject {
         }
     }
 
+    /// Quantivita geeft de meetdatum als tijdstip of als dag ("2026-12-21").
+    static func measured(_ text: String) -> Date? {
+        if let date = iso.date(from: text) ?? ISO8601DateFormatter().date(from: text) { return date }
+        let day = ISO8601DateFormatter()
+        day.formatOptions = [.withFullDate]
+        return day.date(from: String(text.prefix(10)))
+    }
+
     // MARK: Apple Gezondheid (PR-4)
 
     /// Leest gewicht, lengte, geboortejaar en geslacht. Vraagt daar eerst toestemming voor. Geeft terug of er iets gevonden is.
@@ -262,18 +270,19 @@ final class Account: ObservableObject {
         let mass = HKQuantityType(.bodyMass), height = HKQuantityType(.height)
         let types: Set<HKObjectType> = [mass, height, HKCharacteristicType(.dateOfBirth), HKCharacteristicType(.biologicalSex)]
         guard (try? await store.requestAuthorization(toShare: [], read: types)) != nil else { return false }
-        func latest(_ type: HKQuantityType, _ unit: HKUnit) async -> Double? {
+        func latest(_ type: HKQuantityType, _ unit: HKUnit) async -> (value: Double, date: Date)? {
             await withCheckedContinuation { done in
                 let query = HKSampleQuery(sampleType: type, predicate: nil, limit: 1,
                                           sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]) { _, samples, _ in
-                    done.resume(returning: (samples?.first as? HKQuantitySample)?.quantity.doubleValue(for: unit))
+                    done.resume(returning: (samples?.first as? HKQuantitySample).map { ($0.quantity.doubleValue(for: unit), $0.endDate) })
                 }
                 store.execute(query)
             }
         }
         var body = Profile.Body()
-        body.weightKg = await latest(mass, .gramUnit(with: .kilo))
-        body.heightCm = await latest(height, .meterUnit(with: .centi))
+        let weight = await latest(mass, .gramUnit(with: .kilo))
+        body.weightKg = weight?.value; body.weightDate = weight?.date
+        body.heightCm = await latest(height, .meterUnit(with: .centi))?.value
         body.birthYear = (try? store.dateOfBirthComponents())?.year
         switch (try? store.biologicalSex())?.biologicalSex {
         case .female: body.sex = .female

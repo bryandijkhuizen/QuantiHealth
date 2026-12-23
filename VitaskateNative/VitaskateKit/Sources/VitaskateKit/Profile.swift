@@ -15,6 +15,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public var homeRink = ""
     public var lapLength: Double?
     public var weightKg: Double?
+    /// Wanneer het gewicht gemeten is, als het uit Quantivita of Apple Gezondheid komt.
+    public var weightMeasuredAt: Date?
     public var heightCm: Double?
     public var birthYear: Int?
     public var sex: Sex?
@@ -40,8 +42,10 @@ public struct Profile: Codable, Equatable, Sendable {
     /// Lichaamsgegevens van buiten: uit Quantivita of Apple Gezondheid.
     public struct Body: Equatable, Sendable {
         public var weightKg: Double?, heightCm: Double?, birthYear: Int?, sex: Sex?
-        public init(weightKg: Double? = nil, heightCm: Double? = nil, birthYear: Int? = nil, sex: Sex? = nil) {
-            self.weightKg = weightKg; self.heightCm = heightCm; self.birthYear = birthYear; self.sex = sex
+        /// Wanneer het gewicht gemeten is.
+        public var weightDate: Date?
+        public init(weightKg: Double? = nil, weightDate: Date? = nil, heightCm: Double? = nil, birthYear: Int? = nil, sex: Sex? = nil) {
+            self.weightKg = weightKg; self.weightDate = weightDate; self.heightCm = heightCm; self.birthYear = birthYear; self.sex = sex
         }
     }
 
@@ -64,6 +68,7 @@ public struct Profile: Codable, Equatable, Sendable {
         guard self[keyPath: path] != value else { return }
         self[keyPath: path] = value
         if let field { origins[field] = .typed; stamps[field] = now } else { updatedAt = now }
+        if field == "weightKg" { weightMeasuredAt = nil }
     }
 
     /// Wat er van dit profiel naar het gedeelde profiel gaat: alleen wat zelf is ingevuld.
@@ -93,7 +98,9 @@ public struct Profile: Codable, Equatable, Sendable {
     private mutating func set(_ field: String, _ value: String?) -> Bool {
         switch field {
         case "name": name = value ?? ""
-        case "weightKg": if let value { guard let v = Double(value) else { return false }; weightKg = v } else { weightKg = nil }
+        case "weightKg":
+            if let value { guard let v = Double(value) else { return false }; weightKg = v } else { weightKg = nil }
+            weightMeasuredAt = nil
         case "heightCm": if let value { guard let v = Double(value) else { return false }; heightCm = v } else { heightCm = nil }
         case "birthYear": if let value { guard let v = Int(value) ?? Double(value).map({ Int($0) }) else { return false }; birthYear = v } else { birthYear = nil }
         case "sex": if let value { guard let v = Sex(rawValue: value) else { return false }; sex = v } else { sex = nil }
@@ -115,7 +122,18 @@ public struct Profile: Codable, Equatable, Sendable {
             case .health, nil: return true
             }
         }
-        if let v = body.weightKg, v >= 20, v <= 300, may("weightKg") { weightKg = (v * 10).rounded() / 10; origins["weightKg"] = origin }
+        // Gewicht verandert: tussen Quantivita en Apple Gezondheid wint de nieuwste meting, net als in
+        // Vitaplate (PR-4). Is van geen van beide de datum bekend, dan gaat Quantivita voor.
+        if let v = body.weightKg, v >= 20, v <= 300, origins["weightKg"] != .typed, origins["weightKg"] != .vita {
+            let current = origins["weightKg"]
+            let take: Bool
+            if weightKg == nil || current == nil { take = true }
+            else if let theirs = body.weightDate, let mine = weightMeasuredAt { take = theirs > mine || (theirs == mine && current == origin) }
+            else if current == origin { take = true }
+            else if (body.weightDate == nil) != (weightMeasuredAt == nil) { take = body.weightDate != nil }
+            else { take = origin == .quantivita }
+            if take { weightKg = (v * 10).rounded() / 10; weightMeasuredAt = body.weightDate; origins["weightKg"] = origin }
+        }
         if let v = body.heightCm, v >= 80, v <= 250, may("heightCm") { heightCm = v.rounded(); origins["heightCm"] = origin }
         if let v = body.birthYear, v >= 1900, may("birthYear") { birthYear = v; origins["birthYear"] = origin }
         if let v = body.sex, may("sex") { sex = v; origins["sex"] = origin }

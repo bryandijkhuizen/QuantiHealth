@@ -35,6 +35,15 @@ final class AccountTests: XCTestCase {
             return remote
         }
         func disconnect(_ session: AccountSession) async throws { disconnected = true }
+        /// One list per connection: what the server says before the connection ends, and how it ends.
+        var connections: [(events: [String], end: AccountError?)] = []
+        func events(_ session: AccountSession) -> AsyncThrowingStream<String, Error> {
+            let next = connections.isEmpty ? (events: [String](), end: AccountError.signedOut) : connections.removeFirst()
+            return AsyncThrowingStream { continuation in
+                next.events.forEach { continuation.yield($0) }
+                continuation.finish(throwing: next.end)
+            }
+        }
     }
 
     private final class Store: SessionStoring, @unchecked Sendable {
@@ -184,5 +193,34 @@ final class AccountTests: XCTestCase {
 
         await account.disconnect()
         XCTAssertNil(account.shared)
+    }
+
+    func testAChangeOnTheServerAsksForASyncAtOnce() async {
+        let server = Server()
+        let account = VitaplateAccount(server: server, store: Store(), defaults: defaults)
+        await account.signIn(identityToken: "apple")
+        server.connections = [
+            // A proposal, a newer weight in Quantivita, and something of another Vita app.
+            (events: [LiveRule.connected, "vitaplate", "quantivita", "vitaskate"], end: .noConnection),
+            // After a lost connection everything is read once; then the account turns out to be gone.
+            (events: [LiveRule.connected, "profile"], end: .signedOut),
+        ]
+
+        await account.listen(retryDelay: { _ in 0 })
+
+        XCTAssertEqual(account.foodTick, 3)
+        XCTAssertEqual(account.profileTick, 3)
+        XCTAssertTrue(server.connections.isEmpty)
+    }
+
+    func testWithoutAnAccountNothingListens() async {
+        let server = Server()
+        server.connections = [(events: ["vitaplate"], end: nil)]
+        let account = VitaplateAccount(server: server, store: Store(), defaults: defaults)
+
+        await account.listen(retryDelay: { _ in 0 })
+
+        XCTAssertEqual(account.foodTick, 0)
+        XCTAssertEqual(server.connections.count, 1)
     }
 }

@@ -197,6 +197,27 @@ final class DailyHealthRowsTests: XCTestCase {
     // MARK: Scores
 
     func testUploadedScoresEqualTheAppsScoreHistory() {
+        let input = seventyDaysOfReadings()
+        let now = local(2026, 12, 20, 12)
+        let days = DailyHealthRows.days(from: input, calendar: calendar)
+        let rows = DailyHealthRows.rows(from: input, from: local(2026, 12, 7), now: now, calendar: calendar)
+        let points = ScoreHistory.build(days: 14, endingOn: now, history: DailyHealthRows.baselineHistory(days), workouts: [], calendar: calendar)
+        XCTAssertEqual(rows.count, 14)
+        XCTAssertEqual(rows.map { ($0["recoveryScore"] as? Double).map(Int.init) }, points.map(\.recovery))
+        XCTAssertGreaterThan(Set(points.compactMap(\.recovery)).count, 3)
+    }
+
+    /// On 8 December these readings give a weighted total of exactly 71.5, or 71.49999… when
+    /// the parts are added in another order. The order is fixed, so it is always 72.
+    func testAScoreOnTheRoundingEdgeIsAlwaysTheSame() {
+        let history = DailyHealthRows.baselineHistory(DailyHealthRows.days(from: seventyDaysOfReadings(), calendar: calendar))
+        for _ in 0..<50 {
+            let points = ScoreHistory.build(days: 1, endingOn: local(2026, 12, 8, 12), history: history, workouts: [], calendar: calendar)
+            XCTAssertEqual(points.map(\.recovery), [72])
+        }
+    }
+
+    private func seventyDaysOfReadings() -> DayRowInput {
         var input = DayRowInput()
         for offset in 0..<70 {
             let day = calendar.date(byAdding: .day, value: -offset, to: local(2026, 12, 20))!
@@ -213,12 +234,6 @@ final class DailyHealthRowsTests: XCTestCase {
                 SleepInterval(stage: .rem, start: at(4, 40), end: at(6, 30)),
             ]
         }
-        let now = local(2026, 12, 20, 12)
-        let days = DailyHealthRows.days(from: input, calendar: calendar)
-        let rows = DailyHealthRows.rows(from: input, from: local(2026, 12, 7), now: now, calendar: calendar)
-        let points = ScoreHistory.build(days: 14, endingOn: now, history: DailyHealthRows.baselineHistory(days), workouts: [], calendar: calendar)
-        XCTAssertEqual(rows.count, 14)
-        XCTAssertEqual(rows.map { ($0["recoveryScore"] as? Double).map(Int.init) }, points.map(\.recovery))
-        XCTAssertGreaterThan(Set(points.compactMap(\.recovery)).count, 3)
+        return input
     }
 }

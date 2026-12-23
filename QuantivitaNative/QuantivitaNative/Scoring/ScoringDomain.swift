@@ -128,7 +128,9 @@ enum SleepScorer {
             "latency": latencyScore(latency), "timing": timingScore(midpointDifference),
         ]
         let weights = ["duration": 0.30, "efficiency": 0.20, "restfulness": 0.15, "deep": 0.10, "rem": 0.10, "latency": 0.075, "timing": 0.075]
-        var weighted = weights.reduce(0) { $0 + (contributors[$1.key] ?? 0) * $1.value }
+        // Summed in a fixed order: a dictionary's order differs per instance, and a
+        // different order of additions can land a .5 total on either side of rounding.
+        var weighted = weights.keys.sorted().reduce(0) { $0 + (contributors[$1] ?? 0) * (weights[$1] ?? 0) }
         var penalties: [String] = []
         if duration > 0 && duration < 300 { weighted = min(weighted, 45); penalties.append("sleep_under_5h_cap") }
         else if duration > 0 && duration < 360 { weighted = min(weighted, 65); penalties.append("sleep_under_6h_cap") }
@@ -209,7 +211,9 @@ enum RecoveryDomainScorer {
         let contributors: [String: Double?] = ["hrv": hrv, "rhr": rhr, "sleep": summary.hasSleepData ? Double(sleepScore) : nil, "strainBalance": strain, "respiratory": respiratory, "temperature": temperature]
         let weights = ["hrv": 0.35, "rhr": 0.25, "sleep": 0.20, "strainBalance": 0.10, "respiratory": 0.05, "temperature": 0.05]
         var weighted = 0.0, totalWeight = 0.0
-        for (key, optional) in contributors { if let value = optional, let weight = weights[key] { weighted += value * weight; totalWeight += weight } }
+        // Fixed order, for the same reason as in `SleepScorer.calculate`: the same day must
+        // always give the same score, in the app's charts and in the uploaded day rows.
+        for key in weights.keys.sorted() { if let value = contributors[key] ?? nil, let weight = weights[key] { weighted += value * weight; totalWeight += weight } }
         var recovery = totalWeight <= 0 ? ScoringMath.clamp((summary.hasSleepData ? Double(sleepScore) : 70) * 0.35 + strain * 0.20 + 45, 0, 70) : weighted / totalWeight
         if !hrvAvailable || !rhrAvailable { recovery = min(recovery, 58) }
         var caps: [String] = []

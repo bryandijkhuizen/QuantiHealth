@@ -18,6 +18,18 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.12.0", items: [
+            WhatsNewItem(
+                symbol: "calendar",
+                title: "Every day complete",
+                detail: "Your sleep, recovery and other daily figures are now saved for each day, also for days you did not open Quantivita."
+            ),
+            WhatsNewItem(
+                symbol: "arrow.triangle.2.circlepath",
+                title: "Your history brought up to date",
+                detail: "The first time you open this version, Quantivita reads your past days from Apple Health again. This can take a moment."
+            ),
+        ]),
         WhatsNewRelease(version: "2.11.0", items: [
             WhatsNewItem(
                 symbol: "square.grid.2x2",

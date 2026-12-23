@@ -55,7 +55,7 @@
       "platform": "native-ios",
       "scheme": "VitaskateNative",
       "tagPrefix": "vitaskate-native-ios-v",
-      "currentVersion": "0.2.0",
+      "currentVersion": "0.3.0",
       "bundleIdentifier": "com.bryandijkh.vitaskate",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.vitaskate.watchkitapp"
@@ -63,7 +63,8 @@
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_vitaskate_native.sh",
       "capabilities": [
-        "HEALTHKIT"
+        "HEALTHKIT",
+        "APPLE_ID_AUTH"
       ]
     }
   ]

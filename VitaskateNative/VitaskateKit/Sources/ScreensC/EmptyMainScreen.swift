@@ -15,6 +15,8 @@ public struct EmptyMainActions {
     public var startLaps: () -> Void = {}
     public var startTour: () -> Void = {}
     public var setUpRink: () -> Void = {}
+    /// Nil laat de knop weg, zoals in het ontwerp. De app zet hem erbij: anders kom je zonder sessie niet bij je profiel.
+    public var settings: (() -> Void)?
     public var nav: (NavTab) -> Void = { _ in }
     public init() {}
 }
@@ -25,9 +27,18 @@ public struct EmptyMainScreen: View {
 
     public var body: some View {
         Screen {
-            VStack(alignment: .leading, spacing: 4) {
-                V(m.date).inter(14, 600).mut()
-                T("Skate").grotesk(40, line: 44).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 4) {
+                    V(m.date).inter(14, 600).mut()
+                    T("Skate").grotesk(40, line: 44).accessibilityAddTraits(.isHeader)
+                }
+                Spacer(minLength: 0)
+                if let settings = on.settings {
+                    Button(action: settings) {
+                        Icon("M4 7h9M19 7h1M4 17h1M11 17h9", extra: [.circle(16, 7, r: 2.5, stroke: .current), .circle(8, 17, r: 2.5, stroke: .current)])
+                    }
+                    .buttonStyle(.rnd).accessibilityLabel(T("Settings"))
+                }
             }
             .padding(EdgeInsets(top: 20, leading: 20, bottom: 0, trailing: 20))
         } content: {

@@ -209,6 +209,13 @@ The deploy runs on the homeserver's own runner; the service's runtime values (al
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `QUANTIVITA_STORAGE`) are
 read from `~/stacks/quantivita/.env` on that host, not from GitHub Secrets.
 
+The Vita apps (Vitaskate, Vitaplate) sign in with Apple against this service. Which apps may do
+that is `VITA_APP_BUNDLE_IDS` in the same `.env`, as `app=bundle.id` pairs separated by commas;
+without it the service allows `vitaskate=com.bryandijkh.vitaskate` and
+`vitaplate=com.bryandijkh.vitaplate`. Add a pair there when a new Vita app starts signing in.
+Sign in with Apple is an App ID capability (`APPLE_ID_AUTH` in `release/apps.json`): the first
+TestFlight run after adding it needs `bootstrap_signing=true`, so the profile is renewed.
+
 ## Branch Protection
 
 Run `scripts/configure_branch_protection.sh owner/repo` after the GitHub repo exists and `gh auth status` passes.

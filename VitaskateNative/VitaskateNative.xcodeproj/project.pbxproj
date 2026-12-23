@@ -23,6 +23,8 @@
 		71FABBD3DCB4E62163B07A8B /* HealthAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63191241D6DFC17287F18065 /* HealthAudit.swift */; };
 		76448A762FAB1B48C4BB60FB /* VitaskateWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = DFB17986852729A24CEE48F2 /* VitaskateWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		788C91360678383C8C26F1F8 /* VitaskateUI in Frameworks */ = {isa = PBXBuildFile; productRef = 88245DDAE14EBFA75AA4E5AA /* VitaskateUI */; };
+		7CAD2A7DC43ADCAD8AA440AB /* Account.swift in Sources */ = {isa = PBXBuildFile; fileRef = 773607535C1FA95BDF6EB1A8 /* Account.swift */; };
+		7F78539BB053971B07F5AD26 /* ProfileFlows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848F4D2CEF714D64773EE018 /* ProfileFlows.swift */; };
 		7FE1E07AAE6A3CFB08EEE6C3 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */; };
 		8ABE10C33A46E72014AA470C /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0DD30469A74CC6F9BE5697 /* Engine.swift */; };
 		91422B943E575859EEDB28E8 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */; };
@@ -71,6 +73,8 @@
 		59725389DEE2ACC95178C09D /* HealthRetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthRetry.swift; sourceTree = "<group>"; };
 		63191241D6DFC17287F18065 /* HealthAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthAudit.swift; sourceTree = "<group>"; };
 		6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		773607535C1FA95BDF6EB1A8 /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
+		848F4D2CEF714D64773EE018 /* ProfileFlows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileFlows.swift; sourceTree = "<group>"; };
 		897ACFDDBEE1DB27F104934E /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		919208588124635F611F071E /* Vitaskate.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Vitaskate.entitlements; sourceTree = "<group>"; };
 		9A0DD30469A74CC6F9BE5697 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
@@ -115,12 +119,14 @@
 		2E687452D9620E1426B863E1 /* iPhone */ = {
 			isa = PBXGroup;
 			children = (
+				773607535C1FA95BDF6EB1A8 /* Account.swift */,
 				6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */,
 				9E558B4B1A0562515EC469CA /* Builders.swift */,
 				63191241D6DFC17287F18065 /* HealthAudit.swift */,
 				F7F821DCF6F47D8B76A25F50 /* Info.plist */,
 				37423A4D4C3674B61B9C41C6 /* Library.swift */,
 				AFC744E5D810A8BF5D529226 /* PhoneApp.swift */,
+				848F4D2CEF714D64773EE018 /* ProfileFlows.swift */,
 				919208588124635F611F071E /* Vitaskate.entitlements */,
 			);
 			name = iPhone;
@@ -325,12 +331,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7CAD2A7DC43ADCAD8AA440AB /* Account.swift in Sources */,
 				5B953D8D426CA10E5785FD1F /* Builders.swift in Sources */,
 				4597870F1E265256C04C966E /* Engine.swift in Sources */,
 				71FABBD3DCB4E62163B07A8B /* HealthAudit.swift in Sources */,
 				97A3735990B58E91C51F4771 /* HealthRetry.swift in Sources */,
 				B4DE7BB0093600984175F514 /* Library.swift in Sources */,
 				6864EA1C70E098CA1A896EA5 /* PhoneApp.swift in Sources */,
+				7F78539BB053971B07F5AD26 /* ProfileFlows.swift in Sources */,
 				0B65EC052C892307EC32617B /* Sensors.swift in Sources */,
 				223B15314B115515C7E0D56B /* SessionRecorder.swift in Sources */,
 				436A3AEFFB1E42AB10DCD495 /* SessionStore.swift in Sources */,
@@ -466,7 +474,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -542,7 +550,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

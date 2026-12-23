@@ -97,6 +97,11 @@ Vitaplate: wrap the texts in `String(localized:)` and run `Scripts/sync_strings.
 build. Vitaskate: the texts are keys, so add each one to `en.lproj` and `nl.lproj` in
 `VitaskateKit/Sources/VitaskateUI/Resources`, and give each item an SVG path as its icon.
 
+Quantivita Desktop (`apps/quantivita-desktop`) shows the same notes as a dialog, once per
+version per browser; a first visit skips it, and Settings can open it again. When you raise
+`version` in its `package.json`, add an entry for that version to `WHATS_NEW` in
+`src/lib/whatsNew.ts`. The dev server forces the dialog with `?whatsNewPreview`.
+
 ## MCP / Homeserver
 
 MCP metadata lives in `release/services.json`.

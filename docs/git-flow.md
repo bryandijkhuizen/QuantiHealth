@@ -30,6 +30,7 @@ Use target-specific tags:
 - Vitaskate iOS: `vitaskate-native-ios-v<version>`
 - Quantivita MCP / homeserver: `quantivita-mcp-v<version>`
 - Quantivita Style Guide: `quantivita-style-guide-v<version>`
+- Quantivita Desktop: `quantivita-desktop-v<version>`
 
 Example:
 
@@ -164,6 +165,30 @@ push origin main --tags` — which triggers
 `.github/workflows/deploy-quantivita-style-guide.yml`. See
 [`apps/quantivita-style-guide/README.md`](../apps/quantivita-style-guide/README.md)
 for details.
+
+## Desktop Release Flow
+
+Quantivita Desktop follows the same pattern, independently versioned from
+`apps/quantivita-desktop/package.json`:
+
+```bash
+git checkout develop && git pull origin develop
+git checkout -b release/quantivita-desktop-0.2.0
+cd apps/quantivita-desktop
+npm version 0.2.0 --no-git-tag-version
+# add the notes for 0.2.0 to WHATS_NEW in src/lib/whatsNew.ts
+npm run lint && npm run build
+cd ../..
+git add apps/quantivita-desktop
+git commit -m "Prepare Quantivita Desktop 0.2.0"
+git push origin release/quantivita-desktop-0.2.0
+```
+
+After merge into `main`, tag it — `git tag quantivita-desktop-v0.2.0 && git push origin
+main --tags` — which triggers `.github/workflows/deploy-quantivita-desktop.yml`. The
+workflow refuses a tag that does not match the version in `package.json`. See
+[`apps/quantivita-desktop/README.md`](../apps/quantivita-desktop/README.md) for the
+hostname, the port and what the homeserver needs.
 
 ## Hotfix Flow
 

@@ -37,10 +37,12 @@ Version rules:
   - `quantivita-native-ios-v<version>`
   - `progressa-native-ios-v<version>`
   - `quantivita-mcp-v<version>`
+  - `quantivita-desktop-v<version>`
 
 Deploy rules:
 - Native app TestFlight deploys use `.github/workflows/testflight.yml`.
 - Quantivita MCP/homeserver deploys use `.github/workflows/deploy-quantivita-mcp.yml`.
+- Quantivita Desktop deploys use `.github/workflows/deploy-quantivita-desktop.yml`.
 - Never hardcode secrets. Use GitHub Secrets listed in `docs/git-flow.md`.
 
 Validation rules:

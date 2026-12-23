@@ -17,6 +17,15 @@
       "versionFile": "apps/quantivita-style-guide/package.json",
       "testCommand": "npm run build",
       "deployWorkflow": "deploy-quantivita-style-guide.yml"
+    },
+    {
+      "id": "quantivita-desktop",
+      "name": "Quantivita Desktop",
+      "path": "apps/quantivita-desktop",
+      "tagPrefix": "quantivita-desktop-v",
+      "versionFile": "apps/quantivita-desktop/package.json",
+      "testCommand": "npm run lint && npm run build",
+      "deployWorkflow": "deploy-quantivita-desktop.yml"
     }
   ]
 }

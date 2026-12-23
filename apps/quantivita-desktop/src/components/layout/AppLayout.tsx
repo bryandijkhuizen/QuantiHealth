@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { WhatsNewOnUpdate } from '../WhatsNewDialog'
 import { Sidebar } from './Sidebar'
 import styles from './AppLayout.module.css'
 
@@ -21,6 +22,7 @@ export function AppLayout({ title, subtitle, children }: AppLayoutProps) {
           {children}
         </div>
       </main>
+      <WhatsNewOnUpdate />
     </div>
   )
 }

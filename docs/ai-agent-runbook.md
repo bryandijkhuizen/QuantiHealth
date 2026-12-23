@@ -55,6 +55,8 @@ Use only target-specific tags:
 - `vitaplate-native-ios-v<version>`
 - `vitaskate-native-ios-v<version>`
 - `quantivita-mcp-v<version>`
+- `quantivita-style-guide-v<version>`
+- `quantivita-desktop-v<version>`
 
 Do not create a global `v<version>` tag.
 
@@ -96,6 +98,11 @@ no entry. Debug builds can force the sheet with the `-whatsNewPreview` launch ar
 Vitaplate: wrap the texts in `String(localized:)` and run `Scripts/sync_strings.sh` after a
 build. Vitaskate: the texts are keys, so add each one to `en.lproj` and `nl.lproj` in
 `VitaskateKit/Sources/VitaskateUI/Resources`, and give each item an SVG path as its icon.
+
+Quantivita Desktop (`apps/quantivita-desktop`) shows the same notes as a dialog, once per
+version per browser; a first visit skips it, and Settings can open it again. When you raise
+`version` in its `package.json`, add an entry for that version to `WHATS_NEW` in
+`src/lib/whatsNew.ts`. The dev server forces the dialog with `?whatsNewPreview`.
 
 ## MCP / Homeserver
 

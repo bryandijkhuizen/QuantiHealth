@@ -18,6 +18,18 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.3.2", items: [
+            WhatsNewItem(
+                symbol: "wand.and.stars",
+                title: String(localized: "About you fills itself in"),
+                detail: String(localized: "With an account, Vitaplate takes your weight, height, age and sex from Quantivita or another Vita app. You can connect on About you before typing anything.")
+            ),
+            WhatsNewItem(
+                symbol: "arrow.triangle.2.circlepath",
+                title: String(localized: "One profile for your Vita apps"),
+                detail: String(localized: "With an account, the weight, height, age and sex you type in About you are shared with your other Vita apps, and Vitaplate takes over what you changed there.")
+            ),
+        ]),
         WhatsNewRelease(version: "0.3.1", items: [
             WhatsNewItem(
                 symbol: "arrow.triangle.2.circlepath",

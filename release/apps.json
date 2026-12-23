@@ -39,7 +39,7 @@
       "platform": "native-ios",
       "scheme": "VitaplateNative",
       "tagPrefix": "vitaplate-native-ios-v",
-      "currentVersion": "0.3.1",
+      "currentVersion": "0.3.2",
       "bundleIdentifier": "com.bryandijkh.vitaplate",
       "extensionBundleIdentifiers": [],
       "teamId": "85RT3VH5D8",

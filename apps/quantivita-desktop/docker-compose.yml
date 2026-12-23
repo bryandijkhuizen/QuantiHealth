@@ -1,0 +1,17 @@
+services:
+  quantivita-desktop:
+    build:
+      context: .
+    container_name: quantivita-desktop
+    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      # Where nginx sends /api/ and /auth/: the Quantivita homeserver, which the
+      # quantivita stack publishes on host port 8088 (services/quantivita-mcp/docker-compose.yml).
+      QUANTIVITA_API_UPSTREAM: ${QUANTIVITA_API_UPSTREAM:-http://host.docker.internal:8088}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8090:80"
+
+# No volumes: the image is a static bundle plus a proxy. All data stays in the quantivita stack.

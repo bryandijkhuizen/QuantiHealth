@@ -1,0 +1,38 @@
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+
+  location = /healthz {
+    return 200 "ok\n";
+    add_header Content-Type text/plain;
+  }
+
+  # The dashboard and the homeserver share one origin, so the qv_session cookie is sent
+  # without CORS: the same thing the Vite dev server's proxy does (vite.config.ts).
+  # /auth/ carries "Sign in with Apple" (/auth/apple/start).
+  location ~ ^/(api|auth)/ {
+    proxy_pass ${QUANTIVITA_API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_read_timeout 60s;
+  }
+
+  # Content-hashed by Vite, so safe to cache hard.
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  # index.html names the current bundle; it must not be cached, or an update
+  # (and its "What's New" dialog) only shows up after a hard reload.
+  location = /index.html {
+    add_header Cache-Control "no-cache";
+  }
+
+  location / {
+    try_files $uri /index.html;
+  }
+}

@@ -253,6 +253,9 @@
     "About you" : {
 
     },
+    "About you fills itself in" : {
+
+    },
     "Active" : {
 
     },
@@ -1229,6 +1232,9 @@
 
     },
     "Where your weight comes from" : {
+
+    },
+    "With an account, Vitaplate takes your weight, height, age and sex from Quantivita or another Vita app. You can connect on About you before typing anything." : {
 
     },
     "With an account, the weight, height, age and sex you type in About you are shared with your other Vita apps, and Vitaplate takes over what you changed there." : {

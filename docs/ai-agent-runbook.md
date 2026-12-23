@@ -55,6 +55,8 @@ Use only target-specific tags:
 - `vitaplate-native-ios-v<version>`
 - `vitaskate-native-ios-v<version>`
 - `quantivita-mcp-v<version>`
+- `quantivita-style-guide-v<version>`
+- `quantivita-desktop-v<version>`
 
 Do not create a global `v<version>` tag.
 

@@ -49,7 +49,7 @@ there, using the `Dockerfile` in this folder (Vite build → `nginx:alpine`).
   the `qv_session` cookie works without CORS. The target is `QUANTIVITA_API_UPSTREAM`,
   by default `http://host.docker.internal:8088`: the host port of the `quantivita` stack. Set
   it in `~/stacks/quantivita-desktop/.env` when the homeserver listens somewhere else.
-- Hostname: proposed `quantivita.bryandijkh.com`. Like `api.quantivita.bryandijkh.com`, the
+- Hostname: `quantivita.bryandijkh.com` (live since 0.1.0). Like `api.quantivita.bryandijkh.com`, the
   reverse-proxy/DNS entry lives on the home server itself, outside this repo: point it at
   `127.0.0.1:8091`.
 - Sign-in with account id and sync token works as soon as the hostname does. "Sign in with

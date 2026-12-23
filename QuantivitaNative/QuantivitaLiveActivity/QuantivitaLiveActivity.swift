@@ -4,7 +4,15 @@ import WidgetKit
 
 @main
 struct QuantivitaLiveActivityBundle: WidgetBundle {
-    var body: some Widget { QuantivitaWorkoutActivity() }
+    var body: some Widget {
+        QuantivitaWorkoutActivity()
+        BodyBatteryHomeWidget()
+        RecoveryWidget()
+        StressWidget()
+        TotalEnergyWidget()
+        ActiveRestingEnergyWidget()
+        VitalsOverviewWidget()
+    }
 }
 
 /// Quantivita huisstijl: mint on dark, like the watch app.

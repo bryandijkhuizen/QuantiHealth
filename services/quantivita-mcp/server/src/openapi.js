@@ -201,6 +201,18 @@ export function openapiDocument(baseUrl) {
             avgPowerWatts: {type: ['number','null']}, maxPowerWatts: {type: ['number','null']}, normalizedPowerWatts: {type: ['number','null']},
             avgCadenceRpm: {type: ['number','null']}, maxCadenceRpm: {type: ['number','null']},
             averageHeartRate: {type: ['number','null']}, maxHeartRate: {type: ['number','null']},
+            // Apple Health running and swimming fields; all optional, older app builds send none.
+            runningSpeedMetersPerSecond: {type: ['number','null']}, maxRunningSpeedMetersPerSecond: {type: ['number','null']},
+            cadenceStepsPerMinute: {type: ['number','null']}, runningPowerWatts: {type: ['number','null']}, maxRunningPowerWatts: {type: ['number','null']},
+            runningStrideLengthMeters: {type: ['number','null']}, runningGroundContactTimeMilliseconds: {type: ['number','null']},
+            runningVerticalOscillationMeters: {type: ['number','null']},
+            runningPowerSamples: {type: 'array', items: {type: 'object', additionalProperties: true}},
+            swimmingDistanceMeters: {type: ['number','null']}, swimmingStrokeCount: {type: ['number','null']},
+            swimmingLocationType: {type: ['string','null'], enum: ['pool', 'openWater', null]}, swimmingLapLengthMeters: {type: ['number','null']},
+            swimLaps: {type: 'array', description: 'One row per length (Apple Watch lap event).', items: {type: 'object', properties: {
+              startTime: {type: 'string', format: 'date-time'}, endTime: {type: 'string', format: 'date-time'}, durationSeconds: {type: 'number'},
+              strokeStyle: {type: ['string','null']}, strokeCount: {type: ['number','null']},
+            }}},
             provider: {type: ['string','null']}, importedVia: {type: ['string','null']}, externalWorkoutId: {type: ['string','null']},
             merge: {type: ['object','null'], additionalProperties: true},
           },

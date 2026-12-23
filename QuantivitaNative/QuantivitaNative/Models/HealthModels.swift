@@ -261,6 +261,25 @@ struct WorkoutTelemetry: Codable, Hashable {
     var normalizedPowerWatts: Double?
     var powerSamples: [CyclingSample]?
     var cadenceSamples: [CyclingSample]?
+    // Running: averages and peaks from the workout's own HealthKit statistics, plus the
+    // measured power series. All optional, so rows without them decode and upload as before.
+    var runningSpeedMetersPerSecond: Double?
+    var maxRunningSpeedMetersPerSecond: Double?
+    var maxRunningPowerWatts: Double?
+    var runningPowerSamples: [CyclingSample]?
+    // Swimming: totals, pool/open water, pool length and one row per length (lap event).
+    struct SwimLap: Codable, Hashable {
+        let startTime: String
+        let endTime: String
+        let durationSeconds: Double
+        var strokeStyle: String?
+        var strokeCount: Double?
+    }
+    var swimmingDistanceMeters: Double?
+    var swimmingStrokeCount: Double?
+    var swimmingLocationType: String?
+    var swimmingLapLengthMeters: Double?
+    var swimLaps: [SwimLap]?
 }
 
 /// Read-only enrichment of a Strava-sourced HealthKit workout, fetched from the

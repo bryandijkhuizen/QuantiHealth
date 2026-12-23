@@ -1,5 +1,6 @@
 // get_metric_history: one daily metric over time, read straight from the daily rows so a
 // trend never needs the multi-megabyte summary:latest document. Read-only.
+import { sportMetricDays } from './sport-metrics.js';
 
 export const METRIC_HISTORY_METRICS = Object.freeze({
   vo2Max: { unit: 'ml/kg/min', keys: ['vo2Max', 'vo2max', 'vo2MaxMlKgMin'], source: (day) => day.vo2MaxSource || 'healthkit' },
@@ -9,6 +10,18 @@ export const METRIC_HISTORY_METRICS = Object.freeze({
   sleepMinutes: { unit: 'min', keys: ['sleepMinutes'], source: () => 'healthkit' },
   recoveryScore: { unit: 'score', keys: ['recoveryScore'], source: () => 'quantivita' },
   strainScore: { unit: 'percent', keys: ['strainScore'], source: () => 'quantivita', allowZero: true },
+  // Built per day from the synced workouts (sport-metrics.js), not from the daily rows.
+  runningDistanceKm: { unit: 'km', keys: ['runningDistanceKm'], source: () => 'healthkit-workouts', workouts: true },
+  runningSpeedKmh: { unit: 'km/h', keys: ['runningSpeedKmh'], source: () => 'healthkit-workouts', workouts: true },
+  runningCadenceSpm: { unit: 'steps/min', keys: ['runningCadenceSpm'], source: () => 'healthkit-workouts', workouts: true },
+  runningPowerWatts: { unit: 'W', keys: ['runningPowerWatts'], source: () => 'healthkit-workouts', workouts: true },
+  runningStrideLengthMeters: { unit: 'm', keys: ['runningStrideLengthMeters'], source: () => 'healthkit-workouts', workouts: true },
+  runningGroundContactTimeMs: { unit: 'ms', keys: ['runningGroundContactTimeMs'], source: () => 'healthkit-workouts', workouts: true },
+  runningVerticalOscillationCm: { unit: 'cm', keys: ['runningVerticalOscillationCm'], source: () => 'healthkit-workouts', workouts: true },
+  swimmingDistanceMeters: { unit: 'm', keys: ['swimmingDistanceMeters'], source: () => 'healthkit-workouts', workouts: true },
+  swimmingStrokeCount: { unit: 'strokes', keys: ['swimmingStrokeCount'], source: () => 'healthkit-workouts', workouts: true },
+  swimmingPacePer100mSeconds: { unit: 's/100m', keys: ['swimmingPacePer100mSeconds'], source: () => 'healthkit-workouts', workouts: true },
+  swimmingSwolf: { unit: 'swolf', keys: ['swimmingSwolf'], source: () => 'healthkit-workouts', workouts: true },
 });
 
 export const METRIC_HISTORY_AGGREGATES = Object.freeze(['none', 'week', 'month']);
@@ -48,7 +61,8 @@ function periodEndFor(periodStart, aggregate) {
   return ymd(Date.UTC(year, month, 0)); // day 0 of the next month = last day of this one
 }
 
-export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = {}, now = Date.now()) {
+/** `workouts` is only read for the running/swimming metrics (days with such a session). */
+export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = {}, now = Date.now(), workouts = []) {
   const spec = METRIC_HISTORY_METRICS[metric];
   if (!spec) throw new Error(`Unknown metric: ${metric}. Use one of ${Object.keys(METRIC_HISTORY_METRICS).join(', ')}.`);
   if (!METRIC_HISTORY_AGGREGATES.includes(aggregate)) throw new Error(`Unknown aggregate: ${aggregate}. Use none, week or month.`);
@@ -59,7 +73,7 @@ export function metricHistory(daily, { metric, from, to, aggregate = 'none' } = 
   if (!isYmd(fromDate) || !isYmd(toDate)) throw new Error('from/to must be dates (YYYY-MM-DD).');
 
   const measured = [];
-  for (const day of daily || []) {
+  for (const day of (spec.workouts ? sportMetricDays(workouts) : daily) || []) {
     if (!isYmd(day?.date) || day.date < fromDate || day.date > toDate) continue;
     const hit = valueFor(day, spec.keys, spec.allowZero);
     if (!hit) continue;

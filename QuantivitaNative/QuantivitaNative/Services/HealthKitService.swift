@@ -38,6 +38,8 @@ final class HealthKitService {
             HKObjectType.quantityType(forIdentifier: .runningStrideLength),
             HKObjectType.quantityType(forIdentifier: .runningGroundContactTime),
             HKObjectType.quantityType(forIdentifier: .runningVerticalOscillation),
+            HKObjectType.quantityType(forIdentifier: .distanceSwimming),
+            HKObjectType.quantityType(forIdentifier: .swimmingStrokeCount),
             HKObjectType.quantityType(forIdentifier: .vo2Max),
             HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
             HKObjectType.quantityType(forIdentifier: .restingHeartRate),
@@ -782,7 +784,7 @@ final class HealthKitService {
             // hiking (8) added for the outdoor-activity detail screen's pace/HR chart and
             // splits (dec11 handoff part 4) — they were missing kilometerSplits/heartRateSamples
             // entirely before this, same gap running/cycling already had covered.
-            if [1, 2, 3, 5, 6, 8, 18].contains(workout.workoutActivityType.quantivitaCode) {
+            if [1, 2, 3, 4, 5, 6, 8, 18].contains(workout.workoutActivityType.quantivitaCode) {
                 var telemetry = await trainingTelemetry(for: workout)
                 telemetry.kilometerSplits = Self.routeSplits(route, events: workout.workoutEvents ?? [])
                 if !telemetry.kilometerSplits.isEmpty { telemetry.splitMethod = "gps-distance-active-time" }
@@ -848,6 +850,40 @@ final class HealthKitService {
                   value.isFinite, value > 0 else { return nil }
             return value
         }
+        func maximum(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) -> Double? {
+            guard let type = HKQuantityType.quantityType(forIdentifier: identifier),
+                  let value = workout.statistics(for: type)?.maximumQuantity()?.doubleValue(for: unit),
+                  value.isFinite, value > 0 else { return nil }
+            return value
+        }
+        func total(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) -> Double? {
+            guard let type = HKQuantityType.quantityType(forIdentifier: identifier),
+                  let value = workout.statistics(for: type)?.sumQuantity()?.doubleValue(for: unit),
+                  value.isFinite, value > 0 else { return nil }
+            return value
+        }
+        let metersPerSecond = HKUnit.meter().unitDivided(by: .second())
+        result.runningSpeedMetersPerSecond = average(.runningSpeed, unit: metersPerSecond)
+        result.maxRunningSpeedMetersPerSecond = maximum(.runningSpeed, unit: metersPerSecond)
+        result.maxRunningPowerWatts = maximum(.runningPower, unit: .watt())
+        if workout.workoutActivityType == .running {
+            let power = bounded(await trainingSamples(.runningPower, for: workout))
+            if !power.isEmpty {
+                result.runningPowerSamples = power.map { .init(time: $0.startDate.ISO8601Format(), endTime: $0.endDate.ISO8601Format(), value: $0.quantity.doubleValue(for: .watt())) }
+            }
+        }
+        if workout.workoutActivityType == .swimming {
+            let strokes = await trainingSamples(.swimmingStrokeCount, for: workout)
+                .map { (start: $0.startDate, count: $0.quantity.doubleValue(for: .count())) }
+            let strokeTotal = strokes.reduce(0) { $0 + $1.count }
+            result.swimmingDistanceMeters = total(.distanceSwimming, unit: .meter())
+            result.swimmingStrokeCount = total(.swimmingStrokeCount, unit: .count()) ?? (strokeTotal > 0 ? strokeTotal : nil)
+            result.swimmingLocationType = Self.swimmingLocationType(workout.metadata)
+            result.swimmingLapLengthMeters = (workout.metadata?[HKMetadataKeyLapLength] as? HKQuantity)
+                .map { $0.doubleValue(for: .meter()) }.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+            let laps = Self.swimLaps(events: workout.workoutEvents ?? [], strokes: strokes)
+            if !laps.isEmpty { result.swimLaps = laps }
+        }
         result.runningPowerWatts = average(.runningPower, unit: .watt())
         result.runningStrideLengthMeters = average(.runningStrideLength, unit: .meter())
         result.runningGroundContactTimeMilliseconds = average(.runningGroundContactTime, unit: .secondUnit(with: .milli))
@@ -888,6 +924,42 @@ final class HealthKitService {
             }
         }
         return pow(fourthPowers / Double(values.count - 29), 0.25)
+    }
+
+    static func swimmingLocationType(_ metadata: [String: Any]?) -> String? {
+        switch (metadata?[HKMetadataKeySwimmingLocationType] as? NSNumber)?.intValue {
+        case HKWorkoutSwimmingLocationType.pool.rawValue: return "pool"
+        case HKWorkoutSwimmingLocationType.openWater.rawValue: return "openWater"
+        default: return nil
+        }
+    }
+
+    static func swimmingStrokeStyle(_ metadata: [String: Any]?) -> String? {
+        switch (metadata?[HKMetadataKeySwimmingStrokeStyle] as? NSNumber)?.intValue {
+        case 1: return "mixed"
+        case 2: return "freestyle"
+        case 3: return "backstroke"
+        case 4: return "breaststroke"
+        case 5: return "butterfly"
+        case 6: return "kickboard"
+        default: return nil
+        }
+    }
+
+    /// One row per lap event (a pool length on Apple Watch) with its stroke style and the
+    /// strokes whose sample started inside it. Nothing is estimated: a lap without stroke
+    /// samples keeps strokeCount nil.
+    static func swimLaps(events: [HKWorkoutEvent], strokes: [(start: Date, count: Double)]) -> [WorkoutTelemetry.SwimLap] {
+        events.filter { $0.type == .lap && $0.dateInterval.duration > 0 }
+            .sorted { $0.dateInterval.start < $1.dateInterval.start }
+            .map { event in
+                let interval = event.dateInterval
+                let inside = strokes.filter { $0.start >= interval.start && $0.start < interval.end }
+                return .init(startTime: interval.start.ISO8601Format(), endTime: interval.end.ISO8601Format(),
+                             durationSeconds: interval.duration,
+                             strokeStyle: swimmingStrokeStyle(event.metadata),
+                             strokeCount: inside.isEmpty ? nil : inside.reduce(0) { $0 + $1.count })
+            }
     }
 
     static func intervalMetadata(_ metadata: [String: Any]?) -> [String: String]? {

@@ -109,3 +109,45 @@ enum SampleHealth {
     }
 }
 #endif
+
+/// A connected account with a proposal waiting, without a server. Start with `-VPSampleAccount`;
+/// add `-VPSampleAccountOff` to see the card before connecting.
+enum SampleAccount {
+    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-VPSampleAccount") }
+
+    private struct Server: VitaplateServing {
+        func signIn(identityToken: String, nonce: String) async throws -> AccountSession { AccountSession(accountId: "qv_sample", token: "sample") }
+        func proposal(_ session: AccountSession) async throws -> PlanProposal? {
+            PlanProposal(
+                id: "sample",
+                plan: RemotePlan(PlanSettings(
+                    restDayMaximum: 2450, trainingExtra: 250, trainingDays: [.monday, .wednesday, .friday, .saturday],
+                    proteinGrams: 150, fatGrams: 75
+                )),
+                reason: "You trained four times a week lately, and your weight went down faster than you planned."
+            )
+        }
+        func send(plan: RemotePlan?, floor: Double?, _ session: AccountSession) async throws {}
+        func send(days: [SyncDay], _ session: AccountSession) async throws {}
+        func answer(_ proposalID: String, accept: Bool, _ session: AccountSession) async throws {}
+        func disconnect(_ session: AccountSession) async throws {}
+    }
+
+    private final class Store: SessionStoring, @unchecked Sendable {
+        private var session: AccountSession?
+        init(session: AccountSession?) { self.session = session }
+        func load() -> AccountSession? { session }
+        func save(_ session: AccountSession) { self.session = session }
+        func delete() { session = nil }
+    }
+
+    @MainActor
+    static func account() -> VitaplateAccount {
+        let isOff = ProcessInfo.processInfo.arguments.contains("-VPSampleAccountOff")
+        let defaults = UserDefaults(suiteName: "VPSampleAccount") ?? .standard
+        defaults.removePersistentDomain(forName: "VPSampleAccount")
+        return VitaplateAccount(
+            server: Server(), store: Store(session: isOff ? nil : AccountSession(accountId: "qv_sample", token: "sample")), defaults: defaults
+        )
+    }
+}

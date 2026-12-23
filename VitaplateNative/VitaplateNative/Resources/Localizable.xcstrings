@@ -247,6 +247,9 @@
     "A plan gives you one maximum for the day and three macros. It starts with an estimate of what you burn. Logging works without one." : {
 
     },
+    "A plan was proposed" : {
+
+    },
     "About you" : {
 
     },
@@ -433,7 +436,13 @@
     "Connect Apple Health" : {
 
     },
+    "Connect to let an assistant you linked to Quantivita read what you log and propose a plan. You decide whether to use it." : {
+
+    },
     "Connected" : {
+
+    },
+    "Connected. Your plan and what you log are sent to your Quantivita account." : {
 
     },
     "Create it" : {
@@ -455,6 +464,15 @@
 
     },
     "Dinner" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Disconnect and remove" : {
+
+    },
+    "Disconnect and remove your data from the server?" : {
 
     },
     "Done" : {
@@ -569,6 +587,9 @@
 
     },
     "It scans by itself." : {
+
+    },
+    "Last sent %@" : {
 
     },
     "Left today" : {
@@ -703,6 +724,9 @@
     "No connection." : {
 
     },
+    "No connection. Vitaplate tries again later." : {
+
+    },
     "No energy found for 7 full days, so what you burn is an estimate. If you did not allow reading, turn it on in Settings, under Health, Data Access & Devices." : {
 
     },
@@ -727,10 +751,19 @@
     "No values found." : {
 
     },
+    "None" : {
+
+    },
     "Not in your foods" : {
 
     },
+    "Not now" : {
+
+    },
     "Nothing found for %@" : {
+
+    },
+    "Nothing goes to a server unless you connect your account above." : {
 
     },
     "Nothing logged" : {
@@ -965,6 +998,9 @@
     "Share of energy" : {
 
     },
+    "Signing in did not work. Try again." : {
+
+    },
     "Snacks" : {
 
     },
@@ -1036,7 +1072,19 @@
     "The plan does not go below the %@ kcal your body uses at rest." : {
 
     },
+    "The server did not answer as expected. Vitaplate tries again later." : {
+
+    },
+    "This iPhone is no longer connected. Connect again to sync." : {
+
+    },
+    "This is an estimate, not medical advice. It counts from today if you use it." : {
+
+    },
     "This is an estimate. Compare it with your weight after two or three weeks and adjust." : {
+
+    },
+    "This plan is below the %@ kcal your body uses at rest, so it cannot be used." : {
 
     },
     "This portion %@" : {
@@ -1084,6 +1132,9 @@
     "Unit" : {
 
     },
+    "Use this plan" : {
+
+    },
     "Usual portion" : {
 
     },
@@ -1129,7 +1180,7 @@
     "What you burn is %@." : {
 
     },
-    "What you log stays on this iPhone, and in Apple Health if you connect it. Vitaplate has no account and no server. Only a search or a scanned barcode goes to Open Food Facts." : {
+    "What you log stays on this iPhone, and in Apple Health if you connect it. A search or a scanned barcode goes to Open Food Facts." : {
 
     },
     "Yesterday" : {
@@ -1147,7 +1198,13 @@
     "You can still add it as a new food, or log only the calories." : {
 
     },
+    "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there." : {
+
+    },
     "You find it under Foods and log it again in one tap. Estimates and recipes are left out." : {
+
+    },
+    "Your assistant" : {
 
     },
     "Your average in Apple Health" : {
@@ -1166,6 +1223,9 @@
 
     },
     "Your own foods" : {
+
+    },
+    "Your plan and what you logged are removed from the server. Everything on this iPhone stays." : {
 
     },
     "Your plan, average per day" : {
@@ -1208,6 +1268,9 @@
 
     },
     "more" : {
+
+    },
+    "now %@" : {
 
     },
     "of %@ kcal, rest day" : {

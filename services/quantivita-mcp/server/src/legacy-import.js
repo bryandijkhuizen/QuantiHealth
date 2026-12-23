@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readEnrichmentCache } from './strava-enrichment.js';
 import { mergeByDate, mergeById } from './workout-docs.js';
+import { dayTotals } from './nutrition.js';
 
 export function legacyFileKey(accountId) {
   return String(accountId).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -26,13 +27,14 @@ export async function readLegacyAccount(dataDir, accountId) {
     merges: await readJsonFile(file('.merges.json'), []),
     settings: await readJsonFile(file('.settings.json'), null),
     plans: await readJsonFile(file('.plans.json'), null),
+    nutrition: await readJsonFile(file('.nutrition.json'), null),
     enrichment: await readEnrichmentCache(dataDir, key),
   };
 }
 
 export async function importLegacyJson({ dataDir, accountId, userId, store }) {
   const legacy = await readLegacyAccount(dataDir, accountId);
-  const { data, merges, settings, plans, enrichment } = legacy;
+  const { data, merges, settings, plans, nutrition, enrichment } = legacy;
   if (data) {
     const current = await store.readUserData(userId, accountId);
     const tombstones = new Map([...(data.deletedWorkoutIds || []), ...(current.deletedWorkoutIds || [])]
@@ -55,6 +57,13 @@ export async function importLegacyJson({ dataDir, accountId, userId, store }) {
   }
   if (settings) await store.writeUserSettings(userId, { ...settings, ...(await store.readUserSettings(userId)) });
   if (plans && !(await store.readPlanLibrary(userId))) await store.writePlanLibrary(userId, plans);
+  // Vitaplate: only into an account that has no nutrition in Postgres yet.
+  if (nutrition && !(await store.readNutritionDoc(userId)) && !(await store.readFoodDays(userId)).length) {
+    if (nutrition.doc) await store.writeNutritionDoc(userId, nutrition.doc);
+    await store.writeFoodDays(userId, Object.entries(nutrition.days || {}).map(([date, day]) => ({
+      date, entries: day.entries || [], totals: dayTotals(day.entries || []),
+    })));
+  }
   if (Object.keys(enrichment.links).length || Object.keys(enrichment.activities).length || enrichment.athlete) {
     const current = await store.readEnrichmentCache(userId);
     await store.writeEnrichmentCache(userId, {

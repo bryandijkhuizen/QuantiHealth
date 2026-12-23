@@ -393,6 +393,52 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
     }, { onConflict: 'user_id' }), 'plan library write');
   }
 
+  // --- <account>.nutrition.json: Vitaplate plan state and logged food, a row per day ---
+
+  async function readNutritionDoc(userId) {
+    const row = await run(client.from('quantivita_vitaplate_nutrition').select('document').eq('user_id', userId).maybeSingle(), 'nutrition read');
+    return row?.document || null;
+  }
+
+  async function writeNutritionDoc(userId, document) {
+    await run(client.from('quantivita_vitaplate_nutrition').upsert({
+      user_id: userId,
+      revision: Number.isFinite(Number(document?.revision)) ? Number(document.revision) : 0,
+      document,
+      updated_at: now().toISOString(),
+    }, { onConflict: 'user_id' }), 'nutrition write');
+  }
+
+  async function readFoodDays(userId, { from, to } = {}) {
+    let query = client.from('quantivita_vitaplate_food_days').select('date,entries').eq('user_id', userId);
+    if (from) query = query.gte('date', from);
+    if (to) query = query.lte('date', to);
+    const rows = await run(query.order('date'), 'food days read');
+    return (rows || []).map((row) => ({ date: String(row.date).slice(0, 10), entries: row.entries || [] }));
+  }
+
+  /** Each day replaces that date; a day without entries removes its row. */
+  async function writeFoodDays(userId, days) {
+    const updatedAt = now().toISOString();
+    await upsertRows('quantivita_vitaplate_food_days', days.filter((day) => day.entries.length).map((day) => ({
+      user_id: userId,
+      date: day.date,
+      entries: day.entries,
+      kcal: day.totals.kcal,
+      protein_g: day.totals.protein,
+      carbs_g: day.totals.carbs,
+      fat_g: day.totals.fat,
+      updated_at: updatedAt,
+    })), 'user_id,date');
+    await deleteWhereIn('quantivita_vitaplate_food_days', userId, 'date', days.filter((day) => !day.entries.length).map((day) => day.date));
+  }
+
+  async function deleteNutrition(userId) {
+    for (const table of ['quantivita_vitaplate_food_days', 'quantivita_vitaplate_nutrition']) {
+      await run(client.from(table).delete().eq('user_id', userId), `${table} delete`);
+    }
+  }
+
   // --- <account>.strava-enrichment.json ---
 
   async function loadEnrichment(userId) {
@@ -479,6 +525,7 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
     for (const table of [
       'health_daily_entries', 'quantivita_deleted_workouts', 'quantivita_workout_merges', 'quantivita_plan_libraries',
       'quantivita_strava_links', 'quantivita_strava_activities', 'quantivita_integrations', 'quantivita_profiles',
+      'quantivita_vitaplate_food_days', 'quantivita_vitaplate_nutrition',
       'quantivita_oauth_codes', 'quantivita_accounts',
     ]) {
       await run(client.from(table).delete().eq('user_id', userId), `${table} delete`);
@@ -495,6 +542,7 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
   return {
     readUserData, writeUserData, readMerges, writeMerges, readUserSettings, writeUserSettings,
     readPlanLibrary, writePlanLibrary, readEnrichmentCache, writeEnrichmentCache,
+    readNutritionDoc, writeNutritionDoc, readFoodDays, writeFoodDays, deleteNutrition,
     deleteQuantivitaData, markMigrated,
     forget(userId) { userDocs.delete(userId); enrichments.delete(userId); },
   };

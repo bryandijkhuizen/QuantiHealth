@@ -14,6 +14,12 @@ struct AccountSyncView: View {
     private struct ProfileStamp: Equatable {
         var outgoing: [String: OutgoingField]?
         var accountId: String?
+        var tick = 0
+    }
+
+    private struct LiveStamp: Equatable {
+        var isActive: Bool
+        var accountId: String?
     }
 
     private struct Stamp: Equatable {
@@ -21,6 +27,7 @@ struct AccountSyncView: View {
         var plan: RemotePlan?
         var floor: Double?
         var accountId: String?
+        var tick = 0
     }
 
     var body: some View {
@@ -28,11 +35,15 @@ struct AccountSyncView: View {
         let byDay = Dictionary(grouping: entries) { SyncRule.dayKey($0.day) }.mapValues { $0.map(SyncEntry.init) }
         let plan = plans.plan(for: today).map { RemotePlan($0.settings) }
         let floor = profiles.first?.facts.planFloor(in: Calendar.current.component(.year, from: today))
-        let stamp = Stamp(days: byDay.mapValues(SyncRule.fingerprint), plan: plan, floor: floor, accountId: account.session?.accountId)
+        let stamp = Stamp(days: byDay.mapValues(SyncRule.fingerprint), plan: plan, floor: floor, accountId: account.session?.accountId, tick: account.foodTick)
         return Color.clear
             .task(id: stamp) { await account.sync(days: byDay, plan: plan, floor: floor) }
-            .task(id: ProfileStamp(outgoing: profiles.first.map { ProfileShareRule.outgoing($0.shareable) }, accountId: account.session?.accountId)) {
+            .task(id: ProfileStamp(outgoing: profiles.first.map { ProfileShareRule.outgoing($0.shareable) }, accountId: account.session?.accountId, tick: account.profileTick)) {
                 await shareProfile()
+            }
+            // One open connection while the app is in front; the server says when something changed.
+            .task(id: LiveStamp(isActive: phase == .active, accountId: account.session?.accountId)) {
+                if phase == .active { await account.listen() }
             }
             .onChange(of: phase) {
                 // Coming back to the app is when a new proposal may be waiting, or a newer weight from another app.

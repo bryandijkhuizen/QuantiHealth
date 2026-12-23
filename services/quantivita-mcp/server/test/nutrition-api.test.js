@@ -191,14 +191,31 @@ test('an assistant reads the plan and the food log over MCP and proposes a plan 
   assert.deepEqual([preview.saved, preview.days.restDay.kcal, preview.currentPlan.restDayMaximum], [false, 2200, 2400]);
   assert.equal((await tool('get_nutrition_plan')).data.openProposal.id, early.proposalId);
 
+  // Vitaplate keeps a connection open and hears about a new proposal at once.
+  const heard = [];
+  const live = new AbortController();
+  t.after(() => live.abort());
+  const stream = await fetch(`${server.base}/api/users/${ACCOUNT}/vita/events`, { headers: { authorization: `Bearer ${token}` }, signal: live.signal });
+  assert.equal(stream.status, 200);
+  (async () => {
+    try { for await (const chunk of stream.body) heard.push(...new TextDecoder().decode(chunk).split('\n').filter((line) => line.startsWith('data: '))); }
+    catch { /* closed above */ }
+  })();
+  const hears = async (count) => {
+    for (let i = 0; i < 100 && heard.length < count; i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    return heard.slice(0, count);
+  };
+
   const proposed = (await tool('propose_nutrition_plan', { ...plan, restDayMaximum: 2200, reason: 'A slower pace fits your week better.' })).data;
   assert.match(proposed.message, /waiting in Vitaplate/);
+  assert.deepEqual(await hears(1), ['data: vitaplate']);
   const forApp = await (await api('GET', '/nutrition')).json();
   assert.deepEqual([forApp.proposal.id, forApp.proposal.reason, forApp.current.plan.restDayMaximum],
     [proposed.proposalId, 'A slower pace fits your week better.', 2400]);
 
   // The app accepts, applies the plan on the iPhone and reports it back.
   assert.equal((await api('POST', `/nutrition/proposals/${proposed.proposalId}/accept`)).status, 200);
+  assert.deepEqual(await hears(2), ['data: vitaplate', 'data: vitaplate']);
   await api('PUT', '/nutrition/plan', { plan: forApp.proposal.plan, floorKcal: 1850 });
   const after = (await tool('get_nutrition_plan')).data;
   assert.equal(after.plan.restDayMaximum, 2200);

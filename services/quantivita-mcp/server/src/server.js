@@ -438,6 +438,8 @@ for (const [action, apply] of [['accept', acceptNutritionProposal], ['dismiss', 
   app.post(`/api/users/:accountId/vitaplate/nutrition/proposals/:proposalId/${action}`, async (req, res) => {
     try {
       const { library } = await mutateNutrition(req.params.accountId, (doc) => apply(doc, req.params.proposalId));
+      // Another iPhone of the same person drops the proposal too.
+      vitaLive.notify(req.params.accountId, 'vitaplate');
       res.json(nutritionForApp(library));
     } catch (error) { sendNutritionError(res, error); }
   });
@@ -2225,6 +2227,8 @@ async function callNutritionTool(accountId, name, args, sourceClient) {
         result.proposal.createdBy = sourceClient || null;
         return result;
       });
+      // Vitaplate hears at once that a proposal is waiting.
+      vitaLive.notify(accountId, 'vitaplate');
       return {
         proposalId: proposal.id, status: proposal.status, plan: proposal.plan, days: nutritionPlanPreview(proposal.plan),
         message: await vitaplateLinked(accountId)

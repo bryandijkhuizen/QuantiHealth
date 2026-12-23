@@ -7,383 +7,407 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0123E11A94B267B90F2816DB /* PortionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A3F7BB44BD73A8316B3813 /* PortionScreen.swift */; };
-		022CCDD593AB19F81093DC06 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E9D7EFD6082262A3592F1AAB /* PrivacyInfo.xcprivacy */; };
-		033A7E85382982BFF962D7BE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 65E731949CB49BD23BF0003B /* Assets.xcassets */; };
-		0660B259B2B70AC1C7FFA48E /* VPCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 647200FC655967709757F12C /* VPCard.swift */; };
-		068712CAD7962C368F443204 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF1D40FF82021212035FB90 /* WhatsNew.swift */; };
-		06C2C87B081665D17886E96F /* Inter-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = DF495463726CDCF0C79BA8D4 /* Inter-Regular.otf */; };
-		0A7D0F2C53DA55984EF3EF44 /* FoodStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C27FD1F7B9BEA71E441A7A3 /* FoodStore.swift */; };
-		0EDEFE8CA5079087989F9032 /* LogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 353B5123099187707B4C8B36 /* LogEntry.swift */; };
-		0FAA84C18085A5CBCF4C19F6 /* ScanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 906F4E09EEB4D7F7EFB35E04 /* ScanScreen.swift */; };
-		142A9D61CB6AF8C81D3F9B51 /* VPRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A53E218164400470D60EFACF /* VPRing.swift */; };
-		17825B5E671EA1925A10D441 /* ProfileShareRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7637326E4CCB4544BA757B7F /* ProfileShareRule.swift */; };
-		17EE94530BCB1B2C8114D2FC /* ScanLabelScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC596673AE1A59A2F5E3616B /* ScanLabelScreen.swift */; };
-		1A778568128A1BF4EB915756 /* ProfileScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54B427B4B847477ED867D70E /* ProfileScreen.swift */; };
-		2295AF4D7E9836FD51CECF61 /* VitaplateAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0717EA2217B1CEC8F1948EC8 /* VitaplateAccount.swift */; };
-		2441FB27EBBC742FEA3ECD50 /* VitaplateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEED6B05CB993CAC10DEDEFD /* VitaplateApp.swift */; };
-		2B7B92FC3242E631786CFDB1 /* AddYourOwnScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2531CBB02EAA02312F45AF7C /* AddYourOwnScreen.swift */; };
-		34BB5D7D53C5E31FE48F8CC7 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4E620EC85C0611ED05C58B /* ModelTests.swift */; };
-		3D67A02505BA44F9C00F7E30 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 77B761D12D5CEA89182F7556 /* Foundation.framework */; };
-		411589ECF34E6671DFB734A8 /* SyncRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE63A469A00966E475D6211 /* SyncRuleTests.swift */; };
-		461D7B0533EF13596AF8E4FF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 77B761D12D5CEA89182F7556 /* Foundation.framework */; };
-		4904538D9E1829CFBAAB7C92 /* Food.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D530E7164665BA1C5B59E01 /* Food.swift */; };
-		4F5D623718E717C448B550B2 /* DaySummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F848169ABD0092590B8934D /* DaySummaryCard.swift */; };
-		559910D1D398528629E58F8D /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1902D52060615645CE1CCAD9 /* HealthViews.swift */; };
-		570B578F86A3565A0DBB5FFB /* VPTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C55B7F23B3145BD175906FE /* VPTabBar.swift */; };
-		5763F5AD9C6980ABE4483066 /* PlanRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C18AE82E87D0A4948FCA80FA /* PlanRule.swift */; };
-		57CCD1DF28A704910984D309 /* VitaplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D68E9F07A4CD804D75AAB97 /* VitaplateStore.swift */; };
-		5843016BF7A2330F70C436AD /* PlanDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF390EC1A9FAF7EE37878927 /* PlanDraftTests.swift */; };
-		58C35A6C236C9A997DB5EAED /* WelcomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A8FB3E9685C299B35E90AD /* WelcomeScreen.swift */; };
-		5D5DC1E5A636D06F4AC93640 /* OpenFoodFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5936E5F94490CE6BF64260F7 /* OpenFoodFacts.swift */; };
-		60313003643098AB1D18C73F /* VitaplateHealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 369C9379B73C5F006EAFB211 /* VitaplateHealthKitService.swift */; };
-		60BE8830D3B05E1449BB31E2 /* VPTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE268F36506742AFDF707F9E /* VPTheme.swift */; };
-		618854663807A83B4B5FEE15 /* RulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C4374FB55DF9873CC00102B /* RulesTests.swift */; };
-		6571C6925486E8AE8D9015D7 /* ExpenditureRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27867CB7AE6124A587BB7B6C /* ExpenditureRule.swift */; };
-		660576FE0BB3690F4324968B /* ControlValuesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FF15BDBE027A29BD1A8B99F /* ControlValuesTests.swift */; };
-		6FCC8438E145C6D3C78EF51D /* LogFoodSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E381311751C7A5BBB33C5880 /* LogFoodSheet.swift */; };
-		7009D30C3A6742963321D06C /* WeekScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0354A7558BC603D4BCDE0079 /* WeekScreen.swift */; };
-		70E767BFD0F5D5420F586C47 /* FoodDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770406435F9446F3A5B4A3BF /* FoodDatabase.swift */; };
-		7201CF472E20BA3440BC882D /* Inter-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = 4E7013CD7846AF9E9CFB7AC7 /* Inter-Medium.otf */; };
-		7411386928759D078A587835 /* SpaceGrotesk-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 390ADB873AFE56AD07A2377E /* SpaceGrotesk-OFL.txt */; };
-		74F5A42965A9EB00A1505F68 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 539D50F14CD6C5936E574815 /* Localizable.xcstrings */; };
-		757F5E1DD388101AD37911A7 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28572767357F5EF3DE1A6D3 /* WhatsNewSheet.swift */; };
-		7897B8BCCC940A1A0B54FB90 /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B40E3ED5E1372FFDB3880D57 /* AccountViews.swift */; };
-		79310329F9657079A665F525 /* VPSegment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB0F7135B35B1458AD1AC10 /* VPSegment.swift */; };
-		7FC5EEC3946CD19F9DEA2A3A /* VPFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 868BD60BDAAF0AF0F5E3B411 /* VPFields.swift */; };
-		816272FBE05D6D5DAA70DF92 /* ComponentGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12AEAF1E9308E05FB10983D7 /* ComponentGallery.swift */; };
-		86DBDE83C9F56BD660B88F2D /* VPButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D3369529F2071D07425221 /* VPButtons.swift */; };
-		872222FBDA56680D02E6FE9F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB78FA199FF008F1CEDD9F66 /* RootView.swift */; };
-		8E19E41A84ED6A0C8CE3ADDF /* MealStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F904C7F73FB976C8D5DD295 /* MealStore.swift */; };
-		8E6603B2947ABA6C86C1F26C /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A3293C7D8CB6955A939D27 /* SampleData.swift */; };
-		908389CDCC81411B17A91E71 /* WeekRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A718804EAB81F96C4E502A9E /* WeekRule.swift */; };
-		928D56D3923CAFF0D47957F5 /* MealSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93AEEEA8E97E12F307BAC410 /* MealSlot.swift */; };
-		94D7A83E748223101DE6072D /* SpaceGrotesk-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C1666E6C125C865B0C5F74AA /* SpaceGrotesk-Variable.ttf */; };
-		998D6FFD89AE2DAB248DD21E /* VPBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78F6C23FC346095A7A4FB86B /* VPBar.swift */; };
-		99B45897817209ECD5A2B1E0 /* GoalRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 652CB504FC2FB3A0A4CF4B74 /* GoalRule.swift */; };
-		9BB2999FBEC8B7F41C9DC770 /* UnknownBarcodeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58B7B265004B9C5E17929F29 /* UnknownBarcodeScreen.swift */; };
-		9CE57CE54D0DA3C64C7FF6B2 /* SampleDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EA607286DB0D5E51DE6A9A9 /* SampleDatabase.swift */; };
-		A5EAD12E74B03E3EDFFA2083 /* HealthRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 071C71DE2CFBE5AAAB23763C /* HealthRule.swift */; };
-		A815745A21C88AC8F3813064 /* PortionRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02C84AD98895D0316B3C617 /* PortionRule.swift */; };
-		AA9567047FE61D8D765A28CA /* NumberEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75C94B2B47FF38AEB2BB0FA1 /* NumberEntry.swift */; };
-		AB1521D8EF59A18EF5F53CFD /* MealsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A328B43A86C688A1559F03A5 /* MealsScreen.swift */; };
-		B1FBB05922301BC9611A56B7 /* RecipeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = F489A04DF292AF7E07680B44 /* RecipeScreen.swift */; };
-		B42983D324EC2773C8954577 /* Inter-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 06A2E0612DCB7A7722AF9128 /* Inter-SemiBold.otf */; };
-		B4DEA4767788C593674578F8 /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A903251DEC64E1354B283B33 /* BarcodeScannerView.swift */; };
-		BBD63D807D278F2AFB2D0FA9 /* Recipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1146D47583F2820E8AFD88FA /* Recipe.swift */; };
-		BE4485DFFF4FA3B63594EB2D /* LabelRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE502AAEE53C50CF2C1CEA14 /* LabelRuleTests.swift */; };
-		C02D1C0296E803A5608FA8DB /* ProfileShareRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09E5FA661F292085BFF29296 /* ProfileShareRuleTests.swift */; };
-		C61C66C39A61F3E3102A19AC /* VPNumberInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2153DB72E8779E45F1B2CD9 /* VPNumberInput.swift */; };
-		C67A5ABC076F1F420256EEA7 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD7D69C8FAE36504E781A24 /* TodayScreen.swift */; };
-		C6995F599C89DF169E4B8447 /* LabelReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EB0DE517CB77AD61E68AA8E /* LabelReader.swift */; };
-		C6E64BE2D94505DD318854AD /* DisplayFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D770C9D0BA86B167BFA0CD /* DisplayFormat.swift */; };
-		CBC18C9C58442ACD2F448E35 /* SafetyRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8B69CD3B673A45AA8F1E39 /* SafetyRule.swift */; };
-		CDF84D49B41A7160F02C2214 /* DayRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B3E012D1A94D68CEE21D1B0 /* DayRule.swift */; };
-		D52663B10EC79E7D1557E4C0 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16925AE7F9E9A0096F3E3168 /* AccountTests.swift */; };
-		D5BAF992353AC679D3476FEA /* FoodsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9277FFA782F27BBC71510636 /* FoodsScreen.swift */; };
-		D7F74225DDBCDC56ECAED524 /* PlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2398E71CA8A920B3E9AA95AD /* PlanDraft.swift */; };
-		D9EA30EDA08179B77826CC08 /* Inter-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = D7755F93A41450427E345F6B /* Inter-OFL.txt */; };
-		DFB8BED473F48524529AA6A8 /* HealthRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C10DA45917B20EA36E06266 /* HealthRuleTests.swift */; };
-		E64B483CFEB113AF80064521 /* DayRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66DDBA1902C0D3963C2B7503 /* DayRuleTests.swift */; };
-		E7A80F281808C3FEC91971D0 /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3590E788317BDFE4A3F999B2 /* Plan.swift */; };
-		EE9ACBE611D021EBF13AF35D /* WhatsNewStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE6ED85E7E7E314732F93C9A /* WhatsNewStoreTests.swift */; };
-		F21B5897CE8755EDC38860FB /* SyncRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F562EB46DD5F1DCA728727D /* SyncRule.swift */; };
-		F2CBB4E5A093A06B1AE14A6C /* PlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02A3508C62EFA759FD283F5 /* PlanScreen.swift */; };
-		F2E86904C230D5B2CDCD389D /* Barcode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1448B5EE6743B35375F8E8B3 /* Barcode.swift */; };
-		F41DED697F27EC5262897D9E /* FoodDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E201131366E71248A917A96 /* FoodDatabaseTests.swift */; };
-		F87D63D917225F7C7D937FAE /* LabelRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 802788F9903B76760C63E746 /* LabelRule.swift */; };
-		FB6FAACE0FF3A9CA5B8326B2 /* GoalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE981E438C887B554EC7C96 /* GoalScreen.swift */; };
-		FDC0D904BD31C50D3EB4A704 /* Nutrients.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A8377933F84E32FB7BDFBA /* Nutrients.swift */; };
-		FFF93B22BF6BEBF235A1BF0A /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C493A54A0FA7796F3ADAB5 /* Profile.swift */; };
+		06713C15FABB784F7A961F12 /* VPFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06DB9C43A580BBF521775F5B /* VPFields.swift */; };
+		087C9EE2D951748FC43CB794 /* SpaceGrotesk-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9D2CAB9DC97CAED360B251D0 /* SpaceGrotesk-Variable.ttf */; };
+		099D7838AC09D9DCAB4F666A /* ControlValuesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210BCF5B149B939C589DEED6 /* ControlValuesTests.swift */; };
+		0B0D5CF97677FFB199D60D7A /* RecipeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3476CE71BC1FC1E96CC2C1DC /* RecipeScreen.swift */; };
+		0B15F133CB8DDA8D85E9927F /* GoalRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2E055FF1BCC5EA8985F545 /* GoalRule.swift */; };
+		12253B7BE0A6C2775A75F824 /* Food.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B5845FFE5CD55ACAF7A409 /* Food.swift */; };
+		1CCC21EAFFD41B4E4B5FDBB3 /* UnknownBarcodeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA5671E3617B938BCB4B27D3 /* UnknownBarcodeScreen.swift */; };
+		1DF5E4631BA428B640BDE2BF /* LogFoodSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D829AE984FA322C8F9621F4 /* LogFoodSheet.swift */; };
+		2B154F1DA38F9BFFEBE5578A /* SyncRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF96212E727AED8299EE12A4 /* SyncRuleTests.swift */; };
+		2F04CB80E7D4A8DA7C6DD3A1 /* Barcode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83BA487A95441B7125D09441 /* Barcode.swift */; };
+		3012CC0B4379374B0C781777 /* FoodsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E69DE129F6E06E75214058F6 /* FoodsScreen.swift */; };
+		3013891D2190AFAB1B601C1A /* VPBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA96E595187B9478A0A6FFF0 /* VPBar.swift */; };
+		3044040F862D503F88097A49 /* Inter-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = A7F58C1A08E41EB48B6D2AE0 /* Inter-Medium.otf */; };
+		3243AA4AE55F7F99A229C07D /* SpaceGrotesk-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = B0CB0C2840A3785E8D505445 /* SpaceGrotesk-OFL.txt */; };
+		355555AC0C43A131ADA7599E /* Recipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBE253251950C12F53571C83 /* Recipe.swift */; };
+		3567D2A2F9BE5E8B26E16F33 /* WelcomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED283F2C76B4C0DAF28902BE /* WelcomeScreen.swift */; };
+		3C06C5E57B46289017A6B7AA /* SampleDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F21433DFF3C8983F5CDF7F5 /* SampleDatabase.swift */; };
+		3E74F677503B501DD5E791F6 /* RulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B2855114E1A08085A8F21E7 /* RulesTests.swift */; };
+		3F1618A0E31F6A8AE1545B01 /* FoodDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 220025A32FDC1007EFAE0455 /* FoodDatabase.swift */; };
+		3F44FE35298FECB53C56CF22 /* MealsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F3B9DE41519E934A24E7E5F /* MealsScreen.swift */; };
+		4087EDA041DEF5D8C87C0CED /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7043DCCA02C9C42DB2C61E5B /* WhatsNew.swift */; };
+		429E29A79D432234341E904E /* DayRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9E7368D1196B2BBA3A8740 /* DayRule.swift */; };
+		48CBC28C6F5EEFE5EBEF0FD6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5D479E0EEB4D91D6753ED3C2 /* Assets.xcassets */; };
+		4A0A4B5DE46F9FE6D20D311C /* SafetyRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20BFE40CC3A64BC146044984 /* SafetyRule.swift */; };
+		4E2CD941F96E89AC8BA6915B /* VitaplateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3B93D1D7EB18E2C6BE277F /* VitaplateStore.swift */; };
+		5495C0688306ACE2188EACB0 /* VPButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3500CEFCF258DA4E14E4CEE /* VPButtons.swift */; };
+		54BEAD61BFA8D0D5BE68BBD4 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5804EFFEA49032796384EA04 /* ModelTests.swift */; };
+		54F467476A3F345F132E760F /* PortionScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2932E05B19A5498466FAEE /* PortionScreen.swift */; };
+		5D9BC8AEFD6B9D21988E6233 /* Nutrients.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4580EFDFC002DEA4EC7B46 /* Nutrients.swift */; };
+		6030BE0A90432520E3C7B271 /* VitaplateHealthKitService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382DEAE9B3BC44BC5A551816 /* VitaplateHealthKitService.swift */; };
+		613EEB49F5DD790A03834B45 /* PlanDraftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F835BEB8F4A3B6002739A5A /* PlanDraftTests.swift */; };
+		61C390A2AB17847A1C9C8170 /* WhatsNewStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2A8C496FF3593FB514053B8 /* WhatsNewStoreTests.swift */; };
+		61DB9E8787D54BA3E7A2245D /* MealStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D39570C7C18F484A84F79AA /* MealStore.swift */; };
+		645AA9315C49B15DAD54DF4E /* VitaplateAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAA37DA224E78E386EA4F2F /* VitaplateAccount.swift */; };
+		64731809091C279989C115DA /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F3A98A54B4CA0AB25D74BE5 /* Plan.swift */; };
+		65A6E7AE88B5F6864700024E /* NumberEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 117A25DC40A4CA0E400E22D3 /* NumberEntry.swift */; };
+		6D7B102AC40F6499BF7E6BA4 /* MealSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7278A26FD11F103321C24B3 /* MealSlot.swift */; };
+		6FF21164AFEE7A8272E7990D /* SyncRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE2C46FB4AEC07AEE53987F /* SyncRule.swift */; };
+		700540D0BF0F272743991354 /* PortionRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FA2ED10AEDC0D2050A1DABB /* PortionRule.swift */; };
+		784F5CD5523C3B7AEC5E9768 /* Inter-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C94738646EA146CA3B1E5AD9 /* Inter-OFL.txt */; };
+		814AE46C886EBA4287F8FB99 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E5639FB0445F98402C16BB /* RootView.swift */; };
+		82867B5F11AEA03057064D57 /* DayRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6135D2E0C1113E6174C1DF9 /* DayRuleTests.swift */; };
+		8B346D24A76013239951A05B /* VPNumberInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F0B4FA0CC80D3F29860114A /* VPNumberInput.swift */; };
+		8B39FF8499CED0328F4750B6 /* AddYourOwnScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E0337B86E2DD71F2FA84B4 /* AddYourOwnScreen.swift */; };
+		8CA529E7BF55CF3DF616311D /* FoodStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C34E29D9D154E3BA4B4427 /* FoodStore.swift */; };
+		8E061662A1D8D43BA157AD2B /* VPSegment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02CA77380B417EAA84A1E247 /* VPSegment.swift */; };
+		8E4F5822A45FC02082595BB6 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17C64F4D6DF4C2CA7319F6A8 /* WhatsNewSheet.swift */; };
+		8F7327491FEB89F05275F19B /* ScanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B490D77DEF6ADC8A9C19FB3 /* ScanScreen.swift */; };
+		90D52754E83F0974C98D63ED /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5B44605F9E080C69F2ED456 /* Foundation.framework */; };
+		9976FF8DF7C468547541A3C9 /* VPTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5277D20EDEC545911B869 /* VPTabBar.swift */; };
+		99827C64CA5B572BDD585C10 /* LogEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19B7C96A2D615FC8DFD0B40E /* LogEntry.swift */; };
+		A07CA6FFD030451E8CEED235 /* LiveRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBC753AC384E955BEC39D84E /* LiveRule.swift */; };
+		A39790EE13F6D67BA90FEE37 /* VPRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A85805FD24CB23B8B7DC8AD9 /* VPRing.swift */; };
+		A426C3CF9FC1F9881EB0C9BD /* Inter-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = C46A0D1D1ABF42E576CC6219 /* Inter-SemiBold.otf */; };
+		A4C3F20DFA7DD32A1EE68048 /* LiveRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33D2B49D93452B4D17B19B7 /* LiveRuleTests.swift */; };
+		AC7AE28EF4F3DF4CC4B220D0 /* DisplayFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 671D0EEF77DB2D6A0CA54D4E /* DisplayFormat.swift */; };
+		AD807260D43EA9F15A4E3CE5 /* WeekRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826C269B952E4074B3980952 /* WeekRule.swift */; };
+		B4E2C8812CD973BBBA6C9A42 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7735C66529073AF51A3466A3 /* AccountTests.swift */; };
+		B4F43D0F83BF1A45E9147362 /* DaySummaryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C959F92FD57980F9B3E6C05 /* DaySummaryCard.swift */; };
+		B511900E325C9EAE378316D8 /* VPTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DDE5B2554ADAC55CD8BB6C7 /* VPTheme.swift */; };
+		B5B8341C2AC9DA1B151BE1EB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5B44605F9E080C69F2ED456 /* Foundation.framework */; };
+		B6E7648E6F391480BD2A069E /* PlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739671C154363ACDB12439AC /* PlanScreen.swift */; };
+		B8CFE88DBA6D0AD27F3B0440 /* HealthRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC561CC182F7BAA05ECDBBCF /* HealthRuleTests.swift */; };
+		BAE38F64E0C6BF7E17675E58 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8E802248633043BB566F60A1 /* PrivacyInfo.xcprivacy */; };
+		BBDAE0A251CFBB76217C6689 /* ProfileShareRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7CF13BF69B8F51879C8C465 /* ProfileShareRuleTests.swift */; };
+		C177F0D74A9D2C5D51054972 /* VPCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C874D2C3FA4DFFE0584A1F /* VPCard.swift */; };
+		C2288342DD4101241B0B2C71 /* WeekScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E90887F704766ADC7B1F6E2D /* WeekScreen.swift */; };
+		C35CECA390F9C687F75FB266 /* ExpenditureRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BBCE93354F179AA919AE175 /* ExpenditureRule.swift */; };
+		C6B4A33D59CD0B3093BE1C10 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D68E55C2C10D7498C7AD363C /* Localizable.xcstrings */; };
+		C7C1B18238FE18EDFAD30E01 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE7F313D89A09111DEC0125 /* TodayScreen.swift */; };
+		C8A83BADD046D95F34028AA9 /* OpenFoodFacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD92474F5F11336223874F9 /* OpenFoodFacts.swift */; };
+		CAED24005633C6025676AAAA /* AccountViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D09C53F7F7769FBB521B41C /* AccountViews.swift */; };
+		CC05A793501BFFD1E3F2645A /* Inter-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 07BB193E0B8B74D3DB9F239F /* Inter-Regular.otf */; };
+		D16FFE1A769783DDD26F55EC /* Profile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 760AC258C29A9E469BC36038 /* Profile.swift */; };
+		D2919B54E6541F1F0D85D7EA /* PlanRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B2C92F7B4A7EAC42EB3239F /* PlanRule.swift */; };
+		D300E6A274E876D376EFD515 /* LabelRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 383BF03548FCCEF832D7E05E /* LabelRule.swift */; };
+		D6509468EC4B2252A3E90128 /* LabelRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D8C8E0E755DB8A321E5931D /* LabelRuleTests.swift */; };
+		DA6D2342F79D12AEED21D34A /* HealthRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 038004E21FD61BF8F7C15DA6 /* HealthRule.swift */; };
+		DEDB153EAC08009F820A6763 /* SampleData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F9E8A052F590C76FF6F7811 /* SampleData.swift */; };
+		E11051283400AD19BEE7A6B4 /* GoalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07398D574390AD64753234DA /* GoalScreen.swift */; };
+		E46B3F52208757894554D435 /* HealthViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9985BE344268202D32C6CAA /* HealthViews.swift */; };
+		E519108E7EFA7581945C91A1 /* LabelReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240A40F365A50D2F2532E771 /* LabelReader.swift */; };
+		E5D85B31A54BFB196EE77BDF /* ScanLabelScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4ED12A6F3B39823778126F /* ScanLabelScreen.swift */; };
+		E6F3E0F80C82DF51ECEFCB94 /* PlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16C0D5D807762E2D8E56A677 /* PlanDraft.swift */; };
+		EDB4B630A255CBAF56552B17 /* VitaplateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EE30B48DCE33A177DDB8F74 /* VitaplateApp.swift */; };
+		F14D1EF4D529FFDACF0292BC /* BarcodeScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6660CB054A559599921DF8C /* BarcodeScannerView.swift */; };
+		F51AD42B8EF51EAA16F8ADC3 /* ProfileScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8956E105D08F3922FCD39B44 /* ProfileScreen.swift */; };
+		FD26448185D16A07AA7BA540 /* FoodDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06909722164C431EDF1DFDBC /* FoodDatabaseTests.swift */; };
+		FD2E4A173A280D65FF1C4231 /* ComponentGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB826695B8462B1B5A6B1ECB /* ComponentGallery.swift */; };
+		FE12866964D16752A0625BA8 /* ProfileShareRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = D08F902C0CBEC8237D90AD34 /* ProfileShareRule.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		36CAC001E0EEBA73D87419C9 /* PBXContainerItemProxy */ = {
+		4D88DD4D37356AE42F79DEC7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = F1E9D18DDFE359C4427E1F3A /* Project object */;
+			containerPortal = 71F0270C4A98CE2DAF01C781 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 649223E4ABB91F424D891347;
+			remoteGlobalIDString = 40EDAE5D61241092ED964AD5;
 			remoteInfo = VitaplateNative;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		0354A7558BC603D4BCDE0079 /* WeekScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeekScreen.swift; path = Views/Week/WeekScreen.swift; sourceTree = "<group>"; };
-		06A2E0612DCB7A7722AF9128 /* Inter-SemiBold.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-SemiBold.otf"; sourceTree = "<group>"; };
-		0717EA2217B1CEC8F1948EC8 /* VitaplateAccount.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateAccount.swift; path = Services/VitaplateAccount.swift; sourceTree = "<group>"; };
-		071C71DE2CFBE5AAAB23763C /* HealthRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthRule.swift; path = Rules/HealthRule.swift; sourceTree = "<group>"; };
-		09E5FA661F292085BFF29296 /* ProfileShareRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProfileShareRuleTests.swift; sourceTree = "<group>"; };
-		0A4E620EC85C0611ED05C58B /* ModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelTests.swift; sourceTree = "<group>"; };
-		0D68E9F07A4CD804D75AAB97 /* VitaplateStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateStore.swift; path = Models/VitaplateStore.swift; sourceTree = "<group>"; };
-		1146D47583F2820E8AFD88FA /* Recipe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Recipe.swift; path = Models/Recipe.swift; sourceTree = "<group>"; };
-		12AEAF1E9308E05FB10983D7 /* ComponentGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ComponentGallery.swift; path = UI/Preview/ComponentGallery.swift; sourceTree = "<group>"; };
-		1448B5EE6743B35375F8E8B3 /* Barcode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Barcode.swift; path = Rules/Barcode.swift; sourceTree = "<group>"; };
-		16925AE7F9E9A0096F3E3168 /* AccountTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
-		1902D52060615645CE1CCAD9 /* HealthViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthViews.swift; path = Views/Health/HealthViews.swift; sourceTree = "<group>"; };
-		1B3E012D1A94D68CEE21D1B0 /* DayRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayRule.swift; path = Rules/DayRule.swift; sourceTree = "<group>"; };
-		1F848169ABD0092590B8934D /* DaySummaryCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DaySummaryCard.swift; path = Views/Today/DaySummaryCard.swift; sourceTree = "<group>"; };
-		2398E71CA8A920B3E9AA95AD /* PlanDraft.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanDraft.swift; path = Rules/PlanDraft.swift; sourceTree = "<group>"; };
-		2531CBB02EAA02312F45AF7C /* AddYourOwnScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddYourOwnScreen.swift; path = Views/Log/AddYourOwnScreen.swift; sourceTree = "<group>"; };
-		27867CB7AE6124A587BB7B6C /* ExpenditureRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpenditureRule.swift; path = Rules/ExpenditureRule.swift; sourceTree = "<group>"; };
-		2C4374FB55DF9873CC00102B /* RulesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RulesTests.swift; sourceTree = "<group>"; };
-		2E201131366E71248A917A96 /* FoodDatabaseTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoodDatabaseTests.swift; sourceTree = "<group>"; };
-		2F904C7F73FB976C8D5DD295 /* MealStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealStore.swift; path = Services/MealStore.swift; sourceTree = "<group>"; };
-		310D66F0C349B5D0CD2272C8 /* VitaplateNativeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VitaplateNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		31A3F7BB44BD73A8316B3813 /* PortionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PortionScreen.swift; path = Views/Log/PortionScreen.swift; sourceTree = "<group>"; };
-		353B5123099187707B4C8B36 /* LogEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LogEntry.swift; path = Models/LogEntry.swift; sourceTree = "<group>"; };
-		3590E788317BDFE4A3F999B2 /* Plan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Plan.swift; path = Models/Plan.swift; sourceTree = "<group>"; };
-		35A8377933F84E32FB7BDFBA /* Nutrients.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Nutrients.swift; path = Rules/Nutrients.swift; sourceTree = "<group>"; };
-		369C9379B73C5F006EAFB211 /* VitaplateHealthKitService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateHealthKitService.swift; path = Services/VitaplateHealthKitService.swift; sourceTree = "<group>"; };
-		390ADB873AFE56AD07A2377E /* SpaceGrotesk-OFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "SpaceGrotesk-OFL.txt"; sourceTree = "<group>"; };
-		3AD7D69C8FAE36504E781A24 /* TodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TodayScreen.swift; path = Views/Today/TodayScreen.swift; sourceTree = "<group>"; };
-		3EB0DE517CB77AD61E68AA8E /* LabelReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LabelReader.swift; path = Services/LabelReader.swift; sourceTree = "<group>"; };
-		40D770C9D0BA86B167BFA0CD /* DisplayFormat.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DisplayFormat.swift; path = Rules/DisplayFormat.swift; sourceTree = "<group>"; };
-		44A3293C7D8CB6955A939D27 /* SampleData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SampleData.swift; path = UI/Preview/SampleData.swift; sourceTree = "<group>"; };
-		48D065481E10054C217E05A0 /* VitaplateNative.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VitaplateNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4E7013CD7846AF9E9CFB7AC7 /* Inter-Medium.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-Medium.otf"; sourceTree = "<group>"; };
-		4EA607286DB0D5E51DE6A9A9 /* SampleDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SampleDatabase.swift; path = UI/Preview/SampleDatabase.swift; sourceTree = "<group>"; };
-		4FF15BDBE027A29BD1A8B99F /* ControlValuesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ControlValuesTests.swift; sourceTree = "<group>"; };
-		539D50F14CD6C5936E574815 /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		53D3369529F2071D07425221 /* VPButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPButtons.swift; path = UI/Components/VPButtons.swift; sourceTree = "<group>"; };
-		54B427B4B847477ED867D70E /* ProfileScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProfileScreen.swift; path = Views/Plan/ProfileScreen.swift; sourceTree = "<group>"; };
-		58B7B265004B9C5E17929F29 /* UnknownBarcodeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UnknownBarcodeScreen.swift; path = Views/Scan/UnknownBarcodeScreen.swift; sourceTree = "<group>"; };
-		5936E5F94490CE6BF64260F7 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenFoodFacts.swift; path = Services/OpenFoodFacts.swift; sourceTree = "<group>"; };
-		647200FC655967709757F12C /* VPCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPCard.swift; path = UI/Components/VPCard.swift; sourceTree = "<group>"; };
-		652CB504FC2FB3A0A4CF4B74 /* GoalRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GoalRule.swift; path = Rules/GoalRule.swift; sourceTree = "<group>"; };
-		65E731949CB49BD23BF0003B /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		66DDBA1902C0D3963C2B7503 /* DayRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayRuleTests.swift; sourceTree = "<group>"; };
-		6EB0F7135B35B1458AD1AC10 /* VPSegment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPSegment.swift; path = UI/Components/VPSegment.swift; sourceTree = "<group>"; };
-		75C94B2B47FF38AEB2BB0FA1 /* NumberEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NumberEntry.swift; path = Rules/NumberEntry.swift; sourceTree = "<group>"; };
-		7637326E4CCB4544BA757B7F /* ProfileShareRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProfileShareRule.swift; path = Rules/ProfileShareRule.swift; sourceTree = "<group>"; };
-		770406435F9446F3A5B4A3BF /* FoodDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodDatabase.swift; path = Services/FoodDatabase.swift; sourceTree = "<group>"; };
-		77B761D12D5CEA89182F7556 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		78F6C23FC346095A7A4FB86B /* VPBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPBar.swift; path = UI/Components/VPBar.swift; sourceTree = "<group>"; };
-		7C55B7F23B3145BD175906FE /* VPTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPTabBar.swift; path = UI/Components/VPTabBar.swift; sourceTree = "<group>"; };
-		7F562EB46DD5F1DCA728727D /* SyncRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SyncRule.swift; path = Rules/SyncRule.swift; sourceTree = "<group>"; };
-		802788F9903B76760C63E746 /* LabelRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LabelRule.swift; path = Rules/LabelRule.swift; sourceTree = "<group>"; };
-		868BD60BDAAF0AF0F5E3B411 /* VPFields.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPFields.swift; path = UI/Components/VPFields.swift; sourceTree = "<group>"; };
-		86C493A54A0FA7796F3ADAB5 /* Profile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Profile.swift; path = Models/Profile.swift; sourceTree = "<group>"; };
-		8FE981E438C887B554EC7C96 /* GoalScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GoalScreen.swift; path = Views/Plan/GoalScreen.swift; sourceTree = "<group>"; };
-		906F4E09EEB4D7F7EFB35E04 /* ScanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScanScreen.swift; path = Views/Scan/ScanScreen.swift; sourceTree = "<group>"; };
-		9277FFA782F27BBC71510636 /* FoodsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodsScreen.swift; path = Views/Foods/FoodsScreen.swift; sourceTree = "<group>"; };
-		93AEEEA8E97E12F307BAC410 /* MealSlot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealSlot.swift; path = Models/MealSlot.swift; sourceTree = "<group>"; };
-		9C10DA45917B20EA36E06266 /* HealthRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthRuleTests.swift; sourceTree = "<group>"; };
-		9C27FD1F7B9BEA71E441A7A3 /* FoodStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodStore.swift; path = Services/FoodStore.swift; sourceTree = "<group>"; };
-		9D530E7164665BA1C5B59E01 /* Food.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Food.swift; path = Models/Food.swift; sourceTree = "<group>"; };
-		A2153DB72E8779E45F1B2CD9 /* VPNumberInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPNumberInput.swift; path = UI/Components/VPNumberInput.swift; sourceTree = "<group>"; };
-		A28572767357F5EF3DE1A6D3 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNewSheet.swift; path = Views/WhatsNew/WhatsNewSheet.swift; sourceTree = "<group>"; };
-		A328B43A86C688A1559F03A5 /* MealsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealsScreen.swift; path = Views/Meals/MealsScreen.swift; sourceTree = "<group>"; };
-		A53E218164400470D60EFACF /* VPRing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPRing.swift; path = UI/Components/VPRing.swift; sourceTree = "<group>"; };
-		A718804EAB81F96C4E502A9E /* WeekRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeekRule.swift; path = Rules/WeekRule.swift; sourceTree = "<group>"; };
-		A7A8FB3E9685C299B35E90AD /* WelcomeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WelcomeScreen.swift; path = Views/Welcome/WelcomeScreen.swift; sourceTree = "<group>"; };
-		A903251DEC64E1354B283B33 /* BarcodeScannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarcodeScannerView.swift; path = Views/Scan/BarcodeScannerView.swift; sourceTree = "<group>"; };
-		B02A3508C62EFA759FD283F5 /* PlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanScreen.swift; path = Views/Plan/PlanScreen.swift; sourceTree = "<group>"; };
-		B40E3ED5E1372FFDB3880D57 /* AccountViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AccountViews.swift; path = Views/Account/AccountViews.swift; sourceTree = "<group>"; };
-		BB78FA199FF008F1CEDD9F66 /* RootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RootView.swift; path = UI/Shell/RootView.swift; sourceTree = "<group>"; };
-		BC596673AE1A59A2F5E3616B /* ScanLabelScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScanLabelScreen.swift; path = Views/Scan/ScanLabelScreen.swift; sourceTree = "<group>"; };
-		BF390EC1A9FAF7EE37878927 /* PlanDraftTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanDraftTests.swift; sourceTree = "<group>"; };
-		C1666E6C125C865B0C5F74AA /* SpaceGrotesk-Variable.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "SpaceGrotesk-Variable.ttf"; sourceTree = "<group>"; };
-		C18AE82E87D0A4948FCA80FA /* PlanRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanRule.swift; path = Rules/PlanRule.swift; sourceTree = "<group>"; };
-		CE502AAEE53C50CF2C1CEA14 /* LabelRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabelRuleTests.swift; sourceTree = "<group>"; };
-		CE6ED85E7E7E314732F93C9A /* WhatsNewStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WhatsNewStoreTests.swift; sourceTree = "<group>"; };
-		D7755F93A41450427E345F6B /* Inter-OFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-OFL.txt"; sourceTree = "<group>"; };
-		DEED6B05CB993CAC10DEDEFD /* VitaplateApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateApp.swift; path = App/VitaplateApp.swift; sourceTree = "<group>"; };
-		DF495463726CDCF0C79BA8D4 /* Inter-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-Regular.otf"; sourceTree = "<group>"; };
-		E381311751C7A5BBB33C5880 /* LogFoodSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LogFoodSheet.swift; path = Views/Log/LogFoodSheet.swift; sourceTree = "<group>"; };
-		E9D7EFD6082262A3592F1AAB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		EE268F36506742AFDF707F9E /* VPTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPTheme.swift; path = UI/DesignSystem/VPTheme.swift; sourceTree = "<group>"; };
-		F02C84AD98895D0316B3C617 /* PortionRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PortionRule.swift; path = Rules/PortionRule.swift; sourceTree = "<group>"; };
-		F489A04DF292AF7E07680B44 /* RecipeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecipeScreen.swift; path = Views/Recipe/RecipeScreen.swift; sourceTree = "<group>"; };
-		FBE63A469A00966E475D6211 /* SyncRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SyncRuleTests.swift; sourceTree = "<group>"; };
-		FCF1D40FF82021212035FB90 /* WhatsNew.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNew.swift; path = Rules/WhatsNew.swift; sourceTree = "<group>"; };
-		FD8B69CD3B673A45AA8F1E39 /* SafetyRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SafetyRule.swift; path = Rules/SafetyRule.swift; sourceTree = "<group>"; };
+		02CA77380B417EAA84A1E247 /* VPSegment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPSegment.swift; path = UI/Components/VPSegment.swift; sourceTree = "<group>"; };
+		038004E21FD61BF8F7C15DA6 /* HealthRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthRule.swift; path = Rules/HealthRule.swift; sourceTree = "<group>"; };
+		06909722164C431EDF1DFDBC /* FoodDatabaseTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FoodDatabaseTests.swift; sourceTree = "<group>"; };
+		06DB9C43A580BBF521775F5B /* VPFields.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPFields.swift; path = UI/Components/VPFields.swift; sourceTree = "<group>"; };
+		07398D574390AD64753234DA /* GoalScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GoalScreen.swift; path = Views/Plan/GoalScreen.swift; sourceTree = "<group>"; };
+		07BB193E0B8B74D3DB9F239F /* Inter-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-Regular.otf"; sourceTree = "<group>"; };
+		0D39570C7C18F484A84F79AA /* MealStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealStore.swift; path = Services/MealStore.swift; sourceTree = "<group>"; };
+		0F21433DFF3C8983F5CDF7F5 /* SampleDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SampleDatabase.swift; path = UI/Preview/SampleDatabase.swift; sourceTree = "<group>"; };
+		0F835BEB8F4A3B6002739A5A /* PlanDraftTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanDraftTests.swift; sourceTree = "<group>"; };
+		117A25DC40A4CA0E400E22D3 /* NumberEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NumberEntry.swift; path = Rules/NumberEntry.swift; sourceTree = "<group>"; };
+		16C0D5D807762E2D8E56A677 /* PlanDraft.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanDraft.swift; path = Rules/PlanDraft.swift; sourceTree = "<group>"; };
+		17C64F4D6DF4C2CA7319F6A8 /* WhatsNewSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNewSheet.swift; path = Views/WhatsNew/WhatsNewSheet.swift; sourceTree = "<group>"; };
+		19B7C96A2D615FC8DFD0B40E /* LogEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LogEntry.swift; path = Models/LogEntry.swift; sourceTree = "<group>"; };
+		1F3B9DE41519E934A24E7E5F /* MealsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealsScreen.swift; path = Views/Meals/MealsScreen.swift; sourceTree = "<group>"; };
+		1FA2ED10AEDC0D2050A1DABB /* PortionRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PortionRule.swift; path = Rules/PortionRule.swift; sourceTree = "<group>"; };
+		20BFE40CC3A64BC146044984 /* SafetyRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SafetyRule.swift; path = Rules/SafetyRule.swift; sourceTree = "<group>"; };
+		210BCF5B149B939C589DEED6 /* ControlValuesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ControlValuesTests.swift; sourceTree = "<group>"; };
+		220025A32FDC1007EFAE0455 /* FoodDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodDatabase.swift; path = Services/FoodDatabase.swift; sourceTree = "<group>"; };
+		22C874D2C3FA4DFFE0584A1F /* VPCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPCard.swift; path = UI/Components/VPCard.swift; sourceTree = "<group>"; };
+		240A40F365A50D2F2532E771 /* LabelReader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LabelReader.swift; path = Services/LabelReader.swift; sourceTree = "<group>"; };
+		2B2932E05B19A5498466FAEE /* PortionScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PortionScreen.swift; path = Views/Log/PortionScreen.swift; sourceTree = "<group>"; };
+		2DDE5B2554ADAC55CD8BB6C7 /* VPTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPTheme.swift; path = UI/DesignSystem/VPTheme.swift; sourceTree = "<group>"; };
+		3476CE71BC1FC1E96CC2C1DC /* RecipeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecipeScreen.swift; path = Views/Recipe/RecipeScreen.swift; sourceTree = "<group>"; };
+		382DEAE9B3BC44BC5A551816 /* VitaplateHealthKitService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateHealthKitService.swift; path = Services/VitaplateHealthKitService.swift; sourceTree = "<group>"; };
+		383BF03548FCCEF832D7E05E /* LabelRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LabelRule.swift; path = Rules/LabelRule.swift; sourceTree = "<group>"; };
+		3D09C53F7F7769FBB521B41C /* AccountViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AccountViews.swift; path = Views/Account/AccountViews.swift; sourceTree = "<group>"; };
+		3D8C8E0E755DB8A321E5931D /* LabelRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LabelRuleTests.swift; sourceTree = "<group>"; };
+		44E5639FB0445F98402C16BB /* RootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RootView.swift; path = UI/Shell/RootView.swift; sourceTree = "<group>"; };
+		4EE30B48DCE33A177DDB8F74 /* VitaplateApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateApp.swift; path = App/VitaplateApp.swift; sourceTree = "<group>"; };
+		5804EFFEA49032796384EA04 /* ModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelTests.swift; sourceTree = "<group>"; };
+		5B490D77DEF6ADC8A9C19FB3 /* ScanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScanScreen.swift; path = Views/Scan/ScanScreen.swift; sourceTree = "<group>"; };
+		5D479E0EEB4D91D6753ED3C2 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		5F0B4FA0CC80D3F29860114A /* VPNumberInput.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPNumberInput.swift; path = UI/Components/VPNumberInput.swift; sourceTree = "<group>"; };
+		5F3A98A54B4CA0AB25D74BE5 /* Plan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Plan.swift; path = Models/Plan.swift; sourceTree = "<group>"; };
+		5FE2C46FB4AEC07AEE53987F /* SyncRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SyncRule.swift; path = Rules/SyncRule.swift; sourceTree = "<group>"; };
+		671D0EEF77DB2D6A0CA54D4E /* DisplayFormat.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DisplayFormat.swift; path = Rules/DisplayFormat.swift; sourceTree = "<group>"; };
+		68C34E29D9D154E3BA4B4427 /* FoodStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodStore.swift; path = Services/FoodStore.swift; sourceTree = "<group>"; };
+		6B2C92F7B4A7EAC42EB3239F /* PlanRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanRule.swift; path = Rules/PlanRule.swift; sourceTree = "<group>"; };
+		6C959F92FD57980F9B3E6C05 /* DaySummaryCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DaySummaryCard.swift; path = Views/Today/DaySummaryCard.swift; sourceTree = "<group>"; };
+		6DAA37DA224E78E386EA4F2F /* VitaplateAccount.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateAccount.swift; path = Services/VitaplateAccount.swift; sourceTree = "<group>"; };
+		6F2E055FF1BCC5EA8985F545 /* GoalRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GoalRule.swift; path = Rules/GoalRule.swift; sourceTree = "<group>"; };
+		7043DCCA02C9C42DB2C61E5B /* WhatsNew.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhatsNew.swift; path = Rules/WhatsNew.swift; sourceTree = "<group>"; };
+		739671C154363ACDB12439AC /* PlanScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlanScreen.swift; path = Views/Plan/PlanScreen.swift; sourceTree = "<group>"; };
+		760AC258C29A9E469BC36038 /* Profile.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Profile.swift; path = Models/Profile.swift; sourceTree = "<group>"; };
+		7735C66529073AF51A3466A3 /* AccountTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
+		7D829AE984FA322C8F9621F4 /* LogFoodSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LogFoodSheet.swift; path = Views/Log/LogFoodSheet.swift; sourceTree = "<group>"; };
+		826C269B952E4074B3980952 /* WeekRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeekRule.swift; path = Rules/WeekRule.swift; sourceTree = "<group>"; };
+		83BA487A95441B7125D09441 /* Barcode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Barcode.swift; path = Rules/Barcode.swift; sourceTree = "<group>"; };
+		8956E105D08F3922FCD39B44 /* ProfileScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProfileScreen.swift; path = Views/Plan/ProfileScreen.swift; sourceTree = "<group>"; };
+		8BBCE93354F179AA919AE175 /* ExpenditureRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpenditureRule.swift; path = Rules/ExpenditureRule.swift; sourceTree = "<group>"; };
+		8E802248633043BB566F60A1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9B2855114E1A08085A8F21E7 /* RulesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RulesTests.swift; sourceTree = "<group>"; };
+		9B4ED12A6F3B39823778126F /* ScanLabelScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScanLabelScreen.swift; path = Views/Scan/ScanLabelScreen.swift; sourceTree = "<group>"; };
+		9D2CAB9DC97CAED360B251D0 /* SpaceGrotesk-Variable.ttf */ = {isa = PBXFileReference; includeInIndex = 1; path = "SpaceGrotesk-Variable.ttf"; sourceTree = "<group>"; };
+		9F9E8A052F590C76FF6F7811 /* SampleData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SampleData.swift; path = UI/Preview/SampleData.swift; sourceTree = "<group>"; };
+		A5B44605F9E080C69F2ED456 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		A6135D2E0C1113E6174C1DF9 /* DayRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DayRuleTests.swift; sourceTree = "<group>"; };
+		A7B5845FFE5CD55ACAF7A409 /* Food.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Food.swift; path = Models/Food.swift; sourceTree = "<group>"; };
+		A7F58C1A08E41EB48B6D2AE0 /* Inter-Medium.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-Medium.otf"; sourceTree = "<group>"; };
+		A85805FD24CB23B8B7DC8AD9 /* VPRing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPRing.swift; path = UI/Components/VPRing.swift; sourceTree = "<group>"; };
+		AA5671E3617B938BCB4B27D3 /* UnknownBarcodeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UnknownBarcodeScreen.swift; path = Views/Scan/UnknownBarcodeScreen.swift; sourceTree = "<group>"; };
+		AA96E595187B9478A0A6FFF0 /* VPBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPBar.swift; path = UI/Components/VPBar.swift; sourceTree = "<group>"; };
+		AB826695B8462B1B5A6B1ECB /* ComponentGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ComponentGallery.swift; path = UI/Preview/ComponentGallery.swift; sourceTree = "<group>"; };
+		AB9E7368D1196B2BBA3A8740 /* DayRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DayRule.swift; path = Rules/DayRule.swift; sourceTree = "<group>"; };
+		B0CB0C2840A3785E8D505445 /* SpaceGrotesk-OFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "SpaceGrotesk-OFL.txt"; sourceTree = "<group>"; };
+		B6660CB054A559599921DF8C /* BarcodeScannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarcodeScannerView.swift; path = Views/Scan/BarcodeScannerView.swift; sourceTree = "<group>"; };
+		B7278A26FD11F103321C24B3 /* MealSlot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MealSlot.swift; path = Models/MealSlot.swift; sourceTree = "<group>"; };
+		B7CF13BF69B8F51879C8C465 /* ProfileShareRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProfileShareRuleTests.swift; sourceTree = "<group>"; };
+		BAE7F313D89A09111DEC0125 /* TodayScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TodayScreen.swift; path = Views/Today/TodayScreen.swift; sourceTree = "<group>"; };
+		BF4580EFDFC002DEA4EC7B46 /* Nutrients.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Nutrients.swift; path = Rules/Nutrients.swift; sourceTree = "<group>"; };
+		C2A8C496FF3593FB514053B8 /* WhatsNewStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WhatsNewStoreTests.swift; sourceTree = "<group>"; };
+		C3500CEFCF258DA4E14E4CEE /* VPButtons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPButtons.swift; path = UI/Components/VPButtons.swift; sourceTree = "<group>"; };
+		C46A0D1D1ABF42E576CC6219 /* Inter-SemiBold.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-SemiBold.otf"; sourceTree = "<group>"; };
+		C94738646EA146CA3B1E5AD9 /* Inter-OFL.txt */ = {isa = PBXFileReference; includeInIndex = 1; path = "Inter-OFL.txt"; sourceTree = "<group>"; };
+		C9985BE344268202D32C6CAA /* HealthViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthViews.swift; path = Views/Health/HealthViews.swift; sourceTree = "<group>"; };
+		D08F902C0CBEC8237D90AD34 /* ProfileShareRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProfileShareRule.swift; path = Rules/ProfileShareRule.swift; sourceTree = "<group>"; };
+		D33D2B49D93452B4D17B19B7 /* LiveRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveRuleTests.swift; sourceTree = "<group>"; };
+		D68E55C2C10D7498C7AD363C /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		DBC753AC384E955BEC39D84E /* LiveRule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveRule.swift; path = Rules/LiveRule.swift; sourceTree = "<group>"; };
+		DBE253251950C12F53571C83 /* Recipe.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Recipe.swift; path = Models/Recipe.swift; sourceTree = "<group>"; };
+		DDD5277D20EDEC545911B869 /* VPTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VPTabBar.swift; path = UI/Components/VPTabBar.swift; sourceTree = "<group>"; };
+		DE3B93D1D7EB18E2C6BE277F /* VitaplateStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VitaplateStore.swift; path = Models/VitaplateStore.swift; sourceTree = "<group>"; };
+		E4E0337B86E2DD71F2FA84B4 /* AddYourOwnScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddYourOwnScreen.swift; path = Views/Log/AddYourOwnScreen.swift; sourceTree = "<group>"; };
+		E69DE129F6E06E75214058F6 /* FoodsScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FoodsScreen.swift; path = Views/Foods/FoodsScreen.swift; sourceTree = "<group>"; };
+		E90887F704766ADC7B1F6E2D /* WeekScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WeekScreen.swift; path = Views/Week/WeekScreen.swift; sourceTree = "<group>"; };
+		E9227B639AAA073D4A5EFE4E /* VitaplateNative.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VitaplateNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EBD92474F5F11336223874F9 /* OpenFoodFacts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenFoodFacts.swift; path = Services/OpenFoodFacts.swift; sourceTree = "<group>"; };
+		EC561CC182F7BAA05ECDBBCF /* HealthRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthRuleTests.swift; sourceTree = "<group>"; };
+		ED283F2C76B4C0DAF28902BE /* WelcomeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WelcomeScreen.swift; path = Views/Welcome/WelcomeScreen.swift; sourceTree = "<group>"; };
+		F8660C3B4F6D8362B46EBB77 /* VitaplateNativeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VitaplateNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF96212E727AED8299EE12A4 /* SyncRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SyncRuleTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		53020E2A2C12689FD282D4B1 /* Frameworks */ = {
+		1BF1950C46A0AEDD16A0EAA5 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3D67A02505BA44F9C00F7E30 /* Foundation.framework in Frameworks */,
+				90D52754E83F0974C98D63ED /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		5C4E858A15190E2B917FC6BF /* Frameworks */ = {
+		4FD62B49FAC6E3B2C732EA2D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				461D7B0533EF13596AF8E4FF /* Foundation.framework in Frameworks */,
+				B5B8341C2AC9DA1B151BE1EB /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		049ED46527743C831DD6A370 /* Fonts */ = {
+		0C8485587C8F705A9827B4C7 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				4E7013CD7846AF9E9CFB7AC7 /* Inter-Medium.otf */,
-				D7755F93A41450427E345F6B /* Inter-OFL.txt */,
-				DF495463726CDCF0C79BA8D4 /* Inter-Regular.otf */,
-				06A2E0612DCB7A7722AF9128 /* Inter-SemiBold.otf */,
-				390ADB873AFE56AD07A2377E /* SpaceGrotesk-OFL.txt */,
-				C1666E6C125C865B0C5F74AA /* SpaceGrotesk-Variable.ttf */,
-			);
-			name = Fonts;
-			path = Fonts;
-			sourceTree = "<group>";
-		};
-		4EB9F5990208D6ABBF492B98 /* VitaplateNative */ = {
-			isa = PBXGroup;
-			children = (
-				DEED6B05CB993CAC10DEDEFD /* VitaplateApp.swift */,
-				9D530E7164665BA1C5B59E01 /* Food.swift */,
-				353B5123099187707B4C8B36 /* LogEntry.swift */,
-				93AEEEA8E97E12F307BAC410 /* MealSlot.swift */,
-				3590E788317BDFE4A3F999B2 /* Plan.swift */,
-				86C493A54A0FA7796F3ADAB5 /* Profile.swift */,
-				1146D47583F2820E8AFD88FA /* Recipe.swift */,
-				0D68E9F07A4CD804D75AAB97 /* VitaplateStore.swift */,
-				1448B5EE6743B35375F8E8B3 /* Barcode.swift */,
-				1B3E012D1A94D68CEE21D1B0 /* DayRule.swift */,
-				40D770C9D0BA86B167BFA0CD /* DisplayFormat.swift */,
-				27867CB7AE6124A587BB7B6C /* ExpenditureRule.swift */,
-				652CB504FC2FB3A0A4CF4B74 /* GoalRule.swift */,
-				071C71DE2CFBE5AAAB23763C /* HealthRule.swift */,
-				802788F9903B76760C63E746 /* LabelRule.swift */,
-				75C94B2B47FF38AEB2BB0FA1 /* NumberEntry.swift */,
-				35A8377933F84E32FB7BDFBA /* Nutrients.swift */,
-				2398E71CA8A920B3E9AA95AD /* PlanDraft.swift */,
-				C18AE82E87D0A4948FCA80FA /* PlanRule.swift */,
-				F02C84AD98895D0316B3C617 /* PortionRule.swift */,
-				7637326E4CCB4544BA757B7F /* ProfileShareRule.swift */,
-				FD8B69CD3B673A45AA8F1E39 /* SafetyRule.swift */,
-				7F562EB46DD5F1DCA728727D /* SyncRule.swift */,
-				A718804EAB81F96C4E502A9E /* WeekRule.swift */,
-				FCF1D40FF82021212035FB90 /* WhatsNew.swift */,
-				770406435F9446F3A5B4A3BF /* FoodDatabase.swift */,
-				9C27FD1F7B9BEA71E441A7A3 /* FoodStore.swift */,
-				3EB0DE517CB77AD61E68AA8E /* LabelReader.swift */,
-				2F904C7F73FB976C8D5DD295 /* MealStore.swift */,
-				5936E5F94490CE6BF64260F7 /* OpenFoodFacts.swift */,
-				0717EA2217B1CEC8F1948EC8 /* VitaplateAccount.swift */,
-				369C9379B73C5F006EAFB211 /* VitaplateHealthKitService.swift */,
-				78F6C23FC346095A7A4FB86B /* VPBar.swift */,
-				53D3369529F2071D07425221 /* VPButtons.swift */,
-				647200FC655967709757F12C /* VPCard.swift */,
-				868BD60BDAAF0AF0F5E3B411 /* VPFields.swift */,
-				A2153DB72E8779E45F1B2CD9 /* VPNumberInput.swift */,
-				A53E218164400470D60EFACF /* VPRing.swift */,
-				6EB0F7135B35B1458AD1AC10 /* VPSegment.swift */,
-				7C55B7F23B3145BD175906FE /* VPTabBar.swift */,
-				EE268F36506742AFDF707F9E /* VPTheme.swift */,
-				12AEAF1E9308E05FB10983D7 /* ComponentGallery.swift */,
-				44A3293C7D8CB6955A939D27 /* SampleData.swift */,
-				4EA607286DB0D5E51DE6A9A9 /* SampleDatabase.swift */,
-				BB78FA199FF008F1CEDD9F66 /* RootView.swift */,
-				B40E3ED5E1372FFDB3880D57 /* AccountViews.swift */,
-				9277FFA782F27BBC71510636 /* FoodsScreen.swift */,
-				1902D52060615645CE1CCAD9 /* HealthViews.swift */,
-				2531CBB02EAA02312F45AF7C /* AddYourOwnScreen.swift */,
-				E381311751C7A5BBB33C5880 /* LogFoodSheet.swift */,
-				31A3F7BB44BD73A8316B3813 /* PortionScreen.swift */,
-				A328B43A86C688A1559F03A5 /* MealsScreen.swift */,
-				8FE981E438C887B554EC7C96 /* GoalScreen.swift */,
-				B02A3508C62EFA759FD283F5 /* PlanScreen.swift */,
-				54B427B4B847477ED867D70E /* ProfileScreen.swift */,
-				F489A04DF292AF7E07680B44 /* RecipeScreen.swift */,
-				A903251DEC64E1354B283B33 /* BarcodeScannerView.swift */,
-				BC596673AE1A59A2F5E3616B /* ScanLabelScreen.swift */,
-				906F4E09EEB4D7F7EFB35E04 /* ScanScreen.swift */,
-				58B7B265004B9C5E17929F29 /* UnknownBarcodeScreen.swift */,
-				1F848169ABD0092590B8934D /* DaySummaryCard.swift */,
-				3AD7D69C8FAE36504E781A24 /* TodayScreen.swift */,
-				0354A7558BC603D4BCDE0079 /* WeekScreen.swift */,
-				A7A8FB3E9685C299B35E90AD /* WelcomeScreen.swift */,
-				A28572767357F5EF3DE1A6D3 /* WhatsNewSheet.swift */,
-				6E1E4A67D1A8CD2656D3AFCE /* Resources */,
-			);
-			name = VitaplateNative;
-			path = VitaplateNative;
-			sourceTree = "<group>";
-		};
-		50CE2695AB1F62C0E7598E78 = {
-			isa = PBXGroup;
-			children = (
-				78F782D4B76E1145B4AE0D58 /* Products */,
-				7B362E895222332531EDF2C2 /* Frameworks */,
-				4EB9F5990208D6ABBF492B98 /* VitaplateNative */,
-				D5F10525E3C9D95C5BCFD25C /* VitaplateNativeTests */,
-			);
-			sourceTree = "<group>";
-		};
-		6E1E4A67D1A8CD2656D3AFCE /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				65E731949CB49BD23BF0003B /* Assets.xcassets */,
-				E9D7EFD6082262A3592F1AAB /* PrivacyInfo.xcprivacy */,
-				539D50F14CD6C5936E574815 /* Localizable.xcstrings */,
-				049ED46527743C831DD6A370 /* Fonts */,
-			);
-			name = Resources;
-			path = Resources;
-			sourceTree = "<group>";
-		};
-		78F782D4B76E1145B4AE0D58 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				48D065481E10054C217E05A0 /* VitaplateNative.app */,
-				310D66F0C349B5D0CD2272C8 /* VitaplateNativeTests.xctest */,
+				E9227B639AAA073D4A5EFE4E /* VitaplateNative.app */,
+				F8660C3B4F6D8362B46EBB77 /* VitaplateNativeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
-		7B362E895222332531EDF2C2 /* Frameworks */ = {
+		136A57B2210DFCA51C9907CF /* VitaplateNativeTests */ = {
 			isa = PBXGroup;
 			children = (
-				BDB2513306B6572835F3B7AE /* iOS */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		BDB2513306B6572835F3B7AE /* iOS */ = {
-			isa = PBXGroup;
-			children = (
-				77B761D12D5CEA89182F7556 /* Foundation.framework */,
-			);
-			name = iOS;
-			sourceTree = "<group>";
-		};
-		D5F10525E3C9D95C5BCFD25C /* VitaplateNativeTests */ = {
-			isa = PBXGroup;
-			children = (
-				16925AE7F9E9A0096F3E3168 /* AccountTests.swift */,
-				4FF15BDBE027A29BD1A8B99F /* ControlValuesTests.swift */,
-				66DDBA1902C0D3963C2B7503 /* DayRuleTests.swift */,
-				2E201131366E71248A917A96 /* FoodDatabaseTests.swift */,
-				9C10DA45917B20EA36E06266 /* HealthRuleTests.swift */,
-				CE502AAEE53C50CF2C1CEA14 /* LabelRuleTests.swift */,
-				0A4E620EC85C0611ED05C58B /* ModelTests.swift */,
-				BF390EC1A9FAF7EE37878927 /* PlanDraftTests.swift */,
-				09E5FA661F292085BFF29296 /* ProfileShareRuleTests.swift */,
-				2C4374FB55DF9873CC00102B /* RulesTests.swift */,
-				FBE63A469A00966E475D6211 /* SyncRuleTests.swift */,
-				CE6ED85E7E7E314732F93C9A /* WhatsNewStoreTests.swift */,
+				7735C66529073AF51A3466A3 /* AccountTests.swift */,
+				210BCF5B149B939C589DEED6 /* ControlValuesTests.swift */,
+				A6135D2E0C1113E6174C1DF9 /* DayRuleTests.swift */,
+				06909722164C431EDF1DFDBC /* FoodDatabaseTests.swift */,
+				EC561CC182F7BAA05ECDBBCF /* HealthRuleTests.swift */,
+				3D8C8E0E755DB8A321E5931D /* LabelRuleTests.swift */,
+				D33D2B49D93452B4D17B19B7 /* LiveRuleTests.swift */,
+				5804EFFEA49032796384EA04 /* ModelTests.swift */,
+				0F835BEB8F4A3B6002739A5A /* PlanDraftTests.swift */,
+				B7CF13BF69B8F51879C8C465 /* ProfileShareRuleTests.swift */,
+				9B2855114E1A08085A8F21E7 /* RulesTests.swift */,
+				FF96212E727AED8299EE12A4 /* SyncRuleTests.swift */,
+				C2A8C496FF3593FB514053B8 /* WhatsNewStoreTests.swift */,
 			);
 			name = VitaplateNativeTests;
 			path = VitaplateNativeTests;
 			sourceTree = "<group>";
 		};
+		A15EB49EDBF6F0B5C1C6B21F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B9F873562FD14B78F8A482C2 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		B7D056127FC3E912D0B8B5D4 = {
+			isa = PBXGroup;
+			children = (
+				0C8485587C8F705A9827B4C7 /* Products */,
+				A15EB49EDBF6F0B5C1C6B21F /* Frameworks */,
+				C035B13166C8A250456CF5DB /* VitaplateNative */,
+				136A57B2210DFCA51C9907CF /* VitaplateNativeTests */,
+			);
+			sourceTree = "<group>";
+		};
+		B9F873562FD14B78F8A482C2 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				A5B44605F9E080C69F2ED456 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		C035B13166C8A250456CF5DB /* VitaplateNative */ = {
+			isa = PBXGroup;
+			children = (
+				4EE30B48DCE33A177DDB8F74 /* VitaplateApp.swift */,
+				A7B5845FFE5CD55ACAF7A409 /* Food.swift */,
+				19B7C96A2D615FC8DFD0B40E /* LogEntry.swift */,
+				B7278A26FD11F103321C24B3 /* MealSlot.swift */,
+				5F3A98A54B4CA0AB25D74BE5 /* Plan.swift */,
+				760AC258C29A9E469BC36038 /* Profile.swift */,
+				DBE253251950C12F53571C83 /* Recipe.swift */,
+				DE3B93D1D7EB18E2C6BE277F /* VitaplateStore.swift */,
+				83BA487A95441B7125D09441 /* Barcode.swift */,
+				AB9E7368D1196B2BBA3A8740 /* DayRule.swift */,
+				671D0EEF77DB2D6A0CA54D4E /* DisplayFormat.swift */,
+				8BBCE93354F179AA919AE175 /* ExpenditureRule.swift */,
+				6F2E055FF1BCC5EA8985F545 /* GoalRule.swift */,
+				038004E21FD61BF8F7C15DA6 /* HealthRule.swift */,
+				383BF03548FCCEF832D7E05E /* LabelRule.swift */,
+				DBC753AC384E955BEC39D84E /* LiveRule.swift */,
+				117A25DC40A4CA0E400E22D3 /* NumberEntry.swift */,
+				BF4580EFDFC002DEA4EC7B46 /* Nutrients.swift */,
+				16C0D5D807762E2D8E56A677 /* PlanDraft.swift */,
+				6B2C92F7B4A7EAC42EB3239F /* PlanRule.swift */,
+				1FA2ED10AEDC0D2050A1DABB /* PortionRule.swift */,
+				D08F902C0CBEC8237D90AD34 /* ProfileShareRule.swift */,
+				20BFE40CC3A64BC146044984 /* SafetyRule.swift */,
+				5FE2C46FB4AEC07AEE53987F /* SyncRule.swift */,
+				826C269B952E4074B3980952 /* WeekRule.swift */,
+				7043DCCA02C9C42DB2C61E5B /* WhatsNew.swift */,
+				220025A32FDC1007EFAE0455 /* FoodDatabase.swift */,
+				68C34E29D9D154E3BA4B4427 /* FoodStore.swift */,
+				240A40F365A50D2F2532E771 /* LabelReader.swift */,
+				0D39570C7C18F484A84F79AA /* MealStore.swift */,
+				EBD92474F5F11336223874F9 /* OpenFoodFacts.swift */,
+				6DAA37DA224E78E386EA4F2F /* VitaplateAccount.swift */,
+				382DEAE9B3BC44BC5A551816 /* VitaplateHealthKitService.swift */,
+				AA96E595187B9478A0A6FFF0 /* VPBar.swift */,
+				C3500CEFCF258DA4E14E4CEE /* VPButtons.swift */,
+				22C874D2C3FA4DFFE0584A1F /* VPCard.swift */,
+				06DB9C43A580BBF521775F5B /* VPFields.swift */,
+				5F0B4FA0CC80D3F29860114A /* VPNumberInput.swift */,
+				A85805FD24CB23B8B7DC8AD9 /* VPRing.swift */,
+				02CA77380B417EAA84A1E247 /* VPSegment.swift */,
+				DDD5277D20EDEC545911B869 /* VPTabBar.swift */,
+				2DDE5B2554ADAC55CD8BB6C7 /* VPTheme.swift */,
+				AB826695B8462B1B5A6B1ECB /* ComponentGallery.swift */,
+				9F9E8A052F590C76FF6F7811 /* SampleData.swift */,
+				0F21433DFF3C8983F5CDF7F5 /* SampleDatabase.swift */,
+				44E5639FB0445F98402C16BB /* RootView.swift */,
+				3D09C53F7F7769FBB521B41C /* AccountViews.swift */,
+				E69DE129F6E06E75214058F6 /* FoodsScreen.swift */,
+				C9985BE344268202D32C6CAA /* HealthViews.swift */,
+				E4E0337B86E2DD71F2FA84B4 /* AddYourOwnScreen.swift */,
+				7D829AE984FA322C8F9621F4 /* LogFoodSheet.swift */,
+				2B2932E05B19A5498466FAEE /* PortionScreen.swift */,
+				1F3B9DE41519E934A24E7E5F /* MealsScreen.swift */,
+				07398D574390AD64753234DA /* GoalScreen.swift */,
+				739671C154363ACDB12439AC /* PlanScreen.swift */,
+				8956E105D08F3922FCD39B44 /* ProfileScreen.swift */,
+				3476CE71BC1FC1E96CC2C1DC /* RecipeScreen.swift */,
+				B6660CB054A559599921DF8C /* BarcodeScannerView.swift */,
+				9B4ED12A6F3B39823778126F /* ScanLabelScreen.swift */,
+				5B490D77DEF6ADC8A9C19FB3 /* ScanScreen.swift */,
+				AA5671E3617B938BCB4B27D3 /* UnknownBarcodeScreen.swift */,
+				6C959F92FD57980F9B3E6C05 /* DaySummaryCard.swift */,
+				BAE7F313D89A09111DEC0125 /* TodayScreen.swift */,
+				E90887F704766ADC7B1F6E2D /* WeekScreen.swift */,
+				ED283F2C76B4C0DAF28902BE /* WelcomeScreen.swift */,
+				17C64F4D6DF4C2CA7319F6A8 /* WhatsNewSheet.swift */,
+				D73C59441736EDD731FC9253 /* Resources */,
+			);
+			name = VitaplateNative;
+			path = VitaplateNative;
+			sourceTree = "<group>";
+		};
+		C6BFC268F6C03F6A8574438E /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				A7F58C1A08E41EB48B6D2AE0 /* Inter-Medium.otf */,
+				C94738646EA146CA3B1E5AD9 /* Inter-OFL.txt */,
+				07BB193E0B8B74D3DB9F239F /* Inter-Regular.otf */,
+				C46A0D1D1ABF42E576CC6219 /* Inter-SemiBold.otf */,
+				B0CB0C2840A3785E8D505445 /* SpaceGrotesk-OFL.txt */,
+				9D2CAB9DC97CAED360B251D0 /* SpaceGrotesk-Variable.ttf */,
+			);
+			name = Fonts;
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		D73C59441736EDD731FC9253 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				5D479E0EEB4D91D6753ED3C2 /* Assets.xcassets */,
+				8E802248633043BB566F60A1 /* PrivacyInfo.xcprivacy */,
+				D68E55C2C10D7498C7AD363C /* Localizable.xcstrings */,
+				C6BFC268F6C03F6A8574438E /* Fonts */,
+			);
+			name = Resources;
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		649223E4ABB91F424D891347 /* VitaplateNative */ = {
+		03E4F517AC0193E51FFADE53 /* VitaplateNativeTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 5348051802E12E59D12BA821 /* Build configuration list for PBXNativeTarget "VitaplateNative" */;
+			buildConfigurationList = D7B5A507999CC0BC01B1A8D5 /* Build configuration list for PBXNativeTarget "VitaplateNativeTests" */;
 			buildPhases = (
-				DA0BCF9943725B7844CB5BA1 /* Sources */,
-				5C4E858A15190E2B917FC6BF /* Frameworks */,
-				EA557B6AEEEB379AAEA44907 /* Resources */,
+				1169464E9360E1FA487B6DD4 /* Sources */,
+				1BF1950C46A0AEDD16A0EAA5 /* Frameworks */,
+				E90E0F1CC5FD7226E4CC6D08 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A763C92226DF1D9BD35F50E2 /* PBXTargetDependency */,
+			);
+			name = VitaplateNativeTests;
+			productName = VitaplateNativeTests;
+			productReference = F8660C3B4F6D8362B46EBB77 /* VitaplateNativeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		40EDAE5D61241092ED964AD5 /* VitaplateNative */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 44F8B07F0703F1EE32A81EB4 /* Build configuration list for PBXNativeTarget "VitaplateNative" */;
+			buildPhases = (
+				56DAE013F0201D1F45FFD079 /* Sources */,
+				4FD62B49FAC6E3B2C732EA2D /* Frameworks */,
+				EFC1384094C2311F85416893 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -391,37 +415,19 @@
 			);
 			name = VitaplateNative;
 			productName = VitaplateNative;
-			productReference = 48D065481E10054C217E05A0 /* VitaplateNative.app */;
+			productReference = E9227B639AAA073D4A5EFE4E /* VitaplateNative.app */;
 			productType = "com.apple.product-type.application";
-		};
-		B96AE26F9D30E450D4B774A0 /* VitaplateNativeTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 6CA6C4D65BFD87494290248B /* Build configuration list for PBXNativeTarget "VitaplateNativeTests" */;
-			buildPhases = (
-				C2E973D53586DDF621BE517D /* Sources */,
-				53020E2A2C12689FD282D4B1 /* Frameworks */,
-				EAE3DAA4DB8310E50B6D19BD /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				731E56FDDEA2A2708F2F8FE8 /* PBXTargetDependency */,
-			);
-			name = VitaplateNativeTests;
-			productName = VitaplateNativeTests;
-			productReference = 310D66F0C349B5D0CD2272C8 /* VitaplateNativeTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		F1E9D18DDFE359C4427E1F3A /* Project object */ = {
+		71F0270C4A98CE2DAF01C781 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 			};
-			buildConfigurationList = D3D89EC3AF15636B050E4F34 /* Build configuration list for PBXProject "VitaplateNative" */;
+			buildConfigurationList = E7BE44ECD91D37889839CFCB /* Build configuration list for PBXProject "VitaplateNative" */;
 			compatibilityVersion = "Xcode 3.2";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -429,150 +435,152 @@
 				en,
 				Base,
 			);
-			mainGroup = 50CE2695AB1F62C0E7598E78;
+			mainGroup = B7D056127FC3E912D0B8B5D4;
 			minimizedProjectReferenceProxies = 0;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 78F782D4B76E1145B4AE0D58 /* Products */;
+			productRefGroup = 0C8485587C8F705A9827B4C7 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				649223E4ABB91F424D891347 /* VitaplateNative */,
-				B96AE26F9D30E450D4B774A0 /* VitaplateNativeTests */,
+				40EDAE5D61241092ED964AD5 /* VitaplateNative */,
+				03E4F517AC0193E51FFADE53 /* VitaplateNativeTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		EA557B6AEEEB379AAEA44907 /* Resources */ = {
+		E90E0F1CC5FD7226E4CC6D08 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				033A7E85382982BFF962D7BE /* Assets.xcassets in Resources */,
-				022CCDD593AB19F81093DC06 /* PrivacyInfo.xcprivacy in Resources */,
-				74F5A42965A9EB00A1505F68 /* Localizable.xcstrings in Resources */,
-				7201CF472E20BA3440BC882D /* Inter-Medium.otf in Resources */,
-				D9EA30EDA08179B77826CC08 /* Inter-OFL.txt in Resources */,
-				06C2C87B081665D17886E96F /* Inter-Regular.otf in Resources */,
-				B42983D324EC2773C8954577 /* Inter-SemiBold.otf in Resources */,
-				7411386928759D078A587835 /* SpaceGrotesk-OFL.txt in Resources */,
-				94D7A83E748223101DE6072D /* SpaceGrotesk-Variable.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		EAE3DAA4DB8310E50B6D19BD /* Resources */ = {
+		EFC1384094C2311F85416893 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				48CBC28C6F5EEFE5EBEF0FD6 /* Assets.xcassets in Resources */,
+				BAE38F64E0C6BF7E17675E58 /* PrivacyInfo.xcprivacy in Resources */,
+				C6B4A33D59CD0B3093BE1C10 /* Localizable.xcstrings in Resources */,
+				3044040F862D503F88097A49 /* Inter-Medium.otf in Resources */,
+				784F5CD5523C3B7AEC5E9768 /* Inter-OFL.txt in Resources */,
+				CC05A793501BFFD1E3F2645A /* Inter-Regular.otf in Resources */,
+				A426C3CF9FC1F9881EB0C9BD /* Inter-SemiBold.otf in Resources */,
+				3243AA4AE55F7F99A229C07D /* SpaceGrotesk-OFL.txt in Resources */,
+				087C9EE2D951748FC43CB794 /* SpaceGrotesk-Variable.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		C2E973D53586DDF621BE517D /* Sources */ = {
+		1169464E9360E1FA487B6DD4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D52663B10EC79E7D1557E4C0 /* AccountTests.swift in Sources */,
-				660576FE0BB3690F4324968B /* ControlValuesTests.swift in Sources */,
-				E64B483CFEB113AF80064521 /* DayRuleTests.swift in Sources */,
-				F41DED697F27EC5262897D9E /* FoodDatabaseTests.swift in Sources */,
-				DFB8BED473F48524529AA6A8 /* HealthRuleTests.swift in Sources */,
-				BE4485DFFF4FA3B63594EB2D /* LabelRuleTests.swift in Sources */,
-				34BB5D7D53C5E31FE48F8CC7 /* ModelTests.swift in Sources */,
-				5843016BF7A2330F70C436AD /* PlanDraftTests.swift in Sources */,
-				C02D1C0296E803A5608FA8DB /* ProfileShareRuleTests.swift in Sources */,
-				618854663807A83B4B5FEE15 /* RulesTests.swift in Sources */,
-				411589ECF34E6671DFB734A8 /* SyncRuleTests.swift in Sources */,
-				EE9ACBE611D021EBF13AF35D /* WhatsNewStoreTests.swift in Sources */,
+				B4E2C8812CD973BBBA6C9A42 /* AccountTests.swift in Sources */,
+				099D7838AC09D9DCAB4F666A /* ControlValuesTests.swift in Sources */,
+				82867B5F11AEA03057064D57 /* DayRuleTests.swift in Sources */,
+				FD26448185D16A07AA7BA540 /* FoodDatabaseTests.swift in Sources */,
+				B8CFE88DBA6D0AD27F3B0440 /* HealthRuleTests.swift in Sources */,
+				D6509468EC4B2252A3E90128 /* LabelRuleTests.swift in Sources */,
+				A4C3F20DFA7DD32A1EE68048 /* LiveRuleTests.swift in Sources */,
+				54BEAD61BFA8D0D5BE68BBD4 /* ModelTests.swift in Sources */,
+				613EEB49F5DD790A03834B45 /* PlanDraftTests.swift in Sources */,
+				BBDAE0A251CFBB76217C6689 /* ProfileShareRuleTests.swift in Sources */,
+				3E74F677503B501DD5E791F6 /* RulesTests.swift in Sources */,
+				2B154F1DA38F9BFFEBE5578A /* SyncRuleTests.swift in Sources */,
+				61C390A2AB17847A1C9C8170 /* WhatsNewStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		DA0BCF9943725B7844CB5BA1 /* Sources */ = {
+		56DAE013F0201D1F45FFD079 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				2441FB27EBBC742FEA3ECD50 /* VitaplateApp.swift in Sources */,
-				4904538D9E1829CFBAAB7C92 /* Food.swift in Sources */,
-				0EDEFE8CA5079087989F9032 /* LogEntry.swift in Sources */,
-				928D56D3923CAFF0D47957F5 /* MealSlot.swift in Sources */,
-				E7A80F281808C3FEC91971D0 /* Plan.swift in Sources */,
-				FFF93B22BF6BEBF235A1BF0A /* Profile.swift in Sources */,
-				BBD63D807D278F2AFB2D0FA9 /* Recipe.swift in Sources */,
-				57CCD1DF28A704910984D309 /* VitaplateStore.swift in Sources */,
-				F2E86904C230D5B2CDCD389D /* Barcode.swift in Sources */,
-				CDF84D49B41A7160F02C2214 /* DayRule.swift in Sources */,
-				C6E64BE2D94505DD318854AD /* DisplayFormat.swift in Sources */,
-				6571C6925486E8AE8D9015D7 /* ExpenditureRule.swift in Sources */,
-				99B45897817209ECD5A2B1E0 /* GoalRule.swift in Sources */,
-				A5EAD12E74B03E3EDFFA2083 /* HealthRule.swift in Sources */,
-				F87D63D917225F7C7D937FAE /* LabelRule.swift in Sources */,
-				AA9567047FE61D8D765A28CA /* NumberEntry.swift in Sources */,
-				FDC0D904BD31C50D3EB4A704 /* Nutrients.swift in Sources */,
-				D7F74225DDBCDC56ECAED524 /* PlanDraft.swift in Sources */,
-				5763F5AD9C6980ABE4483066 /* PlanRule.swift in Sources */,
-				A815745A21C88AC8F3813064 /* PortionRule.swift in Sources */,
-				17825B5E671EA1925A10D441 /* ProfileShareRule.swift in Sources */,
-				CBC18C9C58442ACD2F448E35 /* SafetyRule.swift in Sources */,
-				F21B5897CE8755EDC38860FB /* SyncRule.swift in Sources */,
-				908389CDCC81411B17A91E71 /* WeekRule.swift in Sources */,
-				068712CAD7962C368F443204 /* WhatsNew.swift in Sources */,
-				70E767BFD0F5D5420F586C47 /* FoodDatabase.swift in Sources */,
-				0A7D0F2C53DA55984EF3EF44 /* FoodStore.swift in Sources */,
-				C6995F599C89DF169E4B8447 /* LabelReader.swift in Sources */,
-				8E19E41A84ED6A0C8CE3ADDF /* MealStore.swift in Sources */,
-				5D5DC1E5A636D06F4AC93640 /* OpenFoodFacts.swift in Sources */,
-				2295AF4D7E9836FD51CECF61 /* VitaplateAccount.swift in Sources */,
-				60313003643098AB1D18C73F /* VitaplateHealthKitService.swift in Sources */,
-				998D6FFD89AE2DAB248DD21E /* VPBar.swift in Sources */,
-				86DBDE83C9F56BD660B88F2D /* VPButtons.swift in Sources */,
-				0660B259B2B70AC1C7FFA48E /* VPCard.swift in Sources */,
-				7FC5EEC3946CD19F9DEA2A3A /* VPFields.swift in Sources */,
-				C61C66C39A61F3E3102A19AC /* VPNumberInput.swift in Sources */,
-				142A9D61CB6AF8C81D3F9B51 /* VPRing.swift in Sources */,
-				79310329F9657079A665F525 /* VPSegment.swift in Sources */,
-				570B578F86A3565A0DBB5FFB /* VPTabBar.swift in Sources */,
-				60BE8830D3B05E1449BB31E2 /* VPTheme.swift in Sources */,
-				816272FBE05D6D5DAA70DF92 /* ComponentGallery.swift in Sources */,
-				8E6603B2947ABA6C86C1F26C /* SampleData.swift in Sources */,
-				9CE57CE54D0DA3C64C7FF6B2 /* SampleDatabase.swift in Sources */,
-				872222FBDA56680D02E6FE9F /* RootView.swift in Sources */,
-				7897B8BCCC940A1A0B54FB90 /* AccountViews.swift in Sources */,
-				D5BAF992353AC679D3476FEA /* FoodsScreen.swift in Sources */,
-				559910D1D398528629E58F8D /* HealthViews.swift in Sources */,
-				2B7B92FC3242E631786CFDB1 /* AddYourOwnScreen.swift in Sources */,
-				6FCC8438E145C6D3C78EF51D /* LogFoodSheet.swift in Sources */,
-				0123E11A94B267B90F2816DB /* PortionScreen.swift in Sources */,
-				AB1521D8EF59A18EF5F53CFD /* MealsScreen.swift in Sources */,
-				FB6FAACE0FF3A9CA5B8326B2 /* GoalScreen.swift in Sources */,
-				F2CBB4E5A093A06B1AE14A6C /* PlanScreen.swift in Sources */,
-				1A778568128A1BF4EB915756 /* ProfileScreen.swift in Sources */,
-				B1FBB05922301BC9611A56B7 /* RecipeScreen.swift in Sources */,
-				B4DEA4767788C593674578F8 /* BarcodeScannerView.swift in Sources */,
-				17EE94530BCB1B2C8114D2FC /* ScanLabelScreen.swift in Sources */,
-				0FAA84C18085A5CBCF4C19F6 /* ScanScreen.swift in Sources */,
-				9BB2999FBEC8B7F41C9DC770 /* UnknownBarcodeScreen.swift in Sources */,
-				4F5D623718E717C448B550B2 /* DaySummaryCard.swift in Sources */,
-				C67A5ABC076F1F420256EEA7 /* TodayScreen.swift in Sources */,
-				7009D30C3A6742963321D06C /* WeekScreen.swift in Sources */,
-				58C35A6C236C9A997DB5EAED /* WelcomeScreen.swift in Sources */,
-				757F5E1DD388101AD37911A7 /* WhatsNewSheet.swift in Sources */,
+				EDB4B630A255CBAF56552B17 /* VitaplateApp.swift in Sources */,
+				12253B7BE0A6C2775A75F824 /* Food.swift in Sources */,
+				99827C64CA5B572BDD585C10 /* LogEntry.swift in Sources */,
+				6D7B102AC40F6499BF7E6BA4 /* MealSlot.swift in Sources */,
+				64731809091C279989C115DA /* Plan.swift in Sources */,
+				D16FFE1A769783DDD26F55EC /* Profile.swift in Sources */,
+				355555AC0C43A131ADA7599E /* Recipe.swift in Sources */,
+				4E2CD941F96E89AC8BA6915B /* VitaplateStore.swift in Sources */,
+				2F04CB80E7D4A8DA7C6DD3A1 /* Barcode.swift in Sources */,
+				429E29A79D432234341E904E /* DayRule.swift in Sources */,
+				AC7AE28EF4F3DF4CC4B220D0 /* DisplayFormat.swift in Sources */,
+				C35CECA390F9C687F75FB266 /* ExpenditureRule.swift in Sources */,
+				0B15F133CB8DDA8D85E9927F /* GoalRule.swift in Sources */,
+				DA6D2342F79D12AEED21D34A /* HealthRule.swift in Sources */,
+				D300E6A274E876D376EFD515 /* LabelRule.swift in Sources */,
+				A07CA6FFD030451E8CEED235 /* LiveRule.swift in Sources */,
+				65A6E7AE88B5F6864700024E /* NumberEntry.swift in Sources */,
+				5D9BC8AEFD6B9D21988E6233 /* Nutrients.swift in Sources */,
+				E6F3E0F80C82DF51ECEFCB94 /* PlanDraft.swift in Sources */,
+				D2919B54E6541F1F0D85D7EA /* PlanRule.swift in Sources */,
+				700540D0BF0F272743991354 /* PortionRule.swift in Sources */,
+				FE12866964D16752A0625BA8 /* ProfileShareRule.swift in Sources */,
+				4A0A4B5DE46F9FE6D20D311C /* SafetyRule.swift in Sources */,
+				6FF21164AFEE7A8272E7990D /* SyncRule.swift in Sources */,
+				AD807260D43EA9F15A4E3CE5 /* WeekRule.swift in Sources */,
+				4087EDA041DEF5D8C87C0CED /* WhatsNew.swift in Sources */,
+				3F1618A0E31F6A8AE1545B01 /* FoodDatabase.swift in Sources */,
+				8CA529E7BF55CF3DF616311D /* FoodStore.swift in Sources */,
+				E519108E7EFA7581945C91A1 /* LabelReader.swift in Sources */,
+				61DB9E8787D54BA3E7A2245D /* MealStore.swift in Sources */,
+				C8A83BADD046D95F34028AA9 /* OpenFoodFacts.swift in Sources */,
+				645AA9315C49B15DAD54DF4E /* VitaplateAccount.swift in Sources */,
+				6030BE0A90432520E3C7B271 /* VitaplateHealthKitService.swift in Sources */,
+				3013891D2190AFAB1B601C1A /* VPBar.swift in Sources */,
+				5495C0688306ACE2188EACB0 /* VPButtons.swift in Sources */,
+				C177F0D74A9D2C5D51054972 /* VPCard.swift in Sources */,
+				06713C15FABB784F7A961F12 /* VPFields.swift in Sources */,
+				8B346D24A76013239951A05B /* VPNumberInput.swift in Sources */,
+				A39790EE13F6D67BA90FEE37 /* VPRing.swift in Sources */,
+				8E061662A1D8D43BA157AD2B /* VPSegment.swift in Sources */,
+				9976FF8DF7C468547541A3C9 /* VPTabBar.swift in Sources */,
+				B511900E325C9EAE378316D8 /* VPTheme.swift in Sources */,
+				FD2E4A173A280D65FF1C4231 /* ComponentGallery.swift in Sources */,
+				DEDB153EAC08009F820A6763 /* SampleData.swift in Sources */,
+				3C06C5E57B46289017A6B7AA /* SampleDatabase.swift in Sources */,
+				814AE46C886EBA4287F8FB99 /* RootView.swift in Sources */,
+				CAED24005633C6025676AAAA /* AccountViews.swift in Sources */,
+				3012CC0B4379374B0C781777 /* FoodsScreen.swift in Sources */,
+				E46B3F52208757894554D435 /* HealthViews.swift in Sources */,
+				8B39FF8499CED0328F4750B6 /* AddYourOwnScreen.swift in Sources */,
+				1DF5E4631BA428B640BDE2BF /* LogFoodSheet.swift in Sources */,
+				54F467476A3F345F132E760F /* PortionScreen.swift in Sources */,
+				3F44FE35298FECB53C56CF22 /* MealsScreen.swift in Sources */,
+				E11051283400AD19BEE7A6B4 /* GoalScreen.swift in Sources */,
+				B6E7648E6F391480BD2A069E /* PlanScreen.swift in Sources */,
+				F51AD42B8EF51EAA16F8ADC3 /* ProfileScreen.swift in Sources */,
+				0B0D5CF97677FFB199D60D7A /* RecipeScreen.swift in Sources */,
+				F14D1EF4D529FFDACF0292BC /* BarcodeScannerView.swift in Sources */,
+				E5D85B31A54BFB196EE77BDF /* ScanLabelScreen.swift in Sources */,
+				8F7327491FEB89F05275F19B /* ScanScreen.swift in Sources */,
+				1CCC21EAFFD41B4E4B5FDBB3 /* UnknownBarcodeScreen.swift in Sources */,
+				B4F43D0F83BF1A45E9147362 /* DaySummaryCard.swift in Sources */,
+				C7C1B18238FE18EDFAD30E01 /* TodayScreen.swift in Sources */,
+				C2288342DD4101241B0B2C71 /* WeekScreen.swift in Sources */,
+				3567D2A2F9BE5E8B26E16F33 /* WelcomeScreen.swift in Sources */,
+				8E4F5822A45FC02082595BB6 /* WhatsNewSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		731E56FDDEA2A2708F2F8FE8 /* PBXTargetDependency */ = {
+		A763C92226DF1D9BD35F50E2 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = VitaplateNative;
-			target = 649223E4ABB91F424D891347 /* VitaplateNative */;
-			targetProxy = 36CAC001E0EEBA73D87419C9 /* PBXContainerItemProxy */;
+			target = 40EDAE5D61241092ED964AD5 /* VitaplateNative */;
+			targetProxy = 4D88DD4D37356AE42F79DEC7 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		2877273A5CD941F2B40BC4CA /* Debug */ = {
+		3BBE8C78A528612F33CE9271 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -587,32 +595,23 @@
 			};
 			name = Debug;
 		};
-		618055DBFFCF053E8018D842 /* Debug */ = {
+		63E8051EC5B3175CEAD5DDFC /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGN_ENTITLEMENTS = VitaplateNative/Resources/VitaplateNative.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 85RT3VH5D8;
-				ENABLE_PREVIEWS = YES;
-				INFOPLIST_FILE = VitaplateNative/Resources/Info.plist;
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 0.3.3;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaplate;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.vitaplate.native-tests";
 				SDKROOT = iphoneos;
-				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.9;
-				TARGETED_DEVICE_FAMILY = 1;
-				VP_CONTACT_EMAIL = "";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VitaplateNative.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/VitaplateNative";
+				VALIDATE_PRODUCT = YES;
 			};
-			name = Debug;
+			name = Release;
 		};
-		CD53551EFD47AB64059A03B1 /* Debug */ = {
+		89404996B81E6016FDD22724 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -673,7 +672,7 @@
 			};
 			name = Debug;
 		};
-		F48E1BBA3886ECBC6E2F9D1A /* Release */ = {
+		9B8FFD5C92E614245134BF30 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -727,23 +726,7 @@
 			};
 			name = Release;
 		};
-		F84E3F817125C8C0BE7A58F5 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CLANG_ENABLE_OBJC_WEAK = NO;
-				CODE_SIGNING_ALLOWED = NO;
-				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.bryandijkh.vitaplate.native-tests";
-				SDKROOT = iphoneos;
-				SWIFT_VERSION = 5.9;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VitaplateNative.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/VitaplateNative";
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		F8D18F7215A3AC49A0DB449B /* Release */ = {
+		C973B40DD312BC1809FD13C6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -769,37 +752,62 @@
 			};
 			name = Release;
 		};
+		CB6A50BB0AA3FA0FC88D1FD3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = VitaplateNative/Resources/VitaplateNative.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 85RT3VH5D8;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = VitaplateNative/Resources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.3.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bryandijkh.vitaplate;
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 1;
+				VP_CONTACT_EMAIL = "";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		5348051802E12E59D12BA821 /* Build configuration list for PBXNativeTarget "VitaplateNative" */ = {
+		44F8B07F0703F1EE32A81EB4 /* Build configuration list for PBXNativeTarget "VitaplateNative" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				F8D18F7215A3AC49A0DB449B /* Release */,
-				618055DBFFCF053E8018D842 /* Debug */,
+				C973B40DD312BC1809FD13C6 /* Release */,
+				CB6A50BB0AA3FA0FC88D1FD3 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		6CA6C4D65BFD87494290248B /* Build configuration list for PBXNativeTarget "VitaplateNativeTests" */ = {
+		D7B5A507999CC0BC01B1A8D5 /* Build configuration list for PBXNativeTarget "VitaplateNativeTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				F84E3F817125C8C0BE7A58F5 /* Release */,
-				2877273A5CD941F2B40BC4CA /* Debug */,
+				63E8051EC5B3175CEAD5DDFC /* Release */,
+				3BBE8C78A528612F33CE9271 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		D3D89EC3AF15636B050E4F34 /* Build configuration list for PBXProject "VitaplateNative" */ = {
+		E7BE44ECD91D37889839CFCB /* Build configuration list for PBXProject "VitaplateNative" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				CD53551EFD47AB64059A03B1 /* Debug */,
-				F48E1BBA3886ECBC6E2F9D1A /* Release */,
+				89404996B81E6016FDD22724 /* Debug */,
+				9B8FFD5C92E614245134BF30 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = F1E9D18DDFE359C4427E1F3A /* Project object */;
+	rootObject = 71F0270C4A98CE2DAF01C781 /* Project object */;
 }

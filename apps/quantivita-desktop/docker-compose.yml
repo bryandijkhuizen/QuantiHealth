@@ -12,6 +12,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8090:80"
+      # Host port. 8091 unless ~/stacks/quantivita-desktop/.env sets QUANTIVITA_DESKTOP_PORT.
+      - "${QUANTIVITA_DESKTOP_PORT:-8091}:80"
 
 # No volumes: the image is a static bundle plus a proxy. All data stays in the quantivita stack.

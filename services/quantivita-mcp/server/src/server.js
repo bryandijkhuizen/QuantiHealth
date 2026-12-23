@@ -6,7 +6,8 @@ import {
   undoProposal, libraryForApp, CHANGE_OPS, buildPlanFromInput, planWeekOverview, unmappedExercises, eventsSince,
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
-import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout } from './week-progress.js';
+import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout, isEmptyProgressaLog, DEFAULT_MIN_WORKOUT_MINUTES } from './week-progress.js';
+import { localDateOf } from './local-date.js';
 import { estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
 import { sportMetricFields } from './sport-metrics.js';
@@ -23,7 +24,7 @@ import {
   readProgressaWorkoutDetail, readSharedProgressIndex, linkProgressaWorkoutHealth, unlinkProgressaWorkoutHealth,
   getSharedDbClient,
 } from './shared-db.js';
-import { attachProgressaToHealthWorkouts } from './progressa-reconcile.js';
+import { attachProgressaToHealthWorkouts, foldStandaloneProgressa } from './progressa-reconcile.js';
 import {
   readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, needsDeviceNameRefresh, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
@@ -57,6 +58,14 @@ import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+// Express 4 does not catch a rejected async handler: without this an error in one (such as an
+// unreadable account file) is an unhandled rejection that stops the process.
+for (const method of ['use', 'get', 'post', 'put', 'patch', 'delete']) {
+  const register = app[method].bind(app);
+  app[method] = (...args) => register(...args.map((arg) => (typeof arg === 'function' && arg.length < 4 && !arg.handle
+    ? (request, response, next) => { Promise.resolve(arg(request, response, next)).catch(next); }
+    : arg)));
+}
 const port = Number(process.env.PORT || 8080);
 const dataDir = process.env.QUANTIVITA_DATA_DIR || path.join(__dirname, '..', 'data');
 const appleClientId = process.env.APPLE_WEB_CLIENT_ID || '';
@@ -607,7 +616,8 @@ async function writeEnrichment(accountId, cache) {
 
 async function readUserData(accountId) {
   const data = await readRawUserData(accountId);
-  return { ...data, workouts: canonicalWorkouts(data.workouts || [], await readMerges(accountId)) };
+  // Read-time only: the stored rows stay as they are (see foldStandaloneProgressa).
+  return { ...data, workouts: foldStandaloneProgressa(canonicalWorkouts(data.workouts || [], await readMerges(accountId))) };
 }
 async function mergeState(accountId) {
   const data = await readUserData(accountId);
@@ -1630,6 +1640,19 @@ app.post('/api/users/:accountId/observability/logs', (request, response) => {
     user_id_hash: userHash(request.params.accountId),
   };
   observability.frontendLogHandler(request, response);
+});
+
+app.use((error, request, response, next) => {
+  if (response.headersSent) { next(error); return; }
+  // The detail goes to the log. Only an error that chose its own status has a message meant
+  // for the client; anything unexpected is answered in general terms.
+  const detail = error?.cause?.message ? `${error.message}: ${error.cause.message}` : error?.message;
+  observability.log('error', 'request_failed', detail || 'Request failed', {
+    error_code: error?.code || null,
+    metadata: { path: request.path },
+  });
+  const status = Number.isInteger(error?.status) && error.status >= 400 && error.status < 600 ? error.status : null;
+  response.status(status || 500).json({ error: status ? error.message : 'Internal server error' });
 });
 
 app.listen(port, '0.0.0.0', () => {
@@ -3176,7 +3199,6 @@ function workoutsInRange(workouts, args = {}) {
     .sort((a, b) => numericTime(b.startTime || b.date || '') - numericTime(a.startTime || a.date || ''));
 }
 
-const DEFAULT_MIN_WORKOUT_MINUTES = 2;
 // Fields a duplicate may fill in when the kept copy lacks them (e.g. the Watch copy of a Zwift
 // ride has heart rate, the Zwift copy has power).
 const DUPLICATE_FILL_FIELDS = ['averageHeartRate', 'avgPowerWatts', 'avgCadenceRpm', 'energyKcal', 'durationMinutes'];
@@ -3200,20 +3222,6 @@ function isNoiseWorkout(workout, minMinutes) {
 
 function progressaSetCountOf(workout) {
   return Number(workout?.progressaDetails?.totalSets || 0);
-}
-
-/**
- * A Progressa log without real training in it: no volume, and no set with reps or weight
- * above 0 (e.g. the placeholder "Exercise" set the app creates when a log is started and
- * left). Without per-set details only a log with 0 sets counts as empty.
- */
-function isEmptyProgressaLog(workout) {
-  const details = workout?.progressaDetails;
-  if (!details) return false;
-  if (Number(details.totalVolumeKg || 0) > 0) return false;
-  if (!Array.isArray(details.exercises)) return Number(details.totalSets || 0) === 0;
-  return !details.exercises.some((exercise) => (exercise?.sets || []).some((set) =>
-    Number(set?.reps) > 0 || Number(set?.weightKg ?? set?.totalWeightKg) > 0 || Number(set?.addedWeightKg) > 0));
 }
 
 /**
@@ -4505,11 +4513,30 @@ async function readRawUserData(accountId) {
   if (pg) return pg.store.readUserData(pg.userId, accountId);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
+  let text;
   try {
-    return JSON.parse(await readFile(file, 'utf8'));
-  } catch {
-    return seedData(accountId);
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    // No file yet: a new account, with nothing stored.
+    if (error.code === 'ENOENT') return emptyUserData(accountId);
+    throw unreadableUserData(error);
   }
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a JSON object');
+    return data;
+  } catch (error) {
+    // Never answer with made-up data, and never let a write replace the damaged file.
+    throw unreadableUserData(error);
+  }
+}
+
+function emptyUserData(accountId) {
+  return { accountId, profile: {}, integrations: {}, daily: [], workouts: [] };
+}
+
+function unreadableUserData(cause) {
+  return Object.assign(new Error('Stored data for this account could not be read'), { status: 500, code: 'user_data_unreadable', cause });
 }
 
 function withCalibratedStrain(data) {
@@ -4598,16 +4625,31 @@ function roundToOneDecimal(value) {
 
 async function readAccounts() {
   await mkdir(dataDir, { recursive: true });
+  let text;
   try {
-    return JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8'));
-  } catch {
-    return {};
+    text = await readFile(path.join(dataDir, 'accounts.json'), 'utf8');
+  } catch (error) {
+    // No file yet: a fresh data directory, with no accounts.
+    if (error.code === 'ENOENT') return {};
+    throw unreadableAccounts(error);
   }
+  try {
+    const accounts = JSON.parse(text);
+    if (!accounts || typeof accounts !== 'object' || Array.isArray(accounts)) throw new Error('not a JSON object');
+    return accounts;
+  } catch (error) {
+    // Answering {} here would let the next writeAccounts replace every account and token.
+    throw unreadableAccounts(error);
+  }
+}
+
+function unreadableAccounts(cause) {
+  return Object.assign(new Error('The account registry could not be read'), { status: 500, code: 'accounts_unreadable', cause });
 }
 
 async function writeAccounts(accounts) {
   await mkdir(dataDir, { recursive: true });
-  await writeFile(path.join(dataDir, 'accounts.json'), `${JSON.stringify(accounts, null, 2)}\n`);
+  await writeFileAtomic(path.join(dataDir, 'accounts.json'), `${JSON.stringify(accounts, null, 2)}\n`);
 }
 
 async function isAuthorized(accountId, syncToken) {
@@ -4952,7 +4994,22 @@ async function writeUserData(accountId, data) {
   if (pg) return pg.store.writeUserData(pg.userId, accountId, data);
   await mkdir(dataDir, { recursive: true });
   const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
-  await writeFile(file, `${JSON.stringify(data, null, 2)}\n`);
+  await writeFileAtomic(file, `${JSON.stringify(data, null, 2)}\n`);
+}
+
+/**
+ * Writes through a temporary file and a rename, so a crash or a full disk halfway leaves the
+ * previous file intact. The temporary name is unique: two writers never share one.
+ */
+async function writeFileAtomic(file, text) {
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, text);
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 }
 
 function normalizePayload(value) {
@@ -5202,11 +5259,10 @@ function calibrationStatus(sampleCount) {
   return 'READY';
 }
 
+/** The account's local calendar day of a workout start ('' when it has none). */
 function localDate(value) {
-  if (!value) return '';
   const time = numericTime(value);
-  if (!time) return '';
-  return new Date(time).toISOString().slice(0, 10);
+  return time ? localDateOf(time) : '';
 }
 
 function clamp(value, min, max) {
@@ -5239,41 +5295,4 @@ function csvCell(value) {
 
 function safeAccountId(accountId) {
   return String(accountId).replace(/[^a-zA-Z0-9_-]/g, '_');
-}
-
-function seedData(accountId) {
-  const today = new Date();
-  const daily = Array.from({ length: 14 }, (_, index) => {
-    const date = new Date(today);
-    date.setDate(today.getDate() - (13 - index));
-    return {
-      date: date.toISOString().slice(0, 10),
-      recoveryScore: 62 + Math.round(Math.sin(index / 2) * 14),
-      sleepMinutes: 390 + Math.round(Math.cos(index / 2) * 55),
-      hrvMs: 42 + Math.round(Math.sin(index / 3) * 8),
-      restingHeartBpm: 57 + Math.round(Math.cos(index / 3) * 5),
-      respiratoryRate: 14.5 + Math.sin(index) * 0.7,
-      oxygenSaturation: 97 + Math.round(Math.sin(index / 4)),
-      activeEnergyKcal: 420 + index * 18,
-      steps: 6200 + index * 310,
-    };
-  });
-  return {
-    accountId,
-    updatedAt: new Date().toISOString(),
-    profile: {},
-    integrations: {},
-    daily,
-    workouts: [
-      {
-        id: 'seed-run',
-        title: 'Run',
-        startTime: new Date().toISOString(),
-        durationMinutes: 42,
-        energyKcal: 480,
-        distanceMeters: 8200,
-        averageHeartRate: 151,
-      },
-    ],
-  };
 }

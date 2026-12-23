@@ -29,6 +29,26 @@ public struct WorkoutPlan: Equatable, Sendable {
 
     public var distance: Double { pieces.reduce(0) { $0 + $1.meters } }
 
+    /// Tijd in beweging: de duur van de training zonder de pauzes.
+    public var activeDuration: Double {
+        end.timeIntervalSince(start) - pauses.reduce(0) { $0 + $1.upperBound.timeIntervalSince($1.lowerBound) }
+    }
+
+    /// Gemiddelde snelheid in meter per seconde over de tijd in beweging (KO-29). Nil zonder afstand.
+    public var averageSpeed: Double? {
+        distance > 0 && activeDuration > 0 ? distance / activeDuration : nil
+    }
+
+    /// Hoogste snelheid in meter per seconde (KO-29). Buiten uit de GPS-punten, zonder de 2% hoogste
+    /// waarden: dat zijn meetsprongen. Zonder route de snelste ronde of het snelste stuk.
+    public var maximumSpeed: Double? {
+        let measured = route.map(\.speed).filter { $0 >= 0 }.sorted()
+        let fromRoute = measured.count >= 20 ? measured[Int(Double(measured.count - 1) * 0.98)] : nil
+        let fromPieces = pieces.map { $0.meters / $0.end.timeIntervalSince($0.start) }.max()
+        guard let top = fromRoute ?? fromPieces else { return nil }
+        return max(top, averageSpeed ?? 0)
+    }
+
     public static func syncID(for id: UUID) -> String { "vitaskate." + id.uuidString.lowercased() }
 
     /// - Parameter duration: seconden van start tot einde van de training.

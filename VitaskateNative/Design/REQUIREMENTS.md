@@ -295,6 +295,7 @@ De Watch-app is een recorder, geen volledige app.
 | KO-21 | M | Route alleen buiten, via `seriesBuilder(for:)`. In een hal maken we geen route aan. | Test T1. |
 | KO-22 | M | Geen `distanceFilter`, hooguit 3 seconden tussen punten, punten met meer dan 50 m onzekerheid weglaten. | Test T2 en T3. |
 | KO-23 | M | Geschatte punten tijdens GPS-uitval komen niet in de route (FO-4). | De route bevat alleen gemeten punten. |
+| KO-29 | M | Gemiddelde en hoogste snelheid gaan mee als gegevens van de training (`HKMetadataKeyAverageSpeed`, `HKMetadataKeyMaximumSpeed`). Gemiddeld over de tijd in beweging. HealthKit kent geen snelheidsmeting voor schaatsen; de snelheid per punt zit buiten in de route. | Terug te lezen op de training; een meetsprong in de GPS bepaalt de hoogste snelheid niet. |
 
 ### 7.6 Metadata
 

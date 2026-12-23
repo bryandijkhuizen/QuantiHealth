@@ -235,6 +235,35 @@ final class WorkoutPlanTests: XCTestCase {
         }
     }
 
+    func testSpeedIndoorComesFromLaps() {
+        let (p, _) = plan { _ in }
+        XCTAssertEqual(p.averageSpeed!, 2000 / p.activeDuration, accuracy: 0.001)
+        let fastest = p.pieces.map { $0.meters / $0.end.timeIntervalSince($0.start) }.max()!
+        XCTAssertEqual(p.maximumSpeed!, fastest, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(p.maximumSpeed!, p.averageSpeed!)
+    }
+
+    func testSpeedIgnoresPausesAndGpsSpikes() {
+        var (p, r) = plan { $0.venue = .outdoor }
+        let whole = p.averageSpeed!
+        p.pauses = [p.start...p.start.addingTimeInterval(30)]
+        XCTAssertEqual(p.activeDuration, p.end.timeIntervalSince(p.start) - 30, accuracy: 0.001)
+        XCTAssertGreaterThan(p.averageSpeed!, whole)
+        let calm = p.maximumSpeed!
+        XCTAssertLessThan(calm, 20)
+        // Eén meetsprong van 90 m/s mag de hoogste snelheid niet bepalen.
+        r.locations[r.locations.count / 2].speed = 90
+        p = WorkoutPlan(SessionAnalyzer.run(r), duration: r.duration)
+        XCTAssertEqual(p.maximumSpeed!, calm, accuracy: 1)
+    }
+
+    func testNoSpeedWithoutDistance() {
+        var (p, _) = plan { _ in }
+        p.pieces = []
+        XCTAssertNil(p.averageSpeed)
+        XCTAssertNil(p.maximumSpeed)
+    }
+
     func testRetryUsesSameIdentifiers() {
         let (a, r) = plan { _ in }
         let b = WorkoutPlan(SessionAnalyzer.run(r), duration: r.duration)

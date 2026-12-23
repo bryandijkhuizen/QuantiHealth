@@ -548,6 +548,7 @@ Toegevoegd op 23 december 2026. Het profiel staat altijd op het toestel. Een acc
 | PR-10 | M | Vóór het inloggen staat op het scherm wat er naar de server gaat. | Tekst boven en onder de knop van Apple. |
 | PR-11 | M | Uitloggen laat alles op het toestel staan. Account verwijderen haalt de gegevens van Vitaskate van de server, na een tweede tik; gebruikt geen andere app het account, dan verdwijnt het helemaal. | Getest op de server. |
 | PR-12 | S | Synchroniseren gebeurt vanzelf bij het openen van de app en na een nieuwe of gewijzigde sessie, en kan met de hand. Zonder internet blijft alles werken (KW-2). | Een fout staat bij "Nu synchroniseren". |
+| PR-13 | S | Zolang de app in beeld is en je bent ingelogd, meldt de server direct dat er iets veranderd is: het gedeelde profiel, je gegevens in Quantivita of je sessies. De app haalt het dan meteen op. Op de achtergrond gebeurt dit niet; dan geldt PR-12. | Valt de verbinding weg, dan probeert de app het opnieuw en blijft PR-12 werken. |
 
 ### 14.3 Nog open
 

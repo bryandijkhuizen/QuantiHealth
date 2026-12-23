@@ -379,6 +379,16 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(p.origins["heightCm"], .quantivita)
     }
 
+    func testLiveUpdateLines() {
+        XCTAssertEqual(LiveUpdates.event(in: "data: quantivita"), "quantivita")
+        XCTAssertEqual(LiveUpdates.event(in: "data:profile"), "profile")
+        // Een regel die de verbinding wakker houdt, of een lege, is geen nieuws.
+        XCTAssertNil(LiveUpdates.event(in: ": still here"))
+        XCTAssertNil(LiveUpdates.event(in: ""))
+        XCTAssertNil(LiveUpdates.event(in: "data: "))
+        XCTAssertEqual([1, 2, 3, 9].map(LiveUpdates.retryDelay), [2, 4, 8, 60])
+    }
+
     func testNewestWeightMeasurementWinsBetweenQuantivitaAndHealth() {
         let day = { Date(timeIntervalSince1970: $0 * 86_400) }
         var p = Profile()

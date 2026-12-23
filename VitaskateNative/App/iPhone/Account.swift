@@ -166,6 +166,7 @@ final class Account: ObservableObject {
     private func forgetSession() {
         Keychain.delete("session")
         session = nil; problem = nil; lastSync = nil
+        listening?.cancel(); listening = nil
         defaults.removeObject(forKey: "lastSync")
     }
 
@@ -175,7 +176,19 @@ final class Account: ObservableObject {
 
     /// - Parameter force: ook als er net nog gesynchroniseerd is.
     func sync(_ library: Library, force: Bool = false) async {
-        guard let session, !syncing, force || Date.now.timeIntervalSince(lastAttempt) > 30 else { return }
+        // Komt er iets binnen terwijl er al gesynchroniseerd wordt, dan volgt er daarna nog een ronde.
+        if syncing { if force { again = true }; return }
+        guard session != nil, force || Date.now.timeIntervalSince(lastAttempt) > 30 else { return }
+        repeat {
+            again = false
+            await syncOnce(library)
+        } while again && session != nil
+    }
+
+    private var again = false
+
+    private func syncOnce(_ library: Library) async {
+        guard let session else { return }
         lastAttempt = .now
         syncing = true
         defer { syncing = false }
@@ -250,6 +263,46 @@ final class Account: ObservableObject {
             forgetSession()
         } catch {
             problem = error.localizedDescription
+        }
+    }
+
+    // MARK: Live (PR-13)
+
+    private var listening: Task<Void, Never>?
+
+    /// Houdt één verbinding met de server open zolang de app in beeld is. De server meldt daarop
+    /// direct dat er iets veranderd is (profiel, Quantivita, sessies); dan halen we het meteen op.
+    /// Valt de verbinding weg, dan proberen we het opnieuw, met steeds iets meer tussenpoos.
+    func listen(_ library: Library, active: Bool) {
+        listening?.cancel()
+        listening = nil
+        guard active, session != nil else { return }
+        listening = Task { [weak self] in
+            var failures = 0
+            while !Task.isCancelled, let session = self?.session {
+                var request = URLRequest(url: URL(string: Cloud.baseURL.absoluteString + "/api/users/\(session.accountId)/vita/events")!)
+                request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+                request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                // De server stuurt elke 25 seconden een regel; blijft het langer stil, dan is de verbinding weg.
+                request.timeoutInterval = 70
+                do {
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    // 401: het bewijs geldt niet meer; de gewone synchronisatie ruimt dat op. 404: een server zonder live.
+                    if status == 401 { await self?.sync(library, force: true); return }
+                    guard status == 200 else { throw CloudError(status: status) }
+                    // Wat er veranderde terwijl er geen verbinding was, halen we nu op.
+                    if failures > 0 { await self?.sync(library, force: true) }
+                    failures = 0
+                    for try await line in bytes.lines where LiveUpdates.event(in: line) != nil {
+                        await self?.sync(library, force: true)
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                }
+                failures += 1
+                try? await Task.sleep(for: .seconds(LiveUpdates.retryDelay(after: failures)))
+            }
         }
     }
 

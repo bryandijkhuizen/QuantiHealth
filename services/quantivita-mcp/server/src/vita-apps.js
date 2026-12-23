@@ -103,6 +103,10 @@ export function normalizeSkatePrefs(input, now = new Date()) {
   };
 }
 
+// Open live connections one account may hold, and how often a quiet one gets a line.
+const MAX_LISTENERS = 8;
+const EVENT_HEARTBEAT_MS = 25_000;
+
 async function readJson(file, fallback) {
   try {
     return JSON.parse(await readFile(file, 'utf8'));
@@ -133,6 +137,37 @@ export function registerVitaAppRoutes(app, deps) {
     const accounts = await readAccounts();
     return appForToken(accounts[safeAccountId(request.params.accountId)], hashToken(bearerToken(request))) || 'quantivita';
   };
+
+  // Live updates: a phone keeps one request open and hears at once that something changed for
+  // its account, so it fetches right away instead of waiting for the next time the app opens.
+  // Only kept in memory: after a restart the phones reconnect and sync once.
+  const listeners = new Map();
+  const notify = (accountId, what) => {
+    for (const response of listeners.get(safeAccountId(accountId)) || []) response.write(`data: ${what}\n\n`);
+  };
+
+  app.get('/api/users/:accountId/vita/events', (request, response) => {
+    const key = safeAccountId(request.params.accountId);
+    const open = listeners.get(key) || new Set();
+    if (open.size >= MAX_LISTENERS) {
+      response.status(429).json({ error: 'Too many open connections for this account' });
+      return;
+    }
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive',
+      // Tells a proxy in front not to hold the lines back.
+      'X-Accel-Buffering': 'no',
+    });
+    response.write(': connected\n\n');
+    listeners.set(key, open.add(response));
+    // A line every so often keeps proxies from closing a quiet connection.
+    const beat = setInterval(() => response.write(': still here\n\n'), EVENT_HEARTBEAT_MS);
+    request.on('close', () => {
+      clearInterval(beat);
+      open.delete(response);
+      if (open.size === 0) listeners.delete(key);
+    });
+  });
 
   // Public: the proof is Apple's signature on the identity token, made out to that app.
   app.post('/api/auth/apple/app-session', async (request, response) => {
@@ -174,8 +209,11 @@ export function registerVitaAppRoutes(app, deps) {
 
   app.put('/api/users/:accountId/vita/profile', async (request, response) => {
     const { accountId } = request.params;
-    const fields = mergeSharedProfile(await readJson(sharedFile(accountId), {}), request.body?.fields, await callerApp(request));
+    const stored = await readJson(sharedFile(accountId), {});
+    const fields = mergeSharedProfile(stored, request.body?.fields, await callerApp(request));
     await writeJson(sharedFile(accountId), fields);
+    // Every sync sends the profile; only a real change is worth telling the other phones.
+    if (JSON.stringify(fields) !== JSON.stringify(stored)) notify(accountId, 'profile');
     response.json({ fields, quantivita: await quantivitaProfile(accountId) });
   });
 
@@ -236,6 +274,7 @@ export function registerVitaAppRoutes(app, deps) {
       return;
     }
     await writeJson(prefsFile(accountId), incoming);
+    if (JSON.stringify(incoming) !== JSON.stringify(stored)) notify(accountId, 'vitaskate');
     response.json({ prefs: incoming, kept: 'client' });
   });
 
@@ -265,6 +304,7 @@ export function registerVitaAppRoutes(app, deps) {
     await writeJson(sessionFile(accountId, sessionId), { revision, session });
     index[sessionId] = { revision, deleted: false, updatedAt: new Date().toISOString() };
     await writeJson(indexFile(accountId), index);
+    notify(accountId, 'vitaskate');
     response.json({ id: sessionId, ...index[sessionId] });
   });
 
@@ -279,6 +319,9 @@ export function registerVitaAppRoutes(app, deps) {
     await rm(sessionFile(accountId, sessionId), { force: true });
     index[sessionId] = { revision: null, deleted: true, updatedAt: new Date().toISOString() };
     await writeJson(indexFile(accountId), index);
+    notify(accountId, 'vitaskate');
     response.status(204).end();
   });
+
+  return { notify };
 }

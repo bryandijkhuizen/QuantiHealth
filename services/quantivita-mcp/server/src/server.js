@@ -385,7 +385,7 @@ app.use('/api/users/:accountId', async (request, response, next) => {
   response.status(401).json({ error: 'Unauthorized' });
 });
 
-registerVitaAppRoutes(app, {
+const vitaLive = registerVitaAppRoutes(app, {
   dataDir, apps: vitaApps, readAccounts, writeAccounts, safeAccountId, hashToken, bearerToken, accountIdForAppleSubject,
   verifyAppleIdentityToken: async (identityToken, audience) => (await jwtVerify(identityToken, appleJwks, {
     issuer: 'https://appleid.apple.com',
@@ -1401,6 +1401,12 @@ app.post('/api/users/:accountId/ingest', async (request, response) => {
       ...(incoming.workouts.some((workout) => workout?.source !== 'progressa') ? { lastHealthSyncAt: now } : {}),
     };
     await writeUserData(request.params.accountId, next);
+    // The Vita apps read the body from here: tell them at once when it changed.
+    const body = (data) => {
+      const { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex } = profileSummaryForMcp(data, {});
+      return JSON.stringify([weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex]);
+    };
+    if (body(current) !== body(next)) vitaLive.notify(request.params.accountId, 'quantivita');
   });
   observability.log('info', 'sync_job_completed', 'Quantivita ingest completed', {
     correlation_id: request.correlationId,

@@ -40,5 +40,17 @@ final class WeightChartMathTests: XCTestCase {
         XCTAssertEqual(WeightChartMath.ratePerWeek(points) ?? 0, -0.14, accuracy: 0.001)
         XCTAssertNil(WeightChartMath.ratePerWeek(Array(points.prefix(3))))
     }
-}
 
+    func testOnlyChangedTypedMeasurementsAreSavedToAppleHealth() {
+        var current = HealthSummary()
+        current.bodyMassKg = 77.9; current.heightCm = 185; current.bodyFatPercent = 14
+        // Unchanged values and empty fields are left alone.
+        XCTAssertTrue(HealthKitService.typedMeasurements(bodyMassKg: 77.9, heightCm: 185, bodyFatPercent: nil, current: current).isEmpty)
+        XCTAssertTrue(HealthKitService.typedMeasurements(bodyMassKg: 0, heightCm: nil, bodyFatPercent: 0, current: current).isEmpty)
+        // A new weight is saved in kilograms; body fat goes to Apple Health as a fraction.
+        let changed = HealthKitService.typedMeasurements(bodyMassKg: 79, heightCm: 185, bodyFatPercent: 15, current: current)
+        XCTAssertEqual(changed.map(\.0), [.bodyMass, .bodyFatPercentage])
+        XCTAssertEqual(changed[0].2, 79, accuracy: 0.001)
+        XCTAssertEqual(changed[1].2, 0.15, accuracy: 0.001)
+    }
+}

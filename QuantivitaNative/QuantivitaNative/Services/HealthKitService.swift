@@ -493,6 +493,36 @@ final class HealthKitService {
         }
     }
 
+    /// Which typed body measurements differ from what Apple Health last gave, and so need saving.
+    /// A value of zero or less means "not filled in" and is never saved.
+    static func typedMeasurements(
+        bodyMassKg: Double?, heightCm: Double?, bodyFatPercent: Double?, current: HealthSummary
+    ) -> [(HKQuantityTypeIdentifier, HKUnit, Double)] {
+        var result: [(HKQuantityTypeIdentifier, HKUnit, Double)] = []
+        if let kg = bodyMassKg, kg > 0, abs(kg - current.bodyMassKg) >= 0.05 { result.append((.bodyMass, .gramUnit(with: .kilo), kg)) }
+        if let cm = heightCm, cm > 0, abs(cm - current.heightCm) >= 0.5 { result.append((.height, .meterUnit(with: .centi), cm)) }
+        if let fat = bodyFatPercent, fat > 0, abs(fat - current.bodyFatPercent) >= 0.05 { result.append((.bodyFatPercentage, .percent(), fat / 100)) }
+        return result
+    }
+
+    /// Saves measurements the user typed as Apple Health samples dated now, so they count as
+    /// real measurements: they reach the weight history, the server and the other Vita apps.
+    /// Without this the next Health refresh would replace a typed value with the older sample.
+    /// Returns false when Apple Health refused (for example because writing is not allowed).
+    func saveTypedMeasurements(_ measurements: [(HKQuantityTypeIdentifier, HKUnit, Double)], at date: Date = .now) async -> Bool {
+        guard HKHealthStore.isHealthDataAvailable(), !measurements.isEmpty else { return measurements.isEmpty }
+        let samples = measurements.compactMap { identifier, unit, value in
+            HKQuantityType.quantityType(forIdentifier: identifier).map {
+                HKQuantitySample(type: $0, quantity: HKQuantity(unit: unit, doubleValue: value), start: date, end: date)
+            }
+        }
+        do {
+            try await store.requestAuthorization(toShare: Set(samples.map(\.sampleType)), read: [])
+            try await store.save(samples)
+            return true
+        } catch { return false }
+    }
+
     func weightHistory(since: Date) async -> [WeightSample] {
         guard let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return [] }
         let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in

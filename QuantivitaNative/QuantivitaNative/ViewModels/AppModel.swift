@@ -515,6 +515,11 @@ final class AppModel: ObservableObject {
         birthdate: Date?, biologicalSex: Int, bodyMassKg: Double?,
         heightCm: Double?, bodyFatPercent: Double?
     ) async {
+        // Typed measurements go to Apple Health as samples of now, before the summary changes.
+        let typed = HealthKitService.typedMeasurements(
+            bodyMassKg: bodyMassKg, heightCm: heightCm, bodyFatPercent: bodyFatPercent, current: summary
+        )
+        let savedToHealth = await health.saveTypedMeasurements(typed)
         if let birthdate {
             let parts = Calendar.current.dateComponents([.year, .month, .day], from: birthdate)
             summary.birthYear = parts.year ?? 0
@@ -531,7 +536,9 @@ final class AppModel: ObservableObject {
         recovery = dailyScores.recovery
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
         await syncHomeserver()
-        message = "Health profile saved."
+        message = savedToHealth
+            ? "Health profile saved."
+            : "Saved here, but Apple Health did not accept the measurements. Allow Quantivita to write them in the Health app."
     }
 
     func loadWeightHistory() async {

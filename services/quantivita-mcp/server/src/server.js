@@ -44,6 +44,10 @@ import {
   bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
 } from './identity.js';
 import { createPostgresStore } from './postgres-store.js';
+import {
+  NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
+  acceptProposal as acceptNutritionProposal, dismissProposal as dismissNutritionProposal, dateRange,
+} from './nutrition.js';
 import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
 import { registerVitaAppRoutes, vitaDirs, appForToken, appTokenMayAccess, parseAppBundles } from './vita-apps.js';
 import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
@@ -305,6 +309,65 @@ app.get('/api/auth/shared-signin', (_request, response) => {
     : { enabled });
 });
 
+// Vitaplate (the food app) signs in through the shared Vita login (src/vita-apps.js); its token
+// only opens /api/users/:accountId/vitaplate/* and the shared profile. What follows is its storage.
+async function readNutritionFile(accountId) {
+  try {
+    const stored = JSON.parse(await readFile(path.join(dataDir, `${safeAccountId(accountId)}.nutrition.json`), 'utf8'));
+    return { doc: stored.doc || null, days: stored.days || {} };
+  } catch (error) { if (error.code === 'ENOENT') return { doc: null, days: {} }; throw error; }
+}
+async function writeNutritionFile(accountId, stored) {
+  await mkdir(dataDir, { recursive: true });
+  const file = path.join(dataDir, `${safeAccountId(accountId)}.nutrition.json`);
+  await writeFile(`${file}.tmp`, JSON.stringify(stored));
+  await rename(`${file}.tmp`, file);
+}
+async function readNutritionDoc(accountId) {
+  const pg = await postgresUserFor(accountId);
+  const doc = pg ? await pg.store.readNutritionDoc(pg.userId) : (await readNutritionFile(accountId)).doc;
+  return doc ? normalizeNutrition(doc) : emptyNutrition();
+}
+async function writeNutritionDoc(accountId, doc) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeNutritionDoc(pg.userId, doc);
+  await writeNutritionFile(accountId, { ...(await readNutritionFile(accountId)), doc });
+}
+/** Logged days in a date range, oldest first: `[{ date, entries }]`. */
+async function readFoodDays(accountId, { from, to }) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.readFoodDays(pg.userId, { from, to });
+  const { days } = await readNutritionFile(accountId);
+  return Object.keys(days).filter((date) => date >= from && date <= to).sort()
+    .map((date) => ({ date, entries: days[date].entries || [] }));
+}
+async function writeFoodDays(accountId, days) {
+  const pg = await postgresUserFor(accountId);
+  if (pg) return pg.store.writeFoodDays(pg.userId, days);
+  const stored = await readNutritionFile(accountId);
+  const updatedAt = new Date().toISOString();
+  for (const day of days) {
+    if (day.entries.length) stored.days[day.date] = { entries: day.entries, updatedAt };
+    else delete stored.days[day.date];
+  }
+  await writeNutritionFile(accountId, stored);
+}
+/** Runs `change(doc)` under the account's nutrition lock and persists `result.library`. */
+async function mutateNutrition(accountId, change) {
+  return withPlanLock(`nutrition:${accountId}`, async () => {
+    const result = await change(await readNutritionDoc(accountId));
+    if (result?.library) await writeNutritionDoc(accountId, result.library);
+    return result;
+  });
+}
+function sendNutritionError(response, error) {
+  if (error instanceof NutritionError) {
+    response.status(error.status).json({ error: error.message, code: error.code, details: error.details });
+    return;
+  }
+  response.status(500).json({ error: error.message });
+}
+
 app.use('/api/users/:accountId', async (request, response, next) => {
   const token = bearerToken(request);
   if (await isAuthorized(request.params.accountId, token)) {
@@ -336,7 +399,47 @@ registerVitaAppRoutes(app, {
     const { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex } = profileSummaryForMcp(data, {});
     return { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex };
   },
+  appDataDeleters: { vitaplate: deleteVitaplateData },
 });
+
+// Vitaplate's own data. Registered after the /api/users/:accountId check above.
+/** Removes the plan state, proposals and logged food Vitaplate keeps here. */
+async function deleteVitaplateData(accountId) {
+  await withPlanLock(`nutrition:${accountId}`, async () => {
+    const pg = await postgresUserFor(accountId);
+    if (pg) await pg.store.deleteNutrition(pg.userId);
+    await rm(path.join(dataDir, `${safeAccountId(accountId)}.nutrition.json`), { force: true });
+  });
+}
+app.get('/api/users/:accountId/vitaplate/nutrition', async (req, res) => {
+  try { res.json(nutritionForApp(await readNutritionDoc(req.params.accountId))); }
+  catch (error) { sendNutritionError(res, error); }
+});
+app.put('/api/users/:accountId/vitaplate/nutrition/plan', async (req, res) => {
+  try {
+    const { library } = await mutateNutrition(req.params.accountId, (doc) => setCurrentPlan(doc, req.body || {}));
+    res.json(nutritionForApp(library));
+  } catch (error) { sendNutritionError(res, error); }
+});
+app.put('/api/users/:accountId/vitaplate/nutrition/days', async (req, res) => {
+  try {
+    const days = validateDays(req.body?.days);
+    await withPlanLock(`nutrition:${req.params.accountId}`, () => writeFoodDays(req.params.accountId, days));
+    res.json({ saved: days.map((day) => ({ date: day.date, entries: day.entries.length, totals: day.totals })) });
+  } catch (error) { sendNutritionError(res, error); }
+});
+app.get('/api/users/:accountId/vitaplate/nutrition/days', async (req, res) => {
+  try { res.json({ days: await readFoodDays(req.params.accountId, dateRange(req.query)) }); }
+  catch (error) { sendNutritionError(res, error); }
+});
+for (const [action, apply] of [['accept', acceptNutritionProposal], ['dismiss', dismissNutritionProposal]]) {
+  app.post(`/api/users/:accountId/vitaplate/nutrition/proposals/:proposalId/${action}`, async (req, res) => {
+    try {
+      const { library } = await mutateNutrition(req.params.accountId, (doc) => apply(doc, req.params.proposalId));
+      res.json(nutritionForApp(library));
+    } catch (error) { sendNutritionError(res, error); }
+  });
+}
 
 app.delete('/api/users/:accountId', async (request, response) => {
   const { accountId } = request.params;
@@ -348,6 +451,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), { force: true });
+  await rm(path.join(dataDir, `${safeAccountId(accountId)}.nutrition.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });

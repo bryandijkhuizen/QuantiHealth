@@ -40,10 +40,16 @@ struct SleepNight: Identifiable, Equatable {
     let deepMinutes: Double
     let awakeMinutes: Double
     let segments: [SleepInterval]
+    /// Minutes marked "in bed" inside the main sleep; 0 when no source records that.
+    var inBedMinutes = 0.0
     var id: Date { date }
     var hasStages: Bool { remMinutes + coreMinutes + deepMinutes > 0 }
 
     /// Hours relative to midnight of the night's morning: 23:30 is -0.5, 07:00 is 7.
+    var dayDetail: SleepDayDetail {
+        SleepDayDetail(date: date, remMinutes: remMinutes, deepMinutes: deepMinutes, awakeMinutes: awakeMinutes, inBedMinutes: inBedMinutes)
+    }
+
     func clockHours(_ date: Date, calendar: Calendar = .current) -> Double {
         date.timeIntervalSince(calendar.startOfDay(for: self.date)) / 3600
     }
@@ -93,7 +99,8 @@ enum SleepMath {
             date: day, bedtime: bedtime, wake: wake, asleepMinutes: asleep,
             remMinutes: minutes([.rem]), coreMinutes: minutes([.core]), deepMinutes: minutes([.deep]),
             awakeMinutes: minutes([.awake]),
-            segments: asleepSegments.sorted { $0.start < $1.start }
+            segments: asleepSegments.sorted { $0.start < $1.start },
+            inBedMinutes: minutes([.inBed])
         )
     }
 

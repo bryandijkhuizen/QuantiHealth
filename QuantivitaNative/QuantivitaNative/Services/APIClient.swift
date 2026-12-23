@@ -389,50 +389,31 @@ final class APIClient {
         ]
     }
 
+    /// `dayRows` come from `DailyHealthRows`: one row per local day, computed from Apple
+    /// Health. The summary only supplies the profile; its day figures are never sent.
     func ingest(
-        account: QuantivitaAccount, summary: HealthSummary, recovery: RecoveryResult,
-        workouts: [Workout], weightHistory: [WeightSample] = [],
-        completedEnergyDays: [[String: Any]] = []
+        account: QuantivitaAccount, summary: HealthSummary, dayRows: [[String: Any]] = [],
+        workouts: [Workout]
     ) async throws {
-        let date = Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
-        let daily: [String: Any] = [
-            "date": date, "recoveryScore": recovery.score,
-            "sleepScore": recovery.contributors["sleep"].flatMap { $0 } as Any? ?? NSNull(),
-            "sleepMinutes": summary.sleepMinutes, "hrvMs": summary.hrvMs,
-            "restingHeartBpm": summary.restingHeartBpm,
-            "respiratoryRate": summary.respiratoryRate,
-            "oxygenSaturation": summary.oxygenSaturation,
-            "activeEnergyKcal": summary.activeEnergyKcal,
-            "basalEnergyKcal": summary.basalEnergyKcal,
-            "dietaryEnergyKcal": summary.dietaryEnergyKcal,
-            "dietaryWaterMl": summary.dietaryWaterMl,
-            "dietaryCarbohydratesG": summary.dietaryCarbohydratesG,
-            "dietaryProteinG": summary.dietaryProteinG,
-            "dietaryFatG": summary.dietaryFatG,
-            "bodyTemperatureC": summary.bodyTemperatureC,
-            "wristTemperatureC": summary.wristTemperatureC,
-            "steps": summary.steps,
-        ]
         let profile: [String: Any] = [
             "birthYear": summary.birthYear, "birthMonth": summary.birthMonth,
             "birthDay": summary.birthDay, "biologicalSex": summary.biologicalSex,
             "bodyMassKg": summary.bodyMassKg, "heightCm": summary.heightCm,
             "bodyFatPercent": summary.bodyFatPercent,
         ]
-        var payload: [String: Any] = [
-            "profile": profile, "daily": completedEnergyDays + [daily] + weightDailyRows(weightHistory) + (summary.vo2MaxSamples ?? []).map {
-                ["date": $0.time.formatted(.iso8601.year().month().day().dateSeparator(.dash)),
-                 "vo2Max": $0.millilitersPerKilogramPerMinute,
-                 "vo2MaxMeasuredAt": $0.time.ISO8601Format(), "vo2MaxSource": "healthkit"] as [String: Any]
-            },
-            "workouts": [],
-        ]
+        var payload: [String: Any] = ["profile": profile, "daily": [], "workouts": []]
+        let path = "/api/users/\(escaped(account.accountId))/ingest"
+        if !dayRows.isEmpty {
+            // A full history is thousands of rows: same size limit as the workouts.
+            for batch in try Self.workoutBatches(dayRows, base: payload) {
+                payload["daily"] = batch
+                _ = try await request(path: path, method: "POST", token: account.syncToken, body: payload) as EmptyResponse
+            }
+            payload["daily"] = []
+        }
         for batch in try Self.workoutBatches(workouts.map(workoutPayload), base: payload) {
             payload["workouts"] = batch
-            _ = try await request(
-                path: "/api/users/\(escaped(account.accountId))/ingest", method: "POST",
-                token: account.syncToken, body: payload
-            ) as EmptyResponse
+            _ = try await request(path: path, method: "POST", token: account.syncToken, body: payload) as EmptyResponse
         }
     }
 
@@ -471,12 +452,6 @@ final class APIClient {
         }
         if !batch.isEmpty || batches.isEmpty { batches.append(batch) }
         return batches
-    }
-
-    private func weightDailyRows(_ samples: [WeightSample]) -> [[String: Any]] {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate]
-        return samples.map { ["date": formatter.string(from: $0.date), "bodyMassKg": $0.kg] }
     }
 
     func workoutPayload(_ workout: Workout) -> [String: Any] {

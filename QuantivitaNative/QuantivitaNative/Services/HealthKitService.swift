@@ -223,6 +223,7 @@ final class HealthKitService {
             biologicalSex: profile.sex
         )
         summary.oxygenSaturation = min(summary.oxygenSaturation, 100)
+        summary.day = DailyHealthRows.dayKey(start, calendar: calendar)
         summary.vo2MaxSamples = await vo2MaxHistory(since: days.flatMap {
             calendar.date(byAdding: .day, value: -$0, to: .now)
         } ?? .distantPast)
@@ -391,56 +392,100 @@ final class HealthKitService {
         try await store.delete(workout)
     }
 
-    /// Backfill completed calendar days, rather than persisting a partial-day total forever.
-    /// Uses the same cumulative HealthKit statistics as the current-day dashboard.
-    func completedDailyEnergy(lookbackDays: Int = 30) async -> [[String: Any]] {
-        let calendar = Calendar.current
-        let todayStart = calendar.startOfDay(for: .now)
-        guard let start = calendar.date(byAdding: .day, value: -max(1, lookbackDays), to: todayStart) else {
-            return []
+    // MARK: - Day rows for the server
+
+    /// Everything the day rows are built from, read from `start` on. Throws when Apple
+    /// Health refuses a read (for example while the phone is locked), so the caller sends
+    /// nothing rather than rows with holes that would replace good values on the server.
+    func dayRowInput(since start: Date, calendar: Calendar = .current) async throws -> DayRowInput {
+        let perMinute = HKUnit.count().unitDivided(by: .minute())
+        let totals: [(DayRowField, HKQuantityTypeIdentifier, HKUnit)] = [
+            (.steps, .stepCount, .count()), (.activeEnergyKcal, .activeEnergyBurned, .kilocalorie()),
+            (.basalEnergyKcal, .basalEnergyBurned, .kilocalorie()), (.dietaryEnergyKcal, .dietaryEnergyConsumed, .kilocalorie()),
+            (.dietaryWaterMl, .dietaryWater, .literUnit(with: .milli)), (.dietaryCarbohydratesG, .dietaryCarbohydrates, .gram()),
+            (.dietaryProteinG, .dietaryProtein, .gram()), (.dietaryFatG, .dietaryFatTotal, .gram()),
+        ]
+        let samples: [(DayRowField, HKQuantityTypeIdentifier, HKUnit)] = [
+            (.hrvMs, .heartRateVariabilitySDNN, .secondUnit(with: .milli)), (.restingHeartBpm, .restingHeartRate, perMinute),
+            (.respiratoryRate, .respiratoryRate, perMinute), (.oxygenSaturation, .oxygenSaturation, .percent()),
+            (.bodyTemperatureC, .bodyTemperature, .degreeCelsius()), (.wristTemperatureC, .appleSleepingWristTemperature, .degreeCelsius()),
+            (.bodyMassKg, .bodyMass, .gramUnit(with: .kilo)), (.vo2Max, .vo2Max, HKUnit(from: "ml/kg*min")),
+        ]
+        var input = DayRowInput()
+        try await withThrowingTaskGroup(of: (DayRowField, [Date: Double]).self) { group in
+            for (field, identifier, unit) in totals {
+                group.addTask { (field, try await self.dailySums(identifier, unit: unit, since: start, calendar: calendar)) }
+            }
+            for try await (field, values) in group { input.totals[field] = values }
         }
-        async let active = dailyEnergy(.activeEnergyBurned, start: start, end: todayStart)
-        async let basal = dailyEnergy(.basalEnergyBurned, start: start, end: todayStart)
-        let activeByDate = await active
-        let basalByDate = await basal
-        let dates = Set(activeByDate.keys).union(basalByDate.keys)
-        return dates.sorted().map { date in
-            var row: [String: Any] = ["date": date]
-            if let value = activeByDate[date] { row["activeEnergyKcal"] = value }
-            if let value = basalByDate[date] { row["basalEnergyKcal"] = value }
-            return row
+        try await withThrowingTaskGroup(of: (DayRowField, [DatedValue]).self) { group in
+            for (field, identifier, unit) in samples {
+                group.addTask {
+                    let found = try await self.quantitySamples(identifier, since: start)
+                    return (field, found.map { sample in
+                        var value = sample.quantity.doubleValue(for: unit)
+                        if field == .oxygenSaturation { value = min(value * 100, 100) }
+                        // The wrist temperature sample spans the night; it belongs to the morning.
+                        return DatedValue(date: field == .wristTemperatureC ? sample.endDate : sample.startDate, value: value)
+                    })
+                }
+            }
+            for try await (field, values) in group { input.samples[field] = values }
+        }
+        // One day earlier, so the night that ends on the first day is complete.
+        input.sleep = try await sleepIntervals(since: calendar.date(byAdding: .day, value: -1, to: start) ?? start)
+        return input
+    }
+
+    /// Nothing recorded is an empty result, not a failure.
+    private static func isNoData(_ error: Error) -> Bool {
+        (error as? HKError)?.code == .errorNoData
+    }
+
+    private func dailySums(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, since start: Date, calendar: Calendar) async throws -> [Date: Double] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [:] }
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKStatisticsCollectionQuery(
+                quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: nil),
+                options: .cumulativeSum, anchorDate: calendar.startOfDay(for: .now),
+                intervalComponents: DateComponents(day: 1)
+            )
+            query.initialResultsHandler = { _, collection, error in
+                if let error, !Self.isNoData(error) { continuation.resume(throwing: error); return }
+                var sums: [Date: Double] = [:]
+                // statistics() holds only the days with data, so a start in the far past is fine.
+                for statistics in collection?.statistics() ?? [] {
+                    if let value = statistics.sumQuantity()?.doubleValue(for: unit), value.isFinite, value > 0 {
+                        sums[statistics.startDate] = value
+                    }
+                }
+                continuation.resume(returning: sums)
+            }
+            store.execute(query)
         }
     }
 
-    private func dailyEnergy(
-        _ identifier: HKQuantityTypeIdentifier, start: Date, end: Date
-    ) async -> [String: Double] {
-        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [:] }
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return await withCheckedContinuation { continuation in
-            let query = HKStatisticsCollectionQuery(
-                quantityType: type,
-                quantitySamplePredicate: HKQuery.predicateForSamples(withStart: start, end: end),
-                options: .cumulativeSum,
-                anchorDate: end,
-                intervalComponents: DateComponents(day: 1)
-            )
-            query.initialResultsHandler = { _, collection, _ in
-                var rows: [String: Double] = [:]
-                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
-                    guard statistics.startDate < end,
-                          let value = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()),
-                          value.isFinite, value > 0 else { return }
-                    rows[formatter.string(from: statistics.startDate)] = value
-                }
-                continuation.resume(returning: rows)
+    private func quantitySamples(_ identifier: HKQuantityTypeIdentifier, since start: Date) async throws -> [HKQuantitySample] {
+        guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: start, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
+                if let error, !Self.isNoData(error) { continuation.resume(throwing: error); return }
+                continuation.resume(returning: (samples as? [HKQuantitySample]) ?? [])
             }
-            self.store.execute(query)
+            store.execute(query)
+        }
+    }
+
+    private func sleepIntervals(since start: Date) async throws -> [SleepInterval] {
+        guard let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) else { return [] }
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: start, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
+                if let error, !Self.isNoData(error) { continuation.resume(throwing: error); return }
+                continuation.resume(returning: ((samples as? [HKCategorySample]) ?? []).compactMap { sample in
+                    Self.sleepStage(sample.value).map { SleepInterval(stage: $0, start: sample.startDate, end: sample.endDate) }
+                })
+            }
+            store.execute(query)
         }
     }
 
@@ -538,7 +583,7 @@ final class HealthKitService {
 
     /// Same pattern as weightHistory, generalized for the Trends screen's HRV/resting
     /// heart rate sparklines, which (unlike weight) had no history query before Fase 6.
-    private func biomarkerHistory(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, since: Date) async -> [BiomarkerSample] {
+    private func biomarkerHistory(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, since: Date, datedByEnd: Bool = false) async -> [BiomarkerSample] {
         guard let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return [] }
         let samples: [HKQuantitySample] = await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: since, end: nil), limit: HKObjectQueryNoLimit, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, samples, _ in
@@ -546,7 +591,7 @@ final class HealthKitService {
             }
             store.execute(query)
         }
-        return samples.map { BiomarkerSample(date: $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
+        return samples.map { BiomarkerSample(date: datedByEnd ? $0.endDate : $0.startDate, value: $0.quantity.doubleValue(for: unit)) }
     }
 
     func hrvHistory(since: Date) async -> [BiomarkerSample] {
@@ -567,7 +612,9 @@ final class HealthKitService {
     }
 
     func wristTemperatureHistory(since: Date) async -> [BiomarkerSample] {
-        await biomarkerHistory(.appleSleepingWristTemperature, unit: .degreeCelsius(), since: since)
+        // The sample spans the night, so it is dated by its end: the morning, like sleep
+        // and like the day rows sent to the server.
+        await biomarkerHistory(.appleSleepingWristTemperature, unit: .degreeCelsius(), since: since, datedByEnd: true)
     }
 
     /// Minutes asleep per night, dated by the day the night ends (the morning), using the

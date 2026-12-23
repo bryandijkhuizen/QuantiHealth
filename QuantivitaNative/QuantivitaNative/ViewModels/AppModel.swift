@@ -288,6 +288,7 @@ final class AppModel: ObservableObject {
     func resetLocalData() async {
         guard let account else { return }
         cache.clear(accountId: account.accountId)
+        UserDefaults.standard.removeObject(forKey: Self.dayRowsHistoryKey(account.accountId))
         summary = HealthSummary()
         workouts = []
         trainingWorkouts = []
@@ -445,7 +446,7 @@ final class AppModel: ObservableObject {
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
             recovery = dailyScores.recovery
             if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
-            if await syncHomeserver() { message = "All workouts synced." }
+            if await syncHomeserver(fullHistory: true) { message = "All workouts and your daily history are synced." }
             triggerStravaEnrichment(for: workouts)
         } catch where !Self.isCancellation(error) { message = error.localizedDescription }
         catch {}
@@ -555,7 +556,9 @@ final class AppModel: ObservableObject {
         async let respiratory = health.respiratoryRateHistory(since: since)
         async let oxygen = health.oxygenSaturationHistory(since: since)
         async let wrist = health.wristTemperatureHistory(since: since)
-        async let sleep = health.sleepNightHistory(since: since)
+        // The main sleep of each night (SleepMath), the same rule as the sleep screen and
+        // the day rows sent to the server.
+        async let sleep = health.sleepNightDetails(since: since)
         let (hrvSamples, rhrSamples, respiratorySamples, oxygenSamples, wristSamples, sleepNights) = await (hrv, rhr, respiratory, oxygen, wrist, sleep)
         hrvHistory = hrvSamples
         restingHeartHistory = rhrSamples
@@ -565,7 +568,8 @@ final class AppModel: ObservableObject {
             respiratoryRate: respiratorySamples.dailyAveraged(),
             oxygenSaturation: oxygenSamples.dailyAveraged(),
             wristTemperature: wristSamples.dailyAveraged(),
-            sleepMinutes: sleepNights
+            sleepMinutes: sleepNights.map { BiomarkerSample(date: $0.date, value: $0.asleepMinutes) },
+            sleepDetail: sleepNights.map(\.dayDetail)
         )
         await refreshStress()
         dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
@@ -1289,25 +1293,53 @@ final class AppModel: ObservableObject {
         applyMergeState(state, account: account)
     }
 
+    /// Reloads Apple Health when the summary on screen was read for another day (the app
+    /// stayed in memory past midnight), so yesterday is never shown as today.
+    func refreshIfDayChanged() async {
+        guard account != nil, stage == .dashboard, summary.day != DailyHealthRows.dayKey(.now) else { return }
+        await refreshAll(showErrors: false)
+    }
+
+    /// Day rows for the server, computed from Apple Health for the last 30 days (longer after
+    /// a gap) or, with `fullHistory`, for everything. Empty when Apple Health could not be
+    /// read: the server then keeps what it has.
+    private func dayRowsForUpload(lastSync: Date?, fullHistory: Bool) async -> [[String: Any]] {
+        let calendar = Calendar.current
+        let now = Date()
+        let today = calendar.startOfDay(for: now)
+        let days = DailyHealthRows.windowDays(lastSync: lastSync, now: now, calendar: calendar)
+        let from = fullHistory ? nil : calendar.date(byAdding: .day, value: -(days - 1), to: today)
+        // The scores need the baseline window before the first uploaded day.
+        let readFrom = from.flatMap { calendar.date(byAdding: .day, value: -(BaselineEngine.windowDays + 1), to: $0) } ?? .distantPast
+        guard let input = try? await health.dayRowInput(since: readFrom, calendar: calendar) else { return [] }
+        return await Task.detached(priority: .utility) {
+            DailyHealthRows.rows(from: input, from: from, now: now, calendar: calendar)
+        }.value
+    }
+
+    private static func dayRowsHistoryKey(_ accountId: String) -> String {
+        "dayRowsHistorySent.v\(ScoreHistory.scoreVersion).\(accountId)"
+    }
+
     @discardableResult
-    private func syncHomeserver() async -> Bool {
+    private func syncHomeserver(fullHistory: Bool = false) async -> Bool {
         guard let account else { return false }
         let generation = sessionGeneration
-        let syncedThroughKey = "weightHistorySyncedThrough.\(account.accountId)"
-        let since = UserDefaults.standard.object(forKey: syncedThroughKey) as? Date ?? .distantPast
-        let newWeightSamples = await health.weightHistory(since: since)
-        let completedEnergyDays = await health.completedDailyEnergy()
+        let syncedKey = "dayRowsSyncedAt.\(account.accountId)"
+        // The whole history goes up once per account and score version, so the server's
+        // older rows are replaced; "Reset cached data" sends it again.
+        let historyKey = Self.dayRowsHistoryKey(account.accountId)
+        let sendHistory = fullHistory || !UserDefaults.standard.bool(forKey: historyKey)
+        let dayRows = await dayRowsForUpload(lastSync: UserDefaults.standard.object(forKey: syncedKey) as? Date, fullHistory: sendHistory)
         do {
-            try await api.ingest(
-                account: account, summary: summary, recovery: recovery, workouts: workouts,
-                weightHistory: newWeightSamples, completedEnergyDays: completedEnergyDays
-            )
+            try await api.ingest(account: account, summary: summary, dayRows: dayRows, workouts: workouts)
+            if !dayRows.isEmpty {
+                UserDefaults.standard.set(Date(), forKey: syncedKey)
+                if sendHistory { UserDefaults.standard.set(true, forKey: historyKey) }
+            }
             let state = try await api.workoutMerges(account: account)
             guard generation == sessionGeneration else { return false }
             applyMergeState(state, account: account)
-            if let latest = newWeightSamples.last?.date {
-                UserDefaults.standard.set(latest, forKey: syncedThroughKey)
-            }
             return true
         } catch where !Self.isCancellation(error) {
             message = "Health data is saved locally; server sync is unavailable."

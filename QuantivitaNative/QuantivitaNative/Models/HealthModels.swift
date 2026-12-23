@@ -30,6 +30,9 @@ struct HealthSummary: Codable, Equatable {
     var birthDay = 0
     var biologicalSex = 0
     var vo2MaxSamples: [VO2MaxSample]?
+    /// Local calendar day (yyyy-MM-dd) the day totals were read for. Nil in summaries cached
+    /// by older versions. A summary of another day must be reloaded before it is shown as today.
+    var day: String?
 
     var hasSleepData: Bool { sleepMinutes > 0 }
     var hasAnyHealthData: Bool {

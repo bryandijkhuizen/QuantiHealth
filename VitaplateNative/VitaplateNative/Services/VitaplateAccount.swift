@@ -105,10 +105,36 @@ struct VitaplateServer: VitaplateServing {
             }
         }
 
-        struct Quantivita: Decodable { let weightKg: Double?; let weightMeasuredAt: String? }
+        struct Quantivita: Decodable {
+            let weightKg: Double?
+            let weightMeasuredAt: String?
+            let heightCm: Double?
+            let birthYear: Int?
+            let biologicalSex: String?
+
+            enum CodingKeys: String, CodingKey { case weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex }
+
+            // Each part on its own: one value in an unexpected shape must not lose the rest.
+            init(from decoder: Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                weightKg = try? container.decode(Double.self, forKey: .weightKg)
+                weightMeasuredAt = try? container.decode(String.self, forKey: .weightMeasuredAt)
+                heightCm = try? container.decode(Double.self, forKey: .heightCm)
+                birthYear = (try? container.decode(Double.self, forKey: .birthYear)).map { Int($0) }
+                biologicalSex = try? container.decode(String.self, forKey: .biologicalSex)
+            }
+        }
 
         let fields: [String: Field]?
         let quantivita: Quantivita?
+
+        enum CodingKeys: String, CodingKey { case fields, quantivita }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            fields = try? container.decode([String: Field].self, forKey: .fields)
+            quantivita = try? container.decode(Quantivita.self, forKey: .quantivita)
+        }
 
         var profile: RemoteProfile {
             var result = RemoteProfile()
@@ -120,6 +146,9 @@ struct VitaplateServer: VitaplateServing {
             }
             result.quantivitaWeightKg = quantivita?.weightKg
             result.quantivitaWeightDate = quantivita?.weightMeasuredAt.flatMap(VitaplateServer.date)
+            result.quantivitaHeightCm = quantivita?.heightCm
+            result.quantivitaBirthYear = quantivita?.birthYear
+            result.quantivitaSex = quantivita?.biologicalSex
             return result
         }
     }

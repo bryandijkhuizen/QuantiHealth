@@ -130,6 +130,60 @@ final class ProfileShareRuleTests: XCTestCase {
         XCTAssertEqual(ProfileShareRule.starting(facts, prefilled: nil, now: tuesday).sharing.fromVita, [])
     }
 
+    func testPrefillPrefersAnotherAppThenQuantivitaThenAppleHealth() {
+        let health = HealthSnapshot(weightKg: 81.04, weightDate: monday, heightCm: 180, birthYear: 1990, sex: .female)
+        let remote = RemoteProfile(
+            fields: ["heightCm": field("184", at: monday), "sex": field("other", at: monday)],
+            quantivitaWeightKg: 77.86, quantivitaWeightDate: monday, quantivitaHeightCm: 182, quantivitaBirthYear: 1994, quantivitaSex: "Male"
+        )
+        let all = ProfileShareRule.prefill(shared: remote, health: health, year: 2026)
+        XCTAssertEqual(all.weightKg, 77.9)
+        XCTAssertEqual(all.heightCm, 184)
+        XCTAssertEqual(all.age, 32)
+        // 'other' cannot be used, so Quantivita's answer counts.
+        XCTAssertEqual(all.sex, .male)
+
+        let onlyHealth = ProfileShareRule.prefill(shared: nil, health: health, year: 2026)
+        XCTAssertEqual(onlyHealth.weightKg, 81)
+        XCTAssertEqual(onlyHealth.sex, .female)
+        XCTAssertNil(ProfileShareRule.prefill(shared: nil, health: nil, year: 2026).heightCm)
+        // A value outside what the app accepts is skipped for the next source.
+        let odd = RemoteProfile(quantivitaHeightCm: 18, quantivitaBirthYear: 2024)
+        XCTAssertEqual(ProfileShareRule.prefill(shared: odd, health: health, year: 2026).heightCm, 180)
+        XCTAssertEqual(ProfileShareRule.prefill(shared: odd, health: health, year: 2026).age, 36)
+    }
+
+    func testFactsFilledInFromQuantivitaFollowItUntilTyped() {
+        let remote = RemoteProfile(
+            fields: ["heightCm": field("182", at: monday)],
+            quantivitaWeightKg: 78, quantivitaWeightDate: monday, quantivitaHeightCm: 182, quantivitaBirthYear: 1994, quantivitaSex: "male"
+        )
+        let start = ProfileShareRule.starting(facts, prefilled: remote, now: tuesday)
+        // Height matches the other app first; the rest is Quantivita's.
+        XCTAssertEqual(start.sharing.fromVita, ["heightCm"])
+        XCTAssertEqual(start.sharing.fromQuantivita, ["birthYear", "sex"])
+        XCTAssertEqual(start.weightSource, .quantivita)
+        XCTAssertEqual(start.weightDate, monday)
+        XCTAssertEqual(ProfileShareRule.outgoing(start), [:])
+
+        var changed = remote
+        changed.quantivitaBirthYear = 1993
+        changed.quantivitaHeightCm = 190
+        let next = ProfileShareRule.adopting(changed, into: start, year: 2026)
+        XCTAssertEqual(next.facts.birthYear, 1993)
+        // Height came from the other app, so Quantivita does not move it.
+        XCTAssertEqual(next.facts.heightCm, 182)
+
+        var typed = next.facts
+        typed.birthYear = 1992
+        let mine = ProfileShareRule.typing(typed, into: next, now: wednesday)
+        XCTAssertEqual(mine.sharing.fromQuantivita, ["sex"])
+        XCTAssertEqual(ProfileShareRule.adopting(changed, into: mine, year: 2026).facts.birthYear, 1992)
+        XCTAssertEqual(Set(ProfileShareRule.outgoing(mine).keys), ["birthYear"])
+        // A profile that was typed by hand is never moved by Quantivita's height, birth year or sex.
+        XCTAssertEqual(ProfileShareRule.adopting(RemoteProfile(quantivitaHeightCm: 190, quantivitaBirthYear: 1980, quantivitaSex: "female"), into: profile(), year: 2026), profile())
+    }
+
     func testReadsTheServersAnswer() throws {
         let json = """
         {"fields":{"weightKg":{"value":76.4,"updatedAt":"2026-12-22T10:00:00.123Z","by":"vitaskate","measuredAt":"2026-12-21T07:30:00.000Z"},
@@ -146,6 +200,14 @@ final class ProfileShareRuleTests: XCTestCase {
         XCTAssertNil(remote.fields["name"]?.value)
         XCTAssertEqual(remote.quantivitaWeightKg, 77.1)
         XCTAssertNotNil(remote.quantivitaWeightDate)
+        XCTAssertEqual(remote.quantivitaHeightCm, 182)
+        XCTAssertEqual(remote.quantivitaBirthYear, 1994)
+        XCTAssertEqual(remote.quantivitaSex, "male")
+        // One odd value does not lose the rest.
+        let odd = try VitaplateServer.remoteProfile(from: Data(#"{"fields":{},"quantivita":{"weightKg":"?","heightCm":181,"birthYear":1990.0}}"#.utf8))
+        XCTAssertNil(odd.quantivitaWeightKg)
+        XCTAssertEqual(odd.quantivitaHeightCm, 181)
+        XCTAssertEqual(odd.quantivitaBirthYear, 1990)
         XCTAssertEqual(try VitaplateServer.remoteProfile(from: Data(#"{"fields":{},"quantivita":null}"#.utf8)), RemoteProfile())
     }
 }

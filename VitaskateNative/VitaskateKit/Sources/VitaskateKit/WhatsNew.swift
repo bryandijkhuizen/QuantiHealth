@@ -18,6 +18,18 @@ public struct WhatsNewRelease: Equatable, Sendable {
 /// TestFlight of de App Store gaat; een versie zonder regel toont geen scherm.
 public enum WhatsNewCatalog {
     public static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.3.3", items: [
+            WhatsNewItem(
+                icon: "M13 2L4 14h7l-1 8 9-12h-7l1-8z",
+                title: "Changes arrive at once",
+                detail: "With an account, a new weight in Quantivita or a session from another device now shows up while Vitaskate is open. No need to reopen the app."
+            ),
+            WhatsNewItem(
+                icon: "M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0L7 7zM17 7l-3 7a3 3 0 0 0 6 0l-3-7z",
+                title: "The newest weight wins",
+                detail: "Between Quantivita and Apple Health, Vitaskate now shows the most recent measurement."
+            ),
+        ]),
         // 0.3.2 is de eerste versie die dit scherm toont, dus die vertelt wat er sinds 0.3.0 bij kwam.
         WhatsNewRelease(version: "0.3.2", items: profileAndSpeed),
         WhatsNewRelease(version: "0.3.0", items: profileAndSpeed),

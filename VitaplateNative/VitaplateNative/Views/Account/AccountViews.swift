@@ -9,6 +9,12 @@ struct AccountSyncView: View {
     @Query private var plans: [Plan]
     @Query private var profiles: [Profile]
     @Environment(\.scenePhase) private var phase
+    @Environment(\.modelContext) private var context
+
+    private struct ProfileStamp: Equatable {
+        var outgoing: [String: OutgoingField]?
+        var accountId: String?
+    }
 
     private struct Stamp: Equatable {
         var days: [String: String]
@@ -25,11 +31,29 @@ struct AccountSyncView: View {
         let stamp = Stamp(days: byDay.mapValues(SyncRule.fingerprint), plan: plan, floor: floor, accountId: account.session?.accountId)
         return Color.clear
             .task(id: stamp) { await account.sync(days: byDay, plan: plan, floor: floor) }
+            .task(id: ProfileStamp(outgoing: profiles.first.map { ProfileShareRule.outgoing($0.shareable) }, accountId: account.session?.accountId)) {
+                await shareProfile()
+            }
             .onChange(of: phase) {
-                // Coming back to the app is when a new proposal may be waiting.
-                if phase == .active { Task { await account.sync(days: byDay, plan: plan, floor: floor) } }
+                // Coming back to the app is when a new proposal may be waiting, or a newer weight from another app.
+                if phase == .active {
+                    Task {
+                        await account.sync(days: byDay, plan: plan, floor: floor)
+                        await shareProfile()
+                    }
+                }
             }
             .accessibilityHidden(true)
+    }
+}
+
+extension AccountSyncView {
+    /// Shares what was typed in About you and takes over what is newer in another Vita app.
+    private func shareProfile() async {
+        let year = Calendar.current.component(.year, from: .now)
+        guard let next = await account.share(profiles.first?.shareable, year: year), let profile = profiles.first else { return }
+        profile.shareable = next
+        try? context.save()
     }
 }
 

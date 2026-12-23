@@ -559,6 +559,12 @@
     "From Open Food Facts" : {
 
     },
+    "From Quantivita, %@. Tap to change." : {
+
+    },
+    "From another Vita app, %@. Tap to change." : {
+
+    },
     "Gaining faster than %@ kg a week is mostly fat." : {
 
     },
@@ -1019,6 +1025,9 @@
     "Snacks" : {
 
     },
+    "Some of this comes from another Vita app. Change it here and the other apps follow." : {
+
+    },
     "Some values are missing." : {
 
     },
@@ -1168,6 +1177,9 @@
     "Vitaplate uses this to estimate what you burn in a day. It stays on this iPhone." : {
 
     },
+    "Vitaplate uses this to estimate what you burn in a day. Weight, height, age and sex are shared with your other Vita apps." : {
+
+    },
     "We do not know this product yet" : {
 
     },
@@ -1219,7 +1231,7 @@
     "You can still add it as a new food, or log only the calories." : {
 
     },
-    "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there." : {
+    "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there. Weight, height, age and sex from About you are shared with your other Vita apps, and stay for those apps after you disconnect." : {
 
     },
     "You find it under Foods and log it again in one tap. Estimates and recipes are left out." : {

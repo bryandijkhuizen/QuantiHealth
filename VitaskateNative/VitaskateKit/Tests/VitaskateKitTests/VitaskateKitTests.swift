@@ -379,6 +379,33 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(p.origins["heightCm"], .quantivita)
     }
 
+    func testNewestWeightMeasurementWinsBetweenQuantivitaAndHealth() {
+        let day = { Date(timeIntervalSince1970: $0 * 86_400) }
+        var p = Profile()
+        p.fill(from: .init(weightKg: 72, weightDate: day(10)), origin: .quantivita)
+        // Een nieuwere meting uit Apple Gezondheid wint van Quantivita.
+        XCTAssertTrue(p.fill(from: .init(weightKg: 71, weightDate: day(12)), origin: .health))
+        XCTAssertEqual(p.weightKg, 71)
+        XCTAssertEqual(p.origins["weightKg"], .health)
+        // Een oudere meting uit Quantivita verandert daarna niets.
+        XCTAssertFalse(p.fill(from: .init(weightKg: 72, weightDate: day(10)), origin: .quantivita))
+        XCTAssertTrue(p.fill(from: .init(weightKg: 70.5, weightDate: day(13)), origin: .quantivita))
+        XCTAssertEqual(p.weightKg, 70.5)
+        // Een meting met datum wint van een zonder; zonder datum aan beide kanten gaat Quantivita voor.
+        XCTAssertFalse(p.fill(from: .init(weightKg: 80), origin: .health))
+        var q = Profile()
+        q.fill(from: .init(weightKg: 72), origin: .quantivita)
+        XCTAssertFalse(q.fill(from: .init(weightKg: 80), origin: .health))
+        XCTAssertTrue(q.fill(from: .init(weightKg: 71, weightDate: day(1)), origin: .health))
+        // Zelf getypt blijft altijd staan, en wist de meetdatum.
+        q.type(\.weightKg, 69, field: "weightKg")
+        XCTAssertNil(q.weightMeasuredAt)
+        XCTAssertFalse(q.fill(from: .init(weightKg: 71, weightDate: day(99)), origin: .health))
+        // Lengte houdt de vaste voorrang: Quantivita voor Apple Gezondheid.
+        q.fill(from: .init(heightCm: 182), origin: .quantivita)
+        XCTAssertFalse(q.fill(from: .init(heightCm: 179), origin: .health))
+    }
+
     func testFillingFromOutsideIsNotAUserChange() {
         var p = Profile()
         p.fill(from: .init(weightKg: 72.44), origin: .quantivita)

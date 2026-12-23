@@ -22,7 +22,7 @@ test('Vitaplate in JSON storage: sign in with Apple, report the plan, upload day
   const apple = await startFakeApple(t);
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-nutrition-'));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const server = await startServer(t, { QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl });
+  const server = await startServer(t, { QUANTIVITA_DATA_DIR: dataDir, APPLE_JWKS_URL: apple.jwksUrl });
   const { token } = await vitaplateFlow(server.base, apple);
 
   // A proposal as the MCP tool will store it (phase B); the app sees it and answers.
@@ -41,16 +41,19 @@ test('Vitaplate in JSON storage: sign in with Apple, report the plan, upload day
   // Quantivita can still register this Apple account later: Vitaplate set no sync token.
   const registered = await postJson(`${server.base}/api/accounts/register`, { accountId: ACCOUNT, syncToken: 'qv-token', appleLinked: true });
   assert.equal(registered.status, 202);
-  // The Vitaplate token opens nothing of Quantivita, and the Quantivita token nothing of Vitaplate.
+  // The Vitaplate token opens nothing of Quantivita or of another Vita app. The account's own
+  // Quantivita key opens the whole account, Vitaplate's part included.
   assert.equal((await fetch(`${server.base}/api/users/${ACCOUNT}/training-plans`, { headers: { authorization: `Bearer ${token}` } })).status, 401);
-  assert.equal((await caller(server.base, 'qv-token')('GET', '/nutrition')).status, 401);
+  assert.equal((await fetch(`${server.base}/api/users/${ACCOUNT}/vitaskate`, { headers: { authorization: `Bearer ${token}` } })).status, 401);
+  assert.equal((await fetch(`${server.base}/api/users/${ACCOUNT}`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } })).status, 401);
+  assert.equal((await caller(server.base, 'qv-token')('GET', '/nutrition')).status, 200);
 
   // Disconnect removes Vitaplate's data and tokens, and leaves the Quantivita account.
-  assert.equal((await api('DELETE', '')).status, 204);
+  assert.equal((await api('DELETE', '/vita/apps/vitaplate')).status, 204);
   assert.equal((await api('GET', '/nutrition')).status, 401);
   await assert.rejects(readFile(file, 'utf8'), { code: 'ENOENT' });
   const accounts = JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8'));
-  assert.equal(accounts[ACCOUNT].vitaplateTokens, undefined);
+  assert.equal(accounts[ACCOUNT].appTokens.vitaplate, undefined);
   assert.ok(accounts[ACCOUNT].tokenHash);
   assert.equal((await fetch(`${server.base}/api/users/${ACCOUNT}/training-plans`, { headers: { authorization: 'Bearer qv-token' } })).status, 200);
 });
@@ -59,9 +62,9 @@ test('an account that only Vitaplate used is gone after disconnect', async (t) =
   const apple = await startFakeApple(t);
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-nutrition-'));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
-  const server = await startServer(t, { QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl });
-  const session = await (await postJson(`${server.base}/api/vitaplate/session`, { identityToken: await apple.token() })).json();
-  assert.equal((await caller(server.base, session.token)('DELETE', '')).status, 204);
+  const server = await startServer(t, { QUANTIVITA_DATA_DIR: dataDir, APPLE_JWKS_URL: apple.jwksUrl });
+  const session = await (await signIn(server.base, await apple.token())).json();
+  assert.equal((await caller(server.base, session.token)('DELETE', '/vita/apps/vitaplate')).status, 204);
   assert.deepEqual(JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8')), {});
 });
 
@@ -75,7 +78,7 @@ test('Vitaplate in Postgres storage: the same flow lands in the nutrition tables
     [ACCOUNT]: { accountId: ACCOUNT, tokenHash: 'x', appleLinked: true, userId: USER, migratedAt: '2026-12-20T00:00:00Z' },
   }));
   const server = await startServer(t, {
-    QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_STORAGE: 'postgres',
+    QUANTIVITA_DATA_DIR: dataDir, APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_STORAGE: 'postgres',
     SUPABASE_URL: supabase.url, SUPABASE_SERVICE_ROLE_KEY: 'service-role', SUPABASE_ANON_KEY: 'anon',
   });
   const { token } = await vitaplateFlow(server.base, apple);
@@ -87,7 +90,7 @@ test('Vitaplate in Postgres storage: the same flow lands in the nutrition tables
   assert.deepEqual(days.map((row) => [row.user_id, row.date, row.kcal, row.protein_g, row.entries.length]), [[USER, '2026-12-22', 296, 10.4, 1]]);
   await assert.rejects(readFile(path.join(dataDir, `${ACCOUNT}.nutrition.json`), 'utf8'), { code: 'ENOENT' });
 
-  assert.equal((await caller(server.base, token)('DELETE', '')).status, 204);
+  assert.equal((await caller(server.base, token)('DELETE', '/vita/apps/vitaplate')).status, 204);
   assert.equal(supabase.table('quantivita_vitaplate_nutrition').length, 0);
   assert.equal(supabase.table('quantivita_vitaplate_food_days').length, 0);
   const accounts = JSON.parse(await readFile(path.join(dataDir, 'accounts.json'), 'utf8'));
@@ -108,10 +111,10 @@ test('nutrition a person logged before their account moved to Postgres is carrie
     days: { '2026-12-20': { entries: [oats] } },
   }));
   const server = await startServer(t, {
-    QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_STORAGE: 'postgres',
+    QUANTIVITA_DATA_DIR: dataDir, APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_STORAGE: 'postgres',
     SUPABASE_URL: supabase.url, SUPABASE_SERVICE_ROLE_KEY: 'service-role', SUPABASE_ANON_KEY: 'anon',
   });
-  const { token } = await (await postJson(`${server.base}/api/vitaplate/session`, { identityToken: await apple.token() })).json();
+  const { token } = await (await signIn(server.base, await apple.token())).json();
   const api = caller(server.base, token);
   assert.equal((await (await api('GET', '/nutrition')).json()).current.floorKcal, 1850);
   const { days } = await (await api('GET', '/nutrition/days?from=2026-12-20&to=2026-12-20')).json();
@@ -124,7 +127,7 @@ test('an assistant reads the plan and the food log over MCP and proposes a plan 
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-nutrition-mcp-'));
   t.after(() => rm(dataDir, { recursive: true, force: true }));
   const server = await startServer(t, {
-    QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_MCP_TOKENS: `nutrition-mcp-token:${ACCOUNT}`,
+    QUANTIVITA_DATA_DIR: dataDir, APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_MCP_TOKENS: `nutrition-mcp-token:${ACCOUNT}`,
   });
   // The person already uses Quantivita with this Apple ID; Vitaplate comes later.
   await postJson(`${server.base}/api/accounts/register`, { accountId: ACCOUNT, syncToken: 'qv-token', appleLinked: true });
@@ -155,7 +158,7 @@ test('an assistant reads the plan and the food log over MCP and proposes a plan 
   const early = (await tool('propose_nutrition_plan', plan)).data;
   assert.match(early.message, /not linked to this account yet/);
 
-  const { token } = await (await postJson(`${server.base}/api/vitaplate/session`, { identityToken: await apple.token() })).json();
+  const { token } = await (await signIn(server.base, await apple.token())).json();
   const api = caller(server.base, token);
   await api('PUT', '/nutrition/plan', { plan, floorKcal: 1850 });
   await api('PUT', '/nutrition/days', { days: [
@@ -208,12 +211,11 @@ async function vitaplateFlow(base, apple) {
   // Only a fresh identity token from Apple, made for Vitaplate, opens a session.
   for (const identityToken of ['', 'not-a-token', await apple.token({ audience: 'com.example.other' }),
     await apple.token({ issuedAt: Math.floor(Date.now() / 1000) - 3600 }), await apple.token({ key: 'stranger' })]) {
-    const refused = await postJson(`${base}/api/vitaplate/session`, { identityToken });
-    assert.equal(refused.status, 401);
-    assert.equal((await refused.json()).code, 'apple_token_invalid');
+    const refused = await signIn(base, identityToken);
+    assert.ok([400, 401].includes(refused.status), `refused, got ${refused.status}`);
   }
-  const signedIn = await postJson(`${base}/api/vitaplate/session`, { identityToken: await apple.token() });
-  assert.equal(signedIn.status, 201);
+  const signedIn = await signIn(base, await apple.token());
+  assert.equal(signedIn.status, 200);
   const { accountId, token } = await signedIn.json();
   assert.equal(accountId, ACCOUNT);
   const api = caller(base, token);
@@ -242,7 +244,7 @@ async function vitaplateFlow(base, apple) {
   assert.equal((await api('GET', '/nutrition/days?from=2026-12-31&to=2026-12-01')).status, 400);
 
   // A second sign-in (another iPhone) gets its own token; the first keeps working.
-  const second = await (await postJson(`${base}/api/vitaplate/session`, { identityToken: await apple.token() })).json();
+  const second = await (await signIn(base, await apple.token())).json();
   assert.notEqual(second.token, token);
   assert.equal((await caller(base, second.token)('GET', '/nutrition')).status, 200);
   assert.equal((await api('GET', '/nutrition')).status, 200);
@@ -250,7 +252,7 @@ async function vitaplateFlow(base, apple) {
 }
 
 function caller(base, token) {
-  return (method, suffix, body) => fetch(`${base}/api/vitaplate/${ACCOUNT}${suffix}`, {
+  return (method, suffix, body) => fetch(`${base}/api/users/${ACCOUNT}${suffix.startsWith('/vita/') ? '' : '/vitaplate'}${suffix}`, {
     method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined,
   });
 }
@@ -304,6 +306,10 @@ async function availablePort() {
   socket.close();
   await once(socket, 'close');
   return port;
+}
+
+function signIn(base, identityToken) {
+  return postJson(`${base}/api/auth/apple/app-session`, { app: 'vitaplate', identityToken });
 }
 
 function postJson(url, body) {

@@ -2184,7 +2184,7 @@ function nutritionToolDefinitions({ readOnly, write }) {
 
 /** True when a Vitaplate app is signed in on this account. */
 async function vitaplateLinked(accountId) {
-  return Boolean((await readAccounts())[safeAccountId(accountId)]?.vitaplateTokens?.length);
+  return Boolean((await readAccounts())[safeAccountId(accountId)]?.appTokens?.vitaplate?.length);
 }
 
 async function callNutritionTool(accountId, name, args, sourceClient) {

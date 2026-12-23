@@ -7,7 +7,7 @@
       "platform": "native-ios",
       "scheme": "QuantivitaNative",
       "tagPrefix": "quantivita-native-ios-v",
-      "currentVersion": "2.9.9",
+      "currentVersion": "2.9.10",
       "bundleIdentifier": "com.bryandijkh.quantivita",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.quantivita.watchkitapp",

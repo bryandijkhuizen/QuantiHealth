@@ -15,6 +15,8 @@ struct VitaskateApp: App {
     @StateObject private var recorder = SessionRecorder()
     @StateObject private var link = WatchLink.shared
     @StateObject private var library = Library()
+    @StateObject private var account = Account()
+    @Environment(\.scenePhase) private var phase
     @AppStorage("appearance") private var appearance = 0
 
     init() { VSFont.register() }
@@ -22,15 +24,19 @@ struct VitaskateApp: App {
     var body: some Scene {
         WindowGroup {
             Fit { RootView() }
-                .environmentObject(recorder).environmentObject(link).environmentObject(library)
+                .environmentObject(recorder).environmentObject(link).environmentObject(library).environmentObject(account)
                 .preferredColorScheme(appearance == 1 ? .light : (appearance == 2 ? .dark : nil))
                 .task {
                     link.activate()
                     await recorder.recoverIfNeeded()
                     await library.reload()
                     // KO-27: wat eerder niet in Apple Gezondheid kwam, proberen we opnieuw. Nooit dubbel (KO-24).
-                    for s in library.sessions where SessionStore.health(s.id) == .failed { try? await HealthRetry.save(s.url) }
+                    for s in library.sessions where !s.isCopy && SessionStore.health(s.id) == .failed { try? await HealthRetry.save(s.url) }
+                    await account.sync(library)
                 }
+                // PR-9: met een account gaan nieuwe sessies vanzelf mee, zodra de app weer in beeld is of er een sessie bij komt.
+                .onChange(of: phase) { _, now in if now == .active { Task { await account.sync(library) } } }
+                .onChange(of: library.sessions) { _, _ in Task { await account.sync(library, force: true) } }
         }
     }
 }
@@ -51,7 +57,7 @@ struct Fit<Content: View>: View {
 }
 
 enum Route: Hashable {
-    case setup, settings, gear, estimate, noLocation, noMotion
+    case setup, settings, gear, estimate, noLocation, noMotion, profile, editProfile
     case lapLine(UUID?)
     case session(UUID), fix(UUID), share(UUID), healthFail(UUID)
 }
@@ -153,7 +159,7 @@ struct RootView: View {
                     on.pickSport = { library.sport = $0 == 0 ? .ice : .inline }
                     on.startLaps = { path.append(.lapLine(nil)) }
                     on.startTour = { request(.init(sport: library.sport, venue: .tour, lapLength: 400, place: nil)) }
-                    on.setUpRink = { path.append(.lapLine(nil)) }; on.nav = go }()
+                    on.setUpRink = { path.append(.lapLine(nil)) }; on.settings = { path.append(.settings) }; on.nav = go }()
                 EmptyMainScreen(m, on: on)
             } else {
                 var on = MainActions()
@@ -205,6 +211,8 @@ struct RootView: View {
         switch r {
         case .setup: SetupFlow(close: back, start: request)
         case .settings: SettingsFlow(back: back, open: { path.append($0) }, rinks: { path = []; tab = .rinks })
+        case .profile: ProfileFlow(back: back, open: { path.append($0) })
+        case .editProfile: ProfileEditFlow(back: back)
         case .gear:
             var m = GearModel(), on = GearActions()
             let _ = { m.skates = []; on.back = back }()
@@ -300,7 +308,7 @@ struct SetupFlow: View {
         let rink = library.rink(for: library.sport)
         var m = SetupModel(), on = SetupActions()
         let _ = { m.sport = library.sport == .ice ? 0 : 1
-            // Vaste afstand en intervallen komen na de eerste versie (hoofdstuk 13, stap 6).
+            // Vaste afstand en intervallen komen na de eerste versie (hoofdstuk 14, stap 6).
             m.kinds = Array(m.kinds.prefix(2))
             m.kind = chosen
             m.stepLabel = chosen == 0 ? L("Rink") : L("Split every")
@@ -606,6 +614,7 @@ struct HealthFailFlow: View {
 
 struct SettingsFlow: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var account: Account
     var back: () -> Void
     var open: (Route) -> Void
     var rinks: () -> Void
@@ -628,14 +637,16 @@ struct SettingsFlow: View {
             m.watch = m.watchConnected ? L("Connected") : L("Not connected")
             m.confirmingDelete = confirming
             m.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-            on.back = back
+            m.profile = (account.profile.name, account.profile.initials, account.photoImage, account.status)
+            m.signedIn = account.signedIn
+            on.back = back; on.profile = { open(.profile) }
             on.speakTimes = { speak = $0 }; on.tapOnWrist = { tap = $0 }; on.hideRouteEnds = { hide = $0 }; on.appearance = { appearance = $0 }
             let settings = { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
             on.location = settings; on.motion = settings; on.health = settings
             on.skates = { open(.gear) }; on.rinks = rinks
             on.export = { export = .init(text: csv()) }
             // IN-4: pas bij de tweede tik.
-            on.delete = { if confirming { library.deleteEverything(); confirming = false } else { confirming = true } }
+            on.delete = { if confirming { library.deleteEverything(); confirming = false; Task { await account.sync(library, force: true) } } else { confirming = true } }
             on.keep = { confirming = false } }()
         SettingsScreen(m, on: on).sheet(item: $export) { Activity(items: [$0.text]) }
     }

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import VitaskateKit
 
@@ -36,6 +37,21 @@ struct SessionSummary: Codable, Identifiable, Equatable {
     var speeds: [Double] = []
     /// Zelf opgegeven aantal rondes, als de app er geen vond.
     var manualLaps: Int?
+    /// Waar als deze sessie alleen als kopie uit het account op dit toestel staat: de ruwe meting is er dan niet (PR-9).
+    var cloudOnly: Bool?
+
+    var isCopy: Bool { cloudOnly == true }
+    /// De sleutel waaronder de sessie in het account staat.
+    var syncID: String { id.uuidString.lowercased() }
+    /// Verandert zodra er iets aan de sessie verandert dat het account moet weten, zoals een verbeterde ronde.
+    var revision: String {
+        var plain = self
+        plain.file = ""; plain.size = 0; plain.cloudOnly = nil
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = (try? encoder.encode(plain)) ?? Data()
+        return SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
 
     var url: URL { SessionStore.folder.appending(path: file) }
     var isTour: Bool { venue == .tour }
@@ -98,8 +114,17 @@ final class Library: ObservableObject {
     @Published var selectedRink: [String: UUID] = [:] { didSet { save(selectedRink, "selectedRink") } }
     @Published var welcomed: Bool { didSet { defaults.set(welcomed, forKey: "welcomed") } }
 
+    /// Sessies die dit toestel alleen als kopie uit het account heeft, met de revisie die de server ervan heeft.
+    private(set) var copies: [SessionSummary] = []
+    private(set) var copyRevisions: [String: String] = [:]
+    /// Hier gewist en nog niet uit het account gehaald.
+    private(set) var deletedIDs: Set<String> = []
+
     private let defaults = UserDefaults.standard
     private var cacheURL: URL { URL.cachesDirectory.appending(path: "sessies-v2.json") }
+    /// Niet in de cache-map: het systeem mag die leegmaken, en dit zijn de enige exemplaren op dit toestel.
+    private var copiesURL: URL { URL.applicationSupportDirectory.appending(path: "account-sessies.json") }
+    private struct CopyFile: Codable { var sessions: [SessionSummary]; var revisions: [String: String] }
 
     init() {
         sport = defaults.string(forKey: "sport").flatMap(Sport.init) ?? .ice
@@ -107,6 +132,8 @@ final class Library: ObservableObject {
         welcomed = defaults.bool(forKey: "welcomed")
         rinks = load("rinks") ?? []
         selectedRink = load("selectedRink") ?? [:]
+        deletedIDs = Set(defaults.stringArray(forKey: "deletedSessions") ?? [])
+        if let file = try? JSONDecoder().decode(CopyFile.self, from: Data(contentsOf: copiesURL)) { copies = file.sessions; copyRevisions = file.revisions }
         sessions = (try? JSONDecoder().decode([SessionSummary].self, from: Data(contentsOf: cacheURL))) ?? []
     }
 
@@ -128,9 +155,51 @@ final class Library: ObservableObject {
                 return s
             }
         }.value
-        sessions = fresh.sorted { $0.start > $1.start }
-        try? JSONEncoder().encode(sessions).write(to: cacheURL, options: .atomic)
+        measured = fresh
+        merge()
         loading = false
+    }
+
+    /// De sessies die op dit toestel gemeten zijn, zoals `reload` ze het laatst vond.
+    private var measured: [SessionSummary]?
+
+    /// Gemeten sessies plus de kopieën uit het account die hier niet gemeten zijn.
+    private func merge() {
+        let own = measured ?? sessions.filter { !$0.isCopy }
+        let ids = Set(own.map(\.id))
+        sessions = (own + copies.filter { !ids.contains($0.id) }).sorted { $0.start > $1.start }
+        try? JSONEncoder().encode(sessions).write(to: cacheURL, options: .atomic)
+    }
+
+    private func saveCopies() {
+        try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(CopyFile(sessions: copies, revisions: copyRevisions)).write(to: copiesURL, options: .atomic)
+        defaults.set(Array(deletedIDs), forKey: "deletedSessions")
+    }
+
+    // MARK: Account (PR-9)
+
+    /// Een sessie uit het account, hier bewaard als kopie.
+    func storeCopy(_ s: SessionSummary, revision: String) {
+        var copy = s
+        copy.cloudOnly = true; copy.file = ""; copy.size = 0
+        copies.removeAll { $0.id == copy.id }
+        copies.append(copy)
+        copyRevisions[copy.syncID] = revision
+    }
+
+    /// Een sessie die in het account gewist is, verdwijnt ook hier.
+    func removeAfterSync(_ syncID: String) {
+        if let s = sessions.first(where: { $0.syncID == syncID }), !s.isCopy { try? SessionStore.delete(s.url); measured?.removeAll { $0.id == s.id } }
+        copies.removeAll { $0.syncID == syncID }
+        copyRevisions[syncID] = nil
+    }
+
+    /// Na een geslaagde ronde synchroniseren: wat gewist moest worden is gewist.
+    func finishSync(deleted: [String]) {
+        deletedIDs.subtract(deleted)
+        saveCopies()
+        merge()
     }
 
     /// Zelf het aantal rondes opgeven voor een sessie waarin de app er geen vond. De tijd wordt gelijk verdeeld.
@@ -166,15 +235,27 @@ final class Library: ObservableObject {
     func saveCache() { try? JSONEncoder().encode(sessions).write(to: cacheURL, options: .atomic) }
 
     func delete(_ s: SessionSummary) {
-        try? SessionStore.delete(s.url)
+        if !s.isCopy { try? SessionStore.delete(s.url) }
+        forget([s])
         sessions.removeAll { $0.id == s.id }
         try? JSONEncoder().encode(sessions).write(to: cacheURL, options: .atomic)
     }
 
     func deleteEverything() {
-        for s in sessions { try? SessionStore.delete(s.url) }
+        for s in sessions where !s.isCopy { try? SessionStore.delete(s.url) }
+        forget(sessions)
         sessions = []; rinks = []; selectedRink = [:]
         try? FileManager.default.removeItem(at: cacheURL)
+    }
+
+    /// Onthoudt dat deze sessies gewist zijn, zodat ze ook uit het account gaan en niet terugkomen.
+    private func forget(_ list: [SessionSummary]) {
+        let ids = Set(list.map(\.id))
+        deletedIDs.formUnion(list.map(\.syncID))
+        copies.removeAll { ids.contains($0.id) }
+        for s in list { copyRevisions[s.syncID] = nil }
+        measured?.removeAll { ids.contains($0.id) }
+        saveCopies()
     }
 
     // MARK: Seizoen

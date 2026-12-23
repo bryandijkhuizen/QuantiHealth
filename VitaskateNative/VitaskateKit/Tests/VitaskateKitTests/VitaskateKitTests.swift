@@ -325,3 +325,106 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(live.laps.count, SessionAnalyzer.run(r).laps.count)
     }
 }
+
+final class ProfileTests: XCTestCase {
+    func testInitials() {
+        var p = Profile()
+        XCTAssertEqual(p.initials, "")
+        p.name = "sam"; XCTAssertEqual(p.initials, "S")
+        p.name = "Sam de Vries"; XCTAssertEqual(p.initials, "SV")
+        p.name = "  Anne-Marie  "; XCTAssertEqual(p.initials, "AM")
+    }
+
+    func testTypedValuesWinOverQuantivitaAndHealth() {
+        var p = Profile()
+        p.type(\.weightKg, 70, field: "weightKg")
+        XCTAssertFalse(p.fill(from: .init(weightKg: 74.26), origin: .quantivita))
+        XCTAssertEqual(p.weightKg, 70)
+        XCTAssertTrue(p.fill(from: .init(heightCm: 181.4, birthYear: 1990, sex: .female), origin: .health))
+        XCTAssertEqual(p.heightCm, 181)
+        XCTAssertEqual(p.origins["heightCm"], .health)
+        // Quantivita gaat voor Apple Gezondheid, en niet andersom.
+        XCTAssertTrue(p.fill(from: .init(heightCm: 182), origin: .quantivita))
+        XCTAssertFalse(p.fill(from: .init(heightCm: 179), origin: .health))
+        XCTAssertEqual(p.heightCm, 182)
+        XCTAssertEqual(p.origins["heightCm"], .quantivita)
+    }
+
+    func testFillingFromOutsideIsNotAUserChange() {
+        var p = Profile()
+        p.fill(from: .init(weightKg: 72.44), origin: .quantivita)
+        XCTAssertEqual(p.weightKg, 72.4)
+        XCTAssertTrue(p.stamps.isEmpty)
+        XCTAssertTrue(p.shared(by: "vitaskate").isEmpty)
+        XCTAssertFalse(p.fill(from: .init(weightKg: 900), origin: .quantivita))
+    }
+
+    func testSharedProfileNewestWinsPerField() {
+        let t = { Date(timeIntervalSince1970: $0) }
+        var mine = Profile()
+        mine.type(\.name, "Sam", field: "name", now: t(100))
+        mine.type(\.weightKg, 70, field: "weightKg", now: t(100))
+        mine.fill(from: .init(heightCm: 181), origin: .health)
+        // Alleen wat zelf is ingevuld gaat naar het gedeelde profiel.
+        XCTAssertEqual(Set(mine.shared(by: "vitaskate").keys), ["name", "weightKg"])
+
+        XCTAssertTrue(mine.adopt([
+            "name": .init(value: "Older", updatedAt: t(50), by: "vitaplate"),
+            "weightKg": .init(value: "71.5", updatedAt: t(200), by: "vitaplate"),
+            "heightCm": .init(value: nil, updatedAt: t(200), by: "vitaplate"),
+            "sex": .init(value: "male", updatedAt: t(200), by: "vitaskate"),
+            "birthYear": .init(value: "soon", updatedAt: t(200), by: "vitaplate"),
+        ], app: "vitaskate"))
+        XCTAssertEqual(mine.name, "Sam")
+        XCTAssertEqual(mine.weightKg, 71.5)
+        XCTAssertEqual(mine.origins["weightKg"], .vita)
+        // Wat Apple Gezondheid invulde blijft staan als een andere app het veld leeg heeft.
+        XCTAssertEqual(mine.heightCm, 181)
+        XCTAssertEqual(mine.origins["sex"], .typed)
+        XCTAssertNil(mine.birthYear)
+        // Een waarde uit een andere Vita-app gaat voor Quantivita en Apple Gezondheid, en gaat niet terug omhoog.
+        XCTAssertFalse(mine.fill(from: .init(weightKg: 80), origin: .quantivita))
+        XCTAssertEqual(Set(mine.shared(by: "vitaskate").keys), ["name", "sex"])
+        // Een schaatsvoorkeur raakt de gedeelde velden niet.
+        mine.type(\.homeRink, "Rink", now: t(300))
+        XCTAssertEqual(mine.updatedAt, t(300))
+        XCTAssertEqual(mine.stamps["name"], t(100))
+    }
+
+    private func session(_ meters: Double, _ time: Double, lap: Double? = nil, length: Double = 400, tour: Bool = false, sport: Sport = .ice) -> PersonalRecords.Session {
+        .init(id: UUID(), start: Date(timeIntervalSince1970: meters), sport: sport, isTour: tour, lapLength: length, distance: meters, movingTime: time, bestLap: lap)
+    }
+
+    func testRecords() {
+        let list = [session(4000, 500, lap: 44), session(8000, 900, lap: 41.5), session(2000, 200, lap: 30, length: 250),
+                    session(30_000, 4000, tour: true), session(500, 40, lap: 38), session(0, 0), session(9000, 900, lap: 39, sport: .inline)]
+        let r = PersonalRecords(list, sport: .ice)
+        XCTAssertEqual(r.sessions, 5)
+        XCTAssertEqual(r.distance, 44_500)
+        XCTAssertEqual(r.fastestLapLength, 400)
+        XCTAssertEqual(r.fastestLap?.value, 38)
+        XCTAssertEqual(r.longestSession?.value, 30_000)
+        // De sessie van 500 m is te kort voor een snelheidsrecord.
+        XCTAssertEqual(r.fastestAverage!.value, 10, accuracy: 0.001)
+        XCTAssertEqual(PersonalRecords(list).sessions, 6)
+        XCTAssertNil(PersonalRecords([]).fastestLap)
+    }
+
+    func testSyncPlan() {
+        let plan = SessionSyncPlan(
+            local: ["new": "1", "same": "1", "changed": "2", "goneThere": "1", "trashed": "1"],
+            copies: ["copy": "1", "copyChanged": "1", "copyGone": "1", "copyMissing": "1"],
+            deleted: ["trashed", "alreadyGone"],
+            remote: [.init(id: "same", revision: "1", deleted: false), .init(id: "changed", revision: "1", deleted: false),
+                     .init(id: "goneThere", revision: nil, deleted: true), .init(id: "trashed", revision: "1", deleted: false),
+                     .init(id: "alreadyGone", revision: nil, deleted: true), .init(id: "copy", revision: "1", deleted: false),
+                     .init(id: "copyChanged", revision: "2", deleted: false), .init(id: "copyGone", revision: nil, deleted: true),
+                     .init(id: "other", revision: "1", deleted: false)])
+        // Een kopie die de server niet (meer) kent gaat terug omhoog: zo raakt na opnieuw inloggen niets kwijt.
+        XCTAssertEqual(plan.upload, ["changed", "copyMissing", "new"])
+        XCTAssertEqual(plan.download, ["copyChanged", "other"])
+        XCTAssertEqual(plan.deleteLocal, ["copyGone", "goneThere"])
+        XCTAssertEqual(plan.deleteRemote, ["trashed"])
+        XCTAssertTrue(SessionSyncPlan(local: ["a": "1"], copies: [:], deleted: [], remote: [.init(id: "a", revision: "1", deleted: false)]).isEmpty)
+    }
+}

@@ -30,7 +30,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Vitaskate shows your heart rate and keeps heart rate and energy with your session.</string>
+	<string>Vitaskate shows your heart rate and keeps heart rate and energy with your session. If you ask for it, it reads your weight, height, birth year and sex for your profile.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Vitaskate saves each session as one workout, with distance, laps and route.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

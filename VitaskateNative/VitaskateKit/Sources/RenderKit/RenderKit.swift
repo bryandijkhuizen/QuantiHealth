@@ -41,7 +41,15 @@ func pixels(_ image: CGImage, _ w: Int, _ h: Int) -> [UInt8] {
     for entry in entries where filter == nil || entry.id.localizedCaseInsensitiveContains(filter!) {
         let folder = entry.folder ?? (light ? "licht" : "donker")
         let designURL = designs.appendingPathComponent(folder).appendingPathComponent(entry.id + ".png")
-        guard let design = load(designURL) else { print("\(entry.id): geen ontwerp op \(designURL.path)"); continue }
+        guard let design = load(designURL) else {
+            // Nog geen ontwerp: teken het scherm op 390 breed en zo hoog als het wordt. Dat is dan het ontwerp.
+            let fresh = ImageRenderer(content: entry.view.frame(width: 390).frame(minHeight: 844).fixedSize(horizontal: false, vertical: true)
+                .environment(\.vsStatic, true).environment(\.colorScheme, light ? .light : .dark).environment(\.locale, Locale(identifier: "en")))
+            fresh.scale = 2
+            if let image = fresh.cgImage { save(image, out.appendingPathComponent(entry.id + (light ? "-licht" : "") + ".png")) }
+            print("\(entry.id): geen ontwerp op \(designURL.path), wel getekend")
+            continue
+        }
         let w = design.width, h = design.height
         let view = entry.view
             .frame(width: CGFloat(w) / 2, height: CGFloat(h) / 2)

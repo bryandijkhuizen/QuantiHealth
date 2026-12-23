@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "BBB7B57A426866B5439F8FCA"
+               BlueprintIdentifier = "ED5DAE4D02CA521CC430F782"
                BuildableName = "VitaplateNative.app"
                BlueprintName = "VitaplateNative"
                ReferencedContainer = "container:VitaplateNative.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBB7B57A426866B5439F8FCA"
+            BlueprintIdentifier = "ED5DAE4D02CA521CC430F782"
             BuildableName = "VitaplateNative.app"
             BlueprintName = "VitaplateNative"
             ReferencedContainer = "container:VitaplateNative.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBB7B57A426866B5439F8FCA"
+            BlueprintIdentifier = "ED5DAE4D02CA521CC430F782"
             BuildableName = "VitaplateNative.app"
             BlueprintName = "VitaplateNative"
             ReferencedContainer = "container:VitaplateNative.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBB7B57A426866B5439F8FCA"
+            BlueprintIdentifier = "ED5DAE4D02CA521CC430F782"
             BuildableName = "VitaplateNative.app"
             BlueprintName = "VitaplateNative"
             ReferencedContainer = "container:VitaplateNative.xcodeproj">

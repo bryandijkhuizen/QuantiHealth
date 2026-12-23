@@ -8,6 +8,7 @@ struct ProfileScreen: View {
     @Query private var profiles: [Profile]
     @Environment(\.modelContext) private var context
     @Environment(VitaplateHealthKitService.self) private var health: VitaplateHealthKitService?
+    @Environment(VitaplateAccount.self) private var account: VitaplateAccount?
 
     @State private var weight: Double?
     @State private var height: Double?
@@ -22,6 +23,13 @@ struct ProfileScreen: View {
         ExpenditureRule.measuredAverage(health?.snapshot.energyDays ?? [], today: .now)
     }
 
+    /// True when a fact shown here was set in another Vita app.
+    private var comesFromVita: Bool {
+        guard account?.isConnected == true else { return false }
+        if let profile = profiles.first { return !profile.shareable.sharing.fromVita.isEmpty }
+        return account?.shared?.fields.values.contains { $0.value != nil && $0.by != ProfileShareRule.app } == true
+    }
+
     private var facts: PersonFacts? {
         guard let weight, let height, let age, let sex,
               (30...300).contains(weight), (120...230).contains(height), (16...100).contains(age)
@@ -31,9 +39,16 @@ struct ProfileScreen: View {
 
     var body: some View {
         VPDetailScreen(title: String(localized: "About you")) {
-            Text(String(localized: "Vitaplate uses this to estimate what you burn in a day. It stays on this iPhone."))
+            Text(account?.isConnected == true
+                ? String(localized: "Vitaplate uses this to estimate what you burn in a day. Weight, height, age and sex are shared with your other Vita apps.")
+                : String(localized: "Vitaplate uses this to estimate what you burn in a day. It stays on this iPhone."))
                 .vpText(.small, color: VPColor.inkMuted)
                 .padding(.horizontal, VPSpacing.xxs)
+            if comesFromVita {
+                Text(String(localized: "Some of this comes from another Vita app. Change it here and the other apps follow."))
+                    .vpText(.small, color: VPColor.inkMuted)
+                    .padding(.horizontal, VPSpacing.xxs)
+            }
             VPCard(padding: 0) {
                 VStack(spacing: 0) {
                     VPValueRow(label: String(localized: "Weight"), value: $weight, unit: "kg")
@@ -110,11 +125,17 @@ struct ProfileScreen: View {
         isLoaded = true
         guard let known = profiles.first?.facts else {
             // A first time: start from what Apple Health knows.
-            guard let snapshot = health?.snapshot else { return }
-            weight = snapshot.weightKg.map { ($0 * 10).rounded() / 10 }
-            height = snapshot.heightCm?.rounded()
-            age = snapshot.birthYear.map { Double(year - $0) }
-            sex = snapshot.sex
+            let snapshot = health?.snapshot
+            weight = snapshot?.weightKg.map { ($0 * 10).rounded() / 10 }
+            height = snapshot?.heightCm?.rounded()
+            age = snapshot?.birthYear.map { Double(year - $0) }
+            sex = snapshot?.sex
+            // What another Vita app knows goes before Apple Health: the person typed it.
+            func shared(_ field: SharedField) -> String? { account?.shared?.fields[field.rawValue]?.value }
+            if let value = shared(.weightKg).flatMap(Double.init) { weight = (value * 10).rounded() / 10 }
+            if let value = shared(.heightCm).flatMap(Double.init) { height = value.rounded() }
+            if let value = shared(.birthYear).flatMap(Double.init) { age = Double(year) - value }
+            if let value = shared(.sex).flatMap(BiologicalSex.init(rawValue:)) { sex = value }
             return
         }
         weight = known.weightKg
@@ -129,7 +150,7 @@ struct ProfileScreen: View {
         if let profile = profiles.first {
             profile.facts = facts
         } else {
-            context.insert(Profile(facts: facts))
+            context.insert(Profile(ProfileShareRule.starting(facts, prefilled: account?.shared)))
         }
         try? context.save()
         onDone()

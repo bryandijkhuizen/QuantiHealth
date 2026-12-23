@@ -128,7 +128,7 @@ struct PlanScreen: View {
                     Text(String(localized: "What you log stays on this iPhone, and in Apple Health if you connect it. A search or a scanned barcode goes to Open Food Facts."))
                         .vpText(.small, color: VPColor.inkMuted)
                     Text(account?.isConnected == true
-                        ? String(localized: "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there.")
+                        ? String(localized: "You connected your account, so your plan and what you log also go to the Quantivita server, where an assistant you linked can read them. Disconnect removes them there. Weight, height, age and sex from About you are shared with your other Vita apps, and stay for those apps after you disconnect.")
                         : String(localized: "Nothing goes to a server unless you connect your account above."))
                         .vpText(.small, color: VPColor.inkMuted)
                 }

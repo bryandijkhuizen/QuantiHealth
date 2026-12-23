@@ -29,6 +29,8 @@ account registered with the homeserver (`POST /api/accounts/register`).
 - `src/components/widgets/` — reusable widget primitives (metric, sparkline, line chart, workout summary).
 - `src/pages/` — one page per sidebar domain; only Overview is wired to real data so far.
 - `src/lib/api.ts` — fetch wrapper for the MCP server's `/api/me/*` endpoints.
+- `src/lib/whatsNew.ts` — release notes per version for the "What's New" dialog; add an entry when
+  you raise `version` in `package.json`. `?whatsNewPreview` forces the dialog on the dev server.
 
 ## Status
 

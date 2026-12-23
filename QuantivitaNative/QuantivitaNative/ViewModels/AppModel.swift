@@ -154,56 +154,75 @@ final class AppModel: ObservableObject {
             account = try accounts.load()
             launchedWithSavedAccount = account != nil
             if let account {
-                planLibrary = planStore.load(accountId: account.accountId)
-                let cached = cache.load(accountId: account.accountId)
-                if let cached {
-                    mergeState = cached.workoutMerges ?? WorkoutMergeState()
-                    summary = cached.summary
-                    workouts = cached.workouts.filter { !$0.isProgressa }
-                    trainingWorkouts = Self.uniqueTrainingWorkouts(cached.workouts.filter(\.isProgressa))
-                    dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
-                    recovery = dailyScores.recovery
-                    healthConnectionLabel = cached.summary.hasAnyHealthData ? "Data available" : "Permission reviewed"
-                }
-                try await api.register(account)
+                // Show the saved dashboard right away: a slow or unreachable homeserver must
+                // not leave a signed-in user on the sign-in screen.
+                stage = restoreCachedDashboard(for: account) ? .dashboard : .permissions
+                do { try await api.register(account) }
+                catch { if !Self.isCancellation(error) { message = Self.offlineMessage } }
                 Task { await syncPlans() }
-                stage = cached == nil ? .permissions : .dashboard
-                await refreshProgressaStatus()
-                await refreshStravaStatus()
-                if stage == .dashboard { await refreshAll(showErrors: false) }
+                await refreshAfterSignIn()
             }
         } catch where !Self.isCancellation(error) {
             message = error.localizedDescription
         } catch {}
     }
 
+    /// Puts an account's cached dashboard (and plans) back on screen, the same way for a
+    /// launch and for a sign-in. False when this device has no cache for the account yet.
+    private func restoreCachedDashboard(for account: QuantivitaAccount) -> Bool {
+        planLibrary = planStore.load(accountId: account.accountId)
+        guard let cached = cache.load(accountId: account.accountId) else { return false }
+        mergeState = cached.workoutMerges ?? WorkoutMergeState()
+        summary = cached.summary
+        workouts = cached.workouts.filter { !$0.isProgressa }
+        trainingWorkouts = Self.uniqueTrainingWorkouts(cached.workouts.filter(\.isProgressa))
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
+        recovery = dailyScores.recovery
+        healthConnectionLabel = cached.summary.hasAnyHealthData ? "Data available" : "Permission reviewed"
+        return true
+    }
+
+    /// What every way into a session ends with (launch, Apple sign-in, offline): connection
+    /// status, then a full refresh once the dashboard is showing. Must run with `isLoading`
+    /// cleared, or refreshAll() skips itself and the log stays empty until the next launch.
+    private func refreshAfterSignIn() async {
+        guard account != nil else { return }
+        await refreshProgressaStatus()
+        await refreshStravaStatus()
+        if stage == .dashboard { await refreshAll(showErrors: false) }
+    }
+
+    private static let offlineMessage = "Offline mode is active. Server sync will retry when the homeserver is available."
+
     func continueOffline() async {
         guard !isLoading else { return }
         isLoading = true
-        defer { isLoading = false }
         do {
-            account = try accounts.ensureLocalAccount()
-            planLibrary = planStore.load(accountId: account!.accountId)
-            stage = cache.load(accountId: account!.accountId) == nil ? .permissions : .dashboard
-            do { try await api.register(account!) }
-            catch { message = "Offline mode is active. Server sync will retry when the homeserver is available." }
+            let account = try accounts.ensureLocalAccount()
+            self.account = account
+            stage = restoreCachedDashboard(for: account) ? .dashboard : .permissions
+            do { try await api.register(account) }
+            catch { message = Self.offlineMessage }
         } catch { message = error.localizedDescription }
+        isLoading = false
+        await refreshAfterSignIn()
     }
 
     func signInWithApple(userIdentifier: String, identityToken: Data? = nil, nonce: String? = nil) async {
         guard !isLoading else { return }
         isLoading = true
-        defer { isLoading = false }
         do {
-            account = try accounts.linkAppleUser(userIdentifier)
-            planLibrary = planStore.load(accountId: account!.accountId)
-            stage = .permissions
+            let account = try accounts.linkAppleUser(userIdentifier)
+            self.account = account
+            stage = restoreCachedDashboard(for: account) ? .dashboard : .permissions
             do {
-                try await api.register(account!)
+                try await api.register(account)
                 await linkSharedAccount(identityToken: identityToken, nonce: nonce)
             }
             catch { message = "Signed in. Server sync will retry when the homeserver is available." }
         } catch { message = error.localizedDescription }
+        isLoading = false
+        await refreshAfterSignIn()
     }
 
     /// Signs in to the shared Quantivita/Progressa user with the same Apple ID and binds this

@@ -19,7 +19,16 @@ struct RDWorkoutLogScreen: View {
                 filterChips
                 lastSyncLabel
                 if weeks.isEmpty {
-                    RDUnavailableNotice(text: "No activities yet.")
+                    if model.isLoading {
+                        // First load after signing in: nothing cached yet, Health is still being read.
+                        HStack(spacing: RDSpacing.sm) {
+                            ProgressView()
+                            Text("Loading activities…").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, RDSpacing.lg)
+                    } else {
+                        RDUnavailableNotice(text: "No activities yet.")
+                    }
                 }
                 ForEach(weeks) { week in
                     weekSection(week)

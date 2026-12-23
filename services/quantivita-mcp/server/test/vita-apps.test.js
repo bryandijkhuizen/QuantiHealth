@@ -180,6 +180,36 @@ test('Vitaskate signs in with Apple, syncs, and cannot reach Quantivita data', a
   const other = await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaskate', identityToken: await identityToken(BUNDLE, 'apple-subject-2') });
   assert.equal((await call('GET', `${base}/vitaskate`, other.body.token)).status, 401);
 
+  // Live updates: the second phone keeps a connection open and hears about changes at once.
+  const heard = [];
+  const live = new AbortController();
+  const stream = await fetch(`${endpoint}${base}/vita/events`, { headers: { authorization: `Bearer ${second.body.token}` }, signal: live.signal });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type'), /text\/event-stream/);
+  (async () => {
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of stream.body) {
+        for (const line of decoder.decode(chunk).split('\n')) if (line.startsWith('data: ')) heard.push(line.slice(6));
+      }
+    } catch { /* closed below */ }
+  })();
+  t.after(() => live.abort());
+  const hears = async (what) => {
+    for (let i = 0; i < 100 && !heard.includes(what); i += 1) await new Promise((resolve) => setTimeout(resolve, 20));
+    return heard.includes(what);
+  };
+  // Another account, and a request without a token, get no connection.
+  assert.equal((await call('GET', `${base}/vita/events`, other.body.token)).status, 401);
+  assert.equal((await call('GET', `${base}/vita/events`, null)).status, 401);
+  // Sending the same profile again is not news; a changed field is.
+  await call('PUT', `${base}/vita/profile`, token, { fields: { name: { value: 'Sam', updatedAt: '2026-12-10T10:00:00Z' } } });
+  await call('PUT', `${base}/vitaskate/sessions/${SESSION}`, token, { revision: 'r2', session });
+  assert.ok(await hears('vitaskate'));
+  assert.ok(!heard.includes('profile'));
+  await call('PUT', `${base}/vita/profile`, token, { fields: { heightCm: { value: 180, updatedAt: '2026-12-12T10:00:00Z' } } });
+  assert.ok(await hears('profile'));
+
   // Quantivita registers later with its own sync token and Vitaskate then gets its body data.
   assert.equal((await call('POST', '/api/accounts/register', null, { accountId, syncToken: 'quantivita-token', appleLinked: true })).status, 202);
   assert.equal((await call('POST', `${base}/ingest`, 'quantivita-token', { profile: { heightCm: 181, birthYear: 1990 }, daily: [{ date: '2026-12-21', bodyMassKg: 72.4 }] })).status < 300, true);
@@ -187,6 +217,13 @@ test('Vitaskate signs in with Apple, syncs, and cannot reach Quantivita data', a
   assert.equal(withQuantivita.heightCm, 181);
   assert.equal(withQuantivita.weightKg, 72.4);
   assert.equal(withQuantivita.birthYear, 1990);
+  // The phone hears that Quantivita has new body data; an ingest that changes nothing about it is quiet.
+  assert.ok(await hears('quantivita'));
+  heard.length = 0;
+  await call('POST', `${base}/ingest`, 'quantivita-token', { profile: { heightCm: 181 }, daily: [{ date: '2026-12-21', steps: 4000 }] });
+  await call('PUT', `${base}/vitaskate/sessions/${SESSION}`, token, { revision: 'r3', session });
+  assert.ok(await hears('vitaskate'));
+  assert.ok(!heard.includes('quantivita'));
 
   // Deleting a session leaves a marker for other phones.
   assert.equal((await call('DELETE', `${base}/vitaskate/sessions/${SESSION}`, token)).status, 204);

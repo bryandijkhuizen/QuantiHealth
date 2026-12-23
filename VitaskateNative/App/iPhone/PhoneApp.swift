@@ -33,9 +33,15 @@ struct VitaskateApp: App {
                     // KO-27: wat eerder niet in Apple Gezondheid kwam, proberen we opnieuw. Nooit dubbel (KO-24).
                     for s in library.sessions where !s.isCopy && SessionStore.health(s.id) == .failed { try? await HealthRetry.save(s.url) }
                     await account.sync(library)
+                    account.listen(library, active: phase == .active)
                 }
                 // PR-9: met een account gaan nieuwe sessies vanzelf mee, zodra de app weer in beeld is of er een sessie bij komt.
-                .onChange(of: phase) { _, now in if now == .active { Task { await account.sync(library) } } }
+                .onChange(of: phase) { _, now in
+                    if now == .active { Task { await account.sync(library) } }
+                    // PR-13: alleen live zolang de app in beeld is.
+                    account.listen(library, active: now == .active)
+                }
+                .onChange(of: account.signedIn) { _, _ in account.listen(library, active: phase == .active) }
                 .onChange(of: library.sessions) { _, _ in Task { await account.sync(library, force: true) } }
         }
     }

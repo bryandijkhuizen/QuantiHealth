@@ -153,6 +153,43 @@ final class WorkoutDecodingTests: XCTestCase {
         XCTAssertNil(wire["runningPowerWatts"])
     }
 
+    func testSwimLapsCarryStrokeStyleAndOnlyMeasuredStrokes() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func lap(_ offset: TimeInterval, style: Int?) -> HKWorkoutEvent {
+            HKWorkoutEvent(type: .lap, dateInterval: .init(start: start.addingTimeInterval(offset), duration: 30),
+                           metadata: style.map { [HKMetadataKeySwimmingStrokeStyle: NSNumber(value: $0)] })
+        }
+        let pause = HKWorkoutEvent(type: .pause, dateInterval: .init(start: start.addingTimeInterval(60), duration: 0), metadata: nil)
+        let laps = HealthKitService.swimLaps(
+            events: [lap(30, style: 4), pause, lap(0, style: 2), lap(90, style: nil)],
+            strokes: [(start.addingTimeInterval(1), 8), (start.addingTimeInterval(15), 7), (start.addingTimeInterval(31), 12)]
+        )
+        XCTAssertEqual(laps.map(\.strokeStyle), ["freestyle", "breaststroke", nil])
+        XCTAssertEqual(laps.map(\.strokeCount), [15, 12, nil])
+        XCTAssertEqual(laps.map(\.durationSeconds), [30, 30, 30])
+        XCTAssertEqual(HealthKitService.swimmingLocationType([HKMetadataKeySwimmingLocationType: NSNumber(value: 1)]), "pool")
+        XCTAssertNil(HealthKitService.swimmingLocationType(nil))
+    }
+
+    func testRunningAndSwimmingTelemetryReachTheUploadPayload() throws {
+        var workout = Workout(id: "swim", title: "Swimming", startTime: .now, durationMinutes: 30, energyKcal: 250)
+        var telemetry = WorkoutTelemetry()
+        telemetry.runningSpeedMetersPerSecond = 3.1
+        telemetry.runningPowerSamples = [.init(time: "2026-10-29T08:00:00Z", endTime: "2026-10-29T08:00:03Z", value: 240)]
+        telemetry.swimmingStrokeCount = 620
+        telemetry.swimmingLapLengthMeters = 25
+        telemetry.swimLaps = [.init(startTime: "2026-10-29T08:00:00Z", endTime: "2026-10-29T08:00:30Z", durationSeconds: 30, strokeStyle: "freestyle", strokeCount: 15)]
+        workout.telemetry = telemetry
+        let decoded = try JSONDecoder().decode(Workout.self, from: JSONEncoder().encode(workout))
+        XCTAssertEqual(decoded.telemetry, telemetry)
+        let wire = APIClient().workoutPayload(decoded)
+        XCTAssertEqual(wire["runningSpeedMetersPerSecond"] as? Double, 3.1)
+        XCTAssertEqual(wire["swimmingStrokeCount"] as? Double, 620)
+        XCTAssertEqual((wire["swimLaps"] as? [[String: Any]])?.first?["strokeStyle"] as? String, "freestyle")
+        XCTAssertEqual((wire["runningPowerSamples"] as? [[String: Any]])?.first?["value"] as? Double, 240)
+        XCTAssertNil(wire["swimmingDistanceMeters"])
+    }
+
     func testProgressaDetailDecodesWithoutLosingSetMetadata() throws {
         let json = #"""
         {

@@ -40,7 +40,9 @@ home server's self-hosted runner, runs `scripts/release_quantivita_desktop.sh`. 
 rsyncs this folder to `~/stacks/quantivita-desktop/` and runs `docker compose up -d --build`
 there, using the `Dockerfile` in this folder (Vite build → `nginx:alpine`).
 
-- Port: `8090` (host) → `80` (container), see `docker-compose.yml`.
+- Port: `8091` (host) → `80` (container), see `docker-compose.yml`. When that port is taken on
+  the home server, set `QUANTIVITA_DESKTOP_PORT` in `~/stacks/quantivita-desktop/.env`; the
+  deploy script reads the same file for its checks.
 - Health check: `GET /healthz`. The deploy also asks for `/api/auth/config` through the
   container, so it fails when the dashboard cannot reach the homeserver.
 - API: nginx sends `/api/` and `/auth/` to the homeserver, so the browser sees one origin and
@@ -49,7 +51,7 @@ there, using the `Dockerfile` in this folder (Vite build → `nginx:alpine`).
   it in `~/stacks/quantivita-desktop/.env` when the homeserver listens somewhere else.
 - Hostname: proposed `quantivita.bryandijkh.com`. Like `api.quantivita.bryandijkh.com`, the
   reverse-proxy/DNS entry lives on the home server itself, outside this repo: point it at
-  `127.0.0.1:8090`.
+  `127.0.0.1:8091`.
 - Sign-in with account id and sync token works as soon as the hostname does. "Sign in with
   Apple" comes back through `api.quantivita.bryandijkh.com`, so it also needs, in
   `~/stacks/quantivita/.env`: the dashboard's origin in `QUANTIVITA_WEB_ORIGINS`, and

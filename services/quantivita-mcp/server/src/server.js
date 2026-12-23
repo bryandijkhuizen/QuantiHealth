@@ -45,6 +45,7 @@ import {
 } from './identity.js';
 import { createPostgresStore } from './postgres-store.js';
 import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
+import { registerVitaAppRoutes, vitaDirs, appForToken, appTokenMayAccess, parseAppBundles } from './vita-apps.js';
 import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -87,7 +88,10 @@ const mcpSdkTransports = new Map();
 const oauthClients = new Map();
 const oauthCodes = new Map();
 const MCP_HISTORY_DAYS = 365;
-const appleJwks = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'));
+const appleJwks = createRemoteJWKSet(new URL(process.env.APPLE_JWKS_URL || 'https://appleid.apple.com/auth/keys'));
+// The Vita apps that may sign in with Apple's identity token, each with its bundle id.
+const vitaApps = parseAppBundles(process.env.VITA_APP_BUNDLE_IDS
+  || 'vitaskate=com.bryandijkh.vitaskate,vitaplate=com.bryandijkh.vitaplate');
 const appleStates = new Set();
 const appleReturnTo = new Map();
 const observability = createObservability({
@@ -258,7 +262,8 @@ app.post('/api/accounts/register', async (request, response) => {
   const accounts = await readAccounts();
   const existing = accounts[safeAccountId(accountId)];
   const tokenHash = hashToken(syncToken);
-  if (existing && existing.tokenHash !== tokenHash) {
+  // An account that Vitaskate created has no sync token yet; Quantivita may then add its own.
+  if (existing?.tokenHash && existing.tokenHash !== tokenHash) {
     response.status(409).json({ error: 'Account is already registered with a different sync token' });
     return;
   }
@@ -302,11 +307,33 @@ app.get('/api/auth/shared-signin', (_request, response) => {
 
 app.use('/api/users/:accountId', async (request, response, next) => {
   const token = bearerToken(request);
-  if (!(await isAuthorized(request.params.accountId, token))) {
-    response.status(401).json({ error: 'Unauthorized' });
+  if (await isAuthorized(request.params.accountId, token)) {
+    next();
     return;
   }
-  next();
+  // A Vita app's token only opens the shared profile and that app's own routes.
+  const tokenApp = await appOfToken(request.params.accountId, token);
+  if (tokenApp && appTokenMayAccess(tokenApp, request.path)) {
+    next();
+    return;
+  }
+  response.status(401).json({ error: 'Unauthorized' });
+});
+
+registerVitaAppRoutes(app, {
+  dataDir, apps: vitaApps, readAccounts, writeAccounts, safeAccountId, hashToken, bearerToken, accountIdForAppleSubject,
+  verifyAppleIdentityToken: async (identityToken, audience) => (await jwtVerify(identityToken, appleJwks, {
+    issuer: 'https://appleid.apple.com',
+    audience,
+  })).payload,
+  // What Quantivita already knows about the body, so a Vita app does not ask again.
+  quantivitaProfile: async (accountId) => {
+    const accounts = await readAccounts();
+    if (!accounts[safeAccountId(accountId)]?.tokenHash) return null;
+    const data = await readUserData(accountId);
+    const { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex } = profileSummaryForMcp(data, {});
+    return { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex };
+  },
 });
 
 app.delete('/api/users/:accountId', async (request, response) => {
@@ -322,6 +349,7 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.settings.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
+  for (const dir of vitaDirs(dataDir, safeAccountId(accountId), Object.keys(vitaApps))) await rm(dir, { recursive: true, force: true });
   response.status(204).end();
 });
 
@@ -4322,7 +4350,13 @@ async function isAuthorized(accountId, syncToken) {
   if (!accountId || !syncToken) return false;
   const accounts = await readAccounts();
   const account = accounts[safeAccountId(accountId)];
-  return account?.tokenHash === hashToken(syncToken);
+  return Boolean(account?.tokenHash) && account.tokenHash === hashToken(syncToken);
+}
+
+async function appOfToken(accountId, token) {
+  if (!accountId || !token) return null;
+  const accounts = await readAccounts();
+  return appForToken(accounts[safeAccountId(accountId)], hashToken(token));
 }
 
 function bearerToken(request) {

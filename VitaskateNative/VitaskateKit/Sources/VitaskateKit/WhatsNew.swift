@@ -18,7 +18,12 @@ public struct WhatsNewRelease: Equatable, Sendable {
 /// TestFlight of de App Store gaat; een versie zonder regel toont geen scherm.
 public enum WhatsNewCatalog {
     public static let releases: [WhatsNewRelease] = [
-        WhatsNewRelease(version: "0.3.0", items: [
+        // 0.3.2 is de eerste versie die dit scherm toont, dus die vertelt wat er sinds 0.3.0 bij kwam.
+        WhatsNewRelease(version: "0.3.2", items: profileAndSpeed),
+        WhatsNewRelease(version: "0.3.0", items: profileAndSpeed),
+    ]
+
+    static let profileAndSpeed: [WhatsNewItem] = [
             WhatsNewItem(
                 icon: "M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 20c0-3.300 3.600-6 8-6s8 2.700 8 6",
                 title: "Your profile",
@@ -34,7 +39,6 @@ public enum WhatsNewCatalog {
                 title: "Speed in Apple Health",
                 detail: "Your average and top speed are now saved with each workout in Apple Health."
             ),
-        ]),
     ]
 }
 

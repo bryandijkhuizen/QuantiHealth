@@ -16,6 +16,10 @@ struct ProfileScreen: View {
     @State private var sex: BiologicalSex?
     @State private var activity = ActivityLevel.light
     @State private var isLoaded = false
+    /// What was filled in automatically, to see whether the person changed anything since.
+    @State private var filled: Filled?
+
+    private struct Filled: Equatable { var weight: Double?, height: Double?, age: Double?, sex: BiologicalSex? }
 
     private var year: Int { Calendar.current.component(.year, from: .now) }
 
@@ -28,6 +32,17 @@ struct ProfileScreen: View {
         guard account?.isConnected == true else { return false }
         if let profile = profiles.first { return !profile.shareable.sharing.fromVita.isEmpty }
         return account?.shared?.fields.values.contains { $0.value != nil && $0.by != ProfileShareRule.app } == true
+    }
+
+    /// True when a fact shown here is the one Quantivita has.
+    private var comesFromQuantivita: Bool {
+        guard account?.isConnected == true else { return false }
+        if let profile = profiles.first {
+            let sharing = profile.shareable.sharing
+            return !sharing.fromQuantivita.isEmpty || sharing.weightFromQuantivita
+        }
+        guard let shared = account?.shared else { return false }
+        return shared.quantivitaWeightKg != nil || shared.quantivitaHeightCm != nil || shared.quantivitaBirthYear != nil || shared.quantivitaSex != nil
     }
 
     private var facts: PersonFacts? {
@@ -44,10 +59,21 @@ struct ProfileScreen: View {
                 : String(localized: "Vitaplate uses this to estimate what you burn in a day. It stays on this iPhone."))
                 .vpText(.small, color: VPColor.inkMuted)
                 .padding(.horizontal, VPSpacing.xxs)
+            if comesFromQuantivita {
+                Text(String(localized: "Some of this comes from Quantivita and follows it. What you change here stays as you set it."))
+                    .vpText(.small, color: VPColor.inkMuted)
+                    .padding(.horizontal, VPSpacing.xxs)
+            }
             if comesFromVita {
                 Text(String(localized: "Some of this comes from another Vita app. Change it here and the other apps follow."))
                     .vpText(.small, color: VPColor.inkMuted)
                     .padding(.horizontal, VPSpacing.xxs)
+            }
+            if profiles.isEmpty, account?.isConnected == false {
+                Text(String(localized: "Use Quantivita or another Vita app? Connect first and Vitaplate fills this in for you."))
+                    .vpText(.small, color: VPColor.inkMuted)
+                    .padding(.horizontal, VPSpacing.xxs)
+                AccountCard()
             }
             VPCard(padding: 0) {
                 VStack(spacing: 0) {
@@ -95,6 +121,10 @@ struct ProfileScreen: View {
                 .disabled(facts == nil)
         }
         .onAppear(perform: load)
+        .onChange(of: account?.shared) {
+            // The shared profile can arrive just after this screen opens. Fill in again while nothing was changed by hand.
+            if profiles.isEmpty, filled == Filled(weight: weight, height: height, age: age, sex: sex) { fill() }
+        }
     }
 
     private func activityRow(_ level: ActivityLevel) -> some View {
@@ -124,18 +154,8 @@ struct ProfileScreen: View {
         guard !isLoaded else { return }
         isLoaded = true
         guard let known = profiles.first?.facts else {
-            // A first time: start from what Apple Health knows.
-            let snapshot = health?.snapshot
-            weight = snapshot?.weightKg.map { ($0 * 10).rounded() / 10 }
-            height = snapshot?.heightCm?.rounded()
-            age = snapshot?.birthYear.map { Double(year - $0) }
-            sex = snapshot?.sex
-            // What another Vita app knows goes before Apple Health: the person typed it.
-            func shared(_ field: SharedField) -> String? { account?.shared?.fields[field.rawValue]?.value }
-            if let value = shared(.weightKg).flatMap(Double.init) { weight = (value * 10).rounded() / 10 }
-            if let value = shared(.heightCm).flatMap(Double.init) { height = value.rounded() }
-            if let value = shared(.birthYear).flatMap(Double.init) { age = Double(year) - value }
-            if let value = shared(.sex).flatMap(BiologicalSex.init(rawValue:)) { sex = value }
+            // A first time: start from what is known already.
+            fill()
             return
         }
         weight = known.weightKg
@@ -143,6 +163,13 @@ struct ProfileScreen: View {
         age = known.age(in: year)
         sex = known.sex
         activity = known.activity
+    }
+
+    /// Fills in what Quantivita, another Vita app or Apple Health knows.
+    private func fill() {
+        let known = ProfileShareRule.prefill(shared: account?.shared, health: health?.snapshot, year: year)
+        (weight, height, age, sex) = (known.weightKg, known.heightCm, known.age, known.sex)
+        filled = Filled(weight: weight, height: height, age: age, sex: sex)
     }
 
     private func save() {

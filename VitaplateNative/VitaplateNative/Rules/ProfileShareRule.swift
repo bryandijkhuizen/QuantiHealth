@@ -11,6 +11,9 @@ struct ProfileSharing: Codable, Equatable, Sendable {
     var stamps: [String: Date] = [:]
     /// Facts that another Vita app set. They are not sent back as Vitaplate's own.
     var fromVita: Set<String> = []
+    /// Height, birth year or sex that were filled in from Quantivita and not changed here.
+    /// They keep following Quantivita and are not sent as Vitaplate's own.
+    var fromQuantivita: Set<String> = []
     /// True when the weight is a measurement Quantivita knows, not one from Apple Health on this iPhone.
     var weightFromQuantivita = false
 }
@@ -63,6 +66,9 @@ struct RemoteProfile: Equatable, Sendable {
     var fields: [String: RemoteField] = [:]
     var quantivitaWeightKg: Double?
     var quantivitaWeightDate: Date?
+    var quantivitaHeightCm: Double?
+    var quantivitaBirthYear: Int?
+    var quantivitaSex: String?
 }
 
 /// Which facts go to the shared profile and which are taken from it.
@@ -78,6 +84,7 @@ enum ProfileShareRule {
         func mark(_ field: SharedField) {
             next.sharing.stamps[field.rawValue] = now
             next.sharing.fromVita.remove(field.rawValue)
+            next.sharing.fromQuantivita.remove(field.rawValue)
         }
         if facts.weightKg != profile.facts.weightKg {
             mark(.weightKg)
@@ -110,14 +117,40 @@ enum ProfileShareRule {
             next.sharing.fromVita.insert(field.rawValue)
             if field == .weightKg { next.weightDate = min(theirs.measuredAt ?? theirs.updatedAt, now) }
         }
+        // What was filled in from Quantivita and left as it was keeps following Quantivita.
+        guard let remote else { return next }
+        func open(_ field: SharedField) -> Bool { !next.sharing.fromVita.contains(field.rawValue) }
+        if open(.heightCm), remote.quantivitaHeightCm?.rounded() == facts.heightCm { next.sharing.fromQuantivita.insert(SharedField.heightCm.rawValue) }
+        if open(.birthYear), remote.quantivitaBirthYear == facts.birthYear { next.sharing.fromQuantivita.insert(SharedField.birthYear.rawValue) }
+        if open(.sex), remote.quantivitaSex?.lowercased() == facts.sex.rawValue { next.sharing.fromQuantivita.insert(SharedField.sex.rawValue) }
+        if open(.weightKg), let weight = remote.quantivitaWeightKg, (weight * 10).rounded() / 10 == facts.weightKg {
+            next.weightDate = min(remote.quantivitaWeightDate ?? now, now)
+            next.weightFromHealth = true
+            next.sharing.weightFromQuantivita = true
+        }
         return next
+    }
+
+    /// What About you starts with the first time, so nothing has to be typed that is known already.
+    /// Later sources go before earlier ones: Apple Health, then Quantivita, then what was typed in another Vita app.
+    static func prefill(shared: RemoteProfile?, health: HealthSnapshot?, year: Int) -> (weightKg: Double?, heightCm: Double?, age: Double?, sex: BiologicalSex?) {
+        func text(_ field: SharedField) -> String? { shared?.fields[field.rawValue]?.value }
+        let weight = [text(.weightKg).flatMap(Double.init), shared?.quantivitaWeightKg, health?.weightKg]
+            .compactMap { $0 }.first { (30...300).contains($0) }
+        let height = [text(.heightCm).flatMap(Double.init), shared?.quantivitaHeightCm, health?.heightCm]
+            .compactMap { $0 }.first { (120...230).contains($0) }
+        let birthYear = [text(.birthYear).flatMap(Double.init).map { Int($0) }, shared?.quantivitaBirthYear, health?.birthYear]
+            .compactMap { $0 }.first { (16...100).contains(year - $0) }
+        let sex = [text(.sex), shared?.quantivitaSex?.lowercased()].compactMap { $0.flatMap(BiologicalSex.init(rawValue:)) }.first ?? health?.sex
+        return (weight.map { ($0 * 10).rounded() / 10 }, height?.rounded(), birthYear.map { Double(year - $0) }, sex)
     }
 
     /// What Vitaplate sends: only what was typed here. A weight read from Apple Health and
     /// facts taken from another app are not sent.
     static func outgoing(_ profile: ShareableProfile) -> [String: OutgoingField] {
         var result: [String: OutgoingField] = [:]
-        for field in SharedField.allCases where !profile.sharing.fromVita.contains(field.rawValue) {
+        for field in SharedField.allCases
+        where !profile.sharing.fromVita.contains(field.rawValue) && !profile.sharing.fromQuantivita.contains(field.rawValue) {
             let stamp = profile.sharing.stamps[field.rawValue]
             switch field {
             case .weightKg:
@@ -164,8 +197,14 @@ enum ProfileShareRule {
                 next.facts.sex = value
             }
             next.sharing.stamps[field.rawValue] = theirs.updatedAt
+            next.sharing.fromQuantivita.remove(field.rawValue)
             if theirs.by == app { next.sharing.fromVita.remove(field.rawValue) } else { next.sharing.fromVita.insert(field.rawValue) }
         }
+        // Facts that came from Quantivita follow it when they change there.
+        func follows(_ field: SharedField) -> Bool { next.sharing.fromQuantivita.contains(field.rawValue) }
+        if follows(.heightCm), let value = remote.quantivitaHeightCm, (120...230).contains(value) { next.facts.heightCm = value.rounded() }
+        if follows(.birthYear), let value = remote.quantivitaBirthYear, (16...100).contains(year - value) { next.facts.birthYear = value }
+        if follows(.sex), let value = remote.quantivitaSex.flatMap({ BiologicalSex(rawValue: $0.lowercased()) }) { next.facts.sex = value }
         // Quantivita's weight is a measurement, like Apple Health's: the newest one counts and it is not shared on.
         if let weight = remote.quantivitaWeightKg, let date = remote.quantivitaWeightDate,
            (30...300).contains(weight), date > next.weightDate {

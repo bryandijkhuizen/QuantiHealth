@@ -71,7 +71,8 @@ function isoTime(value, fallback) {
 
 /**
  * The shared profile is one entry per field: { value, updatedAt, by }. The newest change to a
- * field wins, whichever app made it. A null value clears the field.
+ * field wins, whichever app made it. A null value clears the field. weightKg may carry measuredAt.
+ * sex can be 'other': an app that needs female or male then asks its user itself.
  */
 export function mergeSharedProfile(stored, incoming, app, now = new Date()) {
   const result = { ...(stored || {}) };
@@ -84,6 +85,10 @@ export function mergeSharedProfile(stored, incoming, app, now = new Date()) {
     const updatedAt = [isoTime(entry.updatedAt, now), now.toISOString()].sort()[0];
     if (result[field] && result[field].updatedAt >= updatedAt) continue;
     result[field] = { value, updatedAt, by: app };
+    // When the weight was measured, which can be earlier than when it was typed in.
+    if (field === 'weightKg' && value !== null && Number.isFinite(Date.parse(entry.measuredAt))) {
+      result[field].measuredAt = [new Date(entry.measuredAt).toISOString(), now.toISOString()].sort()[0];
+    }
   }
   return result;
 }
@@ -115,6 +120,8 @@ export function registerVitaAppRoutes(app, deps) {
   const {
     dataDir, apps, readAccounts, writeAccounts, safeAccountId, hashToken, bearerToken,
     verifyAppleIdentityToken, accountIdForAppleSubject, quantivitaProfile,
+    // Per app: removes what that app keeps outside its folder (a database, for instance).
+    appDataDeleters = {},
   } = deps;
   const dirFor = (accountId, name) => path.join(dataDir, `${safeAccountId(accountId)}.${name}`);
   const sharedFile = (accountId) => path.join(dirFor(accountId, 'vita'), 'profile.json');
@@ -190,6 +197,7 @@ export function registerVitaAppRoutes(app, deps) {
       response.status(403).json({ error: 'An app can only remove its own data' });
       return;
     }
+    await appDataDeleters[appName]?.(accountId);
     await rm(dirFor(accountId, appName), { recursive: true, force: true });
     const accounts = await readAccounts();
     const key = safeAccountId(accountId);

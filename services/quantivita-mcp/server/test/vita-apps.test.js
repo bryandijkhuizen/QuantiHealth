@@ -115,6 +115,12 @@ test('Vitaskate signs in with Apple, syncs, and cannot reach Quantivita data', a
   assert.equal((await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaskate', identityToken: 'not-a-token' })).status, 401);
   assert.equal((await call('POST', '/api/auth/apple/app-session', null, { app: 'other', identityToken: await identityToken(BUNDLE) })).status, 400);
 
+  // A token Apple issued long ago is refused.
+  const stale = await new SignJWT({}).setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
+    .setIssuer('https://appleid.apple.com').setAudience(BUNDLE).setSubject('apple-subject-1')
+    .setIssuedAt(Math.floor(Date.now() / 1000) - 3600).setExpirationTime('5m').sign(privateKey);
+  assert.equal((await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaskate', identityToken: stale })).status, 401);
+
   const signIn = await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaskate', identityToken: await identityToken(BUNDLE) });
   assert.equal(signIn.status, 200);
   const accountId = accountIdForAppleSubject('apple-subject-1');
@@ -148,9 +154,10 @@ test('Vitaskate signs in with Apple, syncs, and cannot reach Quantivita data', a
   const plate = await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaplate', identityToken: await identityToken(PLATE) });
   assert.equal(plate.body.accountId, accountId);
   assert.equal((await call('GET', `${base}/vita/profile`, plate.body.token)).body.fields.name.value, 'Sam');
-  await call('PUT', `${base}/vita/profile`, plate.body.token, { fields: { weightKg: { value: 71, updatedAt: '2026-12-11T10:00:00Z' } } });
+  await call('PUT', `${base}/vita/profile`, plate.body.token, { fields: { weightKg: { value: 71, updatedAt: '2026-12-11T10:00:00Z', measuredAt: '2026-12-09T07:00:00Z' } } });
   const shared = (await call('GET', `${base}/vita/profile`, token)).body.fields;
   assert.deepEqual([shared.name.by, shared.weightKg.value, shared.weightKg.by], ['vitaskate', 71, 'vitaplate']);
+  assert.equal(shared.weightKg.measuredAt, '2026-12-09T07:00:00.000Z');
   // Vitaplate cannot read or remove Vitaskate's sessions.
   assert.equal((await call('GET', `${base}/vitaskate`, plate.body.token)).status, 401);
   assert.equal((await call('DELETE', `${base}/vita/apps/vitaskate`, plate.body.token)).status, 403);

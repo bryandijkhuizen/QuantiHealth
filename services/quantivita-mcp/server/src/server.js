@@ -325,6 +325,8 @@ registerVitaAppRoutes(app, {
   verifyAppleIdentityToken: async (identityToken, audience) => (await jwtVerify(identityToken, appleJwks, {
     issuer: 'https://appleid.apple.com',
     audience,
+    // The app sends the token right after Apple hands it over; an old one is refused.
+    maxTokenAge: '10m',
   })).payload,
   // What Quantivita already knows about the body, so a Vita app does not ask again.
   quantivitaProfile: async (accountId) => {

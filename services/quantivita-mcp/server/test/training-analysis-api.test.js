@@ -149,7 +149,7 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
 
 
   const list = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18' })).structuredContent;
-  assert.deepEqual(list.workouts.map((w) => w.id).filter((id) => id !== 'workout:seed-run'), [`workout:${RUN_ID}`, 'workout:no-samples', 'workout:real-log', 'workout:strength', 'workout:watch-ride', 'workout:empty-long', 'workout:set-log']);
+  assert.deepEqual(list.workouts.map((w) => w.id), [`workout:${RUN_ID}`, 'workout:no-samples', 'workout:real-log', 'workout:strength', 'workout:watch-ride', 'workout:empty-long', 'workout:set-log']);
   const setLog = list.workouts.find((w) => w.id === 'workout:set-log').metadata;
   assert.deepEqual([setLog.belowMinDuration, setLog.emptyLog, setLog.progressaSetCount], [true, true, 1]);
   assert.match(setLog.logNote, /0 kg volume and no reps or weight \(5 s\)/);
@@ -173,7 +173,7 @@ test('MCP get_metric_history and run analysis in get_workout_details', async (t)
   assert.deepEqual(list.filtered, { belowMinDuration: 1, shortProgressaLogsKept: 1, duplicatesCollapsed: 4, minDurationMinutes: 2, includeDuplicates: false });
 
   const raw = (await callMcpTool(endpoint, 'get_workouts', { from: '2026-12-14', to: '2026-12-18', includeDuplicates: true, minDurationMinutes: 0 })).structuredContent;
-  assert.equal(raw.workouts.filter((w) => w.id !== 'workout:seed-run').length, 12);
+  assert.equal(raw.workouts.length, 12);
 
   // Running and swimming fields from Apple Health: uploaded through the incremental sync
   // route, stored as sent and readable through the API and the MCP tools.

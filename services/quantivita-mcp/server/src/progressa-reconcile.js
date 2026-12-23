@@ -60,19 +60,36 @@ function mergeProgressaIntoHealthWorkout(workout, progressaWorkout) {
   };
 }
 
-// Attaches each linked Progressa workout onto the Quantivita Health workout it belongs to.
-// Identifier match is tried first; the time-overlap heuristic is the fallback. A Progressa
-// workout matching neither, or matching ambiguously, is left out of the merged list —
-// exactly today's "no match" behavior — rather than force-attached to a guess (flagging for
-// manual reconciliation, per §5, rather than inventing a new merge UI for this case).
+const progressaIdOf = (workout) => String(workout?.externalWorkoutId || String(workout?.id || '').replace(/^progressa:/, ''));
+
+// Attaches each fetched Progressa workout onto the Quantivita Health workout it belongs to.
+// Identifier match is tried first; the time-overlap heuristic is the fallback. A log matching
+// neither, or matching ambiguously, is never force-attached to a guess: it is kept as its own
+// `source: 'progressa'` row (the shape the app uploads too), so a strength log without a Health
+// workout — or whose Health workout has not synced yet — stays in the data.
+//
+// Nothing already stored is dropped because a fetch did not return it (a fetch can be limited
+// or ranged). A stored Progressa row is replaced by its fresh copy, and removed only when this
+// fetch attached that same log to a Health workout, which then carries it.
 export function attachProgressaToHealthWorkouts(current = [], linkedProgressa = []) {
-  const healthWorkouts = current
-    .filter((workout) => workout?.source !== 'progressa')
+  const stored = (current || []).filter(Boolean);
+  const healthWorkouts = stored
+    .filter((workout) => workout.source !== 'progressa')
     .map((workout) => ({ ...workout }));
-  for (const progressaWorkout of linkedProgressa) {
+  const standalone = new Map(stored
+    .filter((workout) => workout.source === 'progressa')
+    .map((workout) => [progressaIdOf(workout) || workout.id, workout]));
+  for (const progressaWorkout of linkedProgressa || []) {
+    if (!progressaWorkout) continue;
+    const key = progressaIdOf(progressaWorkout);
     const match = findIdentifierMatch(healthWorkouts, progressaWorkout) || findTimeOverlapMatch(healthWorkouts, progressaWorkout);
-    if (!match) continue;
-    healthWorkouts[match.index] = mergeProgressaIntoHealthWorkout(match.workout, progressaWorkout);
+    if (match) {
+      healthWorkouts[match.index] = mergeProgressaIntoHealthWorkout(match.workout, progressaWorkout);
+      standalone.delete(key);
+    } else if (key) {
+      standalone.set(key, { ...standalone.get(key), ...progressaWorkout, source: 'progressa' });
+    }
   }
-  return healthWorkouts.sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
+  return [...healthWorkouts, ...standalone.values()]
+    .sort((a, b) => String(b.startTime).localeCompare(String(a.startTime)));
 }

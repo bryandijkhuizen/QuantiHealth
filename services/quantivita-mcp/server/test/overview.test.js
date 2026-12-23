@@ -40,8 +40,7 @@ test('GET /api/me/overview requires a session and returns dashboard-ready data f
 
   assert.equal((await postJson(`${endpoint}/api/accounts/register`, { accountId, syncToken })).status, 202);
 
-  // Write the account's stored data file directly so the test is independent of
-  // readRawUserData's seedData() fallback (which only applies when no file exists yet).
+  // Write the account's stored data file directly.
   await writeFile(path.join(dataDir, `${accountId}.json`), JSON.stringify({
     accountId,
     updatedAt: new Date().toISOString(),

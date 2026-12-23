@@ -119,6 +119,90 @@ test('nutrition a person logged before their account moved to Postgres is carrie
   assert.equal(supabase.table('quantivita_vitaplate_food_days')[0].kcal, 296);
 });
 
+test('an assistant reads the plan and the food log over MCP and proposes a plan the app accepts', async (t) => {
+  const apple = await startFakeApple(t);
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-nutrition-mcp-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const server = await startServer(t, {
+    QUANTIVITA_DATA_DIR: dataDir, VITAPLATE_APPLE_JWKS_URL: apple.jwksUrl, QUANTIVITA_MCP_TOKENS: `nutrition-mcp-token:${ACCOUNT}`,
+  });
+  // The person already uses Quantivita with this Apple ID; Vitaplate comes later.
+  await postJson(`${server.base}/api/accounts/register`, { accountId: ACCOUNT, syncToken: 'qv-token', appleLinked: true });
+  let rpcId = 0;
+  const mcp = async (method, params) => {
+    const response = await fetch(`${server.base}/mcp`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer nutrition-mcp-token', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }),
+    });
+    assert.equal(response.status, 200);
+    const line = (await response.text()).split('\n').find((l) => l.startsWith('data: '));
+    return JSON.parse(line.slice(6)).result;
+  };
+  const tool = async (name, args = {}) => {
+    const result = await mcp('tools/call', { name, arguments: args });
+    return { ...result, data: result.structuredContent ?? JSON.parse(result.content[0].text) };
+  };
+  const tools = (await mcp('tools/list', {})).tools;
+  for (const name of ['get_nutrition_plan', 'validate_nutrition_plan', 'propose_nutrition_plan', 'get_food_log']) {
+    assert.ok(tools.some((item) => item.name === name), name);
+  }
+  assert.equal(tools.find((item) => item.name === 'propose_nutrition_plan').annotations.readOnlyHint, false);
+
+  // Before Vitaplate is linked there is nothing to read, and a proposal says it has to wait.
+  const before = (await tool('get_nutrition_plan')).data;
+  assert.deepEqual([before.connected, before.plan, before.openProposal], [false, null, null]);
+  const early = (await tool('propose_nutrition_plan', plan)).data;
+  assert.match(early.message, /not linked to this account yet/);
+
+  const { token } = await (await postJson(`${server.base}/api/vitaplate/session`, { identityToken: await apple.token() })).json();
+  const api = caller(server.base, token);
+  await api('PUT', '/nutrition/plan', { plan, floorKcal: 1850 });
+  await api('PUT', '/nutrition/days', { days: [
+    { date: '2026-12-21', entries: [oats, { ...oats, id: 'b', meal: 'dinner', name: 'Pasta', kcal: 704, protein: 24, carbs: 130, fat: 8 }] },
+    { date: '2026-12-22', entries: [oats] },
+  ] });
+
+  const current = (await tool('get_nutrition_plan')).data;
+  assert.equal(current.connected, true);
+  assert.equal(current.floorKcal, 1850);
+  assert.equal(current.days.trainingDay.kcal, 2700);
+  assert.equal(current.openProposal.id, early.proposalId, 'the early proposal is waiting');
+
+  const log = (await tool('get_food_log', { from: '2026-12-20', to: '2026-12-23' })).data;
+  assert.deepEqual(log.days.map((day) => [day.date, day.kcal, day.maximumKcal, day.entryCount, day.entries]), [
+    ['2026-12-21', 1000, 2700, 2, undefined], ['2026-12-22', 296, 2400, 1, undefined],
+  ]);
+  assert.deepEqual([log.daysWithLog, log.average.kcal, log.average.protein], [2, 648, 22.4]);
+  const detailed = (await tool('get_food_log', { from: '2026-12-21', to: '2026-12-21', detail: 'entries' })).data;
+  assert.deepEqual(detailed.days[0].entries.map((entry) => [entry.meal, entry.name]), [['breakfast', 'Oats'], ['dinner', 'Pasta']]);
+  const badRange = await tool('get_food_log', { from: '2026-12-23', to: '2026-12-20' });
+  assert.equal(badRange.isError, true);
+
+  // The floor Vitaplate reported holds for an assistant; a dry run saves nothing.
+  const tooLow = await tool('validate_nutrition_plan', { ...plan, restDayMaximum: 1700 });
+  assert.equal(tooLow.isError, true);
+  assert.match(tooLow.content[0].text, /at least 1850/);
+  assert.equal((await tool('propose_nutrition_plan', { ...plan, restDayMaximum: 1700 })).isError, true);
+  const preview = (await tool('validate_nutrition_plan', { ...plan, restDayMaximum: 2200 })).data;
+  assert.deepEqual([preview.saved, preview.days.restDay.kcal, preview.currentPlan.restDayMaximum], [false, 2200, 2400]);
+  assert.equal((await tool('get_nutrition_plan')).data.openProposal.id, early.proposalId);
+
+  const proposed = (await tool('propose_nutrition_plan', { ...plan, restDayMaximum: 2200, reason: 'A slower pace fits your week better.' })).data;
+  assert.match(proposed.message, /waiting in Vitaplate/);
+  const forApp = await (await api('GET', '/nutrition')).json();
+  assert.deepEqual([forApp.proposal.id, forApp.proposal.reason, forApp.current.plan.restDayMaximum],
+    [proposed.proposalId, 'A slower pace fits your week better.', 2400]);
+
+  // The app accepts, applies the plan on the iPhone and reports it back.
+  assert.equal((await api('POST', `/nutrition/proposals/${proposed.proposalId}/accept`)).status, 200);
+  await api('PUT', '/nutrition/plan', { plan: forApp.proposal.plan, floorKcal: 1850 });
+  const after = (await tool('get_nutrition_plan')).data;
+  assert.equal(after.plan.restDayMaximum, 2200);
+  assert.equal(after.openProposal, null);
+  assert.deepEqual(after.recentProposals.map((item) => item.status), ['replaced', 'accepted']);
+});
+
 /** Sign-in, plan and days; the same in both storage modes. Leaves one day (2026-12-22) and the plan. */
 async function vitaplateFlow(base, apple) {
   // Only a fresh identity token from Apple, made for Vitaplate, opens a session.

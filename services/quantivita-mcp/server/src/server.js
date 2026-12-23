@@ -47,6 +47,8 @@ import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
   acceptProposal as acceptNutritionProposal, dismissProposal as dismissNutritionProposal, dateRange,
+  validatePlan as validateNutritionPlan, planPreview as nutritionPlanPreview, proposePlan as proposeNutritionPlan,
+  openProposal as openNutritionProposal, dayTotals, maximumFor, KCAL_BOUNDS,
 } from './nutrition.js';
 import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
 import { registerVitaAppRoutes, vitaDirs, appForToken, appTokenMayAccess, parseAppBundles } from './vita-apps.js';
@@ -1679,7 +1681,9 @@ function createQuantivitaMcpServer(accountId) {
         + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). '
         + 'update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is '
         + 'reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. '
-        + 'op: unschedule_plan removes its future sessions and puts it back to draft.',
+        + 'op: unschedule_plan removes its future sessions and puts it back to draft. '
+        + 'Nutrition (Vitaplate): get_nutrition_plan and get_food_log read what the app uploaded; validate_nutrition_plan is a dry run and '
+        + 'propose_nutrition_plan leaves a proposal the user accepts in Vitaplate. Nutrition numbers are an estimate, not medical advice.',
     },
   );
 
@@ -2110,8 +2114,140 @@ function planToolDefinitions() {
         moves: z.array(z.object({ sessionId: z.string(), date: z.string() })), summary: z.string().optional(),
       },
     },
+    ...nutritionToolDefinitions({ readOnly, write }),
   ];
 }
+
+const NUTRITION_GUIDANCE = 'The numbers are an estimate, not medical advice. Never go below the floor get_nutrition_plan reports '
+  + '(the person\'s resting energy as Vitaplate calculated it).';
+
+function nutritionPlanSchema(extra = {}) {
+  return {
+    type: 'object',
+    properties: {
+      restDayMaximum: { type: 'number', description: `Maximum kcal on a rest day (${KCAL_BOUNDS.min}-${KCAL_BOUNDS.max}, and not below the floor).` },
+      trainingExtra: { type: 'number', description: 'Extra kcal on a training day (0-2000). Default 0.' },
+      trainingWeekdays: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, description: 'ISO weekdays that are training days: 1 is Monday, 7 is Sunday.' },
+      proteinGrams: { type: 'number', description: 'Protein per day in grams.' },
+      fatGrams: { type: 'number', description: 'Fat per day in grams. Carbs are what is left of the maximum.' },
+      ...extra,
+    },
+    required: ['restDayMaximum', 'proteinGrams', 'fatGrams'],
+    additionalProperties: false,
+  };
+}
+function nutritionPlanZod(extra = {}) {
+  return {
+    restDayMaximum: z.number(), trainingExtra: z.number().optional(), trainingWeekdays: z.array(z.number().int()).optional(),
+    proteinGrams: z.number(), fatGrams: z.number(), ...extra,
+  };
+}
+
+// Vitaplate (the food app). The app is the source of truth: these tools read what it
+// uploaded and can only leave a proposal for the person to answer there.
+function nutritionToolDefinitions({ readOnly, write }) {
+  return [
+    {
+      name: 'get_nutrition_plan', title: 'Nutrition plan (Vitaplate)', annotations: readOnly,
+      description: 'The person\'s Vitaplate nutrition plan as the app last reported it: kcal maximum on rest and training days, training weekdays, '
+        + 'protein, fat and carbs in grams, the floor a plan may not go below, and the plan proposal that is waiting for an answer, if any. '
+        + 'connected is false when Vitaplate has not been linked to this account yet.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      zod: {},
+    },
+    {
+      name: 'validate_nutrition_plan', title: 'Validate nutrition plan (dry run)', annotations: readOnly,
+      description: `Dry run of propose_nutrition_plan: same numbers, nothing is saved. Returns what the plan means on a rest day and on a training day, or every problem at once. Show this preview to the user first. ${NUTRITION_GUIDANCE}`,
+      inputSchema: nutritionPlanSchema(),
+      zod: nutritionPlanZod(),
+    },
+    {
+      name: 'propose_nutrition_plan', title: 'Propose nutrition plan', annotations: write,
+      description: 'Leave a nutrition plan proposal for the person to accept or dismiss in Vitaplate. It never changes their plan by itself, and it replaces '
+        + `an earlier proposal that is still open. Call validate_nutrition_plan first and show its preview. ${NUTRITION_GUIDANCE}`,
+      inputSchema: nutritionPlanSchema({ reason: { type: 'string', maxLength: 600, description: 'One or two sentences for the person: why this plan. Shown in Vitaplate.' } }),
+      zod: nutritionPlanZod({ reason: z.string().optional() }),
+    },
+    {
+      name: 'get_food_log', title: 'Logged food (Vitaplate)', annotations: readOnly,
+      description: 'What the person logged in Vitaplate per day: totals (kcal, protein, carbs, fat in grams) next to that day\'s maximum, and averages over the days that have a log. '
+        + 'Defaults to the last 14 days; at most 400 days. detail "entries" adds every logged item with its meal. A day that is missing has no log, which is not the same as eating nothing.',
+      inputSchema: {
+        type: 'object',
+        properties: { from: { type: 'string', format: 'date' }, to: { type: 'string', format: 'date' }, detail: { type: 'string', enum: ['totals', 'entries'] } },
+        additionalProperties: false,
+      },
+      zod: { from: z.string().optional(), to: z.string().optional(), detail: z.enum(['totals', 'entries']).optional() },
+    },
+  ];
+}
+
+/** True when a Vitaplate app is signed in on this account. */
+async function vitaplateLinked(accountId) {
+  return Boolean((await readAccounts())[safeAccountId(accountId)]?.vitaplateTokens?.length);
+}
+
+async function callNutritionTool(accountId, name, args, sourceClient) {
+  switch (name) {
+    case 'get_nutrition_plan': {
+      const doc = await readNutritionDoc(accountId);
+      const plan = doc.current?.plan || null;
+      const proposal = openNutritionProposal(doc);
+      return {
+        connected: await vitaplateLinked(accountId),
+        plan,
+        days: plan ? nutritionPlanPreview(plan) : null,
+        floorKcal: doc.current?.floorKcal ?? null,
+        reportedAt: doc.current?.updatedAt ?? null,
+        openProposal: proposal ? { ...proposal, days: nutritionPlanPreview(proposal.plan) } : null,
+        recentProposals: doc.proposals.filter((item) => item.status !== 'open').slice(-5)
+          .map(({ id, status, plan: proposed, reason, createdAt, resolvedAt }) => ({ id, status, plan: proposed, reason, createdAt, resolvedAt })),
+        note: 'An estimate, not medical advice.',
+      };
+    }
+    case 'validate_nutrition_plan': {
+      const doc = await readNutritionDoc(accountId);
+      const plan = validateNutritionPlan(args, { floorKcal: doc.current?.floorKcal });
+      return {
+        valid: true, saved: false, plan, days: nutritionPlanPreview(plan), floorKcal: doc.current?.floorKcal ?? null, currentPlan: doc.current?.plan || null,
+        message: 'Nothing was saved. Show this preview to the user; call propose_nutrition_plan with the same numbers after they agree.',
+      };
+    }
+    case 'propose_nutrition_plan': {
+      const { proposal } = await mutateNutrition(accountId, (doc) => {
+        const result = proposeNutritionPlan(doc, args);
+        result.proposal.createdBy = sourceClient || null;
+        return result;
+      });
+      return {
+        proposalId: proposal.id, status: proposal.status, plan: proposal.plan, days: nutritionPlanPreview(proposal.plan),
+        message: await vitaplateLinked(accountId)
+          ? 'The proposal is waiting in Vitaplate. The plan changes only when the person accepts it there.'
+          : 'The proposal is saved, but Vitaplate is not linked to this account yet. The person sees it after they connect Vitaplate under Plan.',
+      };
+    }
+    case 'get_food_log': {
+      const range = dateRange(args);
+      const [doc, days] = await Promise.all([readNutritionDoc(accountId), readFoodDays(accountId, range)]);
+      const plan = doc.current?.plan || null;
+      const rows = days.map((day) => ({
+        date: day.date, ...dayTotals(day.entries), maximumKcal: maximumFor(plan, day.date), entryCount: day.entries.length,
+        ...(args.detail === 'entries' ? { entries: day.entries } : {}),
+      }));
+      const average = {};
+      for (const key of ['kcal', 'protein', 'carbs', 'fat']) {
+        average[key] = rows.length ? Math.round(rows.reduce((sum, row) => sum + row[key], 0) / rows.length * 10) / 10 : null;
+      }
+      return {
+        ...range, daysWithLog: rows.length, average, days: rows,
+        note: 'Only days with a log are listed and averaged. The maximum is the one of the current plan, also for older days.',
+      };
+    }
+    default:
+      throw new Error(`Unknown MCP tool: ${name}`);
+  }
+}
+const NUTRITION_TOOL_NAMES = new Set(['get_nutrition_plan', 'validate_nutrition_plan', 'propose_nutrition_plan', 'get_food_log']);
 
 const PLAN_TOOL_NAMES = new Set(planToolDefinitions().map((tool) => tool.name));
 
@@ -2172,6 +2308,7 @@ function planAppUrl(planId) {
 
 async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
   const sourceClient = displayClientName(clientInfo);
+  if (NUTRITION_TOOL_NAMES.has(name)) return callNutritionTool(accountId, name, args, sourceClient);
   switch (name) {
     case 'list_plans': {
       const library = await readPlanLibrary(accountId);
@@ -2276,7 +2413,7 @@ async function planToolResult(accountId, name, args, clientInfo) {
   try {
     return mcpToolOutput(await callPlanTool(accountId, name, args, clientInfo));
   } catch (error) {
-    if (!(error instanceof PlanError)) throw error;
+    if (!(error instanceof PlanError) && !(error instanceof NutritionError)) throw error;
     return {
       content: [{ type: 'text', text: JSON.stringify({ error: error.message, code: error.code, details: error.details }) }],
       isError: true,
@@ -2428,7 +2565,7 @@ async function handleMcpMessage(message, accountId) {
             instructions:
               'Quantivita healthdata MCP. Health and workout data is read-only: use search to find relevant days or workouts, then fetch by id for full detail. '
               + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app. '
-              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft.',
+              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft. Nutrition (Vitaplate): get_nutrition_plan, get_food_log, validate_nutrition_plan (dry run), propose_nutrition_plan (a proposal the user accepts in Vitaplate); an estimate, not medical advice.',
           }),
         };
       }

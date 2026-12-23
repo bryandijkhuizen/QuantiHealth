@@ -108,7 +108,6 @@ enum SampleHealth {
         )
     }
 }
-#endif
 
 /// A connected account with a proposal waiting, without a server. Start with `-VPSampleAccount`;
 /// add `-VPSampleAccountOff` to see the card before connecting.
@@ -151,3 +150,4 @@ enum SampleAccount {
         )
     }
 }
+#endif

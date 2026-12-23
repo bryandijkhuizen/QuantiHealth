@@ -30,6 +30,8 @@ protocol VitaplateServing: Sendable {
     func profile(sending fields: [String: OutgoingField], _ session: AccountSession) async throws -> RemoteProfile
     /// Removes what Vitaplate keeps on the server and signs it out everywhere.
     func disconnect(_ session: AccountSession) async throws
+    /// The open connection: first `LiveRule.connected`, then what changed, as the server names it.
+    func events(_ session: AccountSession) -> AsyncThrowingStream<String, Error>
 }
 
 /// Where the session is kept. The real one is the keychain.
@@ -201,6 +203,33 @@ struct VitaplateServer: VitaplateServing {
         _ = try await send("DELETE", "/vita/apps/\(Self.app)", body: Nothing?.none, session: session)
     }
 
+    func events(_ session: AccountSession) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard let url = URL(string: Self.baseURL.absoluteString + "/api/users/\(session.accountId)/vita/events") else { throw AccountError.server(0) }
+                    var request = URLRequest(url: url)
+                    request.setValue("Bearer \(session.token)", forHTTPHeaderField: "Authorization")
+                    request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    // The server sends a line every 25 seconds; a longer silence means the connection is gone.
+                    request.timeoutInterval = 70
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    if status == 401 { throw AccountError.signedOut }
+                    guard status == 200 else { throw AccountError.server(status) }
+                    continuation.yield(LiveRule.connected)
+                    for try await line in bytes.lines {
+                        if let event = LiveRule.event(in: line) { continuation.yield(event) }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     private func send<Body: Encodable>(_ method: String, _ path: String, body: Body?, session: AccountSession?) async throws -> Data {
         let prefix = session.map { "/api/users/\($0.accountId)" } ?? ""
         guard let url = URL(string: Self.baseURL.absoluteString + prefix + path) else { throw AccountError.server(0) }
@@ -234,6 +263,9 @@ final class VitaplateAccount {
     private(set) var lastSync: Date?
     /// The shared Vita profile as last read, for filling in About you the first time.
     private(set) var shared: RemoteProfile?
+    /// Go up when the server says something changed; the sync view runs again when they do.
+    private(set) var foodTick = 0
+    private(set) var profileTick = 0
 
     var isConnected: Bool { session != nil }
 
@@ -243,6 +275,8 @@ final class VitaplateAccount {
     private var nonce = ""
     private var isSyncing = false
     private var isSharing = false
+    private var syncAgain = false
+    private var shareAgain = false
 
     private static let sentDaysKey = "VPSentDays"
     private static let sentPlanKey = "VPSentPlan"
@@ -317,9 +351,14 @@ final class VitaplateAccount {
 
     /// Sends what changed and looks for a proposal. Safe to call often.
     func sync(days: [String: [SyncEntry]], plan: RemotePlan?, floor: Double?) async {
-        guard let session, !isSyncing else { return }
+        guard let session else { return }
+        // A request that arrives during a sync is not dropped: one more round follows it.
+        guard !isSyncing else { syncAgain = true; return }
         isSyncing = true
-        defer { isSyncing = false }
+        defer {
+            isSyncing = false
+            if syncAgain { syncAgain = false; foodTick += 1 }
+        }
         do {
             let planMark = "\(String(describing: plan))|\(floor ?? 0)"
             if defaults.string(forKey: Self.sentPlanKey) != planMark {
@@ -350,15 +389,44 @@ final class VitaplateAccount {
     /// Sends the facts typed here to the shared Vita profile and reads it back. Returns the
     /// profile with what is newer elsewhere, or nil when nothing changes here.
     func share(_ profile: ShareableProfile?, year: Int) async -> ShareableProfile? {
-        guard let session, !isSharing else { return nil }
+        guard let session else { return nil }
+        guard !isSharing else { shareAgain = true; return nil }
         isSharing = true
-        defer { isSharing = false }
+        defer {
+            isSharing = false
+            if shareAgain { shareAgain = false; profileTick += 1 }
+        }
         // A failure here is not shown on its own: `sync` runs alongside and reports the connection.
         guard let remote = try? await server.profile(sending: profile.map(ProfileShareRule.outgoing) ?? [:], session) else { return nil }
         shared = remote
         guard let profile else { return nil }
         let next = ProfileShareRule.adopting(remote, into: profile, year: year)
         return next == profile ? nil : next
+    }
+
+    // MARK: Live
+
+    /// Keeps the connection with the server open and asks for a sync as soon as it reports a
+    /// change. Runs until the task is cancelled or this iPhone is no longer connected.
+    func listen(retryDelay: @Sendable (Int) -> Double = LiveRule.retryDelay) async {
+        var failures = 0
+        while !Task.isCancelled, let session {
+            do {
+                for try await event in server.events(session) {
+                    let parts = LiveRule.parts(for: event, reconnected: failures > 0)
+                    if event == LiveRule.connected { failures = 0 }
+                    if parts.contains(.food) { foodTick += 1 }
+                    if parts.contains(.profile) { profileTick += 1 }
+                }
+            } catch AccountError.signedOut {
+                // The ordinary sync finds the same and clears the account.
+                foodTick += 1
+                return
+            } catch {}
+            if Task.isCancelled { return }
+            failures += 1
+            try? await Task.sleep(for: .seconds(retryDelay(failures)))
+        }
     }
 
     /// Tells the server the answer. Accepting changes the plan on this iPhone first; see `SyncRule.accepting`.

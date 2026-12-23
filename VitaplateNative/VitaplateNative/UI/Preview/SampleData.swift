@@ -137,6 +137,10 @@ enum SampleAccount {
             )
         }
         func disconnect(_ session: AccountSession) async throws {}
+        /// A connection on which nothing happens.
+        func events(_ session: AccountSession) -> AsyncThrowingStream<String, Error> {
+            AsyncThrowingStream { try await Task.sleep(for: .seconds(3600)); return nil }
+        }
     }
 
     private final class Store: SessionStoring, @unchecked Sendable {

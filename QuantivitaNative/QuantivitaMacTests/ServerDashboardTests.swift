@@ -18,7 +18,7 @@ final class ServerDashboardTests: XCTestCase {
        "powerWatts":null,"normalizedPowerWatts":null,"cadence":null,"strength":null,"sources":["Apple Watch"],"strava":true,"runKind":"easy","runKindSource":"plan"},
       {"id":"gym","sourceIds":["gym"],"sport":"strength","title":"Upper body","startTime":"2026-12-21T17:00:00.000Z","localDate":"2026-12-21","startMinute":1080,
        "seconds":3840,"distanceKm":null,"heartRate":null,"climbMeters":null,"zoneSeconds":null,"kmSplits":null,"powerWatts":null,"normalizedPowerWatts":null,"cadence":null,
-       "strength":{"sets":20,"volumeKg":8250,"exercises":[{"name":"Bench press","muscle":"Chest","sets":4,"reps":6,"kg":70,"estimatedMax":84}]},"sources":["progressa"],"strava":false},
+       "strength":{"sets":20,"volumeKg":8250,"exercises":[{"name":"Bench press","muscle":"Chest","sets":4,"reps":6,"kg":70,"estimatedMax":84},{"name":"Pushups","muscle":"Chest","sets":2,"reps":20,"kg":null,"estimatedMax":null}]},"sources":["progressa"],"strava":false},
       {"id":"vitaskate-1","sourceIds":["hk","vitaskate-1"],"sport":"skating","title":"Ice skating","startTime":"2026-12-20T12:40:00.000Z","localDate":"2026-12-20","startMinute":820,
        "seconds":3317,"distanceKm":22.8,"heartRate":138,"climbMeters":null,"zoneSeconds":null,"kmSplits":null,"powerWatts":null,"normalizedPowerWatts":null,"cadence":null,"indoor":null,"strength":null,
        "onIce":true,"lapMeters":400,"lapSeconds":[46.2,44.4,45.1],"bestLapSeconds":44.4,"sources":["Vitaskate","Apple Watch"],"strava":false,"vitaskate":true},
@@ -61,6 +61,10 @@ final class ServerDashboardTests: XCTestCase {
         XCTAssertNil(gym.heartRate)
         XCTAssertEqual(gym.volumeKg, 8250)
         XCTAssertEqual(gym.estimatedMax(of: "Bench press"), 84)
+        // Push-ups have no weight: their sets count for the muscle group, but there is no 1RM.
+        XCTAssertEqual(gym.exercises?.filter { $0.muscle == "Chest" }.reduce(0) { $0 + $1.sets }, 6)
+        XCTAssertNil(gym.estimatedMax(of: "Pushups"))
+        XCTAssertEqual(StrengthStats.lifts([gym]).map(\.bodyweight), [false, true])
 
         XCTAssertEqual(dashboard.today.steps, 6412)
         XCTAssertEqual(dashboard.today.energyKcal, 486)

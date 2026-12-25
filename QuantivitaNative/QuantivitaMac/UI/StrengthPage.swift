@@ -15,12 +15,13 @@ struct StrengthPage: View {
             } else {
                 let lifts = StrengthStats.lifts(sessions)
                 // The chosen exercise may not occur in this period: fall back to one that does.
-                let exercise = lifts.contains { $0.name == state.exercise } ? state.exercise : (lifts.first?.name ?? state.exercise)
+                let weighted = lifts.filter { !$0.bodyweight }
+                let exercise = weighted.contains { $0.name == state.exercise } ? state.exercise : (weighted.first?.name ?? state.exercise)
                 kpis(data, p, sessions)
                 InsightsCard(insights: Insights.forSport(.strength, data, p))
                 if !lifts.isEmpty {
                     muscles(data, p, sessions)
-                    estimatedMax(data, p, sessions, lifts, exercise)
+                    if !weighted.isEmpty { estimatedMax(data, p, sessions, weighted, exercise) }
                     exercises(data, lifts, exercise)
                 }
                 table(data, sessions)
@@ -134,13 +135,19 @@ struct StrengthPage: View {
                             }
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Shows this exercise in the chart")
+                        .buttonStyle(.plain).disabled(lift.bodyweight)
+                        .accessibilityHint(lift.bodyweight ? "" : "Shows this exercise in the chart")
                         Text(lift.muscle).foregroundStyle(QV.muted)
-                        Text("\(lift.last.sets) × \(lift.last.reps), \(Fmt.plain(lift.last.kg)) kg").foregroundStyle(QV.ink)
+                        Text("\(lift.last.sets) × \(lift.last.reps), " + (lift.bodyweight ? "bodyweight" : "\(Fmt.plain(lift.last.kg)) kg")).foregroundStyle(QV.ink)
                         Text(fmt.date(lift.lastDay)).foregroundStyle(QV.muted)
-                        Text(Fmt.num(lift.last.estimatedMax, 1) + " kg").foregroundStyle(QV.ink)
-                        if let change = lift.change {
+                        if lift.bodyweight {
+                            Text("No weight").foregroundStyle(QV.muted)
+                        } else {
+                            Text(Fmt.num(lift.last.estimatedMax, 1) + " kg").foregroundStyle(QV.ink)
+                        }
+                        if lift.bodyweight {
+                            Text("")
+                        } else if let change = lift.change {
                             Text((change > 0 ? "+" : change < 0 ? "−" : "") + Fmt.num(abs(change), 1) + " kg").foregroundStyle(QV.ink)
                         } else {
                             Text("Not enough data yet").foregroundStyle(QV.muted)

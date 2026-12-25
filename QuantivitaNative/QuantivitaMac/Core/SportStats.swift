@@ -61,7 +61,9 @@ enum StrengthStats {
 
         var id: String { name }
         /// Change in estimated 1RM within the period; nil when it was done once.
-        var change: Double? { count > 1 ? last.estimatedMax - first.estimatedMax : nil }
+        var change: Double? { count > 1 && !bodyweight ? last.estimatedMax - first.estimatedMax : nil }
+        /// Done without weight, so there is no 1RM to estimate or chart.
+        var bodyweight: Bool { last.bodyweight }
     }
 
     /// - Parameter sessions: newest first.

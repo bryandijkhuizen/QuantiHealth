@@ -36,7 +36,9 @@ struct LiftEntry: Equatable {
     var reps: Int
     var kg: Double
     /// Estimated one-rep max (Epley). Always an estimate.
+    /// 0 for an exercise done without weight.
     var estimatedMax: Double
+    var bodyweight: Bool { estimatedMax <= 0 }
 }
 
 /// A workout as the dashboard reads it. Sample data and, later, server data both map to this.
@@ -82,7 +84,7 @@ struct DashWorkout: Identifiable, Equatable {
 
     /// Estimated 1RM of an exercise in this session, if it was done.
     func estimatedMax(of exercise: String) -> Double? {
-        exercises?.first { $0.name == exercise }?.estimatedMax
+        exercises?.first { $0.name == exercise && !$0.bodyweight }?.estimatedMax
     }
 
     /// Seconds per kilometre, from this workout's own time and distance.

@@ -117,9 +117,9 @@ extension ServerDashboard {
                 indoor: w.indoor, powerWatts: w.powerWatts, normalizedPowerWatts: w.normalizedPowerWatts, cadence: w.cadence,
                 onIce: w.onIce, bestLapSeconds: w.bestLapSeconds, lapSeconds: w.lapSeconds,
                 sets: w.strength?.sets, volumeKg: w.strength?.volumeKg,
-                exercises: w.strength?.exercises.compactMap { e in
-                    guard let max = e.estimatedMax else { return nil }
-                    return LiftEntry(name: e.name, muscle: e.muscle ?? "", sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: max)
+                // An exercise without weight (push-ups) has no estimated 1RM; it stays, so its sets count.
+                exercises: w.strength?.exercises.map { e in
+                    LiftEntry(name: e.name, muscle: e.muscle ?? "", sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
                 },
                 isNew: newIDs.contains(w.id))
         }.sorted(by: DashWorkout.newestFirst)

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StrengthPage: View {
     @Environment(AppState.self) private var state
+    @AppStorage("strengthVolumeWindow") private var volumeWindow = StrengthStats.VolumeWindow.last4.rawValue
     @Environment(\.pageWidth) private var width
     var sample: Dashboard
 
@@ -45,8 +46,29 @@ struct StrengthPage: View {
     /// A table of numbers: each cell is tinted by how many sets it holds.
     /// Per muscle group: the weekly sets of the last four complete weeks, and how that compares with the rule of thumb.
     private func volumeStatus(_ data: TrainingData) -> some View {
-        let rows = StrengthStats.muscles.map { m in (m, StrengthStats.recentSetsPerWeek(data.log, muscle: m, asOf: data.asOf)) }
+        let window = StrengthStats.VolumeWindow(rawValue: volumeWindow) ?? .last4
+        let range = window.range(asOf: data.asOf), fmt = data.fmt
+        let rows = StrengthStats.muscles.map { m in (m, StrengthStats.setsPerWeek(data.log, muscle: m, window: window, asOf: data.asOf)) }
+        let target = Fmt.num(StrengthStats.Volume.target), ceiling = Fmt.num(StrengthStats.Volume.ceiling)
+        let days = "\(Fmt.weekday(range.start)) \(fmt.date(range.start)) to \(Fmt.weekday(range.end)) \(fmt.date(range.end))"
+        let reading: String = {
+            switch window {
+            case .thisWeek:
+                let left = 6 - DayMath.weekdayIndex(data.asOf)
+                return "Sets so far this week, \(days). \(left == 0 ? "The week ends today." : "The week has \(Fmt.plural(left, "day")) to go, so Below or Low can still become On track.")"
+            case .lastWeek: return "Sets in the last complete week, \(days). One week says little: a rest week or a skipped session shows up at once."
+            case .last4: return "Average per week over the last four complete weeks, \(days). This is the steadiest view of what you really do."
+            case .last12: return "Average per week over the last twelve complete weeks, \(days). Slow to change: use it to see your long-run habit."
+            }
+        }()
         return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Text("Status over").font(QVFont.text()).foregroundStyle(QV.muted)
+                Picker("Status over", selection: $volumeWindow) {
+                    ForEach(StrengthStats.VolumeWindow.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 10) {
                 ForEach(rows, id: \.0) { muscle, perWeek in
                     let status = StrengthStats.Volume.of(perWeek)
@@ -56,7 +78,7 @@ struct StrengthPage: View {
                             Image(systemName: symbol(status)).font(.system(size: 12, weight: .semibold)).foregroundStyle(color(status))
                             Text(status.rawValue).font(QVFont.text(14, .medium)).foregroundStyle(QV.ink)
                         }
-                        Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) sets a week").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
+                        Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) \(window == .thisWeek ? "sets so far" : window == .lastWeek ? "sets" : "sets a week")").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).padding(.vertical, 10)
@@ -65,8 +87,11 @@ struct StrengthPage: View {
                     .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) sets a week")
                 }
             }
-            Text("Average of the last four complete weeks. On track is \(Fmt.num(StrengthStats.Volume.target)) to \(Fmt.num(StrengthStats.Volume.ceiling)) sets a week per muscle group, a common rule of thumb, not a personal target.")
-                .font(QVFont.text(12)).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(reading)
+                Text("How to read it: On track is \(target) to \(ceiling) sets a week for a muscle group, Below is \(Fmt.num(StrengthStats.Volume.target / 2)) to \(target), Low is under \(Fmt.num(StrengthStats.Volume.target / 2)), High is over \(ceiling). A common rule of thumb for building muscle, not a personal target. A set counts for the main muscle of the exercise only.")
+            }
+            .font(QVFont.text(12)).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, 18)
     }

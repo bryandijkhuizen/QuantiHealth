@@ -91,12 +91,29 @@ enum StrengthStats {
         }
     }
 
-    /// Average sets per week for a muscle group over the last four complete weeks.
-    static func recentSetsPerWeek(_ log: [DashWorkout], muscle: String, asOf: Day) -> Double {
-        let end = DayMath.weekStart(asOf) - 1, start = end - 27
-        let sets = log.filter { $0.sport == .strength && $0.day >= start && $0.day <= end }
+    /// The weeks the status of a muscle group is worked out over.
+    enum VolumeWindow: String, CaseIterable, Identifiable {
+        case thisWeek = "This week", lastWeek = "Last week", last4 = "Last 4 weeks", last12 = "Last 12 weeks"
+        var id: String { rawValue }
+
+        /// First and last day, and the number of weeks the sets are divided by. This week runs up to today and is not complete.
+        func range(asOf: Day) -> (start: Day, end: Day, weeks: Int) {
+            let monday = DayMath.weekStart(asOf)
+            switch self {
+            case .thisWeek: return (monday, asOf, 1)
+            case .lastWeek: return (monday - 7, monday - 1, 1)
+            case .last4: return (monday - 28, monday - 1, 4)
+            case .last12: return (monday - 84, monday - 1, 12)
+            }
+        }
+    }
+
+    /// Sets per week for a muscle group: the sets in the window, divided by its number of weeks.
+    static func setsPerWeek(_ log: [DashWorkout], muscle: String, window: VolumeWindow, asOf: Day) -> Double {
+        let r = window.range(asOf: asOf)
+        let sets = log.filter { $0.sport == .strength && $0.day >= r.start && $0.day <= r.end }
             .reduce(0) { total, w in total + (w.exercises ?? []).filter { $0.muscle == muscle }.reduce(0) { $0 + $1.sets } }
-        return Double(sets) / 4
+        return Double(sets) / Double(r.weeks)
     }
 
     /// One exercise over a period.

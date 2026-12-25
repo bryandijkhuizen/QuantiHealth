@@ -100,6 +100,11 @@ struct QuantivitaMacApp: App {
                 Button("Heart") { state.go(.heart) }.keyboardShortcut("8")
                 Button("Body") { state.go(.body) }.keyboardShortcut("9")
             }
+            CommandGroup(after: .toolbar) {
+                Button("Sync Now") { Task { await state.sync?.syncNow() } }
+                    .keyboardShortcut("r")
+                    .disabled(state.sync == nil)
+            }
             CommandMenu("Period") {
                 ForEach(PeriodKey.allCases) { key in
                     Button(key.label) { state.periodKey = key }

@@ -13,7 +13,7 @@ import { withTimeout, wrapError, buildHealthMetadataRow } from './shared-db.js';
 const PAGE_SIZE = 1000; // PostgREST/Supabase max rows per response by default
 const WRITE_CHUNK = 100;
 // Large per-sample arrays, kept out of the payload column (quantivita_workout_details.telemetry).
-export const TELEMETRY_KEYS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples', 'runningPowerSamples', 'swimLaps', 'telemetry', 'routeSegments'];
+export const TELEMETRY_KEYS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples', 'runningPowerSamples', 'swimLaps', 'telemetry', 'routeSegments', 'routePoints'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUMERIC_ID_RE = /^\d+$/;
 

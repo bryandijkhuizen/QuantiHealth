@@ -18,6 +18,23 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.13.0", items: [
+            WhatsNewItem(
+                symbol: "desktopcomputer",
+                title: "Ready for Quantivita on the Mac",
+                detail: "Your workouts, routes and daily figures now reach Quantivita for Mac, and a workout in progress shows up there while you train."
+            ),
+            WhatsNewItem(
+                symbol: "ruler",
+                title: "All your body measurements",
+                detail: "Measurements you save in Progressa, like waist, chest and arms, now appear in Quantivita next to your weight."
+            ),
+            WhatsNewItem(
+                symbol: "wrench.and.screwdriver",
+                title: "Scores that match",
+                detail: "Your recovery and sleep scores could differ by one point between screens. They now show the same number everywhere."
+            ),
+        ]),
         WhatsNewRelease(version: "2.12.1", items: [
             WhatsNewItem(
                 symbol: "square.grid.2x2",

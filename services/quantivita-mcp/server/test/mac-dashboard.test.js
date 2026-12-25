@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
-import { dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess } from '../src/mac-dashboard.js';
+import { dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
 
 const MAC_BUNDLE = 'com.example.quantivita.mac';
 // One heart rate sample every 30 seconds.
@@ -97,6 +97,21 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   assert.deepEqual(kinds, {
     a: ['easy', 'derived'], b: ['easy', 'derived'], c: ['quality', 'derived'], d: ['long', 'derived'], e: ['race', 'plan'],
   });
+});
+
+test('an exercise gets one of the seven muscle groups, from Progressa or else from its name', () => {
+  const groups = {
+    'Lat Pull': 'Back', 'Cable Lateral Raise': 'Shoulders', 'Triceps Pushdown': 'Arms', 'Leg Press': 'Legs',
+    'Reardelt Fly': 'Shoulders', 'Hanging Leg Raise': 'Core', 'Iso Lateral Wide Chest': 'Chest',
+    'iso Lateral Low Row': 'Back', 'Iso Lateral Shoulder Press': 'Shoulders', 'Seated Leg Curl': 'Legs',
+    'Bicep Curl': 'Arms', 'Hip Thrust': 'Glutes', 'Hip Adduction': 'Legs', 'Hip Abduction': 'Glutes',
+    'Romanian Deadlift': 'Legs', 'Face Pulls': 'Shoulders', 'Pull Up-bar': 'Back', 'Overhead Tricep': 'Arms',
+    Fly: 'Chest', Abdominal: 'Core', 'Oblique Drops': 'Core', Pushups: 'Chest', 'Kettlebell Overhead Press': 'Shoulders',
+    'Calf Extensions': 'Legs', 'Kettlebell Pullover': 'Back', 'Farmer walk': null,
+  };
+  for (const [name, group] of Object.entries(groups)) assert.equal(muscleGroupFor({ name, muscleGroup: '' }), group, name);
+  assert.equal(muscleGroupFor({ name: 'Machine 4', muscleGroup: 'Quadriceps' }), 'Legs');
+  assert.equal(muscleGroupFor({ name: 'Leg Press', muscleGroup: 'Glutes' }), 'Glutes');
 });
 
 test('a strength session reports working sets and an estimated one-rep max', () => {

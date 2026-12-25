@@ -376,7 +376,7 @@ function latest(...times) {
 }
 
 /** When each source last brought something in. null when it never did, or is not connected. */
-export function dashboardSources(data, { account = {}, enrichment = {} } = {}) {
+export function dashboardSources(data, { account = {}, enrichment = {}, foodDays = null, nutritionDoc = null, skating = null } = {}) {
   const workouts = data?.workouts || [];
   const ended = (workout) => new Date(Date.parse(workout.startTime) + Number(workout.durationMinutes || 0) * 60_000).toISOString();
   const lastOf = (keep) => latest(...workouts.filter((w) => w?.startTime && keep(w)).map(ended));
@@ -390,6 +390,17 @@ export function dashboardSources(data, { account = {}, enrichment = {} } = {}) {
       lastReceivedAt: latest(...Object.values(enrichment.activities || {}).map((activity) => activity?.fetchedAt)),
     },
     progressa: { connected: Boolean(account.progressa), lastReceivedAt: lastOf((w) => w.source === 'progressa' || w.progressaDetails) },
+    // The last thing logged in Vitaplate, or the last change of its plan.
+    vitaplate: {
+      connected: Boolean((foodDays || []).length || nutritionDoc?.current),
+      lastReceivedAt: latest(nutritionDoc?.current?.updatedAt, ...(foodDays || []).flatMap((day) => (day.entries || []).map((entry) => entry.loggedAt))),
+    },
+    // The end of the last session Vitaskate uploaded.
+    vitaskate: {
+      connected: Boolean((skating || []).length),
+      lastReceivedAt: latest(...(skating || []).filter((s) => s?.source !== 'simulation' && Number.isFinite(Number(s?.start)))
+        .map((s) => new Date(APPLE_EPOCH_MS + (Number(s.start) + (Number(s.duration) || 0)) * 1000).toISOString())),
+    },
   };
 }
 

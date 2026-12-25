@@ -81,12 +81,11 @@ final class SportStatsTests: XCTestCase {
         XCTAssertEqual([0, 3, 7, 10, 20, 21].map { StrengthStats.Volume.of($0) }, [.none, .low, .below, .onTrack, .onTrack, .high])
     }
 
-    func testVolumeWindowsCoverTheRightDays() {
-        let thursday = DayMath.weekStart(DayMath.day(2026, 12, 24)) + 3, monday = thursday - 3
-        let range = { (w: StrengthStats.VolumeWindow) -> [Int] in let r = w.range(asOf: thursday); return [r.start - monday, r.end - monday, r.weeks] }
-        XCTAssertEqual(range(.thisWeek), [0, 3, 1])
-        XCTAssertEqual(range(.lastWeek), [-7, -1, 1])
-        XCTAssertEqual(range(.last4), [-28, -1, 4])
-        XCTAssertEqual(range(.last12), [-84, -1, 12])
+    func testShortPeriodsStartAtTodayAndMonday() {
+        let thursday = DayMath.weekStart(DayMath.day(2026, 12, 24)) + 3
+        let data = TrainingData(log: [], today: thursday, asOf: thursday, trackingStart: thursday - 400)
+        let today = Period.make(.today, data: data), week = Period.make(.week, data: data)
+        XCTAssertEqual([today.start, today.end, today.previousStart, today.previousEnd], [thursday, thursday, thursday - 1, thursday - 1])
+        XCTAssertEqual([week.start, week.end, week.previousStart, week.previousEnd], [thursday - 3, thursday, thursday - 10, thursday - 7])
     }
 }

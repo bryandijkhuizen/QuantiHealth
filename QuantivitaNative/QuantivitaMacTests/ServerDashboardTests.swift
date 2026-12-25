@@ -70,7 +70,7 @@ final class ServerDashboardTests: XCTestCase {
         XCTAssertEqual(dashboard.today.energyKcal, 486)
         XCTAssertNil(dashboard.today.heartRate)
         XCTAssertEqual(dashboard.zones, [HeartZone(name: "Z1", range: "under 125"), HeartZone(name: "Z2", range: "125–143"), HeartZone(name: "Z5", range: "over 172")])
-        XCTAssertEqual(dashboard.sources.map(\.name), ["Apple Watch", "iPhone", "Strava", "Progressa"])
+        XCTAssertEqual(dashboard.sources.map(\.name), ["Apple Watch", "Apple Health", "Strava", "Progressa", "Vitaplate", "Vitaskate"])
         XCTAssertEqual(dashboard.sources[2].connected, false)
 
         // Resting heart rate was measured today, but two days are too few to call anything normal.

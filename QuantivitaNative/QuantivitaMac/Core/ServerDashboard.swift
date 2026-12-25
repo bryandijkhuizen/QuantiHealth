@@ -109,6 +109,9 @@ struct ServerDashboard: Decodable, Equatable {
         var watch: Source
         var strava: Source
         var progressa: Source
+        /// Not sent by a server older than 0.24.
+        var vitaplate: Source?
+        var vitaskate: Source?
     }
 
     struct Source: Decodable, Equatable {
@@ -196,9 +199,13 @@ extension ServerDashboard {
             foodDays: foodDays.sorted { $0.day < $1.day }, foodPlan: foodPlan, foodAvailable: nutrition != nil,
             sources: [
                 .init(name: "Apple Watch", connected: true, lastReceived: Self.date(sources.watch.lastReceivedAt), note: "End of the last workout from the Watch"),
-                .init(name: "iPhone", connected: true, lastReceived: lastFromPhone),
+                .init(name: "Apple Health", connected: true, lastReceived: lastFromPhone, note: "Steps, sleep, heart and workouts, sent by Quantivita on your iPhone"),
                 .init(name: "Strava", connected: sources.strava.connected, lastReceived: Self.date(sources.strava.lastReceivedAt)),
                 .init(name: "Progressa", connected: sources.progressa.connected, lastReceived: Self.date(sources.progressa.lastReceivedAt), note: "Last logged session"),
+                .init(name: "Vitaplate", connected: sources.vitaplate?.connected ?? false, lastReceived: Self.date(sources.vitaplate?.lastReceivedAt),
+                      note: sources.vitaplate == nil ? "Shown after the server is updated" : "Last logged food or plan change"),
+                .init(name: "Vitaskate", connected: sources.vitaskate?.connected ?? false, lastReceived: Self.date(sources.vitaskate?.lastReceivedAt),
+                      note: sources.vitaskate == nil ? "Shown after the server is updated" : "End of the last skating session"),
             ],
             staleSince: SyncLine.staleSince(lastFromPhone: lastFromPhone, now: now))
     }

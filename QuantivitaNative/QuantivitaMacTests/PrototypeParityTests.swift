@@ -31,7 +31,7 @@ final class PrototypeParityTests: XCTestCase {
         let bundle = Bundle(for: Self.self)
         sample = try Dashboard.loadSample(from: XCTUnwrap(bundle.url(forResource: "SampleTraining", withExtension: "json")))
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: XCTUnwrap(bundle.url(forResource: "PrototypeExpectations", withExtension: "json")))) as! [String: Any]
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             expected[key.rawValue] = try JSONDecoder().decode(Expected.self, from: JSONSerialization.data(withJSONObject: raw[key.rawValue]!))
         }
     }
@@ -42,7 +42,7 @@ final class PrototypeParityTests: XCTestCase {
     }
 
     func testPeriods() {
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let p = Period.make(key, data: sample.data), e = expected[key.rawValue]!.period
             XCTAssertEqual([p.start, p.end], [e.s, e.e], key.rawValue)
             XCTAssertEqual(p.previousStart, e.ps, key.rawValue)
@@ -53,7 +53,7 @@ final class PrototypeParityTests: XCTestCase {
     }
 
     func testInsightsMatchPrototype() {
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let got = Insights.all(sample.data, Period.make(key, data: sample.data))
             let want = expected[key.rawValue]!.insights
             XCTAssertEqual(got.map(\.headline), want.map(\.h), "headlines, \(key.rawValue)")
@@ -70,7 +70,7 @@ final class PrototypeParityTests: XCTestCase {
 
     func testSportCardsMatchPrototype() {
         let data = sample.data
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let p = Period.make(key, data: data)
             for e in expected[key.rawValue]!.sports {
                 let sport = Sport(rawValue: e.sport)!, ws = data.current(sport, p)
@@ -89,7 +89,7 @@ final class PrototypeParityTests: XCTestCase {
 
     func testTrainingHoursPerWeekMatchPrototype() {
         let data = sample.data
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let p = Period.make(key, data: data)
             let got = data.buckets(data.current(nil, p), p, unit: .week), want = expected[key.rawValue]!.hours
             XCTAssertEqual(got.count, want.count, key.rawValue)
@@ -108,7 +108,7 @@ final class PrototypeParityTests: XCTestCase {
 
     func testRunningPageMatchesPrototype() throws {
         let data = sample.data
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let p = Period.make(key, data: data), e = expected[key.rawValue]!.running, ws = data.current(.running, p)
             let kpi = try XCTUnwrap(e.kpi)
             func d(_ f: @escaping ([DashWorkout]) -> Double?, _ kind: DeltaKind = .amount) -> String {

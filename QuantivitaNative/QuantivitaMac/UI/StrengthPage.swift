@@ -2,7 +2,6 @@ import SwiftUI
 
 struct StrengthPage: View {
     @Environment(AppState.self) private var state
-    @AppStorage("strengthVolumeWindow") private var volumeWindow = StrengthStats.VolumeWindow.last4.rawValue
     @Environment(\.pageWidth) private var width
     var sample: Dashboard
 
@@ -45,30 +44,22 @@ struct StrengthPage: View {
 
     /// A table of numbers: each cell is tinted by how many sets it holds.
     /// Per muscle group: the weekly sets of the last four complete weeks, and how that compares with the rule of thumb.
-    private func volumeStatus(_ data: TrainingData) -> some View {
-        let window = StrengthStats.VolumeWindow(rawValue: volumeWindow) ?? .last4
-        let range = window.range(asOf: data.asOf), fmt = data.fmt
-        let rows = StrengthStats.muscles.map { m in (m, StrengthStats.setsPerWeek(data.log, muscle: m, window: window, asOf: data.asOf)) }
+    private func volumeStatus(_ data: TrainingData, _ p: Period) -> some View {
+        let fmt = data.fmt
+        let rows = StrengthStats.muscles.map { m in (m, StrengthStats.setsPerWeek(data.log, muscle: m, period: p)) }
         let target = Fmt.num(StrengthStats.Volume.target), ceiling = Fmt.num(StrengthStats.Volume.ceiling)
-        let days = "\(Fmt.weekday(range.start)) \(fmt.date(range.start)) to \(Fmt.weekday(range.end)) \(fmt.date(range.end))"
+        let days = p.start == p.end ? "\(Fmt.weekday(p.start)) \(fmt.date(p.start))" : "\(Fmt.weekday(p.start)) \(fmt.date(p.start)) to \(Fmt.weekday(p.end)) \(fmt.date(p.end))"
+        let unit = p.key == .today ? "sets today" : p.key == .week ? "sets so far" : "sets a week"
         let reading: String = {
-            switch window {
-            case .thisWeek:
-                let left = 6 - DayMath.weekdayIndex(data.asOf)
+            switch p.key {
+            case .today: return "Sets done today, \(days), held against a whole week. One day is rarely On track on its own."
+            case .week:
+                let left = 6 - DayMath.weekdayIndex(p.end)
                 return "Sets so far this week, \(days). \(left == 0 ? "The week ends today." : "The week has \(Fmt.plural(left, "day")) to go, so Below or Low can still become On track.")"
-            case .lastWeek: return "Sets in the last complete week, \(days). One week says little: a rest week or a skipped session shows up at once."
-            case .last4: return "Average per week over the last four complete weeks, \(days). This is the steadiest view of what you really do."
-            case .last12: return "Average per week over the last twelve complete weeks, \(days). Slow to change: use it to see your long-run habit."
+            default: return "Average sets per week over \(days), the period chosen at the top right. A longer period changes more slowly and shows your habit."
             }
         }()
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Status over").font(QVFont.text()).foregroundStyle(QV.muted)
-                Picker("Status over", selection: $volumeWindow) {
-                    ForEach(StrengthStats.VolumeWindow.allCases) { Text($0.rawValue).tag($0.rawValue) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 10) {
                 ForEach(rows, id: \.0) { muscle, perWeek in
                     let status = StrengthStats.Volume.of(perWeek)
@@ -78,13 +69,13 @@ struct StrengthPage: View {
                             Image(systemName: symbol(status)).font(.system(size: 12, weight: .semibold)).foregroundStyle(color(status))
                             Text(status.rawValue).font(QVFont.text(14, .medium)).foregroundStyle(QV.ink)
                         }
-                        Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) \(window == .thisWeek ? "sets so far" : window == .lastWeek ? "sets" : "sets a week")").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
+                        Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) \(unit)").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).padding(.vertical, 10)
                     .background(QV.raised, in: RoundedRectangle(cornerRadius: 9))
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) sets a week")
+                    .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) \(unit)")
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -121,7 +112,7 @@ struct StrengthPage: View {
             CardHeader(title: "Sets per muscle group per week") {
                 LegendText(text: p.unit == .month ? "Weekly average per month" : "Dashed: week not complete")
             }
-            volumeStatus(data)
+            volumeStatus(data, p)
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
                     GridRow {

@@ -450,7 +450,7 @@ const macLive = registerMacRoutes(app, {
       nutrition: dashboardNutrition(data, nutritionDoc, foodDays),
       plan: dashboardPlan(library),
       zones: (heartRate.zones || []).map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
-      sources: dashboardSources(data, { account: accounts[safeAccountId(accountId)] || {}, enrichment }),
+      sources: dashboardSources(data, { account: accounts[safeAccountId(accountId)] || {}, enrichment, foodDays, nutritionDoc, skating }),
     };
   },
 });

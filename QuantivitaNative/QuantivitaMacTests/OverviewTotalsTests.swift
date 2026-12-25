@@ -5,7 +5,7 @@ final class OverviewTotalsTests: XCTestCase {
     func testOverviewTotalsEqualSportPages() throws {
         let sample = try Dashboard.loadSample(from: XCTUnwrap(Bundle(for: Self.self).url(forResource: "SampleTraining", withExtension: "json")))
         let data = sample.data
-        for key in PeriodKey.allCases {
+        for key in PeriodKey.long {
             let p = Period.make(key, data: data)
             let everything = data.current(nil, p)
             var seconds = 0.0, count = 0

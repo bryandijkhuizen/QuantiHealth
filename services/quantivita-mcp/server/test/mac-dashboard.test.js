@@ -99,6 +99,17 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   });
 });
 
+test('sources name Vitaplate and Vitaskate with the moment of their last data', () => {
+  const sources = dashboardSources({ workouts: [] }, {
+    foodDays: [{ date: '2026-12-25', entries: [{ loggedAt: '2026-12-25T08:10:00.000Z' }, { loggedAt: '2026-12-25T12:30:00.000Z' }] }],
+    nutritionDoc: { current: { updatedAt: '2026-12-20T09:00:00.000Z' } },
+    skating: [{ id: 'a', start: 0, duration: 3600 }],
+  });
+  assert.deepEqual(sources.vitaplate, { connected: true, lastReceivedAt: '2026-12-25T12:30:00.000Z' });
+  assert.deepEqual(sources.vitaskate, { connected: true, lastReceivedAt: '2001-01-01T01:00:00.000Z' });
+  assert.equal(dashboardSources({}).vitaplate.connected, false);
+});
+
 test('food per day: Vitaplate wins over Apple Health, and the plan comes along', () => {
   const out = dashboardNutrition(
     { daily: [{ date: '2026-12-14', dietaryEnergyKcal: 2100, dietaryProteinG: 120 }, { date: '2026-12-15', dietaryEnergyKcal: 1900, dietaryWaterMl: 1800, dietaryFatG: 55 }, { date: '2026-12-16', steps: 4000 }] },

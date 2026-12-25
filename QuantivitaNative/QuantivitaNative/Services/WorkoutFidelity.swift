@@ -59,6 +59,19 @@ enum WorkoutFidelity {
         }
     }
 
+    /// The route as [latitude, longitude, altitude, seconds after the start], at most `limit`
+    /// points evenly spread, always with the first and the last. Coordinates to about a metre.
+    static func routePoints(_ locations: [CLLocation], start: Date, limit: Int = 1500) -> [[Double]] {
+        guard locations.count > 1, limit > 1 else { return [] }
+        let kept = locations.count <= limit ? locations : (0..<limit).map { i in
+            locations[Int((Double(i) * Double(locations.count - 1) / Double(limit - 1)).rounded())]
+        }
+        return kept.map { location in
+            [(location.coordinate.latitude * 100_000).rounded() / 100_000, (location.coordinate.longitude * 100_000).rounded() / 100_000,
+             (location.altitude * 10).rounded() / 10, location.timestamp.timeIntervalSince(start).rounded()]
+        }
+    }
+
     static func elevationGain(_ locations: [CLLocation]) -> Double {
         zip(locations, locations.dropFirst()).reduce(0) { total, pair in
             let gain = pair.1.altitude - pair.0.altitude

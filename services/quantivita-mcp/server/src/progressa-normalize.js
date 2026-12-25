@@ -95,7 +95,7 @@ export function normalizeProgressaSetRows(rows) {
       target = {
         id: exerciseId,
         name: String(exercise.name || 'Exercise'),
-        muscleGroup: String(exercise.default_muscles || exercise.muscleGroup || ''),
+        muscleGroup: String(exercise.default_muscles || exercise.primary_muscle_name || exercise.muscleGroup || ''),
         sets: [],
       };
       current.progressaDetails.exercises.push(target);
@@ -165,7 +165,7 @@ export function groupSets(sets) {
     const exercise = exercises.get(exerciseId) || {
       id: exerciseId,
       name: String(set.exerciseName || set.exercise?.name || 'Exercise'),
-      muscleGroup: String(set.muscleGroup || set.exercise?.default_muscles || ''),
+      muscleGroup: String(set.muscleGroup || set.exercise?.default_muscles || set.exercise?.primary_muscle_name || ''),
       sets: [],
     };
     exercise.sets.push({

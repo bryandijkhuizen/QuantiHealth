@@ -511,6 +511,12 @@ private struct WatchStartScreen: View {
     /// watch-only session would record a plain Apple Health workout with no Quantivita
     /// training-log entry behind it.
     private func requestStart(title: String, activityType: HKWorkoutActivityType) {
+        // A run is recorded by the watch itself, outdoors and with its route. Asking the iPhone
+        // first made it a strength workout indoors there, and the fallback had no route.
+        if activityType == .running {
+            manager.start(activityType: .running, externalId: UUID().uuidString, locationType: .outdoor)
+            return
+        }
         pendingActivity = activityType
         WorkoutLinkMessenger.shared.sendEvent(WatchStartWorkoutRequest(title: title, activityTypeRaw: activityType.rawValue).asEventPayload)
     }

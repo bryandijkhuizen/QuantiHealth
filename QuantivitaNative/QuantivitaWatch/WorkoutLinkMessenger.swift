@@ -95,6 +95,16 @@ struct WatchNextExerciseEvent: Codable {
 /// event is needed here — QuantivitaWatchDelegate.handle(_:) picks that id up the same way
 /// either way. See WatchStartScreen for the client-side timeout that falls back to a
 /// local-only (unlinked) session if the iPhone doesn't answer.
+/// The watch's latest GPS fix during an outdoor workout, sent to the iPhone over the mirrored
+/// workout session so Quantivita for Mac can draw the route while it is being run.
+struct WatchLivePosition: Codable, Equatable {
+    var latitude: Double
+    var longitude: Double
+
+    var encoded: Data? { try? JSONEncoder().encode(self) }
+    static func decode(_ data: Data) -> WatchLivePosition? { try? JSONDecoder().decode(WatchLivePosition.self, from: data) }
+}
+
 struct WatchStartWorkoutRequest: Codable {
     static let kind = "startWorkoutRequest"
     var title: String

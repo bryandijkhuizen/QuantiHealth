@@ -46,6 +46,8 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
     private var routeBuilder: HKWorkoutRouteBuilder?
     private var locationManager: CLLocationManager?
     private var routePointCount = 0
+    /// When the last GPS fix went to the iPhone: at most one every few seconds.
+    private var positionSentAt = Date.distantPast
 
     var isActive: Bool { runningState == .running || runningState == .paused }
     /// The Quantivita workout id this session is recording against — needed by the Log Set
@@ -130,6 +132,14 @@ final class WatchWorkoutManager: NSObject, ObservableObject {
         locationManager = manager
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
         manager.startUpdatingLocation()
+    }
+
+    /// Passes the latest fix to the iPhone for the live map on the Mac. Losing one does not matter.
+    private func sendPosition(_ location: CLLocation) {
+        guard Date().timeIntervalSince(positionSentAt) >= 4, let session,
+              let data = WatchLivePosition(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude).encoded else { return }
+        positionSentAt = Date()
+        session.sendToRemoteWorkoutSession(data: data) { _, _ in }
     }
 
     private func stopRoute() {
@@ -399,6 +409,7 @@ extension WatchWorkoutManager: CLLocationManagerDelegate {
             if (try? await routeBuilder.insertRouteData(usable)) != nil {
                 self.routePointCount += usable.count
             }
+            if let last = usable.last { self.sendPosition(last) }
         }
     }
 

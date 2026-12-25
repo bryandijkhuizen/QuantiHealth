@@ -4,7 +4,7 @@ import SwiftUI
 @Observable
 final class AppState {
     enum Page: Hashable {
-        case overview, plan, workouts
+        case overview, plan, workouts, body
         case sport(Sport)
         /// One run, opened from a table.
         case workout(String)
@@ -14,6 +14,7 @@ final class AppState {
             case .overview: "Overview"
             case .plan: "Plan"
             case .workouts: "All workouts"
+            case .body: "Body"
             case .sport(let s): s.title
             case .workout: "Workout"
             }
@@ -59,6 +60,11 @@ final class AppState {
     /// A made-up workout in progress for the sample log: only set from the command line, to check that screen.
     var sampleLive: LiveWorkout?
     /// The workout in progress, if any.
+    /// nil until the measurements are there.
+    var body: BodyMeasurements? {
+        mode == .sample ? dashboard.map { BodyMeasurements.sample(today: $0.data.today) } : sync?.body
+    }
+
     var live: LiveWorkout? { mode == .sample ? sampleLive : mode == .server ? sync?.live : nil }
 
     /// Where the cursor of an opened run starts: only set from the command line, to check that screen.

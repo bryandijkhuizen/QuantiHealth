@@ -38,6 +38,7 @@ struct RootView: View {
             case .sport(.skating): SkatingPage(sample: dashboard)
             case .workouts: WorkoutsPage(sample: dashboard)
             case .plan: PlanPage(sample: dashboard)
+            case .body: BodyPage(sample: dashboard)
             case .workout(let id): WorkoutPage(sample: dashboard, id: id)
             default: LaterPage(page: state.page)
             }
@@ -81,6 +82,8 @@ struct Sidebar: View {
             }
             Text("Log").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
             item(.workouts, "list.bullet")
+            Text("You").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
+            item(.body, "figure")
             Spacer(minLength: 0)
             LivePill()
             SyncStatusButton()
@@ -129,12 +132,13 @@ struct Page<Content: View>: View {
     var title: String
     var sport: Sport?
     var controls = true
+    var compare = true
     @ViewBuilder var content: Content
     @State private var width: CGFloat = 1156
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: title, sport: sport, controls: controls)
+            PageHeader(title: title, sport: sport, controls: controls, compare: compare)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: QV.gap) { content }

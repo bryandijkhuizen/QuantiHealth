@@ -13,6 +13,7 @@ struct QuantivitaMacApp: App {
             switch page {
             case "overview": state.page = .overview
             case "plan": state.page = .plan
+            case "body": state.page = .body
             case "workouts": state.page = .workouts
             // -page run opens the newest run once the log is there; -page run:<id> a given one.
             case "run": openRun = ""

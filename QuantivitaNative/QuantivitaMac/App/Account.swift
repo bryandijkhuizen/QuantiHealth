@@ -133,6 +133,15 @@ struct ServerClient {
         return data
     }
 
+    /// Every body measurement of the account.
+    func bodyMeasurements(_ account: MacSession) async throws -> Data {
+        var request = request("api/users/\(account.accountId)/mac/body-measurements", token: account.token)
+        request.timeoutInterval = 30
+        let (data, status) = try await send(request)
+        guard status == 200 else { throw status == 401 ? ServerError.refused : ServerError.unexpected(status) }
+        return data
+    }
+
     /// Heart rate and route of one workout.
     func workoutDetail(_ account: MacSession, id: String) async throws -> Data {
         var request = request("api/users/\(account.accountId)/mac/workouts/\(id)", token: account.token)

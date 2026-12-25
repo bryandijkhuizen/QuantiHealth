@@ -21,6 +21,7 @@ final class SyncEngine {
     private(set) var details: [String: WorkoutDetail] = [:]
     /// The workout in progress. Never stored: after a restart it comes from the server again.
     private(set) var live: LiveWorkout?
+    private(set) var body: BodyMeasurements?
 
     private let account: MacSession
     private let client = ServerClient()
@@ -46,6 +47,20 @@ final class SyncEngine {
         return folder.appending(path: "dashboard-\(name).json")
     }
 
+    private static func bodyFile(_ account: MacSession) -> URL {
+        let name = account.accountId.replacing(/[^A-Za-z0-9_-]/, with: "_")
+        return file(account).deletingLastPathComponent().appending(path: "body-\(name).json")
+    }
+
+    /// Shows the stored measurements at once, then the server's. A failed fetch leaves what is shown.
+    func fetchBody() async {
+        let file = Self.bodyFile(account)
+        if body == nil, let data = try? Data(contentsOf: file), let stored = try? BodyMeasurements.decode(data) { body = stored }
+        guard !refused, let data = try? await client.bodyMeasurements(account), let fresh = try? BodyMeasurements.decode(data) else { return }
+        if fresh != body { body = fresh }
+        try? data.write(to: file, options: .atomic)
+    }
+
     private static func detailFile(_ account: MacSession, _ id: String) -> URL {
         let name = "\(account.accountId)-\(id)".replacing(/[^A-Za-z0-9_-]/, with: "_")
         return file(account).deletingLastPathComponent().appending(path: "workout-\(name).json")
@@ -58,6 +73,7 @@ final class SyncEngine {
         for url in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where url.lastPathComponent.hasPrefix(prefix) {
             try? FileManager.default.removeItem(at: url)
         }
+        try? FileManager.default.removeItem(at: bodyFile(account))
         try? FileManager.default.removeItem(at: file(account))
     }
 
@@ -79,12 +95,13 @@ final class SyncEngine {
                 try? await Task.sleep(for: .seconds(300))
                 await self?.fetch()
                 await self?.fetchLive()
+                await self?.fetchBody()
             }
         })
         observer = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in await self?.fetch() }
+            Task { @MainActor in await self?.fetch(); await self?.fetchBody() }
         }
-        Task { await fetch() }
+        Task { await fetch(); await fetchBody() }
     }
 
     func stop() {
@@ -105,6 +122,8 @@ final class SyncEngine {
                 }, changed: { [weak self] what in
                     // A live report comes every few seconds and changes nothing in the dashboard.
                     if what == "live" { await self?.fetchLive() } else { await self?.fetch() }
+                    // A new weight arrives with the health data.
+                    if what == "health" { await self?.fetchBody() }
                 })
                 wait = 1
             } catch ServerError.refused {

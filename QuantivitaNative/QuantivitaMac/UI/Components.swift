@@ -78,6 +78,8 @@ struct PageHeader: View {
     var title: String
     var sport: Sport?
     var controls = true
+    /// Off on a page that has nothing to compare with.
+    var compare = true
 
     var body: some View {
         @Bindable var state = state
@@ -101,7 +103,7 @@ struct PageHeader: View {
     @ViewBuilder private func controlsView(period: Binding<PeriodKey>) -> some View {
         if controls {
             HStack(spacing: 18) {
-                CompareSwitch()
+                if compare { CompareSwitch() }
                 Segmented(label: "Period", options: PeriodKey.allCases.map { ($0, $0.label) }, selection: period)
             }
         }

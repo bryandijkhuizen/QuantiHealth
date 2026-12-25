@@ -77,6 +77,7 @@ struct RDTrendsScreen: View {
                     }
                 }
                 bodyCard
+                measurementsCard
                 NavigationLink(value: RDHealthRoute.trainingLoad) {
                     RDInsightLinkCard(title: "Training load", subtitle: "Fitness, fatigue and form from your workouts", systemImage: "chart.line.uptrend.xyaxis")
                 }
@@ -95,6 +96,7 @@ struct RDTrendsScreen: View {
         .background(RDColor.background)
         .task {
             await model.loadWeightHistory()
+            await model.loadBodyMeasurements()
             if model.baselineHistory.isEmpty { await model.loadTrendsHistory() }
         }
     }
@@ -219,6 +221,34 @@ struct RDTrendsScreen: View {
                 .accessibilityLabel("Weight, trend \(trend.last.map { $0.kg.formatted(.number.precision(.fractionLength(1))) } ?? "unknown") kilograms")
             } else if model.summary.heightCm > 0 {
                 Text("Height \(Int(model.summary.heightCm)) cm").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+        }
+    }
+
+    /// Body fat and circumferences logged in Progressa; hidden until something was measured.
+    @ViewBuilder private var measurementsCard: some View {
+        let since = DailyHealthRows.dayKey(cutoff)
+        let rows = model.bodyMeasurements?.rows(since: since) ?? []
+        if !rows.isEmpty {
+            RDCard {
+                Text("Measurements").font(RDFont.headline()).foregroundStyle(RDColor.ink)
+                Text("Logged in Progressa. Change is over the chosen period.").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                ForEach(rows) { row in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.title).font(RDFont.captionBold()).foregroundStyle(RDColor.ink)
+                            Text(row.date).font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        }
+                        Spacer()
+                        if let change = row.change, abs(change) >= 0.05 {
+                            Text((change > 0 ? "+" : "−") + abs(change).formatted(.number.precision(.fractionLength(1))))
+                                .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        }
+                        Text(row.value.formatted(.number.precision(.fractionLength(1))) + " " + row.unit)
+                            .font(RDFont.cardTitle()).foregroundStyle(RDColor.ink).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
     }

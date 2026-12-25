@@ -286,6 +286,25 @@ export async function readSharedProgressIndexWithClient(client, progressaUserId,
   return data;
 }
 
+// Body measurements the user logged in Progressa (weight, body fat, circumferences).
+export async function readSharedMeasurements(progressaUserId) {
+  if (!isProgressaLinked(progressaUserId)) return null;
+  const client = getClient();
+  if (!client) return null;
+  return readSharedMeasurementsWithClient(client, progressaUserId);
+}
+
+export async function readSharedMeasurementsWithClient(client, progressaUserId) {
+  const { data, error } = await withTimeout(
+    client.from('measurements').select('id, measured_at, type, value, note')
+      .eq('user_id', progressaUserId).order('measured_at', { ascending: true }).limit(5000),
+    queryTimeoutMs,
+    'Supabase measurements query timed out',
+  );
+  if (error) throw wrapError(error);
+  return data || [];
+}
+
 export async function writeHealthOriginatedWorkout(accountId, progressaUserId, workout) {
   if (!isProgressaLinked(progressaUserId)) return null;
   const client = getClient();

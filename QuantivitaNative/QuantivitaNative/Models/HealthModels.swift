@@ -260,6 +260,11 @@ struct WorkoutTelemetry: Codable, Hashable {
     var appleWorkoutPlanStatus: String?
     var appleWorkoutActivities: [Activity]?
     var workoutEndTime: String?
+    /// The GPS route for Quantivita for Mac: [latitude, longitude, altitude in metres, seconds after the start].
+    /// Thinned out by WorkoutFidelity.routePoints. nil when nothing was recorded.
+    var routePoints: [[Double]]?
+    /// HealthKit's own indoor flag (treadmill, trainer). nil when the recording app did not set it.
+    var indoorWorkout: Bool?
     struct CyclingSample: Codable, Hashable { let time: String; let endTime: String; let value: Double }
     var normalizedPowerWatts: Double?
     var powerSamples: [CyclingSample]?

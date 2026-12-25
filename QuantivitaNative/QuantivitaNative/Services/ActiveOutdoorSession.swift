@@ -220,6 +220,7 @@ extension ActiveOutdoorSession: CLLocationManagerDelegate {
                 self.lastLocation = location
                 self.rawLocations.append(location)
                 self.route.append(location.coordinate)
+                LiveWorkoutForwarder.shared.phonePosition = location.coordinate
             }
         }
     }

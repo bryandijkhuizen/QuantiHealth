@@ -1,0 +1,173 @@
+import SwiftUI
+
+struct StrengthPage: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.pageWidth) private var width
+    var sample: Dashboard
+
+    var body: some View {
+        let data = sample.data, p = Period.make(state.periodKey, data: data)
+        let sessions = data.current(.strength, p)
+        Page(title: "Strength", sport: .strength) {
+            PeriodLine(data: data, period: p)
+            if sessions.isEmpty {
+                EmptyPeriodCard()
+            } else {
+                let lifts = StrengthStats.lifts(sessions)
+                // The chosen exercise may not occur in this period: fall back to one that does.
+                let exercise = lifts.contains { $0.name == state.exercise } ? state.exercise : (lifts.first?.name ?? state.exercise)
+                kpis(data, p, sessions)
+                InsightsCard(insights: Insights.forSport(.strength, data, p))
+                if !lifts.isEmpty {
+                    muscles(data, p, sessions)
+                    estimatedMax(data, p, sessions, lifts, exercise)
+                    exercises(data, lifts, exercise)
+                }
+                table(data, sessions)
+            }
+        }
+    }
+
+    private func kpis(_ data: TrainingData, _ p: Period, _ sessions: [DashWorkout]) -> some View {
+        func delta(_ f: @escaping ([DashWorkout]) -> Double?, _ kind: DeltaKind = .amount) -> Delta? {
+            data.delta(f, sport: .strength, period: p, kind: kind, compare: state.compareOn)
+        }
+        let sets = { (ws: [DashWorkout]) in Stats.sum(ws) { $0.sets.map(Double.init) } }
+        return KPIRow(items: [
+            .init(label: "Sessions", value: String(sessions.count), delta: delta({ Double($0.count) }, .count)),
+            .init(label: "Sets", value: Fmt.num(sets(sessions)), delta: delta { sets($0) }),
+            .init(label: "Volume", value: Fmt.num(Stats.volume(sessions)), unit: "kg", delta: delta { Stats.volume($0) }),
+            .init(label: "Time", value: Fmt.hm(Stats.seconds(sessions)), delta: delta { Stats.seconds($0) }),
+        ])
+    }
+
+    /// A table of numbers: each cell is tinted by how many sets it holds.
+    private func muscles(_ data: TrainingData, _ p: Period, _ sessions: [DashWorkout]) -> some View {
+        let buckets = data.buckets(sessions, p, unit: p.unit).filter { $0.end >= p.start }
+        let cell = { (b: Bucket, m: String) in StrengthStats.sets(b, muscle: m, period: p, asOf: data.asOf) }
+        let top = max(1, buckets.flatMap { b in StrengthStats.muscles.map { cell(b, $0) } }.max() ?? 1)
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: "Sets per muscle group per week") {
+                LegendText(text: p.unit == .month ? "Weekly average per month" : "Dashed: week not complete")
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
+                    GridRow {
+                        Text("")
+                        ForEach(buckets) { b in
+                            Text(b.label).font(QVFont.text(12)).foregroundStyle(QV.muted).lineLimit(1).fixedSize()
+                        }
+                    }
+                    ForEach(StrengthStats.muscles, id: \.self) { muscle in
+                        GridRow {
+                            Text(muscle).font(QVFont.text()).foregroundStyle(QV.ink).gridColumnAlignment(.leading).padding(.trailing, 12)
+                            ForEach(buckets) { b in
+                                let v = cell(b, muscle), whole = v == v.rounded()
+                                Text(v > 0 ? Fmt.num(v, whole ? 0 : 1) : "0")
+                                    .font(QVFont.text(13, .medium)).monospacedDigit()
+                                    .foregroundStyle(v > 0 ? QV.ink : QV.muted)
+                                    .frame(minWidth: 44, maxWidth: .infinity, minHeight: 30)
+                                    .background(RoundedRectangle(cornerRadius: 6).fill(Sport.strength.color.opacity(v > 0 ? 0.06 + 0.4 * v / top : 0)))
+                                    .overlay {
+                                        if b.partial {
+                                            RoundedRectangle(cornerRadius: 6).strokeBorder(QV.axis, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                        }
+                                    }
+                                    .help("\(Fmt.num(v, whole ? 0 : 1)) sets, \(muscle), \(b.longLabel)\(b.partial ? " (partial)" : "")")
+                            }
+                        }
+                    }
+                }
+                .frame(minWidth: max(0, width - 2 * QV.cardPadding))
+            }
+        }
+        .card()
+        .id("muscle")
+    }
+
+    private func estimatedMax(_ data: TrainingData, _ p: Period, _ sessions: [DashWorkout], _ lifts: [StrengthStats.Lift], _ exercise: String) -> some View {
+        let fmt = data.fmt
+        let done = sessions.filter { $0.estimatedMax(of: exercise) != nil }
+        let records = Records.atTheTime(data.log.filter { $0.sport == .strength }, higherIsBetter: true) { $0.estimatedMax(of: exercise) }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Estimated 1RM").font(QVFont.head(20)).foregroundStyle(QV.ink).accessibilityAddTraits(.isHeader)
+                EstimateTag()
+                Spacer(minLength: 0)
+                ShapeLegend(kind: .diamond, text: "Record at the time", color: QV.ok)
+                Picker("Exercise", selection: Binding(get: { exercise }, set: { state.exercise = $0 })) {
+                    ForEach(lifts.map(\.name).sorted(), id: \.self) { Text($0).tag($0) }
+                }
+                .frame(width: 240)
+            }
+            .padding(.bottom, 14)
+            WorkoutPanels(workouts: done, period: p, panels: [
+                WorkoutPanel(title: "\(exercise), estimated 1RM in kg", color: Sport.strength.color, height: 220,
+                             value: { $0.estimatedMax(of: exercise) }, format: { Fmt.num($0) }, steps: [1, 2, 5, 10, 20, 50], records: records),
+            ]) { w in
+                let e = w.exercises?.first { $0.name == exercise }
+                return ["\(Fmt.num(e?.estimatedMax ?? 0, 1)) kg estimated\(records.contains(w.id) ? ", record" : "")",
+                        e.map { "\($0.sets) × \($0.reps), \(Fmt.num($0.kg, 1)) kg" },
+                        "\(Fmt.weekday(w.day)) \(fmt.date(w.day))"].compactMap { $0 }
+            }
+            Text("Calculated from weight and reps of the working sets with the Epley formula. Not a tested maximum.")
+                .font(QVFont.text()).foregroundStyle(QV.muted).padding(.top, 10)
+        }
+        .card()
+        .id("rm")
+    }
+
+    private func exercises(_ data: TrainingData, _ lifts: [StrengthStats.Lift], _ exercise: String) -> some View {
+        let fmt = data.fmt
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: "Exercises") { LegendText(text: "Select a row to show it in the chart") }
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 0) {
+                TableHead(titles: [("Exercise", false), ("Muscle group", false), ("Last performance", true), ("Date", true), ("Est. 1RM", true), ("Change in this period", true)])
+                ForEach(lifts) { lift in
+                    Rectangle().fill(QV.line).frame(height: 1).gridCellColumns(6)
+                    GridRow {
+                        Button { state.exercise = lift.name } label: {
+                            HStack(spacing: 6) {
+                                Text(lift.name).foregroundStyle(QV.ink)
+                                if lift.name == exercise { Text("(in chart)").foregroundStyle(QV.muted) }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Shows this exercise in the chart")
+                        Text(lift.muscle).foregroundStyle(QV.muted)
+                        Text("\(lift.last.sets) × \(lift.last.reps), \(Fmt.plain(lift.last.kg)) kg").foregroundStyle(QV.ink)
+                        Text(fmt.date(lift.lastDay)).foregroundStyle(QV.muted)
+                        Text(Fmt.num(lift.last.estimatedMax, 1) + " kg").foregroundStyle(QV.ink)
+                        if let change = lift.change {
+                            Text((change > 0 ? "+" : change < 0 ? "−" : "") + Fmt.num(abs(change), 1) + " kg").foregroundStyle(QV.ink)
+                        } else {
+                            Text("Not enough data yet").foregroundStyle(QV.muted)
+                        }
+                    }
+                    .font(QVFont.text()).monospacedDigit()
+                    .padding(.vertical, 10)
+                }
+            }
+        }
+        .card()
+        .id("lifts")
+    }
+
+    private func table(_ data: TrainingData, _ sessions: [DashWorkout]) -> some View {
+        let columns: [WorkoutColumn] = [
+            .date(data.fmt),
+            WorkoutColumn(id: "title", title: "Session", wide: true, sort: { .text($0.title) }, text: { $0.title }),
+            WorkoutColumn(id: "sets", title: "Sets", trailing: true, sort: { $0.sets.map { .number(Double($0)) } }, text: { $0.sets.map(String.init) }),
+            WorkoutColumn(id: "vol", title: "Volume", trailing: true, sort: { $0.volumeKg.map { .number($0) } }, text: { $0.volumeKg.map { Fmt.num($0) + " kg" } }),
+            .time, .heartRate,
+        ]
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeader(title: "All sessions") { Text(Fmt.plural(sessions.count, "session")).font(QVFont.text()).foregroundStyle(QV.muted) }
+            WorkoutTable(columns: columns, workouts: sessions, limit: 8)
+        }
+        .card()
+        .id("sess")
+    }
+}

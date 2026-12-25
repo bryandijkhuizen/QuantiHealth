@@ -68,6 +68,23 @@ final class SportStatsTests: XCTestCase {
         XCTAssertNil(SkatingStats.middleLap([]))
     }
 
+    func testSecondaryMuscleGroupsCountForHalf() {
+        XCTAssertEqual(StrengthStats.secondaryMuscles(name: "Chest Press", main: "Chest"), ["Arms", "Shoulders"])
+        XCTAssertEqual(StrengthStats.secondaryMuscles(name: "Romanian Deadlift", main: "Legs"), ["Glutes", "Back"])
+        XCTAssertEqual(StrengthStats.secondaryMuscles(name: "Biceps Pull", main: "Arms"), [])
+        XCTAssertEqual(StrengthStats.secondaryMuscles(name: "Fly", main: "Chest"), [])
+        XCTAssertEqual(StrengthStats.secondaryMuscles(name: "CINDY", main: ""), [])
+        var w = DashWorkout(id: "s", sport: .strength, day: 10, startMinute: 600, title: "Push", seconds: 3600, heartRate: nil)
+        w.exercises = [LiftEntry(name: "Chest Press", muscle: "Chest", secondary: ["Arms", "Shoulders"], sets: 4, reps: 8, kg: 60, estimatedMax: 76),
+                       LiftEntry(name: "Bicep Curl", muscle: "Arms", sets: 3, reps: 10, kg: 12, estimatedMax: 16)]
+        let period = Period(key: .week, start: 8, end: 14, previousStart: 1, previousEnd: 7, previousLabel: "last week", unit: .week)
+        XCTAssertEqual(StrengthStats.setsPerWeek([w], muscle: "Arms", period: period), 5)
+        XCTAssertEqual(StrengthStats.setsPerWeek([w], muscle: "Shoulders", period: period), 2)
+        XCTAssertEqual(StrengthStats.setsPerWeek([w], muscle: "Chest", period: period), 4)
+        let parts = StrengthStats.setParts([w], muscle: "Arms", period: period)
+        XCTAssertEqual(parts.direct, 3); XCTAssertEqual(parts.secondary, 4)
+    }
+
     func testMuscleGroupComesFromTheNameWhenNoneIsStored() {
         let groups = ["Lat Pull": "Back", "Cable Lateral Raise": "Shoulders", "Hanging Leg Raise": "Core", "Seated Leg Curl": "Legs",
                       "iso Lateral Low Row": "Back", "Pushups": "Chest", "Kettlebell Overhead Press": "Shoulders", "Hip Thrust": "Glutes",

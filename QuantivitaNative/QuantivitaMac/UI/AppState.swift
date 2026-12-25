@@ -4,7 +4,7 @@ import SwiftUI
 @Observable
 final class AppState {
     enum Page: Hashable {
-        case overview, plan, workouts, body
+        case overview, plan, workouts, body, heart, nutrition
         case sport(Sport)
         /// One run, opened from a table.
         case workout(String)
@@ -15,6 +15,8 @@ final class AppState {
             case .plan: "Plan"
             case .workouts: "All workouts"
             case .body: "Body"
+            case .heart: "Heart"
+            case .nutrition: "Nutrition"
             case .sport(let s): s.title
             case .workout: "Workout"
             }
@@ -136,6 +138,24 @@ final class AppState {
 
     #if DEBUG
     /// The sample data as if the iPhone went silent four days ago, to check that state.
+    /// The sample has no swims: adds two a week for the screenshots.
+    func addSampleSwims() {
+        guard var sample = sampleData else { return }
+        let today = sample.data.today
+        for back in stride(from: 2, to: 180, by: 3) where back % 2 == 0 || back % 9 == 0 {
+            let day = today - back, x = Double(day), open = back % 21 == 0
+            let km = open ? 1.8 + sin(x) * 0.3 : 1.2 + Double(back % 4) * 0.2
+            let pace = (open ? 128 : 118) + Double(back) / 20 + sin(x / 3) * 3
+            sample.data.log.append(DashWorkout(
+                id: "swim-\(back)", sport: .swimming, day: day, startMinute: 7 * 60 + 10, title: open ? "Open water swim" : "Pool swim",
+                seconds: (km * 10 * pace).rounded(), heartRate: back % 15 == 0 ? nil : (132 + sin(x) * 5).rounded(), distanceKm: km,
+                openWater: open, swolf: open ? nil : (40 + Double(back) / 30 + sin(x / 2) * 1.5).rounded(),
+                poolLengthMeters: open ? nil : 25, strokeRate: (27 + sin(x) * 2).rounded()))
+        }
+        sample.data.log.sort(by: DashWorkout.newestFirst)
+        sampleData = sample
+    }
+
     func makeSampleStale() {
         guard var sample = sampleData else { return }
         let asOf = sample.data.today - 4

@@ -43,6 +43,67 @@ struct StrengthPage: View {
     }
 
     /// A table of numbers: each cell is tinted by how many sets it holds.
+    /// Per muscle group: the weekly sets of the last four complete weeks, and how that compares with the rule of thumb.
+    private func volumeStatus(_ data: TrainingData, _ p: Period) -> some View {
+        let fmt = data.fmt
+        let rows = StrengthStats.muscles.map { m in (m, StrengthStats.setsPerWeek(data.log, muscle: m, period: p)) }
+        let target = Fmt.num(StrengthStats.Volume.target), ceiling = Fmt.num(StrengthStats.Volume.ceiling)
+        let days = p.start == p.end ? "\(Fmt.weekday(p.start)) \(fmt.date(p.start))" : "\(Fmt.weekday(p.start)) \(fmt.date(p.start)) to \(Fmt.weekday(p.end)) \(fmt.date(p.end))"
+        let unit = p.key == .today ? "sets today" : p.key == .week ? "sets so far" : "sets a week"
+        let reading: String = {
+            switch p.key {
+            case .today: return "Sets done today, \(days), held against a whole week. One day is rarely On track on its own."
+            case .week:
+                let left = 6 - DayMath.weekdayIndex(p.end)
+                return "Sets so far this week, \(days). \(left == 0 ? "The week ends today." : "The week has \(Fmt.plural(left, "day")) to go, so Below or Low can still become On track.")"
+            default: return "Average sets per week over \(days), the period chosen at the top right. A longer period changes more slowly and shows your habit."
+            }
+        }()
+        return VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 10) {
+                ForEach(rows, id: \.0) { muscle, perWeek in
+                    let status = StrengthStats.Volume.of(perWeek)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(muscle).labelStyle()
+                        HStack(spacing: 6) {
+                            Image(systemName: symbol(status)).font(.system(size: 12, weight: .semibold)).foregroundStyle(color(status))
+                            Text(status.rawValue).font(QVFont.text(14, .medium)).foregroundStyle(QV.ink)
+                        }
+                        Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) \(unit)").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    .background(QV.raised, in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) \(unit)")
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(reading)
+                Text("How to read it: On track is \(target) to \(ceiling) sets a week for a muscle group, Below is \(Fmt.num(StrengthStats.Volume.target / 2)) to \(target), Low is under \(Fmt.num(StrengthStats.Volume.target / 2)), High is over \(ceiling). A common rule of thumb for building muscle, not a personal target. A set counts for the main muscle of the exercise only.")
+            }
+            .font(QVFont.text(12)).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 18)
+    }
+
+    private func symbol(_ status: StrengthStats.Volume) -> String {
+        switch status {
+        case .onTrack: "checkmark.circle"
+        case .high: "arrow.up.circle"
+        case .below: "arrow.down.circle"
+        case .low, .none: "exclamationmark.triangle"
+        }
+    }
+
+    private func color(_ status: StrengthStats.Volume) -> Color {
+        switch status {
+        case .onTrack: QV.ok
+        case .high, .below: QV.muted
+        case .low, .none: QV.warn
+        }
+    }
+
     private func muscles(_ data: TrainingData, _ p: Period, _ sessions: [DashWorkout]) -> some View {
         let buckets = data.buckets(sessions, p, unit: p.unit).filter { $0.end >= p.start }
         let cell = { (b: Bucket, m: String) in StrengthStats.sets(b, muscle: m, period: p, asOf: data.asOf) }
@@ -51,6 +112,7 @@ struct StrengthPage: View {
             CardHeader(title: "Sets per muscle group per week") {
                 LegendText(text: p.unit == .month ? "Weekly average per month" : "Dashed: week not complete")
             }
+            volumeStatus(data, p)
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .center, horizontalSpacing: 4, verticalSpacing: 4) {
                     GridRow {

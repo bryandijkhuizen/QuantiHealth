@@ -1,12 +1,17 @@
 import Foundation
 
 enum PeriodKey: String, CaseIterable, Identifiable {
-    case days30 = "30", days90 = "90", year, all
+    case today, week, days30 = "30", days90 = "90", year, all
+
+    /// The four periods of the prototype, which the sample figures were checked against.
+    static let long: [PeriodKey] = [.days30, .days90, .year, .all]
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
+        case .today: "Today"
+        case .week: "This week"
         case .days30: "30 days"
         case .days90: "90 days"
         case .year: "This year"
@@ -43,6 +48,13 @@ struct Period: Equatable {
                           previousLabel: "same days in \(c.year - 1)", unit: .month)
         case .all:
             return Period(key: key, start: data.trackingStart, end: today, unit: .month)
+        case .today:
+            return Period(key: key, start: today, end: today, previousStart: today - 1, previousEnd: today - 1, previousLabel: "yesterday", unit: .week)
+        case .week:
+            // From Monday up to today, against the same days of last week.
+            let monday = DayMath.weekStart(today)
+            return Period(key: key, start: monday, end: today, previousStart: monday - 7, previousEnd: today - 7,
+                          previousLabel: "the same days last week", unit: .week)
         case .days30, .days90:
             let n = key == .days30 ? 30 : 90
             return Period(key: key, start: today - n + 1, end: today,

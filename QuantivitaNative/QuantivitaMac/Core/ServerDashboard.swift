@@ -8,6 +8,8 @@ struct ServerDashboard: Decodable, Equatable {
     var days: [DayValues]
     var plan: [Planned]
     var zones: [Zone]
+    /// Not sent by a server older than 0.24.
+    var nutrition: Nutrition?
     var sources: Sources
 
     struct Workout: Decodable, Equatable {
@@ -31,6 +33,36 @@ struct ServerDashboard: Decodable, Equatable {
         var onIce: Bool?
         var bestLapSeconds: Double?
         var lapSeconds: [Double]?
+        var swim: Swim?
+    }
+
+    struct Nutrition: Decodable, Equatable {
+        var plan: Plan?
+        var days: [FoodRow]
+
+        struct Plan: Decodable, Equatable {
+            var restDayMaximum: Double
+            var trainingExtra: Double?
+            var trainingWeekdays: [Int]?
+            var proteinGrams: Double?
+            var fatGrams: Double?
+        }
+
+        struct FoodRow: Decodable, Equatable {
+            var date: String
+            var kcal: Double
+            var protein: Double?
+            var carbs: Double?
+            var fat: Double?
+            var waterMl: Double?
+        }
+    }
+
+    struct Swim: Decodable, Equatable {
+        var swolf: Double?
+        var poolLengthMeters: Double?
+        var strokeRate: Double?
+        var openWater: Bool?
     }
 
     struct Strength: Decodable, Equatable {
@@ -77,6 +109,9 @@ struct ServerDashboard: Decodable, Equatable {
         var watch: Source
         var strava: Source
         var progressa: Source
+        /// Not sent by a server older than 0.24.
+        var vitaplate: Source?
+        var vitaskate: Source?
     }
 
     struct Source: Decodable, Equatable {
@@ -116,10 +151,11 @@ extension ServerDashboard {
                 runKind: w.runKind.flatMap(RunKind.init), kmSplits: (w.kmSplits?.isEmpty ?? true) ? nil : w.kmSplits,
                 indoor: w.indoor, powerWatts: w.powerWatts, normalizedPowerWatts: w.normalizedPowerWatts, cadence: w.cadence,
                 onIce: w.onIce, bestLapSeconds: w.bestLapSeconds, lapSeconds: w.lapSeconds,
+                openWater: w.swim?.openWater, swolf: w.swim?.swolf, poolLengthMeters: w.swim?.poolLengthMeters, strokeRate: w.swim?.strokeRate,
                 sets: w.strength?.sets, volumeKg: w.strength?.volumeKg,
                 // An exercise without weight (push-ups) has no estimated 1RM; it stays, so its sets count.
                 exercises: w.strength?.exercises.map { e in
-                    LiftEntry(name: e.name, muscle: e.muscle ?? "", sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
+                    LiftEntry(name: e.name, muscle: StrengthStats.muscleGroup(stored: e.muscle, name: e.name), sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
                 },
                 isNew: newIDs.contains(w.id))
         }.sorted(by: DashWorkout.newestFirst)
@@ -129,6 +165,20 @@ extension ServerDashboard {
         let data = TrainingData(log: log, today: today, asOf: asOf, trackingStart: log.last?.day ?? today)
 
         let todayRow = days.first { Self.day($0.date) == today }
+        // Last night's resting heart rate, or yesterday's when today has none yet.
+        let restingRows: [(Day, Double)] = days.compactMap { row in
+            guard let d = Self.day(row.date), let bpm = row.restingHeartBpm, d <= today, d >= today - 1 else { return nil }
+            return (d, bpm)
+        }
+        let resting: Int? = restingRows.max { $0.0 < $1.0 }.map { Int($0.1.rounded()) }
+        let foodDays: [FoodDay] = (nutrition?.days ?? []).compactMap { row in
+            guard let d = Self.day(row.date) else { return nil }
+            return FoodDay(day: d, kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat, waterMl: row.waterMl)
+        }
+        let foodPlan: FoodPlan? = nutrition?.plan.map {
+            FoodPlan(restDayMaximum: $0.restDayMaximum, trainingExtra: $0.trainingExtra ?? 0, trainingWeekdays: $0.trainingWeekdays ?? [],
+                     proteinGrams: $0.proteinGrams, fatGrams: $0.fatGrams)
+        }
         return Dashboard(
             data: data,
             zones: zones.sorted { $0.zone < $1.zone }.map { z in
@@ -141,13 +191,21 @@ extension ServerDashboard {
                 return HeartZone(name: "Z\(z.zone)", range: range)
             },
             plan: planWeeks(),
-            today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil),
+            today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil,
+                         restingHeartRate: resting),
             health: healthReadings(today: today),
+            heartDays: days.compactMap { row in Self.day(row.date).map { HeartDay(day: $0, restingBpm: row.restingHeartBpm, hrvMs: row.hrvMs) } }
+                .filter { $0.day <= today && ($0.restingBpm != nil || $0.hrvMs != nil) }.sorted { $0.day < $1.day },
+            foodDays: foodDays.sorted { $0.day < $1.day }, foodPlan: foodPlan, foodAvailable: nutrition != nil,
             sources: [
                 .init(name: "Apple Watch", connected: true, lastReceived: Self.date(sources.watch.lastReceivedAt), note: "End of the last workout from the Watch"),
-                .init(name: "iPhone", connected: true, lastReceived: lastFromPhone),
+                .init(name: "Apple Health", connected: true, lastReceived: lastFromPhone, note: "Steps, sleep, heart and workouts, sent by Quantivita on your iPhone"),
                 .init(name: "Strava", connected: sources.strava.connected, lastReceived: Self.date(sources.strava.lastReceivedAt)),
                 .init(name: "Progressa", connected: sources.progressa.connected, lastReceived: Self.date(sources.progressa.lastReceivedAt), note: "Last logged session"),
+                .init(name: "Vitaplate", connected: sources.vitaplate?.connected ?? false, lastReceived: Self.date(sources.vitaplate?.lastReceivedAt),
+                      note: sources.vitaplate == nil ? "Shown after the server is updated" : "Last logged food or plan change"),
+                .init(name: "Vitaskate", connected: sources.vitaskate?.connected ?? false, lastReceived: Self.date(sources.vitaskate?.lastReceivedAt),
+                      note: sources.vitaskate == nil ? "Shown after the server is updated" : "End of the last skating session"),
             ],
             staleSince: SyncLine.staleSince(lastFromPhone: lastFromPhone, now: now))
     }
@@ -223,7 +281,9 @@ enum SyncLine {
     ///   - reachable: the last request to the server succeeded.
     ///   - lastData: when any source last brought data in.
     ///   - lastFromPhone: when the iPhone last sent Apple Health data.
-    static func text(reachable: Bool, lastData: Date?, lastFromPhone: Date?, live: Live = .none, now: Date, calendar: Calendar = .current) -> (String, Tone) {
+    ///   - lastChecked: when the server last answered, also when nothing was new. The line counts from there,
+    ///     so it moves when the user syncs; without it, it counts from the last data.
+    static func text(reachable: Bool, lastData: Date?, lastFromPhone: Date?, lastChecked: Date? = nil, live: Live = .none, now: Date, calendar: Calendar = .current) -> (String, Tone) {
         if reachable, live == .streaming { return ("Live", .fresh) }
         if reachable, case .lost(let since) = live { return ("iPhone not reachable · last data \(clock(since, now: now, calendar: calendar))", .warning) }
         guard let lastData else { return (reachable ? "Connected · no data yet" : "Offline · no data yet", reachable ? .quiet : .warning) }
@@ -231,6 +291,7 @@ enum SyncLine {
         if let phone = lastFromPhone, now.timeIntervalSince(phone) > 24 * 3600 {
             return ("iPhone not reachable · last data \(clock(phone, now: now, calendar: calendar))", .warning)
         }
+        if let lastChecked { return ("Synced \(ago(lastChecked, now: now))", .fresh) }
         return ("Updated \(ago(lastData, now: now))", .fresh)
     }
 

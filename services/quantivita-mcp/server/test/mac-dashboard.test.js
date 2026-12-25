@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
-import { dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
+import { dashboardNutrition, dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
 
 const MAC_BUNDLE = 'com.example.quantivita.mac';
 // One heart rate sample every 30 seconds.
@@ -97,6 +97,42 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   assert.deepEqual(kinds, {
     a: ['easy', 'derived'], b: ['easy', 'derived'], c: ['quality', 'derived'], d: ['long', 'derived'], e: ['race', 'plan'],
   });
+});
+
+test('sources name Vitaplate and Vitaskate with the moment of their last data', () => {
+  const sources = dashboardSources({ workouts: [] }, {
+    foodDays: [{ date: '2026-12-25', entries: [{ loggedAt: '2026-12-25T08:10:00.000Z' }, { loggedAt: '2026-12-25T12:30:00.000Z' }] }],
+    nutritionDoc: { current: { updatedAt: '2026-12-20T09:00:00.000Z' } },
+    skating: [{ id: 'a', start: 0, duration: 3600 }],
+  });
+  assert.deepEqual(sources.vitaplate, { connected: true, lastReceivedAt: '2026-12-25T12:30:00.000Z' });
+  assert.deepEqual(sources.vitaskate, { connected: true, lastReceivedAt: '2001-01-01T01:00:00.000Z' });
+  assert.equal(dashboardSources({}).vitaplate.connected, false);
+});
+
+test('food per day: Vitaplate wins over Apple Health, and the plan comes along', () => {
+  const out = dashboardNutrition(
+    { daily: [{ date: '2026-12-14', dietaryEnergyKcal: 2100, dietaryProteinG: 120 }, { date: '2026-12-15', dietaryEnergyKcal: 1900, dietaryWaterMl: 1800, dietaryFatG: 55 }, { date: '2026-12-16', steps: 4000 }] },
+    { current: { plan: { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 } } },
+    [{ date: '2026-12-15', entries: [{ kcal: 500.4, protein: 30, carbs: 50 }, { kcal: 700, protein: 40.6, carbs: 80 }] }, { date: '2026-12-17', entries: [] }],
+  );
+  assert.deepEqual(out.days, [
+    { date: '2026-12-14', kcal: 2100, protein: 120, carbs: null, fat: null, waterMl: null, source: 'health' },
+    { date: '2026-12-15', kcal: 1200, protein: 71, carbs: 130, fat: 55, waterMl: 1800, source: 'vitaplate' },
+  ]);
+  assert.deepEqual(out.plan, { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 });
+  assert.equal(dashboardNutrition({}, null, []).plan, null);
+});
+
+test('a swim reports its own distance, pace per 100 m and SWOLF', () => {
+  const [swim] = dashboardWorkouts({ workouts: [{
+    id: 'swim', source: 'healthkit', typeCode: 4, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30,
+    swimmingDistanceMeters: 1500, swimmingLapLengthMeters: 25, swimmingLocationType: 'pool',
+    swimLaps: [{ durationSeconds: 30, strokeCount: 20 }, { durationSeconds: 32, strokeCount: 22 }],
+  }] });
+  assert.equal(swim.sport, 'swimming');
+  assert.equal(swim.distanceKm, 1.5);
+  assert.deepEqual(swim.swim, { distanceMeters: 1500, pacePer100mSeconds: 120, swolf: 52, poolLengthMeters: 25, lengths: 2, strokeRate: 40.6, openWater: false });
 });
 
 test('an exercise gets one of the seven muscle groups, from Progressa or else from its name', () => {

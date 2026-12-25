@@ -76,8 +76,8 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 9) {
-                RoundedRectangle(cornerRadius: 6).fill(QV.mintFill).frame(width: 22, height: 22)
-                    .overlay(Text("Q").font(QVFont.head(14)).foregroundStyle(QV.onMint))
+                Image("Logo").resizable().interpolation(.high).frame(width: 24, height: 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)).accessibilityHidden(true)
                 Text("Quantivita").font(QVFont.head(17)).foregroundStyle(QV.ink)
             }
             .padding(.horizontal, 8).padding(.top, 34).padding(.bottom, 14)

@@ -48,6 +48,10 @@ scripts/git_flow_start.sh release quantivita-mcp-0.2.1
 
 ## Release Tags
 
+Use `scripts/release.sh start <product> <x.y.z>` and, after the merge, `scripts/release.sh tag <product>`
+for every product in `release/products.json`; `docs/git-flow.md` explains both. Change a product in
+`release/products.json`, then run `scripts/release_manifest.sh` to rewrite the two older manifests.
+
 Use only target-specific tags:
 
 - `quantivita-native-ios-v<version>`

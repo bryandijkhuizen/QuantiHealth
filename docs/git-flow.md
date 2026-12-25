@@ -42,6 +42,29 @@ git tag quantivita-style-guide-v0.1.0
 
 ## Release Targets
 
+Every product that gets released is in `release/products.json`: the apps and the services, each
+with its tag prefix, its test command and, for a service, its deploy script. `release/apps.json`
+and `release/services.json` are written from it by `scripts/release_manifest.sh` (CI fails when
+they differ), for the workflows and fastlane lanes that still read them. Vitaride is its own
+repository and is not in the list.
+
+One script does a release of any product:
+
+```bash
+scripts/release.sh list                       # products, their version and tag
+scripts/release.sh start <product> <x.y.z>    # release branch from develop, version bump, tests, PR to main
+scripts/release.sh tag <product>              # after the PR is merged: tag main, which starts the deploy
+```
+
+For an app, `start` stops when the What's New file has no entry for the version, and says how to
+go on. `RELEASE_DRY_RUN=1` makes the branch and commit without pushing.
+
+`.github/workflows/release.yml` is the one release workflow: the tag says which product, the
+manifest says how it is tested and deployed, and afterwards it merges `main` back into `develop`
+(it leaves the pull request open when that needs a person). Products move to it one at a time.
+So far: the Style guide. The others still use their own workflow, listed below, until
+`release.yml` has done a real release.
+
 App-specific release metadata lives in `release/apps.json`.
 Service-specific release metadata lives in `release/services.json`.
 

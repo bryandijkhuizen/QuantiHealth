@@ -3,14 +3,14 @@ import SwiftUI
 /// The line at the bottom of the sidebar. A click shows when each source last brought data in.
 struct SyncStatusButton: View {
     @Environment(AppState.self) private var state
-    @State private var open = false
     @State private var hover = false
 
     var body: some View {
         // The text counts in minutes, so it is drawn again every half minute.
-        TimelineView(.periodic(from: .now, by: state.live == nil ? 30 : 5)) { timeline in
+        @Bindable var state = state
+        return TimelineView(.periodic(from: .now, by: state.live == nil ? 30 : 5)) { timeline in
             let (text, tone) = line(now: timeline.date)
-            Button { open.toggle() } label: {
+            Button { state.showSources.toggle() } label: {
                 HStack(alignment: .top, spacing: 7) {
                     Circle().fill(color(tone)).frame(width: 8, height: 8).padding(.top, 5)
                     Text(text).font(QVFont.text(13)).foregroundStyle(hover ? QV.ink : QV.muted)
@@ -23,7 +23,7 @@ struct SyncStatusButton: View {
             .buttonStyle(.plain)
             .onHover { hover = $0 }
             .overlay(alignment: .top) { Rectangle().fill(QV.line).frame(height: 1) }
-            .popover(isPresented: $open, arrowEdge: .trailing) { SourcesPopover(now: timeline.date) }
+            .popover(isPresented: $state.showSources, arrowEdge: .trailing) { SourcesPopover(now: timeline.date) }
             .accessibilityLabel("Sync status: \(text)")
             .accessibilityHint("Shows when each source last sent data")
         }

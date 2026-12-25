@@ -305,11 +305,15 @@ struct WorkoutPage: View {
                         let this = w.id == run.id
                         Rectangle().fill(QV.line).frame(height: 1).gridCellColumns(5)
                         GridRow {
-                            HStack(spacing: 6) {
-                                Text(w.title).font(QVFont.text(14, this ? .semibold : .regular)).foregroundStyle(QV.ink)
-                                if this { Text("(this run)").foregroundStyle(QV.muted) }
+                            Button { state.open(w) } label: {
+                                HStack(spacing: 6) {
+                                    Text(w.title).font(QVFont.text(14, this ? .semibold : .regular)).foregroundStyle(QV.ink)
+                                    if this { Text("(this run)").foregroundStyle(QV.muted) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .buttonStyle(.plain).disabled(this)
+                            .accessibilityHint(this ? "" : "Opens this run")
                             Text("\(Fmt.weekday(w.day)) \(data.fmt.date(w.day))").foregroundStyle(QV.ink)
                             Text(w.distanceKm.map { "\(Fmt.num($0, 2)) km" } ?? "No data").foregroundStyle(QV.ink)
                             HStack(spacing: 10) {

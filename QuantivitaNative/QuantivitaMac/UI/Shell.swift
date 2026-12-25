@@ -17,7 +17,11 @@ struct RootView: View {
                 HStack(spacing: 0) {
                     Sidebar()
                     Rectangle().fill(QV.line).frame(width: 1)
-                    content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Measured here, around the page, so the page itself can lay out for the width it gets.
+                    GeometryReader { geometry in
+                        content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .environment(\.pageWidth, geometry.size.width - 2 * QV.pageMargin)
+                    }
                 }
             }
         }
@@ -134,18 +138,18 @@ struct Page<Content: View>: View {
     var controls = true
     var compare = true
     @ViewBuilder var content: Content
-    @State private var width: CGFloat = 1156
-
     var body: some View {
         VStack(spacing: 0) {
             PageHeader(title: title, sport: sport, controls: controls, compare: compare)
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: QV.gap) { content }
+                    VStack(alignment: .leading, spacing: QV.gap) {
+                        if let since = state.dashboard?.staleSince { StaleBanner(since: since) }
+                        content
+                    }
                         .padding(.top, 6)
                         .padding(.horizontal, QV.pageMargin).padding(.bottom, QV.pageMargin)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                        .environment(\.pageWidth, width)
                 }
                 .onChange(of: state.scrollTarget, initial: true) { _, target in
                     guard let target else { return }
@@ -159,7 +163,6 @@ struct Page<Content: View>: View {
             }
         }
         .padding(.top, 16)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * QV.pageMargin } action: { width = $0 }
     }
 }
 
@@ -176,5 +179,27 @@ struct LaterPage: View {
             }
             .card()
         }
+    }
+}
+
+/// Shown on top of every page when the iPhone has sent nothing for days.
+struct StaleBanner: View {
+    @Environment(AppState.self) private var state
+    var since: Date
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "exclamationmark.triangle").font(.system(size: 18)).foregroundStyle(QV.warn).padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(SyncLine.staleTitle(since)).font(QVFont.head(20)).foregroundStyle(QV.ink).accessibilityAddTraits(.isHeader)
+                Text("Workouts after that are missing here, so totals, insights and this week's plan may be incomplete. Open Quantivita on your iPhone to send them.")
+                    .font(QVFont.text()).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            QuietButton(title: "See sources") { state.showSources = true }
+        }
+        .card()
+        .id("note")
     }
 }

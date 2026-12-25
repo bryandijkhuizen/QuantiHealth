@@ -60,7 +60,7 @@ struct StrengthPage: View {
                     }
                     ForEach(StrengthStats.muscles, id: \.self) { muscle in
                         GridRow {
-                            Text(muscle).font(QVFont.text()).foregroundStyle(QV.ink).gridColumnAlignment(.leading).padding(.trailing, 12)
+                            Text(muscle).font(QVFont.text()).foregroundStyle(QV.ink).lineLimit(1).fixedSize().gridColumnAlignment(.leading).padding(.trailing, 12)
                             ForEach(buckets) { b in
                                 let v = cell(b, muscle), whole = v == v.rounded()
                                 Text(v > 0 ? Fmt.num(v, whole ? 0 : 1) : "0")

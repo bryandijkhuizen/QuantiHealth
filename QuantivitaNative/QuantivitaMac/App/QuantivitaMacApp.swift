@@ -31,6 +31,7 @@ struct QuantivitaMacApp: App {
             if let km = Double(defaults.string(forKey: "cursor") ?? "") { state.debugCursorKm = km }
         }
         #if DEBUG
+        if defaults.bool(forKey: "stale") { state.makeSampleStale() }
         // -live run | lost: a made-up workout in progress on the sample log, to check that screen.
         if let kind = defaults.string(forKey: "live"), state.mode == .sample {
             let n = 90, now = Date()
@@ -52,7 +53,13 @@ struct QuantivitaMacApp: App {
         // -snapshot /path/a.png,/path/b.png -snapshotDelay 6 (seconds before each picture)
         if let paths = defaults.string(forKey: "snapshot")?.split(separator: ",").map(String.init), !paths.isEmpty {
             let delay = max(defaults.double(forKey: "snapshotDelay"), 3)
+            let width = defaults.double(forKey: "windowWidth")
             Task { @MainActor in
+                // -windowWidth 1100: the narrowest window the app supports.
+                if width > 0 {
+                    try? await Task.sleep(for: .seconds(1))
+                    NSApp.windows.first { $0.contentView != nil && $0.frame.width > 600 }?.setContentSize(NSSize(width: width, height: 900))
+                }
                 for path in paths {
                     try? await Task.sleep(for: .seconds(delay))
                     guard let view = NSApp.windows.first(where: { $0.contentView != nil && $0.frame.width > 600 })?.contentView,
@@ -89,6 +96,7 @@ struct QuantivitaMacApp: App {
                     Button(sport.title) { state.go(.sport(sport)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 3))))
                 }
                 Button("All workouts") { state.go(.workouts) }.keyboardShortcut("7")
+                Button("Body") { state.go(.body) }.keyboardShortcut("8")
             }
             CommandMenu("Period") {
                 ForEach(PeriodKey.allCases) { key in

@@ -148,7 +148,8 @@ extension ServerDashboard {
                 .init(name: "iPhone", connected: true, lastReceived: lastFromPhone),
                 .init(name: "Strava", connected: sources.strava.connected, lastReceived: Self.date(sources.strava.lastReceivedAt)),
                 .init(name: "Progressa", connected: sources.progressa.connected, lastReceived: Self.date(sources.progressa.lastReceivedAt), note: "Last logged session"),
-            ])
+            ],
+            staleSince: SyncLine.staleSince(lastFromPhone: lastFromPhone, now: now))
     }
 
     private func planWeeks() -> [PlanWeek] {
@@ -231,6 +232,20 @@ enum SyncLine {
             return ("iPhone not reachable · last data \(clock(phone, now: now, calendar: calendar))", .warning)
         }
         return ("Updated \(ago(lastData, now: now))", .fresh)
+    }
+
+    /// After two days without anything from the iPhone the pages say so, with the moment it last sent data.
+    static let staleAfter: TimeInterval = 48 * 3600
+
+    static func staleSince(lastFromPhone: Date?, now: Date) -> Date? {
+        guard let lastFromPhone, now.timeIntervalSince(lastFromPhone) > staleAfter else { return nil }
+        return lastFromPhone
+    }
+
+    /// "No new data since Sunday 20 December, 21:40"
+    static func staleTitle(_ since: Date, calendar: Calendar = .current) -> String {
+        let time = calendar.dateComponents([.hour, .minute], from: since)
+        return "No new data since \(Fmt.longDate(DayMath.day(of: since, calendar: calendar))), \(Fmt.hhmm(minutes: (time.hour ?? 0) * 60 + (time.minute ?? 0)))"
     }
 
     static func ago(_ date: Date, now: Date) -> String {

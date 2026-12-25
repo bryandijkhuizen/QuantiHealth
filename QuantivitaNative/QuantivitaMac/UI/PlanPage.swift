@@ -4,7 +4,8 @@ struct PlanPage: View {
     @Environment(AppState.self) private var state
     var sample: Dashboard
     @State private var openWeek: Day?
-    @State private var width: CGFloat = 1156
+    /// The width of the cards, set around the page.
+    @Environment(\.pageWidth) private var width
 
     var body: some View {
         let data = sample.data, monday = DayMath.weekStart(data.today)
@@ -84,7 +85,6 @@ struct PlanPage: View {
             }
         }
         .card()
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .id("goal")
     }
 

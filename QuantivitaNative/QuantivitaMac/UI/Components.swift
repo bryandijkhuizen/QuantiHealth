@@ -116,10 +116,11 @@ struct CardHeader<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 20) {
-            Text(title).font(QVFont.head(20)).foregroundStyle(QV.ink).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            trailing
+        let heading = Text(title).font(QVFont.head(20)).foregroundStyle(QV.ink).accessibilityAddTraits(.isHeader)
+        // A legend that does not fit next to the title goes under it instead of being cut off.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 20) { heading.lineLimit(1); Spacer(minLength: 0); trailing }
+            VStack(alignment: .leading, spacing: 8) { heading; trailing }
         }
         .padding(.bottom, 14)
     }

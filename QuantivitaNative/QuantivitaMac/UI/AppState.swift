@@ -59,6 +59,8 @@ final class AppState {
     var workoutsSport: Sport?
     /// A made-up workout in progress for the sample log: only set from the command line, to check that screen.
     var sampleLive: LiveWorkout?
+    /// The list of sources under the sync status; the banner about missing data opens it too.
+    var showSources = false
     /// The workout in progress, if any.
     /// nil until the measurements are there.
     var body: BodyMeasurements? {
@@ -131,6 +133,18 @@ final class AppState {
         sampleData = sample
         mode = .sample
     }
+
+    #if DEBUG
+    /// The sample data as if the iPhone went silent four days ago, to check that state.
+    func makeSampleStale() {
+        guard var sample = sampleData else { return }
+        let asOf = sample.data.today - 4
+        sample.data.asOf = asOf
+        sample.data.log.removeAll { $0.day > asOf }
+        sample.staleSince = Calendar.current.date(bySettingHour: 21, minute: 40, second: 0, of: Date().addingTimeInterval(-4 * 86400))
+        sampleData = sample
+    }
+    #endif
 
     func leaveSample() {
         mode = .signedOut

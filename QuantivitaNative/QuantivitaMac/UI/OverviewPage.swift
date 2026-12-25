@@ -45,12 +45,14 @@ struct OverviewPage: View {
 
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardHeader(title: "Today")
-            VStack(spacing: 10) {
+            CardHeader(title: sample.staleSince == nil ? "Today" : "Last values")
+            // Next to the week the values stand under each other; in a narrow window, next to each other.
+            let rows = Group {
                 todayRow("Steps", sample.today.steps.map { Fmt.num($0) }, "")
                 todayRow("Energy", sample.today.energyKcal.map { Fmt.num($0) }, "kcal")
                 todayRow("Heart rate", sample.today.heartRate.map { String($0) }, "bpm")
             }
+            if width >= 1000 { VStack(spacing: 10) { rows } } else { HStack(spacing: 40) { rows } }
             Spacer(minLength: 0)
         }
         .card()
@@ -60,7 +62,7 @@ struct OverviewPage: View {
     private func todayRow(_ label: String, _ value: String?, _ unit: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).labelStyle()
-            Spacer()
+            if width >= 1000 { Spacer() }
             if let value {
                 BigValue(value: value, unit: unit, size: 22)
             } else {

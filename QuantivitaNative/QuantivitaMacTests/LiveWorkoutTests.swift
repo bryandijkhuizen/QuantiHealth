@@ -47,6 +47,17 @@ final class LiveWorkoutTests: XCTestCase {
         XCTAssertNil(try LiveWorkout.decode(Data(#"{"serverTime":"2026-12-25T10:00:00.000Z","live":null}"#.utf8)))
     }
 
+    func testPagesSayWhenTheIPhoneHasBeenSilentForDays() {
+        XCTAssertNil(SyncLine.staleSince(lastFromPhone: nil, now: now))
+        XCTAssertNil(SyncLine.staleSince(lastFromPhone: now.addingTimeInterval(-47 * 3600), now: now))
+        let since = now.addingTimeInterval(-4 * 86400)
+        XCTAssertEqual(SyncLine.staleSince(lastFromPhone: since, now: now), since)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        // 1 800 000 000 is Friday 15 January 2027, 08:00 UTC.
+        XCTAssertEqual(SyncLine.staleTitle(now, calendar: utc), "No new data since Friday 15 January, 08:00")
+    }
+
     func testSyncLineSaysLiveOnlyWhileDataStreamsIn() {
         let last = now.addingTimeInterval(-300)
         XCTAssertEqual(SyncLine.text(reachable: true, lastData: last, lastFromPhone: last, live: .streaming, now: now).0, "Live")

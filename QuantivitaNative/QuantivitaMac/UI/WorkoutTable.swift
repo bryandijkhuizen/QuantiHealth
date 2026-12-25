@@ -83,8 +83,14 @@ struct WorkoutTable: View {
                     GridRow {
                         ForEach(columns) { column in
                             if let onOpen, opens?(w) ?? true {
-                                cell(column, w).contentShape(Rectangle()).onTapGesture { onOpen(w) }
-                                    .accessibilityAddTraits(column.wide ? .isButton : [])
+                                if column.wide {
+                                    // The name is a real button, so Tab and VoiceOver can open the row too.
+                                    Button { onOpen(w) } label: { cell(column, w).contentShape(Rectangle()) }
+                                        .buttonStyle(.plain)
+                                        .accessibilityHint("Opens this workout")
+                                } else {
+                                    cell(column, w).contentShape(Rectangle()).onTapGesture { onOpen(w) }
+                                }
                             } else {
                                 cell(column, w)
                             }

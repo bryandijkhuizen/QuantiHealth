@@ -12,6 +12,8 @@ struct Dashboard {
     /// When each source last brought data in. Empty for sample data.
     var sources: [SourceStatus] = []
     var isSample = false
+    /// Set when the iPhone has sent nothing for days: the moment it last did.
+    var staleSince: Date?
 
     /// Values of today that keep changing during the day. nil when nothing was measured yet.
     struct TodayValues {

@@ -444,3 +444,18 @@ test('a live report builds up the route and the heart rates, and starts over for
     assert.equal(nextLive(state, bad, t0), null);
   }
 });
+
+test('a fresh strength log lands on the Health workout of the same session', async () => {
+  const { attachProgressaToHealthWorkouts, foldStandaloneProgressa } = await import('../src/progressa-reconcile.js');
+  const health = { id: 'HK1', source: 'healthkit', typeCode: 5, startTime: '2026-12-25T16:19:32Z', durationMinutes: 12.7 };
+  const log = {
+    id: 'progressa:p1', externalWorkoutId: 'p1', source: 'progressa', typeCode: 5, title: 'Push',
+    startTime: '2026-12-25T16:19:00Z', durationMinutes: 13,
+    progressaDetails: { totalSets: 2, totalVolumeKg: 400, exercises: [{ name: 'Bench Press', sets: [{ reps: 5, weightKg: 40 }, { reps: 5, weightKg: 40 }] }] },
+  };
+  const workouts = foldStandaloneProgressa(attachProgressaToHealthWorkouts([health], [log]));
+  const rows = dashboardWorkouts({ workouts });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].strength.sets, 2);
+  assert.equal(rows[0].strength.volumeKg, 400);
+});

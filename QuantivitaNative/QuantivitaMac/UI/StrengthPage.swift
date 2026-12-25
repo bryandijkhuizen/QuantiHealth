@@ -70,21 +70,31 @@ struct StrengthPage: View {
                             Text(status.rawValue).font(QVFont.text(14, .medium)).foregroundStyle(QV.ink)
                         }
                         Text("\(Fmt.num(perWeek, perWeek == perWeek.rounded() ? 0 : 1)) \(unit)").font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
+                        Text(split(data, muscle, p)).font(QVFont.text(12)).monospacedDigit().foregroundStyle(QV.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 12).padding(.vertical, 10)
                     .background(QV.raised, in: RoundedRectangle(cornerRadius: 9))
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) \(unit)")
+                    .accessibilityLabel("\(muscle): \(status.rawValue), \(Fmt.num(perWeek, 1)) \(unit), \(split(data, muscle, p))")
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(reading)
-                Text("How to read it: On track is \(target) to \(ceiling) sets a week for a muscle group, Below is \(Fmt.num(StrengthStats.Volume.target / 2)) to \(target), Low is under \(Fmt.num(StrengthStats.Volume.target / 2)), High is over \(ceiling). A common rule of thumb for building muscle, not a personal target. A set counts for the main muscle of the exercise only.")
+                Text("A set counts whole for the main muscle group of its exercise (direct) and half for a group that works along (secondary): a chest press also trains arms and shoulders, a row also arms.")
+                Text("How to read it: On track is \(target) to \(ceiling) sets a week for a muscle group, Below is \(Fmt.num(StrengthStats.Volume.target / 2)) to \(target), Low is under \(Fmt.num(StrengthStats.Volume.target / 2)), High is over \(ceiling). A common rule of thumb for building muscle, not a personal target.")
             }
             .font(QVFont.text(12)).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, 18)
+    }
+
+    /// "8 direct, 6 secondary": the sets behind a tile, in the same unit as the tile (not yet halved).
+    private func split(_ data: TrainingData, _ muscle: String, _ p: Period) -> String {
+        let parts = StrengthStats.setParts(data.log, muscle: muscle, period: p)
+        let days = Double(p.end - p.start + 1), scale = days <= 7 ? 1 : days / 7
+        let show = { (n: Int) -> String in let v = Double(n) / scale; return Fmt.num(v, v == v.rounded() ? 0 : 1) }
+        return "\(show(parts.direct)) direct, \(show(parts.secondary)) secondary"
     }
 
     private func symbol(_ status: StrengthStats.Volume) -> String {
@@ -199,7 +209,12 @@ struct StrengthPage: View {
                         }
                         .buttonStyle(.plain).disabled(lift.bodyweight)
                         .accessibilityHint(lift.bodyweight ? "" : "Shows this exercise in the chart")
-                        Text(lift.muscle).foregroundStyle(QV.muted)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(lift.muscle).foregroundStyle(QV.muted)
+                            if !lift.last.secondary.isEmpty {
+                                Text("also \(lift.last.secondary.joined(separator: ", "))").font(QVFont.text(11)).foregroundStyle(QV.muted)
+                            }
+                        }
                         Text("\(lift.last.sets) × \(lift.last.reps), " + (lift.bodyweight ? "bodyweight" : "\(Fmt.plain(lift.last.kg)) kg")).foregroundStyle(QV.ink)
                         Text(fmt.date(lift.lastDay)).foregroundStyle(QV.muted)
                         if lift.bodyweight {

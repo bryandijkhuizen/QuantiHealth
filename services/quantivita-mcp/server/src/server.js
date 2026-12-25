@@ -26,6 +26,7 @@ import {
   getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts, foldStandaloneProgressa } from './progressa-reconcile.js';
+import { muscleGroupFor, secondaryMusclesFor, setsByMuscleGroup } from './muscle-groups.js';
 import {
   readEnrichmentCache, writeEnrichmentCache, enrichmentCacheFile, findBestMatch, needsDeviceNameRefresh, findRunMatch, fetchAndBuildEnrichment,
   StravaRateLimiter, fetchStravaJson,
@@ -1869,7 +1870,7 @@ function createQuantivitaMcpServer(accountId) {
     {
       title: 'Get workout details',
       description:
-        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume; in quantivitaDerived.progressaStrength each exercise has muscleGroup and secondaryMuscleGroups (from its name), and setsByMuscleGroup gives per group the direct sets, secondary sets and weighted sets (direct plus half of secondary). '
         + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
@@ -2137,7 +2138,7 @@ function planToolDefinitions() {
     },
     {
       name: 'list_exercises', title: 'List exercises', annotations: readOnly,
-      description: 'The user\'s exercise library (exercises they logged or already use in plans), most logged first. Use these names in plans so progress stays linked.',
+      description: 'The user\'s exercise library (exercises they logged or already use in plans), most logged first. Use these names in plans so progress stays linked. Each has muscleGroup (Chest, Back, Shoulders, Arms, Legs, Glutes or Core; null when the name does not tell) and secondaryMuscleGroups, both derived from the exercise name.',
       inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
       zod: { query: z.string().optional(), limit: z.number().int().min(1).max(200).optional() },
     },
@@ -2846,7 +2847,7 @@ function mcpTools() {
       name: 'get_workout_details',
       title: 'Get workout details',
       description:
-        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume. '
+        'Get one complete workout by id (from get_workouts). Strength: exercises, sets, reps, weight, RIR, side, warm-up status, volume; in quantivitaDerived.progressaStrength each exercise has muscleGroup and secondaryMuscleGroups (from its name), and setsByMuscleGroup gives per group the direct sets, secondary sets and weighted sets (direct plus half of secondary). '
         + 'Runs/walks: quantivitaDerived.kilometerSplits.splits has pace (min/km and m:ss), avgHeartRate, maxHeartRate, walkSeconds and stopSeconds per km; '
         + 'the distance after the last full km is a final split with partial: true. '
         + 'quantivitaDerived.segments lists contiguous run, walk (below 1.9 m/s) and stop (below 0.8 m/s) stretches with distance, speed and heart rate. '
@@ -3529,7 +3530,11 @@ function enrichedWorkoutForMcp(workout, { includeLaps = false } = {}) {
             exerciseCount: workout.progressaDetails.exerciseCount || 0,
             totalSets: workout.progressaDetails.totalSets || 0,
             totalVolumeKg: workout.progressaDetails.totalVolumeKg || 0,
-            exercises: workout.progressaDetails.exercises || [],
+            // muscleGroup comes from the exercise name when Progressa stores none.
+            exercises: (workout.progressaDetails.exercises || []).map((exercise) => ({
+              ...exercise, muscleGroup: muscleGroupFor(exercise) || '', secondaryMuscleGroups: secondaryMusclesFor(exercise),
+            })),
+            setsByMuscleGroup: setsByMuscleGroup(workout.progressaDetails.exercises),
           }
         : null,
     },

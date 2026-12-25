@@ -8,6 +8,9 @@ import { ACCOUNT_TIME_ZONE, localDateOf } from './local-date.js';
 import { DEFAULT_MIN_WORKOUT_MINUTES, groupDuplicateWorkouts, isEmptyProgressaLog } from './week-progress.js';
 import { workoutDisplayTitle } from './workout-docs.js';
 import { swimmingMetrics } from './sport-metrics.js';
+import { muscleGroupFor, secondaryMusclesFor } from './muscle-groups.js';
+
+export { muscleGroupFor };
 
 export const MAC_APP = 'mac';
 
@@ -63,31 +66,6 @@ function fullKilometreSplits(workout) {
     .map((split) => round(Number(split.durationSeconds) * 1000 / Number(split.distanceMeters), 1));
 }
 
-// The Mac counts sets in these seven groups. The first rule that fits wins, so the order
-// matters: "leg raise" is core before it is legs, "leg curl" is legs before it is arms.
-const MUSCLE_RULES = [
-  ['Core', /\babs?\b|abdominal|crunch|plank|oblique|leg raise|sit.?up|\bcore\b|torso|around the world/],
-  ['Glutes', /glute|hip thrust|abduct/],
-  ['Legs', /\bleg|quad|hamstring|cal(f|ves)|squat|lunge|deadlift|adduct/],
-  ['Shoulders', /shoulder|delt|lat(eral)? raise|overhead press|military press|face pull/],
-  ['Arms', /bicep|tricep|curl|forearm|pushdown|\bdips?\b|skull.?crusher|overhead ext|^arms?$/],
-  ['Chest', /chest|\bpec|bench|\bfly|push.?up|floor press/],
-  ['Back', /\brow|\blats?\b|pull|\bback\b|trap|rhomboid/],
-];
-
-function muscleFrom(text) {
-  const value = String(text || '').toLowerCase();
-  return value ? (MUSCLE_RULES.find(([, rule]) => rule.test(value))?.[0] ?? null) : null;
-}
-
-/**
- * The muscle group of an exercise: the one Progressa stores, and for an exercise without one
- * (every exercise the user added themselves) the one its name points to. Null when neither tells.
- */
-export function muscleGroupFor(exercise) {
-  return muscleFrom(exercise?.muscleGroup) ?? muscleFrom(exercise?.name);
-}
-
 /** What only a swim has. A value the watch did not record is null. */
 function swimFields(members) {
   const metrics = members.map((workout) => swimmingMetrics(workout)).find(Boolean);
@@ -117,6 +95,8 @@ function strengthFields(details) {
     return {
       name: String(exercise.name || '').slice(0, 80),
       muscle: muscleGroupFor(exercise),
+      // Groups that also work in this exercise; the Mac counts their sets for half.
+      secondary: secondaryMusclesFor(exercise),
       sets: sets.length,
       reps: best?.reps ?? null,
       kg: best && best.kg > 0 ? best.kg : null,

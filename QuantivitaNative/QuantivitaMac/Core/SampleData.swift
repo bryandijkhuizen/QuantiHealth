@@ -107,7 +107,7 @@ struct Dashboard {
                 indoor: r.indoor, powerWatts: r.power, normalizedPowerWatts: r.np, cadence: r.cad,
                 onIce: r.ice, bestLapSeconds: r.lap, lapSeconds: r.laps,
                 sets: r.sets, volumeKg: r.vol,
-                exercises: r.ex?.map { LiftEntry(name: $0.name, muscle: $0.m, sets: $0.sets, reps: $0.reps, kg: $0.kg, estimatedMax: $0.rm) })
+                exercises: r.ex?.map { LiftEntry(name: $0.name, muscle: $0.m, secondary: StrengthStats.secondaryMuscles(name: $0.name, main: $0.m), sets: $0.sets, reps: $0.reps, kg: $0.kg, estimatedMax: $0.rm) })
         }.sorted(by: DashWorkout.newestFirst)
         let plan = file.plan.map { w in
             PlanWeek(monday: w.m, phase: w.ph, days: w.days.map { s in

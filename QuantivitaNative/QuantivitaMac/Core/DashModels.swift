@@ -33,6 +33,8 @@ enum RunKind: String, CaseIterable {
 struct LiftEntry: Equatable {
     var name: String
     var muscle: String
+    /// Groups that also work in this exercise; their sets count for half.
+    var secondary: [String] = []
     var sets: Int
     var reps: Int
     var kg: Double

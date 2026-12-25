@@ -47,7 +47,7 @@ enum StrengthStats {
     /// Sets for a muscle group in a week, or the weekly average in a month.
     /// A month that is not complete is averaged over the days that were tracked.
     static func sets(_ bucket: Bucket, muscle: String, period: Period, asOf: Day) -> Double {
-        let n = Double(bucket.workouts.reduce(0) { total, w in total + (w.exercises ?? []).filter { $0.muscle == muscle }.reduce(0) { $0 + $1.sets } })
+        let n = bucket.workouts.reduce(0.0) { total, w in total + (w.exercises ?? []).reduce(0.0) { $0 + weightedSets($1, muscle: muscle) } }
         guard period.unit == .month else { return n }
         let days = min(bucket.end, asOf, period.end) - max(bucket.start, period.start) + 1
         return n / max(1, Double(days) / 7)
@@ -64,6 +64,48 @@ enum StrengthStats {
         ("Chest", #"chest|\bpec|bench|\bfly|push.?up|floor press"#),
         ("Back", #"\brow|\blats?\b|pull|\bback\b|trap|rhomboid"#),
     ]
+
+    /// Groups that clearly work along in an exercise, by its name. The same rules as the server.
+    private static let secondaryRules: [(String, [String])] = [
+        (#"deadlift"#, ["Glutes", "Back"]),
+        (#"squat|lunge|leg press"#, ["Glutes"]),
+        (#"hip thrust"#, ["Legs"]),
+        (#"pull.?over"#, ["Chest"]),
+        (#"straight arm"#, []),
+        (#"rear ?delt|reverse fly|face pull"#, ["Back"]),
+        (#"\bfly"#, []),
+        (#"\brow|pull.?down|pull.?up|chin.?up|\bpull\b"#, ["Arms"]),
+        (#"\bdips?\b"#, ["Chest", "Shoulders"]),
+        (#"shoulder press|overhead press|military press"#, ["Arms"]),
+        (#"chest|bench|floor press|push.?up"#, ["Arms", "Shoulders"]),
+    ]
+
+    /// A set counts whole for the main group of its exercise and this much for a secondary one.
+    static let secondaryWeight = 0.5
+
+    /// The secondary muscle groups of an exercise, never its main group.
+    static func secondaryMuscles(name: String, main: String) -> [String] {
+        guard !main.isEmpty else { return [] }
+        let text = name.lowercased()
+        let groups = secondaryRules.first { text.range(of: $0.0, options: .regularExpression) != nil }?.1 ?? []
+        return groups.filter { $0 != main }
+    }
+
+    /// The sets an exercise adds to a muscle group: all of them for its main group, half for a secondary one.
+    static func weightedSets(_ e: LiftEntry, muscle: String) -> Double {
+        e.muscle == muscle ? Double(e.sets) : e.secondary.contains(muscle) ? Double(e.sets) * secondaryWeight : 0
+    }
+
+    /// Sets for a muscle group in a period, split in direct and secondary (not weighted).
+    static func setParts(_ log: [DashWorkout], muscle: String, period p: Period) -> (direct: Int, secondary: Int) {
+        var direct = 0, secondary = 0
+        for w in log where w.sport == .strength && w.day >= p.start && w.day <= p.end {
+            for e in w.exercises ?? [] {
+                if e.muscle == muscle { direct += e.sets } else if e.secondary.contains(muscle) { secondary += e.sets }
+            }
+        }
+        return (direct, secondary)
+    }
 
     /// The muscle group of an exercise: the stored one, and without one the group its name points to.
     static func muscleGroup(stored: String?, name: String) -> String {
@@ -95,9 +137,9 @@ enum StrengthStats {
     /// so today and this week show the sets done so far.
     static func setsPerWeek(_ log: [DashWorkout], muscle: String, period p: Period) -> Double {
         let sets = log.filter { $0.sport == .strength && $0.day >= p.start && $0.day <= p.end }
-            .reduce(0) { total, w in total + (w.exercises ?? []).filter { $0.muscle == muscle }.reduce(0) { $0 + $1.sets } }
+            .reduce(0.0) { total, w in total + (w.exercises ?? []).reduce(0.0) { $0 + weightedSets($1, muscle: muscle) } }
         let days = Double(p.end - p.start + 1)
-        return days <= 7 ? Double(sets) : Double(sets) / (days / 7)
+        return days <= 7 ? sets : sets / (days / 7)
     }
 
     /// One exercise over a period.

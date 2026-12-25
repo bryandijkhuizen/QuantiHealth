@@ -177,7 +177,25 @@ test('a strength session reports working sets and an estimated one-rep max', () 
   }] });
   assert.equal(session.sport, 'strength');
   assert.equal(session.strength.volumeKg, 1500);
-  assert.deepEqual(session.strength.exercises, [{ name: 'Bench press', muscle: 'Chest', sets: 2, reps: 6, kg: 70, estimatedMax: 84 }]);
+  assert.deepEqual(session.strength.exercises, [{ name: 'Bench press', muscle: 'Chest', secondary: ['Arms', 'Shoulders'], sets: 2, reps: 6, kg: 70, estimatedMax: 84 }]);
+});
+
+test('secondary muscle groups come from the exercise name and never repeat the main group', async () => {
+  const { secondaryMusclesFor, setsByMuscleGroup } = await import('../src/muscle-groups.js');
+  const groups = {
+    'Chest Press': ['Arms', 'Shoulders'], 'Seated Cable Row': ['Arms'], 'Lat Pull': ['Arms'], 'Shoulder Press': ['Arms'],
+    'Romanian Deadlift': ['Glutes', 'Back'], 'Leg Press': ['Glutes'], 'Hip Thrust': ['Legs'], 'Dips': ['Chest', 'Shoulders'],
+    'Rear Delt Fly (Reverse)': ['Back'], 'Kettlebell Pullover': ['Chest'], 'Fly': [], 'Bicep Curl': [], 'Biceps Pull': [],
+    'Triceps Pushdown': [], 'Straight Arm Pulldown': [], 'Leg Extensions': [], 'CINDY': [],
+  };
+  for (const [name, secondary] of Object.entries(groups)) assert.deepEqual(secondaryMusclesFor({ name }), secondary, name);
+  const set = { reps: 8, weightKg: 40 };
+  assert.deepEqual(setsByMuscleGroup([
+    { name: 'Chest Press', sets: [set, set, { ...set, isWarmup: true }] }, { name: 'Bicep Curl', sets: [set, set, set] },
+  ]), {
+    Chest: { direct: 2, secondary: 0, weighted: 2 }, Arms: { direct: 3, secondary: 2, weighted: 4 },
+    Shoulders: { direct: 0, secondary: 2, weighted: 1 },
+  });
 });
 
 test('day values leave out what was not measured, and sources say when they last brought data', () => {

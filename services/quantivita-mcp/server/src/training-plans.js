@@ -2,6 +2,7 @@
 // Plans are never log data: nothing here reads from or writes to workouts, Apple Health, Strava
 // or Progressa. The JSON shape mirrors the Swift `TrainingPlanLibrary` Codable model (ISO-8601
 // dates), so the app can upload and download its library without a separate DTO.
+import { muscleGroupFor, secondaryMusclesFor } from './muscle-groups.js';
 import crypto from 'node:crypto';
 import { expandTemplatePlan, isTemplateInput } from './plan-templates.js';
 import { localDateOf } from './local-date.js';
@@ -359,7 +360,9 @@ export function exerciseLibrary(userData, library) {
   }
   for (const plan of library?.plans || []) for (const day of plan.days || []) for (const e of day.exercises || []) add(e.exerciseName, 0);
   for (const template of library?.templates || []) for (const e of template.exercises || []) add(e.exerciseName, 0);
-  return [...counts.values()].sort((a, b) => b.timesLogged - a.timesLogged || a.name.localeCompare(b.name));
+  return [...counts.values()]
+    .map((e) => ({ ...e, muscleGroup: muscleGroupFor(e), secondaryMuscleGroups: secondaryMusclesFor(e) }))
+    .sort((a, b) => b.timesLogged - a.timesLogged || a.name.localeCompare(b.name));
 }
 
 export function unmappedExercises(plan, exercises) {

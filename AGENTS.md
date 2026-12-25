@@ -30,11 +30,13 @@ Branch rules:
 
 Version rules:
 - Quantivita iOS starts at `0.1.0`.
+- Quantivita for Mac starts at `0.1.0` and has its own version (`MARKETING_VERSION` of the `QuantivitaMac` target).
 - Progressa iOS starts at `2.0.0`.
 - Quantivita MCP/homeserver has its own independent version in `services/quantivita-mcp/server/package.json`.
 - Do not use global workspace tags such as `v1.0.0`.
 - Use target tags from the manifests:
   - `quantivita-native-ios-v<version>`
+  - `quantivita-mac-v<version>`
   - `progressa-native-ios-v<version>`
   - `quantivita-mcp-v<version>`
   - `quantivita-desktop-v<version>`

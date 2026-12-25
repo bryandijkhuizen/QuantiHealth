@@ -51,6 +51,7 @@ scripts/git_flow_start.sh release quantivita-mcp-0.2.1
 Use only target-specific tags:
 
 - `quantivita-native-ios-v<version>`
+- `quantivita-mac-v<version>`
 - `progressa-native-ios-v<version>`
 - `vitaplate-native-ios-v<version>`
 - `vitaskate-native-ios-v<version>`
@@ -79,6 +80,29 @@ git push origin main --tags
 ```
 
 These tags trigger `.github/workflows/testflight.yml`.
+
+### Quantivita for Mac
+
+The Mac app (`QuantivitaMac`, a target in `QuantivitaNative.xcodeproj`) goes to TestFlight for Mac
+through the same workflow, with its own tag and its own version:
+
+```bash
+git tag quantivita-mac-v0.1.0
+git push origin main --tags
+```
+
+- Its version is `MARKETING_VERSION` of the `QuantivitaMac` target and `currentVersion` of
+  `quantivita-mac` in `release/apps.json`. Change it in `QuantivitaNative/Scripts/add_mac_target.rb`
+  and run that script; it does not follow the iPhone app's version.
+- The build number is the workflow's run number, passed on the command line.
+- Once, before the first release: create the app in App Store Connect (platform macOS, bundle ID
+  `com.bryandijkh.quantivita.mac`), then run the workflow by hand with app `quantivita-mac` and
+  `bootstrap_signing` on. That registers the App ID with Sign in with Apple and makes the Mac
+  profile and the installer certificate.
+- The Mac app has no What's New sheet.
+- To try a build on this Mac only: build the `QuantivitaMac` scheme in Release and copy
+  `Quantivita.app` to `/Applications/Quantivita for Mac.app`. `/Applications/Quantivita.app` is the
+  iPhone app from the App Store; leave it.
 
 ### What's New sheet
 

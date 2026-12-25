@@ -254,6 +254,7 @@
 		F0F3CAEEBFEE6D3FB847C50D /* SerialGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 106B3F31EAECD05FD241BCF4 /* SerialGate.swift */; };
 		F11B5E61CFA41521BE88B1A8 /* MindStatsCalculatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79FF231CB553932B803156E8 /* MindStatsCalculatorTests.swift */; };
 		F1B4A7BEDAC942338A960FF2 /* RDExerciseEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991FF0A3E5AE4048AC29AB0B /* RDExerciseEditorScreen.swift */; };
+		F277DEDE541FEDD8A5D56E51 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E2F67D1C211414323EC3E629 /* Assets.xcassets */; };
 		F2C279E36A84451481A06113 /* RDProgressIndexScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61427F25E10847C3BC61FDE3 /* RDProgressIndexScreen.swift */; };
 		F2EF58000CC8B279B9892BBD /* RDMindSummaryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C90D90E11487B619A9FE036B /* RDMindSummaryScreen.swift */; };
 		F365CEA25085499F8A4CF716 /* RDSchedulePlanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5F34B5ABE34462AB5C0A2B /* RDSchedulePlanScreen.swift */; };
@@ -580,6 +581,7 @@
 		E03FB33648A3D8D6D0EB69C4 /* SharedAccountService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SharedAccountService.swift; path = Services/SharedAccountService.swift; sourceTree = "<group>"; };
 		E16AA9366F308CD4CE6339B9 /* AppearanceModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppearanceModels.swift; path = Models/AppearanceModels.swift; sourceTree = "<group>"; };
 		E2CE168E4AB8405F8506524B /* RDTrainingLogScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDTrainingLogScreen.swift; path = UI/Training/RDTrainingLogScreen.swift; sourceTree = "<group>"; };
+		E2F67D1C211414323EC3E629 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E3136AA87E55053B0DCA7B12 /* ProgressaAuthService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaAuthService.swift; path = Services/ProgressaAuthService.swift; sourceTree = "<group>"; };
 		E4C997C9DD855C9BDA0588FE /* StravaScopeLintTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StravaScopeLintTests.swift; sourceTree = "<group>"; };
 		E572BC75F8B24735883138AA /* RDMergeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDMergeScreen.swift; path = UI/Health/RDMergeScreen.swift; sourceTree = "<group>"; };
@@ -817,6 +819,7 @@
 			children = (
 				BF59D8C8879581184A2F9FB1 /* SampleTraining.json */,
 				DA1C66580664B1DD0D5535C8 /* Fonts */,
+				E2F67D1C211414323EC3E629 /* Assets.xcassets */,
 			);
 			name = Resources;
 			path = Resources;
@@ -1318,6 +1321,7 @@
 				38F7B44A2788E32736B928F5 /* Inter-SemiBold.otf in Resources */,
 				37452981CCAE76A14E49EF2E /* SpaceGrotesk-OFL.txt in Resources */,
 				3A2CD33C4415E84B26742945 /* SpaceGrotesk-Variable.ttf in Resources */,
+				F277DEDE541FEDD8A5D56E51 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1821,6 +1825,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1908,6 +1913,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (

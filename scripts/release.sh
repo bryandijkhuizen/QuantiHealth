@@ -42,9 +42,9 @@ case "$command" in
       # Every place the app states its version: Info.plists, the Xcode project, and project.yml where it has one.
       c="${current//./\\.}"
       while IFS= read -r file; do
-        perl -pi -e "s{<string>$c</string>}{<string>$version</string>}g; s{MARKETING_VERSION = $c;}{MARKETING_VERSION = $version;}g; s{MARKETING_VERSION: \"$c\"}{MARKETING_VERSION: \"$version\"}g" "$file"
+        perl -pi -e "s{<string>$c</string>}{<string>$version</string>}g; s{MARKETING_VERSION = $c;}{MARKETING_VERSION = $version;}g; s{MARKETING_VERSION: \"$c\"}{MARKETING_VERSION: \"$version\"}g; s{'MARKETING_VERSION' => '$c'}{'MARKETING_VERSION' => '$version'}g" "$file"
         git add "$file"
-      done < <(grep -rlE "<string>$c</string>|MARKETING_VERSION = $c;|MARKETING_VERSION: \"$c\"" "$path" --include=Info.plist --include=project.pbxproj --include=project.yml | grep -v '/build/')
+      done < <(grep -rlE "<string>$c</string>|MARKETING_VERSION = $c;|MARKETING_VERSION: \"$c\"|'MARKETING_VERSION' => '$c'" "$path" --include=Info.plist --include=project.pbxproj --include=project.yml --include=add_mac_target.rb | grep -v '/build/')
       jq --arg id "$id" --arg v "$version" '(.products[] | select(.id == $id) | .currentVersion) = $v' "$MANIFEST" > "$MANIFEST.tmp" && mv "$MANIFEST.tmp" "$MANIFEST"
       bash scripts/release_manifest.sh
       git add "$MANIFEST" release/apps.json release/services.json

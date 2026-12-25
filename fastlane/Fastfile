@@ -26,8 +26,23 @@ def app_scheme
   ENV.fetch("IOS_SCHEME")
 end
 
+# The Mac app is a target in the iPhone app's project, so its project is not named after its scheme.
 def app_project
-  File.join(app_path, "#{app_scheme}.xcodeproj")
+  name = ENV.fetch("IOS_PROJECT", "")
+  File.join(app_path, "#{name.empty? ? app_scheme : name}.xcodeproj")
+end
+
+def mac_app?
+  app_platform == "native-macos"
+end
+
+def app_pkg
+  File.join(app_path, "build", "#{app_scheme}.pkg")
+end
+
+# match names a Mac profile after its platform, so the iPhone and Mac profiles can live side by side.
+def profile_name(identifier)
+  "match AppStore #{identifier}#{mac_app? ? " macos" : ""}"
 end
 
 def app_ipa
@@ -39,7 +54,7 @@ def app_identifier
 end
 
 def provisioning_profile_name
-  "match AppStore #{app_identifier}"
+  profile_name(app_identifier)
 end
 
 def signing_xcargs
@@ -61,14 +76,14 @@ platform :ios do
     setup_ci if ENV["CI"]
 
     identifiers = [app_identifier] + ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").split(",").reject(&:empty?)
-    profiles = identifiers.to_h { |identifier| [identifier, "match AppStore #{identifier}"] }
+    profiles = identifiers.to_h { |identifier| [identifier, profile_name(identifier)] }
 
     capabilities_changed = false
     if ENV.fetch("QUANTI_MATCH_BOOTSTRAP", "false") == "true"
       # A new app has no App ID yet. Register it, with the capabilities its manifest entry
       # names, before match asks for a profile. Capabilities are only added, never removed.
       bundle_id = Spaceship::ConnectAPI::BundleId.find(app_identifier) ||
-                  Spaceship::ConnectAPI::BundleId.create(identifier: app_identifier, name: app_scheme, platform: "IOS")
+                  Spaceship::ConnectAPI::BundleId.create(identifier: app_identifier, name: app_scheme, platform: mac_app? ? "MAC_OS" : "IOS")
       enabled = bundle_id.get_capabilities
       UI.message("App ID #{app_identifier} has: #{enabled.map { |c| c.capability_type || c.id }.join(", ")}")
       ENV.fetch("IOS_CAPABILITIES", "").split(",").reject(&:empty?).each do |capability|
@@ -87,14 +102,17 @@ platform :ios do
       end
     end
 
-    match(
+    match_options = {
       type: "appstore",
       readonly: ENV.fetch("QUANTI_MATCH_BOOTSTRAP", "false") != "true",
       force: capabilities_changed,
       git_url: ENV.fetch("MATCH_GIT_URL"),
       app_identifier: identifiers,
       api_key: api_key
-    )
+    }
+    # The Mac App Store takes a signed installer, which needs its own certificate.
+    match_options.merge!(platform: "macos", additional_cert_types: ["mac_installer_distribution"]) if mac_app?
+    match(**match_options)
 
     Dir.chdir(app_path) do
       if app_platform == "native-ios"
@@ -128,6 +146,27 @@ platform :ios do
         upload_to_testflight(
           api_key: api_key,
           ipa: app_ipa,
+          skip_waiting_for_build_processing: true
+        )
+      elsif mac_app?
+        # The Mac target shares its project with the iPhone app, so only its own build number is
+        # set, on the command line, and the project file stays as it is.
+        build_mac_app(
+          project: app_project,
+          scheme: app_scheme,
+          export_method: "app-store",
+          clean: true,
+          output_directory: File.join(app_path, "build"),
+          output_name: app_scheme,
+          xcargs: "#{signing_xcargs} CURRENT_PROJECT_VERSION=#{ENV.fetch("GITHUB_RUN_NUMBER", Time.now.to_i.to_s)}",
+          export_options: {
+            provisioningProfiles: profiles
+          }
+        )
+        upload_to_testflight(
+          api_key: api_key,
+          pkg: app_pkg,
+          app_platform: "osx",
           skip_waiting_for_build_processing: true
         )
       else

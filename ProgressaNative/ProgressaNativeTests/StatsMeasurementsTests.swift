@@ -1,4 +1,5 @@
 import XCTest
+import HealthKit
 @testable import ProgressaNative
 
 final class StatsMeasurementsTests: XCTestCase {
@@ -145,4 +146,28 @@ private final class StatsURLProtocol: URLProtocol {
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
     override func stopLoading() {}
+}
+
+final class MeasurementHealthTests: XCTestCase {
+    private func measurement(_ type: ProgressaMeasurementType, _ value: Double) -> ProgressaMeasurement {
+        ProgressaMeasurement(id: "m1", userId: "u1", measuredAt: Date(timeIntervalSince1970: 0), type: type, value: value, note: nil)
+    }
+
+    func testWeightBodyFatAndWaistHaveAnAppleHealthType() {
+        let weight = ProgressaHealthKitService.healthQuantity(for: measurement(.weight, 79.2))
+        XCTAssertEqual(weight?.0, .bodyMass)
+        XCTAssertEqual(weight?.1.doubleValue(for: .gramUnit(with: .kilo)) ?? 0, 79.2, accuracy: 0.001)
+        let fat = ProgressaHealthKitService.healthQuantity(for: measurement(.bodyFat, 14.5))
+        XCTAssertEqual(fat?.0, .bodyFatPercentage)
+        XCTAssertEqual(fat?.1.doubleValue(for: .percent()) ?? 0, 0.145, accuracy: 0.0001)
+        let waist = ProgressaHealthKitService.healthQuantity(for: measurement(.waist, 84))
+        XCTAssertEqual(waist?.0, .waistCircumference)
+        XCTAssertEqual(waist?.1.doubleValue(for: .meter()) ?? 0, 0.84, accuracy: 0.0001)
+    }
+
+    func testOtherCircumferencesStayInProgressa() {
+        for type in [ProgressaMeasurementType.chest, .leftArm, .rightArm, .hips, .leftThigh, .rightThigh, .neck] {
+            XCTAssertNil(ProgressaHealthKitService.healthQuantity(for: measurement(type, 50)))
+        }
+    }
 }

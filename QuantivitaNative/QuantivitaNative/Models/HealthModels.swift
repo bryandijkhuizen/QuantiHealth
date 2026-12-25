@@ -591,6 +591,41 @@ private extension KeyedDecodingContainer {
     }
 }
 
+/// Every body measurement the server knows: weight from Apple Health, the rest from Progressa.
+struct BodyMeasurements: Decodable, Equatable {
+    struct Entry: Decodable, Equatable {
+        let date: String
+        let type: String
+        let value: Double
+        let unit: String
+        let source: String
+    }
+    struct Row: Identifiable, Equatable {
+        let type, title, unit, date: String
+        let value: Double
+        /// Latest minus the first measurement on or after `since`; nil with fewer than two.
+        let change: Double?
+        var id: String { type }
+    }
+    let entries: [Entry]
+
+    static let titles: [(type: String, title: String)] = [
+        ("body_fat", "Body fat"), ("waist", "Waist"), ("chest", "Chest"), ("hips", "Hips"), ("neck", "Neck"),
+        ("left_arm", "Left arm"), ("right_arm", "Right arm"), ("left_thigh", "Left thigh"), ("right_thigh", "Right thigh"),
+    ]
+
+    /// One row per measured type other than weight, in a fixed order. `entries` is oldest first.
+    func rows(since: String) -> [Row] {
+        Self.titles.compactMap { item in
+            let own = entries.filter { $0.type == item.type }
+            guard let last = own.last else { return nil }
+            let first = own.first { $0.date >= since }
+            let change = first.flatMap { $0.date == last.date && $0.value == last.value ? nil : last.value - $0.value }
+            return Row(type: item.type, title: item.title, unit: last.unit, date: last.date, value: last.value, change: change)
+        }
+    }
+}
+
 struct StrengthIndex: Decodable {
     struct Measurement: Decodable {
         let day: String

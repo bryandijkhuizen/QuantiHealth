@@ -1,4 +1,5 @@
 import express from 'express';
+import { bodyMeasurements, BODY_MEASUREMENT_TYPES } from './body-measurements.js';
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import {
   PlanError, emptyLibrary, normalizeLibrary, displayClientName, exerciseLibrary, planSummary, planDetail,
@@ -21,7 +22,7 @@ import {
   readSharedWorkouts, createProgressaWorkout, finishProgressaWorkout, deleteProgressaWorkout, searchProgressaExercises,
   createProgressaCustomExercise, addProgressaExercise, addProgressaSet, updateProgressaSet, deleteProgressaSet,
   updateProgressaWorkout, deleteProgressaExerciseBlock, reorderProgressaExerciseBlocks, replaceProgressaExercise,
-  readProgressaWorkoutDetail, readSharedProgressIndex, linkProgressaWorkoutHealth, unlinkProgressaWorkoutHealth,
+  readProgressaWorkoutDetail, readSharedProgressIndex, readSharedMeasurements, linkProgressaWorkoutHealth, unlinkProgressaWorkoutHealth,
   getSharedDbClient,
 } from './shared-db.js';
 import { attachProgressaToHealthWorkouts, foldStandaloneProgressa } from './progressa-reconcile.js';
@@ -920,6 +921,14 @@ app.delete('/api/users/:accountId/integrations/progressa', async (request, respo
     integrations,
   });
   response.json({ ok: true });
+});
+
+// The same list for the apps; the Mac reads it with its read-only token under /mac/.
+app.get(['/api/users/:accountId/body-measurements', '/api/users/:accountId/mac/body-measurements'], async (request, response) => {
+  try {
+    const { range, from, to } = request.query;
+    response.json(await bodyMeasurementsForMcp(request.params.accountId, { range, from, to }, await readUserData(request.params.accountId)));
+  } catch (error) { response.status(error.status || 502).json({ error: 'Body measurements could not be read' }); }
 });
 
 app.get('/api/users/:accountId/integrations/progressa/progress-index', async (request, response) => {
@@ -1940,6 +1949,25 @@ function createQuantivitaMcpServer(accountId) {
       return mcpToolOutput(weightHistoryForMcp(await mcpData(accountId), args));
     },
   );
+  server.registerTool(
+    'get_body_measurements',
+    {
+      title: 'Get body measurements',
+      description: 'All body measurements by date: weight (kg) and height (cm) from Apple Health, plus weight, body fat (%) and chest, waist, hips, neck, arm and thigh circumferences (cm) logged in Progressa. `latest` has the newest value per type. Filter with types, range (7d/30d/90d/180d/365d) or from/to.',
+      inputSchema: {
+        types: z.array(z.enum(BODY_MEASUREMENT_TYPES)).optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        range: z.enum(['7d', '30d', '90d', '180d', '365d']).optional(),
+        limit: z.number().int().positive().optional(),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    async (args) => {
+      if (!accountId) return mcpAuthRequiredToolResult();
+      return mcpToolOutput(await bodyMeasurementsForMcp(accountId, args));
+    },
+  );
 
   registerTrainingPlanTools(server, accountId);
 
@@ -2709,6 +2737,7 @@ async function callMcpTool(accountId, params) {
     const data = await mcpData(accountId);
       return mcpToolOutput(metricHistory(data.daily, args, Date.now(), data.workouts));
   }
+  if (name === 'get_body_measurements') return mcpToolOutput(await bodyMeasurementsForMcp(accountId, args));
   if (name === 'get_weight_history') {
     const data = await mcpData(accountId);
     return mcpToolOutput(weightHistoryForMcp(data, args));
@@ -2857,6 +2886,23 @@ function mcpTools() {
           aggregate: { type: 'string', enum: [...METRIC_HISTORY_AGGREGATES], description: 'none (default), week or month.' },
         },
         required: ['metric'],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    },
+    {
+      name: 'get_body_measurements',
+      title: 'Get body measurements',
+      description: 'All body measurements by date: weight (kg) and height (cm) from Apple Health, plus weight, body fat (%) and chest, waist, hips, neck, arm and thigh circumferences (cm) logged in Progressa. `latest` has the newest value per type. Filter with types, range (7d/30d/90d/180d/365d) or from/to.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          types: { type: 'array', items: { type: 'string', enum: BODY_MEASUREMENT_TYPES } },
+          from: { type: 'string' },
+          to: { type: 'string' },
+          range: { type: 'string', enum: ['7d', '30d', '90d', '180d', '365d'] },
+          limit: { type: 'integer', minimum: 1 },
+        },
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
@@ -3354,6 +3400,14 @@ function workoutsForMcp(data, args = {}, stravaLinks = {}) {
 }
 
 const WEIGHT_RANGE_DAYS = { '7d': 7, '30d': 30, '90d': 90, '180d': 180, '365d': 365 };
+
+async function bodyMeasurementsForMcp(accountId, args = {}, data = null) {
+  const accounts = await readAccounts();
+  const account = accounts[safeAccountId(accountId)];
+  // Apple Health values still answer when Progressa is not linked or cannot be reached.
+  const rows = await readSharedMeasurements(account?.userId || account?.progressa?.userId).catch(() => null);
+  return bodyMeasurements(data || await mcpData(accountId), rows, args);
+}
 
 function weightHistoryForMcp(data, args = {}) {
   const entries = [...(data.daily || [])]

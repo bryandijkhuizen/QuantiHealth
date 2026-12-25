@@ -141,3 +141,22 @@ final class LiveWorkoutReportTests: XCTestCase {
         XCTAssertNil(WatchLivePosition.decode(Data("nonsense".utf8)))
     }
 }
+
+final class BodyMeasurementsTests: XCTestCase {
+    func testRowsShowTheLatestValueAndTheChangeOverThePeriod() throws {
+        let json = """
+        {"entries":[
+          {"date":"2026-10-01","type":"waist","value":86,"unit":"cm","source":"progressa"},
+          {"date":"2026-11-20","type":"waist","value":84,"unit":"cm","source":"progressa"},
+          {"date":"2026-12-10","type":"waist","value":83.2,"unit":"cm","source":"progressa"},
+          {"date":"2026-12-10","type":"body_fat","value":14.5,"unit":"%","source":"progressa"},
+          {"date":"2026-12-10","type":"weight","value":79.2,"unit":"kg","source":"apple_health"}
+        ],"count":5,"latest":{}}
+        """
+        let rows = try JSONDecoder().decode(BodyMeasurements.self, from: Data(json.utf8)).rows(since: "2026-11-01")
+        XCTAssertEqual(rows.map(\.type), ["body_fat", "waist"])
+        XCTAssertNil(rows[0].change)
+        XCTAssertEqual(rows[1].value, 83.2)
+        XCTAssertEqual(rows[1].change ?? 0, -0.8, accuracy: 0.001)
+    }
+}

@@ -50,6 +50,7 @@ struct NutritionPage: View {
                     meter("Protein", food.protein, "g", target: plan?.proteinGrams, isMaximum: false)
                     meter("Carbs", food.carbs, "g", target: plan?.carbGrams(on: day), isMaximum: true)
                     meter("Fat", food.fat, "g", target: plan?.fatGrams, isMaximum: true)
+                    if let water = food.waterMl { meter("Water", water, "ml", target: nil, isMaximum: false) }
                 }
             } else {
                 Text("Nothing logged today.").font(QVFont.text()).foregroundStyle(QV.muted)
@@ -64,7 +65,7 @@ struct NutritionPage: View {
         let share = value.flatMap { v in target.map { min(1, v / max($0, 1)) } }
         let over = value.flatMap { v in target.map { v > $0 } } ?? false
         let rest: String = {
-            guard let value, let target else { return target == nil ? "No target" : "Not logged" }
+            guard let value, let target else { return target == nil ? (label == "Water" ? "From Apple Health" : "No target") : "Not logged" }
             let left = (target - value).rounded()
             if left >= 0 { return "\(Fmt.num(left)) \(unit) \(isMaximum ? "left of" : "to go to") \(Fmt.num(target))" }
             return "\(Fmt.num(-left)) \(unit) \(isMaximum ? "over" : "above") \(Fmt.num(target))"

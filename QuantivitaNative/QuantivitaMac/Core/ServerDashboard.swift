@@ -54,6 +54,7 @@ struct ServerDashboard: Decodable, Equatable {
             var protein: Double?
             var carbs: Double?
             var fat: Double?
+            var waterMl: Double?
         }
     }
 
@@ -169,7 +170,7 @@ extension ServerDashboard {
         let resting: Int? = restingRows.max { $0.0 < $1.0 }.map { Int($0.1.rounded()) }
         let foodDays: [FoodDay] = (nutrition?.days ?? []).compactMap { row in
             guard let d = Self.day(row.date) else { return nil }
-            return FoodDay(day: d, kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat)
+            return FoodDay(day: d, kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat, waterMl: row.waterMl)
         }
         let foodPlan: FoodPlan? = nutrition?.plan.map {
             FoodPlan(restDayMaximum: $0.restDayMaximum, trainingExtra: $0.trainingExtra ?? 0, trainingWeekdays: $0.trainingWeekdays ?? [],

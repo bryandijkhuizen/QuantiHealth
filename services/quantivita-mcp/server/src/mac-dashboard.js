@@ -310,25 +310,29 @@ export function dashboardDays(data, { days = 400 } = {}) {
 
 /**
  * What was eaten per day, and the plan it is held against. A day logged in Vitaplate wins over
- * the same day from Apple Health; a day without energy is left out.
+ * the same day from Apple Health, which still fills what Vitaplate does not have: water, and a
+ * macro that was not logged. A day without energy is left out.
  */
 export function dashboardNutrition(data, nutritionDoc, foodDays, { days = 400 } = {}) {
   const byDate = new Map();
   for (const row of data?.daily || []) {
     const kcal = positive(row?.dietaryEnergyKcal);
-    if (!row?.date || !kcal) continue;
+    const waterMl = positive(row?.dietaryWaterMl);
+    if (!row?.date || !(kcal || waterMl)) continue;
     byDate.set(row.date, {
-      date: row.date, kcal: Math.round(kcal), protein: positive(row.dietaryProteinG), carbs: positive(row.dietaryCarbohydratesG),
-      fat: positive(row.dietaryFatG), source: 'health',
+      date: row.date, kcal: kcal ? Math.round(kcal) : null, protein: positive(row.dietaryProteinG), carbs: positive(row.dietaryCarbohydratesG),
+      fat: positive(row.dietaryFatG), waterMl: waterMl ? Math.round(waterMl) : null, source: 'health',
     });
   }
   for (const day of foodDays || []) {
     const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
     for (const entry of day?.entries || []) for (const key of Object.keys(totals)) totals[key] += Number(entry[key]) || 0;
     if (!day?.date || !(totals.kcal > 0)) continue;
+    const health = byDate.get(day.date);
+    const grams = (key) => (totals[key] > 0 ? Math.round(totals[key]) : health?.[key] ?? null);
     byDate.set(day.date, {
-      date: day.date, kcal: Math.round(totals.kcal), protein: Math.round(totals.protein), carbs: Math.round(totals.carbs),
-      fat: Math.round(totals.fat), source: 'vitaplate',
+      date: day.date, kcal: Math.round(totals.kcal), protein: grams('protein'), carbs: grams('carbs'), fat: grams('fat'),
+      waterMl: health?.waterMl ?? null, source: 'vitaplate',
     });
   }
   const plan = nutritionDoc?.current?.plan || null;
@@ -337,7 +341,7 @@ export function dashboardNutrition(data, nutritionDoc, foodDays, { days = 400 } 
       restDayMaximum: Number(plan.restDayMaximum), trainingExtra: Number(plan.trainingExtra) || 0,
       trainingWeekdays: plan.trainingWeekdays || [], proteinGrams: positive(plan.proteinGrams), fatGrams: positive(plan.fatGrams),
     } : null,
-    days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-days),
+    days: [...byDate.values()].filter((day) => day.kcal).sort((a, b) => a.date.localeCompare(b.date)).slice(-days),
   };
 }
 

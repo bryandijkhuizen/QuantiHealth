@@ -7,6 +7,8 @@ struct FoodDay: Equatable, Identifiable {
     var protein: Double?
     var carbs: Double?
     var fat: Double?
+    /// From Apple Health; Vitaplate does not log water.
+    var waterMl: Double?
 
     var id: Day { day }
 }

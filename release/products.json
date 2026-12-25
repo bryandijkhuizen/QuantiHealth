@@ -1,0 +1,113 @@
+{
+  "products": [
+    {
+      "kind": "ios",
+      "id": "quantivita-native",
+      "name": "Quantivita",
+      "path": "QuantivitaNative",
+      "platform": "native-ios",
+      "scheme": "QuantivitaNative",
+      "tagPrefix": "quantivita-native-ios-v",
+      "currentVersion": "2.12.1",
+      "bundleIdentifier": "com.bryandijkh.quantivita",
+      "extensionBundleIdentifiers": [
+        "com.bryandijkh.quantivita.watchkitapp",
+        "com.bryandijkh.quantivita.watchkitapp.widgets",
+        "com.bryandijkh.quantivita.liveactivity"
+      ],
+      "teamId": "85RT3VH5D8",
+      "testCommand": "bash ../scripts/test_quantivita_native.sh",
+      "whatsNew": "QuantivitaNative/QuantivitaNative/Models/WhatsNew.swift"
+    },
+    {
+      "kind": "ios",
+      "id": "progressa-native",
+      "name": "Progressa Native",
+      "path": "ProgressaNative",
+      "platform": "native-ios",
+      "scheme": "ProgressaNative",
+      "tagPrefix": "progressa-native-ios-v",
+      "currentVersion": "2.5.1",
+      "bundleIdentifier": "com.bryandijkh.progressa",
+      "extensionBundleIdentifiers": [
+        "com.bryandijkh.progressa.liveactivity"
+      ],
+      "teamId": "85RT3VH5D8",
+      "testCommand": "bash ../scripts/test_progressa_native.sh",
+      "whatsNew": "ProgressaNative/ProgressaNative/Models/WhatsNew.swift"
+    },
+    {
+      "kind": "ios",
+      "id": "vitaplate-native",
+      "name": "Vitaplate",
+      "path": "VitaplateNative",
+      "platform": "native-ios",
+      "scheme": "VitaplateNative",
+      "tagPrefix": "vitaplate-native-ios-v",
+      "currentVersion": "0.3.4",
+      "bundleIdentifier": "com.bryandijkh.vitaplate",
+      "extensionBundleIdentifiers": [],
+      "teamId": "85RT3VH5D8",
+      "testCommand": "bash ../scripts/test_vitaplate_native.sh",
+      "capabilities": [
+        "HEALTHKIT",
+        "APPLE_ID_AUTH"
+      ],
+      "whatsNew": "VitaplateNative/VitaplateNative/Rules/WhatsNew.swift"
+    },
+    {
+      "kind": "ios",
+      "id": "vitaskate-native",
+      "name": "Vitaskate",
+      "path": "VitaskateNative",
+      "platform": "native-ios",
+      "scheme": "VitaskateNative",
+      "tagPrefix": "vitaskate-native-ios-v",
+      "currentVersion": "0.3.3",
+      "bundleIdentifier": "com.bryandijkh.vitaskate",
+      "extensionBundleIdentifiers": [
+        "com.bryandijkh.vitaskate.watchkitapp"
+      ],
+      "teamId": "85RT3VH5D8",
+      "testCommand": "bash ../scripts/test_vitaskate_native.sh",
+      "capabilities": [
+        "HEALTHKIT",
+        "APPLE_ID_AUTH"
+      ],
+      "whatsNew": "VitaskateNative/VitaskateKit/Sources/VitaskateKit/WhatsNew.swift"
+    },
+    {
+      "kind": "service",
+      "id": "quantivita-mcp",
+      "name": "Quantivita MCP / Homeserver",
+      "path": "services/quantivita-mcp/server",
+      "tagPrefix": "quantivita-mcp-v",
+      "versionFile": "services/quantivita-mcp/server/package.json",
+      "testCommand": "npm test",
+      "deployWorkflow": "deploy-quantivita-mcp.yml",
+      "deployScript": "scripts/release_health_services.sh"
+    },
+    {
+      "kind": "service",
+      "id": "quantivita-style-guide",
+      "name": "Quantivita Style Guide",
+      "path": "apps/quantivita-style-guide",
+      "tagPrefix": "quantivita-style-guide-v",
+      "versionFile": "apps/quantivita-style-guide/package.json",
+      "testCommand": "npm run build",
+      "deployWorkflow": "deploy-quantivita-style-guide.yml",
+      "deployScript": "scripts/release_style_guide.sh"
+    },
+    {
+      "kind": "service",
+      "id": "quantivita-desktop",
+      "name": "Quantivita Desktop",
+      "path": "apps/quantivita-desktop",
+      "tagPrefix": "quantivita-desktop-v",
+      "versionFile": "apps/quantivita-desktop/package.json",
+      "testCommand": "npm run lint && npm run build",
+      "deployWorkflow": "deploy-quantivita-desktop.yml",
+      "deployScript": "scripts/release_quantivita_desktop.sh"
+    }
+  ]
+}

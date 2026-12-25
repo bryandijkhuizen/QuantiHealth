@@ -1,9 +1,8 @@
 name: Deploy Quantivita Style Guide
 
+# Tags are handled by release.yml now. This stays for a deploy by hand until release.yml
+# has done a real release; then it can go.
 on:
-  push:
-    tags:
-      - "quantivita-style-guide-v*.*.*"
   workflow_dispatch:
 
 jobs:

@@ -18,6 +18,7 @@ echo "Validating release ${VERSION}..."
 if command -v jq >/dev/null 2>&1; then
   jq -e '.apps | length > 0' release/apps.json >/dev/null
   jq -e '.services | length > 0' release/services.json >/dev/null
+  bash scripts/release_manifest.sh --check
 else
   echo "jq is recommended for release manifest validation; skipping JSON validation."
 fi

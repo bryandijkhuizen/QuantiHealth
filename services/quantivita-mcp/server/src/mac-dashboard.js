@@ -7,6 +7,7 @@ import { timeInZones } from './heart-rate-zones.js';
 import { ACCOUNT_TIME_ZONE, localDateOf } from './local-date.js';
 import { DEFAULT_MIN_WORKOUT_MINUTES, groupDuplicateWorkouts, isEmptyProgressaLog } from './week-progress.js';
 import { workoutDisplayTitle } from './workout-docs.js';
+import { swimmingMetrics } from './sport-metrics.js';
 
 export const MAC_APP = 'mac';
 
@@ -17,7 +18,7 @@ export function macTokenMayAccess(method, subPath) {
 }
 
 // 39 is Apple Health's skating.
-const SPORT_BY_TYPE = { 1: 'running', 3: 'cycling', 5: 'strength', 6: 'strength', 18: 'strength', 39: 'skating' };
+const SPORT_BY_TYPE = { 1: 'running', 3: 'cycling', 4: 'swimming', 5: 'strength', 6: 'strength', 18: 'strength', 39: 'skating' };
 const RUN_KIND_BY_STYLE = {
   easy: 'easy', recovery: 'easy', endurance: 'easy', shakeout: 'easy',
   long: 'long', tempo: 'quality', intervals: 'quality', threshold: 'quality', race: 'race',
@@ -62,6 +63,46 @@ function fullKilometreSplits(workout) {
     .map((split) => round(Number(split.durationSeconds) * 1000 / Number(split.distanceMeters), 1));
 }
 
+// The Mac counts sets in these seven groups. The first rule that fits wins, so the order
+// matters: "leg raise" is core before it is legs, "leg curl" is legs before it is arms.
+const MUSCLE_RULES = [
+  ['Core', /\babs?\b|abdominal|crunch|plank|oblique|leg raise|sit.?up|\bcore\b/],
+  ['Glutes', /glute|hip thrust|abduct/],
+  ['Legs', /\bleg|quad|hamstring|cal(f|ves)|squat|lunge|deadlift|adduct/],
+  ['Shoulders', /shoulder|delt|lateral raise|overhead press|military press|face pull/],
+  ['Arms', /bicep|tricep|curl|forearm|pushdown|\bdips?\b|\barms?\b/],
+  ['Chest', /chest|\bpec|bench|\bfly|push.?up/],
+  ['Back', /\brow|\blats?\b|pull|\bback\b|trap|rhomboid/],
+];
+
+function muscleFrom(text) {
+  const value = String(text || '').toLowerCase();
+  return value ? (MUSCLE_RULES.find(([, rule]) => rule.test(value))?.[0] ?? null) : null;
+}
+
+/**
+ * The muscle group of an exercise: the one Progressa stores, and for an exercise without one
+ * (every exercise the user added themselves) the one its name points to. Null when neither tells.
+ */
+export function muscleGroupFor(exercise) {
+  return muscleFrom(exercise?.muscleGroup) ?? muscleFrom(exercise?.name);
+}
+
+/** What only a swim has. A value the watch did not record is null. */
+function swimFields(members) {
+  const metrics = members.map((workout) => swimmingMetrics(workout)).find(Boolean);
+  if (!metrics) return null;
+  return {
+    distanceMeters: metrics.distanceMeters,
+    pacePer100mSeconds: metrics.pacePer100mSeconds,
+    swolf: metrics.avgSwolf,
+    poolLengthMeters: metrics.lapLengthMeters,
+    lengths: metrics.lapCount,
+    strokeRate: metrics.strokeRatePerMinute,
+    openWater: metrics.locationType === 'openWater' ? true : metrics.locationType === 'pool' ? false : null,
+  };
+}
+
 /** Working sets per exercise, with the heaviest estimated one-rep max (Epley). */
 function strengthFields(details) {
   if (!details || isEmptyProgressaLog({ progressaDetails: details })) return null;
@@ -75,7 +116,7 @@ function strengthFields(details) {
     }
     return {
       name: String(exercise.name || '').slice(0, 80),
-      muscle: exercise.muscleGroup || null,
+      muscle: muscleGroupFor(exercise),
       sets: sets.length,
       reps: best?.reps ?? null,
       kg: best && best.kg > 0 ? best.kg : null,
@@ -150,7 +191,8 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
     const start = merged.startTime || merged.date;
     const type = typeOf(merged);
     const sport = SPORT_BY_TYPE[type] || (details ? 'strength' : 'other');
-    const distance = merged.distanceAvailable === false ? null : positive(merged.distanceMeters);
+    const swim = sport === 'swimming' ? swimFields(ranked) : null;
+    const distance = positive(swim?.distanceMeters) ?? (merged.distanceAvailable === false ? null : positive(merged.distanceMeters));
     return {
       id: String(merged.id),
       // Every copy this row stands for, so the Mac never shows one of them again.
@@ -164,6 +206,8 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
       seconds: round(Number(merged.durationMinutes || 0) * 60),
       distanceKm: distance === null ? null : round(distance / 1000, 3),
       heartRate: round(positive(merged.averageHeartRate)),
+      // Active energy of the workout itself; the highest any copy of it reports.
+      energyKcal: round(Math.max(0, ...members.map((w) => Number(w.energyKcal ?? w.activeEnergyKcal) || 0))) || null,
       climbMeters: round(positive(merged.elevationGainMeters)),
       zoneSeconds: zones ? Object.keys(zones).sort().map((key) => zones[key]) : null,
       kmSplits: split ? fullKilometreSplits(split) : null,
@@ -175,6 +219,7 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
         : strava && typeof strava.indoor === 'boolean' ? strava.indoor
         : members.map((w) => w.indoorWorkout).find((flag) => typeof flag === 'boolean') ?? null,
       strength: strengthFields(details),
+      swim,
       sources: [...new Set(members.map((workout) => workout.sourceName || workout.source || 'quantivita'))],
       strava: Boolean(strava) || members.some((workout) => /strava/i.test(`${workout.sourceName || ''} ${workout.provider || ''}`)),
     };
@@ -253,16 +298,53 @@ export async function readSkateSessions(folder) {
   return read.filter(Boolean);
 }
 
-const DAY_FIELDS = ['steps', 'activeEnergyKcal', 'restingHeartBpm', 'hrvMs', 'sleepMinutes', 'recoveryScore'];
+const DAY_FIELDS = ['steps', 'activeEnergyKcal', 'basalEnergyKcal', 'restingHeartBpm', 'hrvMs', 'sleepMinutes', 'recoveryScore'];
 
-/** The last days of Apple Health values. A value that was not measured is left out. */
-export function dashboardDays(data, { days = 61 } = {}) {
+/** The last days of Apple Health values, over a year so the Heart page can show "This year". A value that was not measured is left out. */
+export function dashboardDays(data, { days = 400 } = {}) {
   return [...(data?.daily || [])].filter((row) => row?.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-days)
     .map((row) => {
       const out = { date: row.date, computedAt: row.computedAt || null };
       for (const field of DAY_FIELDS) if (Number(row[field]) > 0) out[field] = Number(row[field]);
       return out;
     });
+}
+
+/**
+ * What was eaten per day, and the plan it is held against. A day logged in Vitaplate wins over
+ * the same day from Apple Health, which still fills what Vitaplate does not have: water, and a
+ * macro that was not logged. A day without energy is left out.
+ */
+export function dashboardNutrition(data, nutritionDoc, foodDays, { days = 400 } = {}) {
+  const byDate = new Map();
+  for (const row of data?.daily || []) {
+    const kcal = positive(row?.dietaryEnergyKcal);
+    const waterMl = positive(row?.dietaryWaterMl);
+    if (!row?.date || !(kcal || waterMl)) continue;
+    byDate.set(row.date, {
+      date: row.date, kcal: kcal ? Math.round(kcal) : null, protein: positive(row.dietaryProteinG), carbs: positive(row.dietaryCarbohydratesG),
+      fat: positive(row.dietaryFatG), waterMl: waterMl ? Math.round(waterMl) : null, source: 'health',
+    });
+  }
+  for (const day of foodDays || []) {
+    const totals = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    for (const entry of day?.entries || []) for (const key of Object.keys(totals)) totals[key] += Number(entry[key]) || 0;
+    if (!day?.date || !(totals.kcal > 0)) continue;
+    const health = byDate.get(day.date);
+    const grams = (key) => (totals[key] > 0 ? Math.round(totals[key]) : health?.[key] ?? null);
+    byDate.set(day.date, {
+      date: day.date, kcal: Math.round(totals.kcal), protein: grams('protein'), carbs: grams('carbs'), fat: grams('fat'),
+      waterMl: health?.waterMl ?? null, source: 'vitaplate',
+    });
+  }
+  const plan = nutritionDoc?.current?.plan || null;
+  return {
+    plan: plan ? {
+      restDayMaximum: Number(plan.restDayMaximum), trainingExtra: Number(plan.trainingExtra) || 0,
+      trainingWeekdays: plan.trainingWeekdays || [], proteinGrams: positive(plan.proteinGrams), fatGrams: positive(plan.fatGrams),
+    } : null,
+    days: [...byDate.values()].filter((day) => day.kcal).sort((a, b) => a.date.localeCompare(b.date)).slice(-days),
+  };
 }
 
 const SPORT_BY_PLAN_KIND = { running: 'running', cycling: 'cycling', strength: 'strength' };
@@ -296,7 +378,7 @@ function latest(...times) {
 }
 
 /** When each source last brought something in. null when it never did, or is not connected. */
-export function dashboardSources(data, { account = {}, enrichment = {} } = {}) {
+export function dashboardSources(data, { account = {}, enrichment = {}, foodDays = null, nutritionDoc = null, skating = null } = {}) {
   const workouts = data?.workouts || [];
   const ended = (workout) => new Date(Date.parse(workout.startTime) + Number(workout.durationMinutes || 0) * 60_000).toISOString();
   const lastOf = (keep) => latest(...workouts.filter((w) => w?.startTime && keep(w)).map(ended));
@@ -310,6 +392,17 @@ export function dashboardSources(data, { account = {}, enrichment = {} } = {}) {
       lastReceivedAt: latest(...Object.values(enrichment.activities || {}).map((activity) => activity?.fetchedAt)),
     },
     progressa: { connected: Boolean(account.progressa), lastReceivedAt: lastOf((w) => w.source === 'progressa' || w.progressaDetails) },
+    // The last thing logged in Vitaplate, or the last change of its plan.
+    vitaplate: {
+      connected: Boolean((foodDays || []).length || nutritionDoc?.current),
+      lastReceivedAt: latest(nutritionDoc?.current?.updatedAt, ...(foodDays || []).flatMap((day) => (day.entries || []).map((entry) => entry.loggedAt))),
+    },
+    // The end of the last session Vitaskate uploaded.
+    vitaskate: {
+      connected: Boolean((skating || []).length),
+      lastReceivedAt: latest(...(skating || []).filter((s) => s?.source !== 'simulation' && Number.isFinite(Number(s?.start)))
+        .map((s) => new Date(APPLE_EPOCH_MS + (Number(s.start) + (Number(s.duration) || 0)) * 1000).toISOString())),
+    },
   };
 }
 

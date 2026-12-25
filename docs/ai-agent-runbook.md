@@ -48,6 +48,10 @@ scripts/git_flow_start.sh release quantivita-mcp-0.2.1
 
 ## Release Tags
 
+Use `scripts/release.sh start <product> <x.y.z>` and, after the merge, `scripts/release.sh tag <product>`
+for every product in `release/products.json`; `docs/git-flow.md` explains both. Change a product in
+`release/products.json`, then run `scripts/release_manifest.sh` to rewrite the two older manifests.
+
 Use only target-specific tags:
 
 - `quantivita-native-ios-v<version>`
@@ -92,8 +96,9 @@ git push origin main --tags
 ```
 
 - Its version is `MARKETING_VERSION` of the `QuantivitaMac` target and `currentVersion` of
-  `quantivita-mac` in `release/apps.json`. Change it in `QuantivitaNative/Scripts/add_mac_target.rb`
-  and run that script; it does not follow the iPhone app's version.
+  `quantivita-mac` in `release/products.json`. `scripts/release.sh start quantivita-mac <x.y.z>`
+  changes it in the project and in `QuantivitaNative/Scripts/add_mac_target.rb`; it does not
+  follow the iPhone app's version.
 - The build number is the workflow's run number, passed on the command line.
 - Once, before the first release: create the app in App Store Connect (platform macOS, bundle ID
   `com.bryandijkh.quantivita.mac`), then run the workflow by hand with app `quantivita-mac` and

@@ -50,6 +50,7 @@ extension Sport {
         case .cycling: Color(dark: 0x7FA32B, light: 0x3A5F0B)
         case .strength: Color(dark: 0xFFC857, light: 0xB7791F)
         case .skating: Color(dark: 0xC93FB0, light: 0xB0189A)
+        case .swimming: Color(dark: 0x5BC0EB, light: 0x0B6E99)
         }
     }
 
@@ -59,6 +60,7 @@ extension Sport {
         case .cycling: "figure.outdoor.cycle"
         case .strength: "dumbbell"
         case .skating: "figure.ice.skating"
+        case .swimming: "figure.pool.swim"
         }
     }
 
@@ -69,6 +71,7 @@ extension Sport {
         case .cycling: .diagonal
         case .strength: .dots
         case .skating: .horizontal
+        case .swimming: .vertical
         }
     }
 }

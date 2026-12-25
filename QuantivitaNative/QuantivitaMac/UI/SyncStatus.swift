@@ -17,11 +17,12 @@ struct SyncStatusButton: View {
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 6).padding(.vertical, 10)
+                .padding(.leading, 6).padding(.trailing, state.sync == nil ? 6 : 30).padding(.vertical, 10)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { hover = $0 }
+            .overlay(alignment: .topTrailing) { if let sync = state.sync { SyncNowButton(sync: sync).padding(.top, 6) } }
             .overlay(alignment: .top) { Rectangle().fill(QV.line).frame(height: 1) }
             .popover(isPresented: $state.showSources, arrowEdge: .trailing) { SourcesPopover(now: timeline.date) }
             .accessibilityLabel("Sync status: \(text)")
@@ -36,8 +37,9 @@ struct SyncStatusButton: View {
         case .server:
             guard let sync = state.sync else { return ("Not connected", .warning) }
             if sync.loading { return ("Connecting", .quiet) }
+            if sync.syncing { return ("Syncing", .quiet) }
             let live: SyncLine.Live = sync.live.map { $0.isLost(now: now) ? .lost(since: $0.receivedAt) : .streaming } ?? .none
-            return SyncLine.text(reachable: sync.reachable, lastData: sync.server?.lastData, lastFromPhone: sync.server?.lastFromPhone, live: live, now: now)
+            return SyncLine.text(reachable: sync.reachable, lastData: sync.server?.lastData, lastFromPhone: sync.server?.lastFromPhone, lastChecked: sync.lastChecked, live: live, now: now)
         }
     }
 
@@ -47,6 +49,29 @@ struct SyncStatusButton: View {
         case .quiet: QV.muted
         case .warning: QV.warn
         }
+    }
+}
+
+/// Asks the server for everything now. It turns while the answer is on its way.
+private struct SyncNowButton: View {
+    var sync: SyncEngine
+    @State private var hover = false
+
+    var body: some View {
+        Button { Task { await sync.syncNow() } } label: {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(hover ? QV.ink : QV.muted)
+                .symbolEffect(.rotate, isActive: sync.syncing)
+                .frame(width: 26, height: 26)
+                .background(hover ? QV.raised : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(sync.syncing)
+        .onHover { hover = $0 }
+        .help("Sync now")
+        .accessibilityLabel(sync.syncing ? "Syncing" : "Sync now")
     }
 }
 
@@ -77,9 +102,15 @@ private struct SourcesPopover: View {
                         }
                     }
                 }
-                Text("New data appears by itself. The route is Apple Watch, iPhone, server, Mac.")
+                Text("New data appears by itself, and the server is checked every 5 minutes. The route is Apple Watch, iPhone, server, Mac."
+                     + (state.sync?.lastChecked.map { " Last checked \(SyncLine.ago($0, now: now))." } ?? ""))
                     .font(QVFont.text(12)).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
-                QuietButton(title: "Sign out") { state.signOut() }
+                HStack(spacing: 8) {
+                    if let sync = state.sync {
+                        QuietButton(title: sync.syncing ? "Syncing" : "Sync now") { Task { await sync.syncNow() } }.disabled(sync.syncing)
+                    }
+                    QuietButton(title: "Sign out") { state.signOut() }
+                }
             }
         }
         .padding(18)

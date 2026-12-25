@@ -1,7 +1,7 @@
 import Foundation
 
 enum Sport: String, CaseIterable, Identifiable, Hashable {
-    case running, cycling, strength, skating
+    case running, cycling, strength, skating, swimming
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum Sport: String, CaseIterable, Identifiable, Hashable {
         case .cycling: "Cycling"
         case .strength: "Strength"
         case .skating: "Skating"
+        case .swimming: "Swimming"
         }
     }
 }
@@ -36,7 +37,9 @@ struct LiftEntry: Equatable {
     var reps: Int
     var kg: Double
     /// Estimated one-rep max (Epley). Always an estimate.
+    /// 0 for an exercise done without weight.
     var estimatedMax: Double
+    var bodyweight: Bool { estimatedMax <= 0 }
 }
 
 /// A workout as the dashboard reads it. Sample data and, later, server data both map to this.
@@ -50,6 +53,8 @@ struct DashWorkout: Identifiable, Equatable {
     var title: String
     var seconds: Double
     var heartRate: Double?
+    /// Active energy of the workout, in kcal.
+    var energyKcal: Double?
 
     var distanceKm: Double?
     var climbMeters: Double?
@@ -72,6 +77,14 @@ struct DashWorkout: Identifiable, Equatable {
     var bestLapSeconds: Double?
     var lapSeconds: [Double]?
 
+    // Swimming
+    /// false in a pool, true in open water, nil when the watch did not say.
+    var openWater: Bool?
+    /// Seconds plus strokes for one pool length, averaged. Lower is more efficient.
+    var swolf: Double?
+    var poolLengthMeters: Double?
+    var strokeRate: Double?
+
     // Strength
     var sets: Int?
     var volumeKg: Double?
@@ -82,7 +95,7 @@ struct DashWorkout: Identifiable, Equatable {
 
     /// Estimated 1RM of an exercise in this session, if it was done.
     func estimatedMax(of exercise: String) -> Double? {
-        exercises?.first { $0.name == exercise }?.estimatedMax
+        exercises?.first { $0.name == exercise && !$0.bodyweight }?.estimatedMax
     }
 
     /// Seconds per kilometre, from this workout's own time and distance.
@@ -90,6 +103,9 @@ struct DashWorkout: Identifiable, Equatable {
         guard let distanceKm, distanceKm > 0 else { return nil }
         return seconds / distanceKm
     }
+
+    /// Seconds per 100 metres, from this workout's own time and distance.
+    var paceSecondsPer100m: Double? { paceSecondsPerKm.map { $0 / 10 } }
 
     var speedKmh: Double? {
         guard let distanceKm, seconds > 0 else { return nil }

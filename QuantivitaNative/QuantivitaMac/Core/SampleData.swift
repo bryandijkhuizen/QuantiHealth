@@ -8,6 +8,15 @@ struct Dashboard {
     var plan: [PlanWeek]
     var today: TodayValues
     var health: [HealthReading]
+    /// Resting heart rate and HRV per day, oldest first.
+    var heartDays: [HeartDay] = []
+    /// Steps and energy per day, oldest first.
+    var activityDays: [ActivityDay] = []
+    /// What was eaten per day, oldest first, and the plan from Vitaplate.
+    var foodDays: [FoodDay] = []
+    var foodPlan: FoodPlan?
+    /// false when the server is too old to send food: the page then says so instead of "nothing logged".
+    var foodAvailable = true
     var goal: PlanGoal?
     /// When each source last brought data in. Empty for sample data.
     var sources: [SourceStatus] = []
@@ -20,6 +29,8 @@ struct Dashboard {
         var steps: Int?
         var energyKcal: Int?
         var heartRate: Int?
+        /// Last night's resting heart rate. Shown when there is no current heart rate, which the iPhone does not send.
+        var restingHeartRate: Int?
     }
 
     struct SourceStatus: Identifiable, Equatable {
@@ -90,7 +101,7 @@ struct Dashboard {
         let log = file.log.compactMap { r -> DashWorkout? in
             guard let sport = Sport(rawValue: r.sport) else { return nil }
             return DashWorkout(
-                id: String(r.id), sport: sport, day: r.d, startMinute: r.min, title: r.title, seconds: r.sec, heartRate: r.hr,
+                id: String(r.id), sport: sport, day: r.d, startMinute: r.min, title: r.title, seconds: r.sec, heartRate: r.hr, energyKcal: (Double(r.sec) / 60 * (sport == .strength ? 6 : 10)).rounded(),
                 distanceKm: r.dist, climbMeters: r.elev, zoneSeconds: r.zones,
                 runKind: r.kind.flatMap(RunKind.init), kmSplits: r.splits,
                 indoor: r.indoor, powerWatts: r.power, normalizedPowerWatts: r.np, cadence: r.cad,
@@ -114,6 +125,9 @@ struct Dashboard {
                 HealthReading(label: "HRV", value: "58", unit: "ms", scale: 30...85, normal: 49...66, position: 58, normalText: "49–66 ms"),
                 HealthReading(label: "Resting HR", value: "50", unit: "bpm", isHeartRate: true, scale: 42...60, normal: 48...53, position: 50, normalText: "48–53 bpm"),
             ],
+            heartDays: HeartStats.sample(today: file.today),
+            activityDays: ActivityStats.sample(today: file.today, log: log),
+            foodDays: NutritionStats.sample(today: file.today).days, foodPlan: NutritionStats.sample(today: file.today).plan,
             goal: file.goal.map { g in
                 PlanGoal(name: g.name, raceDay: g.d, targetSeconds: g.t, startDay: g.start, phases: (file.phases ?? []).compactMap { parts in
                     guard parts.count == 2, case .name(let name) = parts[0], case .weeks(let weeks) = parts[1] else { return nil }

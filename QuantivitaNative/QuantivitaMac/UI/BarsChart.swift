@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Fill patterns, so stacked series differ by more than colour.
 enum BarPattern {
-    case solid, diagonal, dots, horizontal
+    case solid, diagonal, dots, horizontal, vertical
 
     /// Fills a bar. A partial bar (a week or month that is not complete) is lighter, with a dashed outline.
     static func fill(_ context: inout GraphicsContext, _ path: Path, color: Color, pattern: BarPattern, partial: Bool) {
@@ -31,6 +31,11 @@ enum BarPattern {
                 var lines = Path()
                 var y = box.minY + 0.8
                 while y < box.maxY { lines.move(to: CGPoint(x: box.minX, y: y)); lines.addLine(to: CGPoint(x: box.maxX, y: y)); y += 5 }
+                inner.stroke(lines, with: .color(QV.card.opacity(0.6 * alpha)), lineWidth: 1.6)
+            case .vertical:
+                var lines = Path()
+                var x = box.minX + 0.8
+                while x < box.maxX { lines.move(to: CGPoint(x: x, y: box.minY)); lines.addLine(to: CGPoint(x: x, y: box.maxY)); x += 5 }
                 inner.stroke(lines, with: .color(QV.card.opacity(0.6 * alpha)), lineWidth: 1.6)
             case .solid: break
             }

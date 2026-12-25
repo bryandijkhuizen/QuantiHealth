@@ -18,8 +18,7 @@ Every code AI working here must follow the same repository process.
 Start by reading:
 - `docs/ai-agent-runbook.md`
 - `docs/git-flow.md`
-- `release/apps.json`
-- `release/services.json`
+- `release/products.json` (the one list; `release/apps.json` and `release/services.json` are written from it by `scripts/release_manifest.sh`)
 
 Branch rules:
 - Normal feature work starts from `develop` on `feature/*`.

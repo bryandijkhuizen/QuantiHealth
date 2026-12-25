@@ -40,9 +40,13 @@ struct RootView: View {
             case .sport(.cycling): CyclingPage(sample: dashboard)
             case .sport(.strength): StrengthPage(sample: dashboard)
             case .sport(.skating): SkatingPage(sample: dashboard)
+            case .sport(.swimming): SwimmingPage(sample: dashboard)
             case .workouts: WorkoutsPage(sample: dashboard)
             case .plan: PlanPage(sample: dashboard)
             case .body: BodyPage(sample: dashboard)
+            case .heart: HeartPage(sample: dashboard)
+            case .nutrition: NutritionPage(sample: dashboard)
+            case .activity: ActivityPage(sample: dashboard)
             case .workout(let id): WorkoutPage(sample: dashboard, id: id)
             default: LaterPage(page: state.page)
             }
@@ -72,8 +76,8 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 9) {
-                RoundedRectangle(cornerRadius: 6).fill(QV.mintFill).frame(width: 22, height: 22)
-                    .overlay(Text("Q").font(QVFont.head(14)).foregroundStyle(QV.onMint))
+                Image("Logo").resizable().interpolation(.high).frame(width: 24, height: 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)).accessibilityHidden(true)
                 Text("Quantivita").font(QVFont.head(17)).foregroundStyle(QV.ink)
             }
             .padding(.horizontal, 8).padding(.top, 34).padding(.bottom, 14)
@@ -87,6 +91,9 @@ struct Sidebar: View {
             Text("Log").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
             item(.workouts, "list.bullet")
             Text("You").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
+            item(.activity, "flame")
+            item(.heart, "heart")
+            item(.nutrition, "fork.knife")
             item(.body, "figure")
             Spacer(minLength: 0)
             LivePill()

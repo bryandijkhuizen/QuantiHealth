@@ -57,7 +57,7 @@ import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
 import { registerVitaAppRoutes, vitaDirs, appForToken, appTokenMayAccess, parseAppBundles } from './vita-apps.js';
 import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
 import {
-  MAC_APP, macTokenMayAccess, registerMacRoutes, workoutDetail, dashboardWorkouts, dashboardDays, dashboardPlan, dashboardSources,
+  MAC_APP, macTokenMayAccess, registerMacRoutes, workoutDetail, dashboardWorkouts, dashboardDays, dashboardPlan, dashboardSources, dashboardNutrition,
   withSkating, readSkateSessions,
 } from './mac-dashboard.js';
 
@@ -434,18 +434,24 @@ const macLive = registerMacRoutes(app, {
     });
   },
   readDashboard: async (accountId) => {
-    const [data, library, accounts, enrichment] = await Promise.all([
+    const [stored, library, accounts, enrichment] = await Promise.all([
       mcpData(accountId), readPlanLibrary(accountId), readAccounts(), readEnrichment(accountId),
     ]);
+    const data = await withFreshProgressaLogs(accountId, stored);
+    // Food is extra: the dashboard still loads when it cannot be read.
+    const [nutritionDoc, foodDays] = await Promise.all([
+      readNutritionDoc(accountId), readFoodDays(accountId, dateRange({}, { defaultDays: 399 })),
+    ]).catch(() => [null, []]);
     const heartRate = await heartRateSettingsFor(accountId, data);
     const skating = await readSkateSessions(path.join(dataDir, `${safeAccountId(accountId)}.vitaskate`));
     return {
       timeZone: ACCOUNT_TIME_ZONE,
       workouts: withSkating(dashboardWorkouts(data, { heartRate, library }), skating),
       days: dashboardDays(data),
+      nutrition: dashboardNutrition(data, nutritionDoc, foodDays),
       plan: dashboardPlan(library),
       zones: (heartRate.zones || []).map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
-      sources: dashboardSources(data, { account: accounts[safeAccountId(accountId)] || {}, enrichment }),
+      sources: dashboardSources(data, { account: accounts[safeAccountId(accountId)] || {}, enrichment, foodDays, nutritionDoc, skating }),
     };
   },
 });
@@ -648,6 +654,24 @@ async function writeEnrichment(accountId, cache) {
   const pg = await postgresUserFor(accountId);
   await (pg ? pg.store.writeEnrichmentCache(pg.userId, cache) : writeEnrichmentCache(dataDir, safeAccountId(accountId), cache));
   macLive.notify(accountId, 'strava');
+}
+
+/**
+ * The stored workouts with the strength logs of the last weeks read fresh from the shared
+ * database, for reading only. The stored rows get a log when the iPhone asks for it; the Mac
+ * should not wait for that. When the logs cannot be read, the stored data is used as it is.
+ */
+async function withFreshProgressaLogs(accountId, data, { days = 45 } = {}) {
+  try {
+    const shared = await sharedProgressaAccount(accountId);
+    if (!shared) return data;
+    const from = new Date(Date.now() - days * 86_400_000).toISOString();
+    const logs = await readSharedWorkouts(shared.userId, { from, limit: 200, linkedOnly: false });
+    if (!logs?.length) return data;
+    return { ...data, workouts: foldStandaloneProgressa(attachProgressaToHealthWorkouts(data.workouts || [], logs)) };
+  } catch {
+    return data;
+  }
 }
 
 async function readUserData(accountId) {

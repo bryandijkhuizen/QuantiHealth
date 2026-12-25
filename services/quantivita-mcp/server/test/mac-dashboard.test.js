@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
-import { dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess } from '../src/mac-dashboard.js';
+import { dashboardNutrition, dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
 
 const MAC_BUNDLE = 'com.example.quantivita.mac';
 // One heart rate sample every 30 seconds.
@@ -97,6 +97,64 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   assert.deepEqual(kinds, {
     a: ['easy', 'derived'], b: ['easy', 'derived'], c: ['quality', 'derived'], d: ['long', 'derived'], e: ['race', 'plan'],
   });
+});
+
+test('sources name Vitaplate and Vitaskate with the moment of their last data', () => {
+  const sources = dashboardSources({ workouts: [] }, {
+    foodDays: [{ date: '2026-12-25', entries: [{ loggedAt: '2026-12-25T08:10:00.000Z' }, { loggedAt: '2026-12-25T12:30:00.000Z' }] }],
+    nutritionDoc: { current: { updatedAt: '2026-12-20T09:00:00.000Z' } },
+    skating: [{ id: 'a', start: 0, duration: 3600 }],
+  });
+  assert.deepEqual(sources.vitaplate, { connected: true, lastReceivedAt: '2026-12-25T12:30:00.000Z' });
+  assert.deepEqual(sources.vitaskate, { connected: true, lastReceivedAt: '2001-01-01T01:00:00.000Z' });
+  assert.equal(dashboardSources({}).vitaplate.connected, false);
+});
+
+test('food per day: Vitaplate wins over Apple Health, and the plan comes along', () => {
+  const out = dashboardNutrition(
+    { daily: [{ date: '2026-12-14', dietaryEnergyKcal: 2100, dietaryProteinG: 120 }, { date: '2026-12-15', dietaryEnergyKcal: 1900, dietaryWaterMl: 1800, dietaryFatG: 55 }, { date: '2026-12-16', steps: 4000 }] },
+    { current: { plan: { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 } } },
+    [{ date: '2026-12-15', entries: [{ kcal: 500.4, protein: 30, carbs: 50 }, { kcal: 700, protein: 40.6, carbs: 80 }] }, { date: '2026-12-17', entries: [] }],
+  );
+  assert.deepEqual(out.days, [
+    { date: '2026-12-14', kcal: 2100, protein: 120, carbs: null, fat: null, waterMl: null, source: 'health' },
+    { date: '2026-12-15', kcal: 1200, protein: 71, carbs: 130, fat: 55, waterMl: 1800, source: 'vitaplate' },
+  ]);
+  assert.deepEqual(out.plan, { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 });
+  assert.equal(dashboardNutrition({}, null, []).plan, null);
+});
+
+test('a workout carries its active energy and a day its resting energy', () => {
+  const [run] = dashboardWorkouts({ workouts: [{ id: 'r', source: 'healthkit', typeCode: 1, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30, energyKcal: 312.4 }] });
+  assert.equal(run.energyKcal, 312);
+  const [day] = dashboardDays({ daily: [{ date: '2026-12-16', activeEnergyKcal: 480, basalEnergyKcal: 1810 }] });
+  assert.equal(day.basalEnergyKcal, 1810);
+});
+
+test('a swim reports its own distance, pace per 100 m and SWOLF', () => {
+  const [swim] = dashboardWorkouts({ workouts: [{
+    id: 'swim', source: 'healthkit', typeCode: 4, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30,
+    swimmingDistanceMeters: 1500, swimmingLapLengthMeters: 25, swimmingLocationType: 'pool',
+    swimLaps: [{ durationSeconds: 30, strokeCount: 20 }, { durationSeconds: 32, strokeCount: 22 }],
+  }] });
+  assert.equal(swim.sport, 'swimming');
+  assert.equal(swim.distanceKm, 1.5);
+  assert.deepEqual(swim.swim, { distanceMeters: 1500, pacePer100mSeconds: 120, swolf: 52, poolLengthMeters: 25, lengths: 2, strokeRate: 40.6, openWater: false });
+});
+
+test('an exercise gets one of the seven muscle groups, from Progressa or else from its name', () => {
+  const groups = {
+    'Lat Pull': 'Back', 'Cable Lateral Raise': 'Shoulders', 'Triceps Pushdown': 'Arms', 'Leg Press': 'Legs',
+    'Reardelt Fly': 'Shoulders', 'Hanging Leg Raise': 'Core', 'Iso Lateral Wide Chest': 'Chest',
+    'iso Lateral Low Row': 'Back', 'Iso Lateral Shoulder Press': 'Shoulders', 'Seated Leg Curl': 'Legs',
+    'Bicep Curl': 'Arms', 'Hip Thrust': 'Glutes', 'Hip Adduction': 'Legs', 'Hip Abduction': 'Glutes',
+    'Romanian Deadlift': 'Legs', 'Face Pulls': 'Shoulders', 'Pull Up-bar': 'Back', 'Overhead Tricep': 'Arms',
+    Fly: 'Chest', Abdominal: 'Core', 'Oblique Drops': 'Core', Pushups: 'Chest', 'Kettlebell Overhead Press': 'Shoulders',
+    'Calf Extensions': 'Legs', 'Kettlebell Pullover': 'Back', 'Farmer walk': null,
+  };
+  for (const [name, group] of Object.entries(groups)) assert.equal(muscleGroupFor({ name, muscleGroup: '' }), group, name);
+  assert.equal(muscleGroupFor({ name: 'Machine 4', muscleGroup: 'Quadriceps' }), 'Legs');
+  assert.equal(muscleGroupFor({ name: 'Leg Press', muscleGroup: 'Glutes' }), 'Glutes');
 });
 
 test('a strength session reports working sets and an estimated one-rep max', () => {
@@ -385,4 +443,19 @@ test('a live report builds up the route and the heart rates, and starts over for
   for (const bad of [null, {}, report({ sport: 'chess' }), report({ state: 'flying' }), { ...report({}), id: 7 }]) {
     assert.equal(nextLive(state, bad, t0), null);
   }
+});
+
+test('a fresh strength log lands on the Health workout of the same session', async () => {
+  const { attachProgressaToHealthWorkouts, foldStandaloneProgressa } = await import('../src/progressa-reconcile.js');
+  const health = { id: 'HK1', source: 'healthkit', typeCode: 5, startTime: '2026-12-25T16:19:32Z', durationMinutes: 12.7 };
+  const log = {
+    id: 'progressa:p1', externalWorkoutId: 'p1', source: 'progressa', typeCode: 5, title: 'Push',
+    startTime: '2026-12-25T16:19:00Z', durationMinutes: 13,
+    progressaDetails: { totalSets: 2, totalVolumeKg: 400, exercises: [{ name: 'Bench Press', sets: [{ reps: 5, weightKg: 40 }, { reps: 5, weightKg: 40 }] }] },
+  };
+  const workouts = foldStandaloneProgressa(attachProgressaToHealthWorkouts([health], [log]));
+  const rows = dashboardWorkouts({ workouts });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].strength.sets, 2);
+  assert.equal(rows[0].strength.volumeKg, 400);
 });

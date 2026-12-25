@@ -50,7 +50,11 @@ struct OverviewPage: View {
             let rows = Group {
                 todayRow("Steps", sample.today.steps.map { Fmt.num($0) }, "")
                 todayRow("Energy", sample.today.energyKcal.map { Fmt.num($0) }, "kcal")
-                todayRow("Heart rate", sample.today.heartRate.map { String($0) }, "bpm")
+                if sample.today.heartRate == nil, let resting = sample.today.restingHeartRate {
+                    todayRow("Resting HR", String(resting), "bpm")
+                } else {
+                    todayRow("Heart rate", sample.today.heartRate.map { String($0) }, "bpm")
+                }
             }
             if width >= 1000 { VStack(spacing: 10) { rows } } else { HStack(spacing: 40) { rows } }
             Spacer(minLength: 0)
@@ -128,7 +132,7 @@ struct OverviewPage: View {
     // MARK: Hours
 
     private func hours(_ data: TrainingData, _ p: Period) -> some View {
-        let order: [Sport] = [.strength, .running, .cycling, .skating].filter { data.sports.contains($0) }
+        let order: [Sport] = [.strength, .running, .cycling, .skating, .swimming].filter { data.sports.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: "Training hours per week") {
                 HStack(spacing: 16) {

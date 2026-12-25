@@ -16,5 +16,5 @@ Important rules:
 - Native apps deploy to TestFlight through `.github/workflows/testflight.yml`.
 - MCP deploys through `.github/workflows/deploy-quantivita-mcp.yml`.
 - Never hardcode secrets.
-- Update `release/apps.json` and `release/services.json` when targets change.
+- Update `release/products.json` when targets change, then run `scripts/release_manifest.sh` (it writes `release/apps.json` and `release/services.json`).
 

@@ -52,6 +52,7 @@ final class AppModel: ObservableObject {
     }
 
     @Published var weightHistory: [WeightSample] = []
+    @Published var bodyMeasurements: BodyMeasurements?
     @Published var hrvHistory: [BiomarkerSample] = []
     @Published var restingHeartHistory: [BiomarkerSample] = []
     /// Daily-averaged history behind personal baselines (docs/design/insights/PROMPT.md §1).
@@ -657,6 +658,12 @@ final class AppModel: ObservableObject {
             workouts = ProgressaWorkoutLinker.attach([], to: workouts)
             cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
         } catch { message = error.localizedDescription }
+    }
+
+    /// Keeps what was shown when the server cannot be reached.
+    func loadBodyMeasurements() async {
+        guard let account, let loaded = try? await api.bodyMeasurements(account: account) else { return }
+        if loaded != bodyMeasurements { bodyMeasurements = loaded }
     }
 
     func progressIndex(from: String?, to: String?) async throws -> StrengthIndex {

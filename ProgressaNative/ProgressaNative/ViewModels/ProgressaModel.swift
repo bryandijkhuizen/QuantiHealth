@@ -333,6 +333,9 @@ final class ProgressaModel: ObservableObject {
                 type: type, value: stored, measuredAt: measuredAt, note: note, session: session
             )
             replaceMeasurement(value)
+            // Saved in Progressa either way; Apple Health is extra and may be refused.
+            do { try await healthKitService.saveMeasurement(value) }
+            catch { message = "Saved. Apple Health did not accept it; allow Progressa to write body measurements in the Health app." }
             return true
         } catch { message = "Measurement could not be saved. \(friendly(error))"; return false }
     }
@@ -350,6 +353,7 @@ final class ProgressaModel: ObservableObject {
         guard let session else { return }
         do {
             try await statsMeasurementsService.deleteMeasurement(id: id, session: session)
+            if let removed = measurements.first(where: { $0.id == id }) { await healthKitService.deleteMeasurement(removed) }
             measurements.removeAll { $0.id == id }
         } catch { message = "The measurement could not be deleted. \(friendly(error))" }
     }

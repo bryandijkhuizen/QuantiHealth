@@ -21,6 +21,7 @@
 		0AEF26E69DFE77514E33BCC9 /* QuantivitaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 83F32F54D8D0EAA910087245 /* QuantivitaWatch.app */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
 		0B6B60E4204EA7A3F686D93B /* WorkoutTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449A1A526832319624FF41C9 /* WorkoutTable.swift */; };
 		0BBDEEB70ED849FDB47C35E6 /* Insights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A729DB4C9F8BE3D14C45EB2 /* Insights.swift */; };
+		0DFBAB5C5A9AFD8CDB18F8B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1E4D082BC077A2C2F4B061BD /* Assets.xcassets */; };
 		0E8B1574980B1A8D9FFE6F84 /* Insights.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A729DB4C9F8BE3D14C45EB2 /* Insights.swift */; };
 		103A1CEEE3BA91C4FC13B195 /* MindValenceMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A144580DF3F96D7743F4AE /* MindValenceMapper.swift */; };
 		1109131BAA6F4091926D6B43 /* WeightChartMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5AA32D72D4C4771B99EE4AC /* WeightChartMath.swift */; };
@@ -401,6 +402,7 @@
 		1ACD7426FD22EBF30FE34E5C /* ActivityStatsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityStatsTests.swift; sourceTree = "<group>"; };
 		1C531303022B4447A50DA6F2 /* RDPlansScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDPlansScreen.swift; path = UI/Training/RDPlansScreen.swift; sourceTree = "<group>"; };
 		1CEF7316BBB8557FC5DCE0F9 /* LiveWorkoutLinkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveWorkoutLinkTests.swift; sourceTree = "<group>"; };
+		1E4D082BC077A2C2F4B061BD /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		1FE2D707F7EFC40D69480C88 /* WorkoutEditSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutEditSessionTests.swift; sourceTree = "<group>"; };
 		1FEF3EB0D70B004495351E68 /* VitalsWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VitalsWidgets.swift; sourceTree = "<group>"; };
 		20DD20707C5B4763094415BD /* QuantivitaMacApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuantivitaMacApp.swift; sourceTree = "<group>"; };
@@ -840,6 +842,7 @@
 			children = (
 				BF59D8C8879581184A2F9FB1 /* SampleTraining.json */,
 				DA1C66580664B1DD0D5535C8 /* Fonts */,
+				1E4D082BC077A2C2F4B061BD /* Assets.xcassets */,
 			);
 			name = Resources;
 			path = Resources;
@@ -1351,6 +1354,7 @@
 				38F7B44A2788E32736B928F5 /* Inter-SemiBold.otf in Resources */,
 				37452981CCAE76A14E49EF2E /* SpaceGrotesk-OFL.txt in Resources */,
 				3A2CD33C4415E84B26742945 /* SpaceGrotesk-Variable.ttf in Resources */,
+				0DFBAB5C5A9AFD8CDB18F8B4 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1867,6 +1871,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1954,6 +1959,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Quantivita;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (

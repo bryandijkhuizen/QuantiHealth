@@ -83,6 +83,8 @@ jobs:
         run: |
           jq -e '.apps | length > 0 and all(.[]; .id and .path and .platform and .scheme and .tagPrefix and .currentVersion and .bundleIdentifier and .teamId)' release/apps.json
           jq -e '.services | length > 0 and all(.[]; .id and .path and .tagPrefix and .versionFile and .testCommand)' release/services.json
+      - name: Check that the manifests match release/products.json
+        run: bash scripts/release_manifest.sh --check
 
   strava-upload-removed:
     name: Strava Upload Stays Removed

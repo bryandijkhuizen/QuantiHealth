@@ -1,0 +1,79 @@
+name: Release
+
+# One workflow for every product in release/products.json: the tag says which product, the
+# manifest says how it is tested and deployed. Products move here one at a time; a product
+# whose tag is not listed below is still released by its own older workflow.
+on:
+  push:
+    tags:
+      - "quantivita-style-guide-v*.*.*"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  resolve:
+    name: Find the product
+    runs-on: ubuntu-latest
+    outputs:
+      product: ${{ steps.find.outputs.product }}
+      kind: ${{ steps.find.outputs.kind }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        run: |
+          product="$(jq -c --arg tag "$GITHUB_REF_NAME" '[.products[] | select(.tagPrefix as $p | $tag | startswith($p))] | first // empty' release/products.json)"
+          [[ -n "$product" ]] || { echo "No product in release/products.json has a tag prefix for $GITHUB_REF_NAME" >&2; exit 1; }
+          version="${GITHUB_REF_NAME#"$(jq -r .tagPrefix <<<"$product")"}"
+          if [[ "$(jq -r .kind <<<"$product")" == "service" ]]; then actual="$(jq -r .version "$(jq -r .versionFile <<<"$product")")"; else actual="$(jq -r .currentVersion <<<"$product")"; fi
+          [[ "$actual" == "$version" ]] || { echo "Tag says $version, the code says $actual" >&2; exit 1; }
+          echo "product=$product" >> "$GITHUB_OUTPUT"
+          echo "kind=$(jq -r .kind <<<"$product")" >> "$GITHUB_OUTPUT"
+
+  test-service:
+    name: Test ${{ fromJson(needs.resolve.outputs.product).name }}
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'service'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ fromJson(needs.resolve.outputs.product).path }}/package-lock.json
+      - name: Install dependencies
+        working-directory: ${{ fromJson(needs.resolve.outputs.product).path }}
+        run: npm ci
+      - name: Test
+        working-directory: ${{ fromJson(needs.resolve.outputs.product).path }}
+        run: ${{ fromJson(needs.resolve.outputs.product).testCommand }}
+
+  deploy-service:
+    name: Deploy ${{ fromJson(needs.resolve.outputs.product).name }}
+    needs: [resolve, test-service]
+    runs-on: quantivita-deploy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        run: bash "${{ fromJson(needs.resolve.outputs.product).deployScript }}"
+
+  merge-back:
+    name: Merge main back into develop
+    needs: [resolve, deploy-service]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Open and merge the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch -q origin main develop
+          if git merge-base --is-ancestor origin/main origin/develop; then echo "develop already has main."; exit 0; fi
+          url="$(gh pr list --base develop --head main --state open --json url -q '.[0].url')"
+          [[ -n "$url" ]] || url="$(gh pr create --base develop --head main --title "Merge main back into develop after $GITHUB_REF_NAME" --body "Opened by the Release workflow.")"
+          # A conflict or a required check leaves the pull request open for a person.
+          gh pr merge "$url" --merge || echo "::warning::Could not merge $url by itself: merge it by hand."

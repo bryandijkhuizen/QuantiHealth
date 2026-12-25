@@ -244,7 +244,7 @@ export async function readSharedWorkoutsWithClient(
     client
       .from('sets')
       .select(
-        `id, user_id, workout_id, exercise_id, weight_kg, base_weight_kg, added_weight_kg, reps, rir, side, is_warmup, created_at, exercises:exercise_id ( id, name, weight_type, default_muscles, primary_muscle_name ), workouts:workout_id ( id, title, created_at, apple_health_workout_id, strava_activity_id )`,
+        `id, user_id, workout_id, exercise_id, weight_kg, base_weight_kg, added_weight_kg, reps, rir, side, is_warmup, created_at, exercises:exercise_id ( id, name, weight_type, default_muscles ), workouts:workout_id ( id, title, created_at, apple_health_workout_id, strava_activity_id )`,
       )
       .eq('user_id', progressaUserId)
       .in('workout_id', selectedWorkoutIds)

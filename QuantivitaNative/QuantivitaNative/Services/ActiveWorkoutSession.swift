@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 
 /// One exercise block within the in-progress workout, and the sets logged against it so
 /// far — mirrors the server rows (TrainingExerciseBlock/TrainingSetRecord) but keeps
@@ -468,6 +469,9 @@ final class ActiveWorkoutSession: ObservableObject {
     /// by falling back to an unlinked local session.
     private func applyWatchStartRequest(_ request: WatchStartWorkoutRequest) async {
         guard let model, !isActive else { return }
+        // Only strength becomes a Quantivita strength workout. A run the watch asks for used to be
+        // started here as an indoor strength session; the watch now records a run by itself, outdoors.
+        guard request.activityTypeRaw == HKWorkoutActivityType.traditionalStrengthTraining.rawValue else { return }
         await start(title: request.title, model: model)
     }
 

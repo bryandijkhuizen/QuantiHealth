@@ -1,0 +1,3207 @@
+{
+ "30": {
+  "period": {
+   "s": 20782,
+   "e": 20811,
+   "ps": 20752,
+   "pe": 20781,
+   "prev": "previous 30 days",
+   "unit": "week"
+  },
+  "insights": [
+   {
+    "sp": "running",
+    "sc": 90,
+    "h": "You run the same pace at a lower heart rate.",
+    "ev": "Easy runs around 5:45 /km averaged 144 bpm from 26 Oct to 24 Nov and 141 bpm from 25 Nov to 24 Dec.",
+    "est": false,
+    "to": "pace",
+    "lk": "See pace per run"
+   },
+   {
+    "sp": "running",
+    "sc": 80,
+    "h": "Your fastest 5 km so far falls in this period.",
+    "ev": "25:44 on 10 Dec, 0:05 faster than your previous best on 3 Sep.",
+    "est": false,
+    "to": "best",
+    "lk": "See best times"
+   },
+   {
+    "sp": "cycling",
+    "sc": 58,
+    "h": "You have only cycled indoors lately.",
+    "ev": "Your last outdoor ride was on 10 Oct. The 6 rides since then were indoors.",
+    "est": false,
+    "to": "volume",
+    "lk": "See indoor and outdoor distance"
+   }
+  ],
+  "sports": [
+   {
+    "sport": "running",
+    "value": "116",
+    "delta": "[up]24% more",
+    "sessions": 12,
+    "time": "11 h 13",
+    "spark": [
+     22.009999999999998,
+     29.27,
+     28.199999999999996,
+     29.07,
+     7.17
+    ]
+   },
+   {
+    "sport": "cycling",
+    "value": "89.2",
+    "delta": "Not enough data yet",
+    "sessions": 3,
+    "time": "2 h 55",
+    "spark": [
+     33.6,
+     0,
+     31.16,
+     24.4,
+     0
+    ]
+   },
+   {
+    "sport": "strength",
+    "value": "79,790",
+    "delta": "[up]38% more",
+    "sessions": 8,
+    "time": "7 h 51",
+    "spark": [
+     11000,
+     21540,
+     19487.5,
+     19512.5,
+     8250
+    ]
+   },
+   {
+    "sport": "skating",
+    "value": "86.1",
+    "delta": "Not enough data yet",
+    "sessions": 4,
+    "time": "3 h 34",
+    "spark": [
+     21.12,
+     20.61,
+     21.54,
+     22.8,
+     0
+    ]
+   }
+  ],
+  "hours": [
+   {
+    "a": 20780,
+    "b": 20786,
+    "part": true,
+    "lab": "23 Nov",
+    "long": "Week of 23 Nov",
+    "n": 5,
+    "h": [
+     2.1080555555555556,
+     1.0797222222222222,
+     0.8211111111111111,
+     0.8827777777777778
+    ]
+   },
+   {
+    "a": 20787,
+    "b": 20793,
+    "part": false,
+    "lab": "30 Nov",
+    "long": "Week of 30 Nov",
+    "n": 6,
+    "h": [
+     2.892777777777778,
+     0,
+     2.0127777777777776,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20794,
+    "b": 20800,
+    "part": false,
+    "lab": "7 Dec",
+    "long": "Week of 7 Dec",
+    "n": 7,
+    "h": [
+     2.673611111111111,
+     1.0155555555555555,
+     2.089722222222222,
+     0.89
+    ]
+   },
+   {
+    "a": 20801,
+    "b": 20807,
+    "part": false,
+    "lab": "14 Dec",
+    "long": "Week of 14 Dec",
+    "n": 7,
+    "h": [
+     2.8611111111111107,
+     0.8144444444444444,
+     1.8536111111111109,
+     0.9213888888888889
+    ]
+   },
+   {
+    "a": 20808,
+    "b": 20814,
+    "part": true,
+    "lab": "21 Dec",
+    "long": "Week of 21 Dec",
+    "n": 2,
+    "h": [
+     0.6847222222222222,
+     0,
+     1.0666666666666667,
+     0
+    ]
+   }
+  ],
+  "running": {
+   "kpi": [
+    [
+     "116",
+     "[up]24% more"
+    ],
+    [
+     "12",
+     "[up]1 more"
+    ],
+    [
+     "11 h 13",
+     "[up]25% more"
+    ],
+    [
+     "5:49",
+     "[down]0:02 slower"
+    ],
+    [
+     "144",
+     "[down]2 bpm lower"
+    ]
+   ],
+   "volume": [
+    {
+     "a": 20780,
+     "b": 20786,
+     "part": true,
+     "lab": "23 Nov",
+     "v": 22.009999999999998,
+     "n": 2
+    },
+    {
+     "a": 20787,
+     "b": 20793,
+     "part": false,
+     "lab": "30 Nov",
+     "v": 29.27,
+     "n": 3
+    },
+    {
+     "a": 20794,
+     "b": 20800,
+     "part": false,
+     "lab": "7 Dec",
+     "v": 28.199999999999996,
+     "n": 3
+    },
+    {
+     "a": 20801,
+     "b": 20807,
+     "part": false,
+     "lab": "14 Dec",
+     "v": 29.07,
+     "n": 3
+    },
+    {
+     "a": 20808,
+     "b": 20814,
+     "part": true,
+     "lab": "21 Dec",
+     "v": 7.17,
+     "n": 1
+    }
+   ],
+   "zones": [
+    100,
+    18004,
+    15152,
+    1693,
+    0
+   ],
+   "best": [
+    {
+     "n": 1,
+     "t": 303,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 5,
+     "t": 1544,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 10,
+     "t": 3528,
+     "id": 359,
+     "rec": false
+    },
+    {
+     "n": 21.1,
+     "t": null
+    }
+   ]
+  }
+ },
+ "90": {
+  "period": {
+   "s": 20722,
+   "e": 20811,
+   "ps": 20632,
+   "pe": 20721,
+   "prev": "previous 90 days",
+   "unit": "week"
+  },
+  "insights": [
+   {
+    "sp": "running",
+    "sc": 90,
+    "h": "You run the same pace at a lower heart rate.",
+    "ev": "Easy runs around 5:46 /km averaged 147 bpm from 26 Sep to 25 Oct and 141 bpm from 25 Nov to 24 Dec.",
+    "est": false,
+    "to": "pace",
+    "lk": "See pace per run"
+   },
+   {
+    "sp": "running",
+    "sc": 80,
+    "h": "Your fastest 5 km so far falls in this period.",
+    "ev": "25:44 on 10 Dec, 0:05 faster than your previous best on 3 Sep.",
+    "est": false,
+    "to": "best",
+    "lk": "See best times"
+   },
+   {
+    "sp": "strength",
+    "sc": 75,
+    "h": "Bench press has been flat for 5 weeks.",
+    "ev": "Estimated 1RM stayed between 82.5 and 84 kg from 16 Nov to 21 Dec.",
+    "est": true,
+    "to": "rm",
+    "lk": "See estimated 1RM"
+   },
+   {
+    "sp": "cycling",
+    "sc": 58,
+    "h": "You have only cycled indoors lately.",
+    "ev": "Your last outdoor ride was on 10 Oct. The 6 rides since then were indoors.",
+    "est": false,
+    "to": "volume",
+    "lk": "See indoor and outdoor distance"
+   },
+   {
+    "sp": "strength",
+    "sc": 55,
+    "h": "Overhead press went up the most.",
+    "ev": "Estimated 1RM went from 51 kg on 28 Sep to 53.5 kg on 21 Dec.",
+    "est": true,
+    "to": "lifts",
+    "lk": "See exercises"
+   },
+   {
+    "sp": "running",
+    "sc": 50,
+    "h": "You had one quiet running week.",
+    "ev": "The week of 9 Nov had 6.1 km. Your middle week in this period is 27.9 km.",
+    "est": false,
+    "to": "volume",
+    "lk": "See volume"
+   },
+   {
+    "sp": "strength",
+    "sc": 45,
+    "h": "You trained strength less than twice in 2 weeks.",
+    "ev": "That is 2 of the 12 full weeks in this period. The latest was the week of 9 Nov.",
+    "est": false,
+    "to": "muscle",
+    "lk": "See sets per muscle group"
+   },
+   {
+    "sp": "cycling",
+    "sc": 40,
+    "h": "One ride makes up a large part of your distance.",
+    "ev": "Long ride on 10 Oct was 64.3 km, 21% of the 311 km in this period.",
+    "est": false,
+    "to": "rides",
+    "lk": "See all rides"
+   }
+  ],
+  "sports": [
+   {
+    "sport": "running",
+    "value": "318",
+    "delta": "[down]3% less",
+    "sessions": 35,
+    "time": "30 h 32",
+    "spark": [
+     0,
+     36.39,
+     22.93,
+     24.07,
+     25.259999999999998,
+     27.79,
+     25.630000000000003,
+     6.09,
+     28.02,
+     27.939999999999998,
+     29.27,
+     28.199999999999996,
+     29.07,
+     7.17
+    ]
+   },
+   {
+    "sport": "cycling",
+    "value": "311",
+    "delta": "[down]61% less",
+    "sessions": 9,
+    "time": "10 h 39",
+    "spark": [
+     50.74,
+     0,
+     93.39,
+     24.98,
+     25.9,
+     0,
+     27.04,
+     0,
+     0,
+     33.6,
+     0,
+     31.16,
+     24.4,
+     0
+    ]
+   },
+   {
+    "sport": "strength",
+    "value": "216,923",
+    "delta": "[down]5% less",
+    "sessions": 23,
+    "time": "22 h 41",
+    "spark": [
+     0,
+     18622.5,
+     18125,
+     21312.5,
+     21262.5,
+     17827.5,
+     6800,
+     5732.5,
+     19692.5,
+     18757.5,
+     21540,
+     19487.5,
+     19512.5,
+     8250
+    ]
+   },
+   {
+    "sport": "skating",
+    "value": "157",
+    "delta": "Not enough data yet",
+    "sessions": 7,
+    "time": "6 h 34",
+    "spark": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     26.23,
+     22.53,
+     0,
+     22.4,
+     21.12,
+     20.61,
+     21.54,
+     22.8,
+     0
+    ]
+   }
+  ],
+  "hours": [
+   {
+    "a": 20717,
+    "b": 20723,
+    "part": true,
+    "lab": "21 Sep",
+    "long": "Week of 21 Sep",
+    "n": 1,
+    "h": [
+     0,
+     1.8233333333333333,
+     0,
+     0
+    ]
+   },
+   {
+    "a": 20724,
+    "b": 20730,
+    "part": false,
+    "lab": "28 Sep",
+    "long": "Week of 28 Sep",
+    "n": 5,
+    "h": [
+     3.3197222222222225,
+     0,
+     1.8972222222222221,
+     0
+    ]
+   },
+   {
+    "a": 20731,
+    "b": 20737,
+    "part": false,
+    "lab": "5 Oct",
+    "long": "Week of 5 Oct",
+    "n": 7,
+    "h": [
+     2.230833333333333,
+     3.3066666666666666,
+     1.8252777777777778,
+     0
+    ]
+   },
+   {
+    "a": 20738,
+    "b": 20744,
+    "part": false,
+    "lab": "12 Oct",
+    "long": "Week of 12 Oct",
+    "n": 6,
+    "h": [
+     2.2791666666666663,
+     0.8247222222222222,
+     2.1133333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20745,
+    "b": 20751,
+    "part": false,
+    "lab": "19 Oct",
+    "long": "Week of 19 Oct",
+    "n": 6,
+    "h": [
+     2.4699999999999998,
+     0.8777777777777778,
+     2.3097222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20752,
+    "b": 20758,
+    "part": false,
+    "lab": "26 Oct",
+    "long": "Week of 26 Oct",
+    "n": 6,
+    "h": [
+     2.6505555555555556,
+     0,
+     1.67,
+     1.1566666666666667
+    ]
+   },
+   {
+    "a": 20759,
+    "b": 20765,
+    "part": false,
+    "lab": "2 Nov",
+    "long": "Week of 2 Nov",
+    "n": 6,
+    "h": [
+     2.4880555555555555,
+     0.9075,
+     1.0283333333333333,
+     0.9172222222222223
+    ]
+   },
+   {
+    "a": 20766,
+    "b": 20772,
+    "part": false,
+    "lab": "9 Nov",
+    "long": "Week of 9 Nov",
+    "n": 2,
+    "h": [
+     0.5827777777777777,
+     0,
+     0.8380555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20773,
+    "b": 20779,
+    "part": false,
+    "lab": "16 Nov",
+    "long": "Week of 16 Nov",
+    "n": 6,
+    "h": [
+     2.723333333333333,
+     0,
+     2.137777777777778,
+     0.9225
+    ]
+   },
+   {
+    "a": 20780,
+    "b": 20786,
+    "part": false,
+    "lab": "23 Nov",
+    "long": "Week of 23 Nov",
+    "n": 7,
+    "h": [
+     2.671111111111111,
+     1.0797222222222222,
+     1.8344444444444445,
+     0.8827777777777778
+    ]
+   },
+   {
+    "a": 20787,
+    "b": 20793,
+    "part": false,
+    "lab": "30 Nov",
+    "long": "Week of 30 Nov",
+    "n": 6,
+    "h": [
+     2.892777777777778,
+     0,
+     2.0127777777777776,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20794,
+    "b": 20800,
+    "part": false,
+    "lab": "7 Dec",
+    "long": "Week of 7 Dec",
+    "n": 7,
+    "h": [
+     2.673611111111111,
+     1.0155555555555555,
+     2.089722222222222,
+     0.89
+    ]
+   },
+   {
+    "a": 20801,
+    "b": 20807,
+    "part": false,
+    "lab": "14 Dec",
+    "long": "Week of 14 Dec",
+    "n": 7,
+    "h": [
+     2.8611111111111107,
+     0.8144444444444444,
+     1.8536111111111109,
+     0.9213888888888889
+    ]
+   },
+   {
+    "a": 20808,
+    "b": 20814,
+    "part": true,
+    "lab": "21 Dec",
+    "long": "Week of 21 Dec",
+    "n": 2,
+    "h": [
+     0.6847222222222222,
+     0,
+     1.0666666666666667,
+     0
+    ]
+   }
+  ],
+  "running": {
+   "kpi": [
+    [
+     "318",
+     "[down]3% less"
+    ],
+    [
+     "35",
+     "[up]2 more"
+    ],
+    [
+     "30 h 32",
+     "[down]5% less"
+    ],
+    [
+     "5:46",
+     "[up]0:06 faster"
+    ],
+    [
+     "148",
+     "[down]3 bpm lower"
+    ]
+   ],
+   "volume": [
+    {
+     "a": 20717,
+     "b": 20723,
+     "part": true,
+     "lab": "21 Sep",
+     "v": 0,
+     "n": 0
+    },
+    {
+     "a": 20724,
+     "b": 20730,
+     "part": false,
+     "lab": "28 Sep",
+     "v": 36.39,
+     "n": 3
+    },
+    {
+     "a": 20731,
+     "b": 20737,
+     "part": false,
+     "lab": "5 Oct",
+     "v": 22.93,
+     "n": 3
+    },
+    {
+     "a": 20738,
+     "b": 20744,
+     "part": false,
+     "lab": "12 Oct",
+     "v": 24.07,
+     "n": 3
+    },
+    {
+     "a": 20745,
+     "b": 20751,
+     "part": false,
+     "lab": "19 Oct",
+     "v": 25.259999999999998,
+     "n": 3
+    },
+    {
+     "a": 20752,
+     "b": 20758,
+     "part": false,
+     "lab": "26 Oct",
+     "v": 27.79,
+     "n": 3
+    },
+    {
+     "a": 20759,
+     "b": 20765,
+     "part": false,
+     "lab": "2 Nov",
+     "v": 25.630000000000003,
+     "n": 3
+    },
+    {
+     "a": 20766,
+     "b": 20772,
+     "part": false,
+     "lab": "9 Nov",
+     "v": 6.09,
+     "n": 1
+    },
+    {
+     "a": 20773,
+     "b": 20779,
+     "part": false,
+     "lab": "16 Nov",
+     "v": 28.02,
+     "n": 3
+    },
+    {
+     "a": 20780,
+     "b": 20786,
+     "part": false,
+     "lab": "23 Nov",
+     "v": 27.939999999999998,
+     "n": 3
+    },
+    {
+     "a": 20787,
+     "b": 20793,
+     "part": false,
+     "lab": "30 Nov",
+     "v": 29.27,
+     "n": 3
+    },
+    {
+     "a": 20794,
+     "b": 20800,
+     "part": false,
+     "lab": "7 Dec",
+     "v": 28.199999999999996,
+     "n": 3
+    },
+    {
+     "a": 20801,
+     "b": 20807,
+     "part": false,
+     "lab": "14 Dec",
+     "v": 29.07,
+     "n": 3
+    },
+    {
+     "a": 20808,
+     "b": 20814,
+     "part": true,
+     "lab": "21 Dec",
+     "v": 7.17,
+     "n": 1
+    }
+   ],
+   "zones": [
+    100,
+    40663,
+    50258,
+    11659,
+    1776
+   ],
+   "best": [
+    {
+     "n": 1,
+     "t": 303,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 5,
+     "t": 1544,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 10,
+     "t": 3217,
+     "id": 315,
+     "rec": true
+    },
+    {
+     "n": 21.1,
+     "t": 6828,
+     "id": 315,
+     "rec": true
+    }
+   ]
+  }
+ },
+ "year": {
+  "period": {
+   "s": 20454,
+   "e": 20811,
+   "ps": 20089,
+   "pe": 20446,
+   "prev": "same days in 2025",
+   "unit": "month"
+  },
+  "insights": [
+   {
+    "sp": "running",
+    "sc": 90,
+    "h": "Your easy runs are faster, at a lower heart rate.",
+    "ev": "Easy runs went from 6:06 /km at 150 bpm (1 Jan to 30 Jan) to 5:47 /km at 141 bpm (25 Nov to 24 Dec).",
+    "est": false,
+    "to": "pace",
+    "lk": "See pace per run"
+   },
+   {
+    "sp": "running",
+    "sc": 80,
+    "h": "Your fastest 5 km so far falls in this period.",
+    "ev": "25:44 on 10 Dec, 1:41 faster than your previous best on 25 Dec 2025.",
+    "est": false,
+    "to": "best",
+    "lk": "See best times"
+   },
+   {
+    "sp": "strength",
+    "sc": 75,
+    "h": "Bench press has been flat for 5 weeks.",
+    "ev": "Estimated 1RM stayed between 82.5 and 84 kg from 16 Nov to 21 Dec.",
+    "est": true,
+    "to": "rm",
+    "lk": "See estimated 1RM"
+   },
+   {
+    "sp": "cycling",
+    "sc": 65,
+    "h": "Your indoor power went up.",
+    "ev": "Average power went from 155 W at 132 bpm in your first three indoor rides of this period to 160 W at 135 bpm in the last three.",
+    "est": false,
+    "to": "pace",
+    "lk": "See power per ride"
+   },
+   {
+    "sp": "skating",
+    "sc": 60,
+    "h": "Your best laps on ice are getting quicker.",
+    "ev": "The best lap averaged 47.0 s in your first three sessions of this period and 44.5 s in the last three.",
+    "est": false,
+    "to": "best",
+    "lk": "See best laps"
+   },
+   {
+    "sp": "cycling",
+    "sc": 58,
+    "h": "You have only cycled indoors lately.",
+    "ev": "Your last outdoor ride was on 10 Oct. The 6 rides since then were indoors.",
+    "est": false,
+    "to": "volume",
+    "lk": "See indoor and outdoor distance"
+   },
+   {
+    "sp": "strength",
+    "sc": 55,
+    "h": "Hip thrust went up the most.",
+    "ev": "Estimated 1RM went from 113.5 kg on 2 Jan to 143 kg on 18 Dec.",
+    "est": true,
+    "to": "lifts",
+    "lk": "See exercises"
+   },
+   {
+    "sp": "running",
+    "sc": 50,
+    "h": "You had 4 quiet running weeks.",
+    "ev": "The latest, the week of 9 Nov, had 6.1 km. Your middle week in this period is 27.2 km.",
+    "est": false,
+    "to": "volume",
+    "lk": "See volume"
+   },
+   {
+    "sp": "strength",
+    "sc": 45,
+    "h": "You trained strength less than twice in 11 weeks.",
+    "ev": "That is 11 of the 50 full weeks in this period. The latest was the week of 9 Nov.",
+    "est": false,
+    "to": "muscle",
+    "lk": "See sets per muscle group"
+   }
+  ],
+  "sports": [
+   {
+    "sport": "running",
+    "value": "1,224",
+    "delta": "Not enough data yet",
+    "sessions": 131,
+    "time": "120 h 38",
+    "spark": [
+     53.67999999999999,
+     89.28,
+     107.58999999999997,
+     116.16000000000001,
+     111.04999999999998,
+     114.81000000000002,
+     101.06,
+     111.4,
+     108.78999999999999,
+     117.41,
+     99.55999999999999,
+     93.71
+    ]
+   },
+   {
+    "sport": "cycling",
+    "value": "2,185",
+    "delta": "Not enough data yet",
+    "sessions": 55,
+    "time": "77 h 41",
+    "spark": [
+     62.68,
+     124.19999999999999,
+     112.05000000000001,
+     364.53000000000003,
+     200.43,
+     211.52999999999997,
+     268.14,
+     319.01,
+     262.03000000000003,
+     144.26999999999998,
+     60.64,
+     55.56
+    ]
+   },
+   {
+    "sport": "strength",
+    "value": "844,823",
+    "delta": "Not enough data yet",
+    "sessions": 89,
+    "time": "88 h 44",
+    "spark": [
+     49737.5,
+     73897.5,
+     72377.5,
+     62827.5,
+     77010,
+     70750,
+     80072.5,
+     61032.5,
+     87522.5,
+     89822.5,
+     59522.5,
+     60250
+    ]
+   },
+   {
+    "sport": "skating",
+    "value": "240",
+    "delta": "Not enough data yet",
+    "sessions": 11,
+    "time": "10 h 27",
+    "spark": [
+     24.16,
+     20.5,
+     0,
+     0,
+     0,
+     0,
+     16.8,
+     21.07,
+     0,
+     26.23,
+     66.05,
+     64.95
+    ]
+   }
+  ],
+  "hours": [
+   {
+    "a": 20451,
+    "b": 20457,
+    "part": true,
+    "lab": "29 Dec",
+    "long": "Week of 29 Dec 2025",
+    "n": 3,
+    "h": [
+     1.8391666666666666,
+     0,
+     0.9983333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20458,
+    "b": 20464,
+    "part": false,
+    "lab": "5 Jan",
+    "long": "Week of 5 Jan",
+    "n": 6,
+    "h": [
+     2.860833333333333,
+     0.9983333333333333,
+     2.168333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20465,
+    "b": 20471,
+    "part": false,
+    "lab": "12 Jan",
+    "long": "Week of 12 Jan",
+    "n": 0,
+    "h": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "a": 20472,
+    "b": 20478,
+    "part": false,
+    "lab": "19 Jan",
+    "long": "Week of 19 Jan",
+    "n": 0,
+    "h": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "a": 20479,
+    "b": 20485,
+    "part": false,
+    "lab": "26 Jan",
+    "long": "Week of 26 Jan",
+    "n": 6,
+    "h": [
+     1.9825,
+     1.0855555555555556,
+     2.0141666666666667,
+     1.0463888888888888
+    ]
+   },
+   {
+    "a": 20486,
+    "b": 20492,
+    "part": false,
+    "lab": "2 Feb",
+    "long": "Week of 2 Feb",
+    "n": 7,
+    "h": [
+     2.6583333333333337,
+     1.0283333333333333,
+     2.096111111111111,
+     0.8838888888888888
+    ]
+   },
+   {
+    "a": 20493,
+    "b": 20499,
+    "part": false,
+    "lab": "9 Feb",
+    "long": "Week of 9 Feb",
+    "n": 5,
+    "h": [
+     2.100277777777778,
+     0.8625,
+     1.9108333333333332,
+     0
+    ]
+   },
+   {
+    "a": 20500,
+    "b": 20506,
+    "part": false,
+    "lab": "16 Feb",
+    "long": "Week of 16 Feb",
+    "n": 5,
+    "h": [
+     1.8422222222222222,
+     1.0386111111111112,
+     1.635,
+     0
+    ]
+   },
+   {
+    "a": 20507,
+    "b": 20513,
+    "part": false,
+    "lab": "23 Feb",
+    "long": "Week of 23 Feb",
+    "n": 5,
+    "h": [
+     1.3069444444444445,
+     1.0872222222222223,
+     1.9208333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20514,
+    "b": 20520,
+    "part": false,
+    "lab": "2 Mar",
+    "long": "Week of 2 Mar",
+    "n": 6,
+    "h": [
+     2.811111111111111,
+     0.8861111111111111,
+     1.8900000000000001,
+     0
+    ]
+   },
+   {
+    "a": 20521,
+    "b": 20527,
+    "part": false,
+    "lab": "9 Mar",
+    "long": "Week of 9 Mar",
+    "n": 5,
+    "h": [
+     2.1352777777777776,
+     0.9183333333333333,
+     2.3383333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20528,
+    "b": 20534,
+    "part": false,
+    "lab": "16 Mar",
+    "long": "Week of 16 Mar",
+    "n": 5,
+    "h": [
+     2.450277777777778,
+     1.0086111111111111,
+     0.8413888888888889,
+     0
+    ]
+   },
+   {
+    "a": 20535,
+    "b": 20541,
+    "part": false,
+    "lab": "23 Mar",
+    "long": "Week of 23 Mar",
+    "n": 6,
+    "h": [
+     2.6849999999999996,
+     0.9269444444444445,
+     1.7325,
+     0
+    ]
+   },
+   {
+    "a": 20542,
+    "b": 20548,
+    "part": false,
+    "lab": "30 Mar",
+    "long": "Week of 30 Mar",
+    "n": 6,
+    "h": [
+     2.8944444444444444,
+     0.8236111111111111,
+     2.228888888888889,
+     0
+    ]
+   },
+   {
+    "a": 20549,
+    "b": 20555,
+    "part": false,
+    "lab": "6 Apr",
+    "long": "Week of 6 Apr",
+    "n": 7,
+    "h": [
+     2.7725,
+     3.5625,
+     1.904722222222222,
+     0
+    ]
+   },
+   {
+    "a": 20556,
+    "b": 20562,
+    "part": false,
+    "lab": "13 Apr",
+    "long": "Week of 13 Apr",
+    "n": 6,
+    "h": [
+     2.5483333333333333,
+     3.978888888888889,
+     0.8861111111111111,
+     0
+    ]
+   },
+   {
+    "a": 20563,
+    "b": 20569,
+    "part": false,
+    "lab": "20 Apr",
+    "long": "Week of 20 Apr",
+    "n": 7,
+    "h": [
+     2.8019444444444446,
+     3.6336111111111116,
+     2.0508333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20570,
+    "b": 20576,
+    "part": false,
+    "lab": "27 Apr",
+    "long": "Week of 27 Apr",
+    "n": 6,
+    "h": [
+     2.7394444444444446,
+     1.2019444444444445,
+     1.9758333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20577,
+    "b": 20583,
+    "part": false,
+    "lab": "4 May",
+    "long": "Week of 4 May",
+    "n": 6,
+    "h": [
+     2.897222222222222,
+     1.113611111111111,
+     2.0986111111111114,
+     0
+    ]
+   },
+   {
+    "a": 20584,
+    "b": 20590,
+    "part": false,
+    "lab": "11 May",
+    "long": "Week of 11 May",
+    "n": 6,
+    "h": [
+     2.7205555555555554,
+     1.15,
+     2.2266666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20591,
+    "b": 20597,
+    "part": false,
+    "lab": "18 May",
+    "long": "Week of 18 May",
+    "n": 4,
+    "h": [
+     1.9094444444444445,
+     1.0533333333333332,
+     1.0627777777777778,
+     0
+    ]
+   },
+   {
+    "a": 20598,
+    "b": 20604,
+    "part": false,
+    "lab": "25 May",
+    "long": "Week of 25 May",
+    "n": 6,
+    "h": [
+     2.1658333333333335,
+     3.891388888888889,
+     1.9794444444444443,
+     0
+    ]
+   },
+   {
+    "a": 20605,
+    "b": 20611,
+    "part": false,
+    "lab": "1 Jun",
+    "long": "Week of 1 Jun",
+    "n": 6,
+    "h": [
+     3.04,
+     1.4341666666666666,
+     2.065,
+     0
+    ]
+   },
+   {
+    "a": 20612,
+    "b": 20618,
+    "part": false,
+    "lab": "8 Jun",
+    "long": "Week of 8 Jun",
+    "n": 7,
+    "h": [
+     2.5388888888888888,
+     3.155277777777778,
+     1.9216666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20619,
+    "b": 20625,
+    "part": false,
+    "lab": "15 Jun",
+    "long": "Week of 15 Jun",
+    "n": 6,
+    "h": [
+     2.7736111111111112,
+     1.073888888888889,
+     1.968611111111111,
+     0
+    ]
+   },
+   {
+    "a": 20626,
+    "b": 20632,
+    "part": false,
+    "lab": "22 Jun",
+    "long": "Week of 22 Jun",
+    "n": 5,
+    "h": [
+     3.0030555555555556,
+     2.013333333333333,
+     0.9091666666666667,
+     0
+    ]
+   },
+   {
+    "a": 20633,
+    "b": 20639,
+    "part": false,
+    "lab": "29 Jun",
+    "long": "Week of 29 Jun",
+    "n": 6,
+    "h": [
+     2.2819444444444446,
+     3.4191666666666665,
+     2.102222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20640,
+    "b": 20646,
+    "part": false,
+    "lab": "6 Jul",
+    "long": "Week of 6 Jul",
+    "n": 8,
+    "h": [
+     2.6663888888888887,
+     3.425,
+     1.9758333333333336,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20647,
+    "b": 20653,
+    "part": false,
+    "lab": "13 Jul",
+    "long": "Week of 13 Jul",
+    "n": 5,
+    "h": [
+     2.1758333333333333,
+     1.9236111111111112,
+     2.0108333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20654,
+    "b": 20660,
+    "part": false,
+    "lab": "20 Jul",
+    "long": "Week of 20 Jul",
+    "n": 5,
+    "h": [
+     2.2475,
+     1.13,
+     1.9716666666666667,
+     0
+    ]
+   },
+   {
+    "a": 20661,
+    "b": 20667,
+    "part": false,
+    "lab": "27 Jul",
+    "long": "Week of 27 Jul",
+    "n": 2,
+    "h": [
+     0.5791666666666667,
+     0,
+     0.9152777777777777,
+     0
+    ]
+   },
+   {
+    "a": 20668,
+    "b": 20674,
+    "part": false,
+    "lab": "3 Aug",
+    "long": "Week of 3 Aug",
+    "n": 6,
+    "h": [
+     2.796666666666667,
+     3.0250000000000004,
+     1.1225,
+     0
+    ]
+   },
+   {
+    "a": 20675,
+    "b": 20681,
+    "part": false,
+    "lab": "10 Aug",
+    "long": "Week of 10 Aug",
+    "n": 7,
+    "h": [
+     2.6702777777777778,
+     3.7811111111111115,
+     2.025,
+     0
+    ]
+   },
+   {
+    "a": 20682,
+    "b": 20688,
+    "part": false,
+    "lab": "17 Aug",
+    "long": "Week of 17 Aug",
+    "n": 7,
+    "h": [
+     2.955,
+     3.223888888888889,
+     0.9216666666666666,
+     1.0863888888888888
+    ]
+   },
+   {
+    "a": 20689,
+    "b": 20695,
+    "part": false,
+    "lab": "24 Aug",
+    "long": "Week of 24 Aug",
+    "n": 5,
+    "h": [
+     2.4344444444444444,
+     1.4197222222222223,
+     1.9994444444444446,
+     0
+    ]
+   },
+   {
+    "a": 20696,
+    "b": 20702,
+    "part": false,
+    "lab": "31 Aug",
+    "long": "Week of 31 Aug",
+    "n": 7,
+    "h": [
+     2.6525000000000003,
+     3.43,
+     2.0455555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20703,
+    "b": 20709,
+    "part": false,
+    "lab": "7 Sep",
+    "long": "Week of 7 Sep",
+    "n": 7,
+    "h": [
+     2.830277777777778,
+     3.1933333333333334,
+     2.1841666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20710,
+    "b": 20716,
+    "part": false,
+    "lab": "14 Sep",
+    "long": "Week of 14 Sep",
+    "n": 5,
+    "h": [
+     3.104722222222222,
+     0,
+     1.9836111111111112,
+     0
+    ]
+   },
+   {
+    "a": 20717,
+    "b": 20723,
+    "part": false,
+    "lab": "21 Sep",
+    "long": "Week of 21 Sep",
+    "n": 6,
+    "h": [
+     1.2352777777777777,
+     2.9577777777777774,
+     1.9755555555555557,
+     0
+    ]
+   },
+   {
+    "a": 20724,
+    "b": 20730,
+    "part": false,
+    "lab": "28 Sep",
+    "long": "Week of 28 Sep",
+    "n": 5,
+    "h": [
+     3.3197222222222225,
+     0,
+     1.8972222222222221,
+     0
+    ]
+   },
+   {
+    "a": 20731,
+    "b": 20737,
+    "part": false,
+    "lab": "5 Oct",
+    "long": "Week of 5 Oct",
+    "n": 7,
+    "h": [
+     2.230833333333333,
+     3.3066666666666666,
+     1.8252777777777778,
+     0
+    ]
+   },
+   {
+    "a": 20738,
+    "b": 20744,
+    "part": false,
+    "lab": "12 Oct",
+    "long": "Week of 12 Oct",
+    "n": 6,
+    "h": [
+     2.2791666666666663,
+     0.8247222222222222,
+     2.1133333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20745,
+    "b": 20751,
+    "part": false,
+    "lab": "19 Oct",
+    "long": "Week of 19 Oct",
+    "n": 6,
+    "h": [
+     2.4699999999999998,
+     0.8777777777777778,
+     2.3097222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20752,
+    "b": 20758,
+    "part": false,
+    "lab": "26 Oct",
+    "long": "Week of 26 Oct",
+    "n": 6,
+    "h": [
+     2.6505555555555556,
+     0,
+     1.67,
+     1.1566666666666667
+    ]
+   },
+   {
+    "a": 20759,
+    "b": 20765,
+    "part": false,
+    "lab": "2 Nov",
+    "long": "Week of 2 Nov",
+    "n": 6,
+    "h": [
+     2.4880555555555555,
+     0.9075,
+     1.0283333333333333,
+     0.9172222222222223
+    ]
+   },
+   {
+    "a": 20766,
+    "b": 20772,
+    "part": false,
+    "lab": "9 Nov",
+    "long": "Week of 9 Nov",
+    "n": 2,
+    "h": [
+     0.5827777777777777,
+     0,
+     0.8380555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20773,
+    "b": 20779,
+    "part": false,
+    "lab": "16 Nov",
+    "long": "Week of 16 Nov",
+    "n": 6,
+    "h": [
+     2.723333333333333,
+     0,
+     2.137777777777778,
+     0.9225
+    ]
+   },
+   {
+    "a": 20780,
+    "b": 20786,
+    "part": false,
+    "lab": "23 Nov",
+    "long": "Week of 23 Nov",
+    "n": 7,
+    "h": [
+     2.671111111111111,
+     1.0797222222222222,
+     1.8344444444444445,
+     0.8827777777777778
+    ]
+   },
+   {
+    "a": 20787,
+    "b": 20793,
+    "part": false,
+    "lab": "30 Nov",
+    "long": "Week of 30 Nov",
+    "n": 6,
+    "h": [
+     2.892777777777778,
+     0,
+     2.0127777777777776,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20794,
+    "b": 20800,
+    "part": false,
+    "lab": "7 Dec",
+    "long": "Week of 7 Dec",
+    "n": 7,
+    "h": [
+     2.673611111111111,
+     1.0155555555555555,
+     2.089722222222222,
+     0.89
+    ]
+   },
+   {
+    "a": 20801,
+    "b": 20807,
+    "part": false,
+    "lab": "14 Dec",
+    "long": "Week of 14 Dec",
+    "n": 7,
+    "h": [
+     2.8611111111111107,
+     0.8144444444444444,
+     1.8536111111111109,
+     0.9213888888888889
+    ]
+   },
+   {
+    "a": 20808,
+    "b": 20814,
+    "part": true,
+    "lab": "21 Dec",
+    "long": "Week of 21 Dec",
+    "n": 2,
+    "h": [
+     0.6847222222222222,
+     0,
+     1.0666666666666667,
+     0
+    ]
+   }
+  ],
+  "running": {
+   "kpi": [
+    [
+     "1,224",
+     "Not enough data yet"
+    ],
+    [
+     "131",
+     "Not enough data yet"
+    ],
+    [
+     "120 h 38",
+     "Not enough data yet"
+    ],
+    [
+     "5:55",
+     "Not enough data yet"
+    ],
+    [
+     "151",
+     "Not enough data yet"
+    ]
+   ],
+   "volume": [
+    {
+     "a": 20454,
+     "b": 20484,
+     "part": false,
+     "lab": "Jan ’26",
+     "v": 53.67999999999999,
+     "n": 6
+    },
+    {
+     "a": 20485,
+     "b": 20512,
+     "part": false,
+     "lab": "Feb",
+     "v": 89.28,
+     "n": 10
+    },
+    {
+     "a": 20513,
+     "b": 20543,
+     "part": false,
+     "lab": "Mar",
+     "v": 107.58999999999997,
+     "n": 12
+    },
+    {
+     "a": 20544,
+     "b": 20573,
+     "part": false,
+     "lab": "Apr",
+     "v": 116.16000000000001,
+     "n": 13
+    },
+    {
+     "a": 20574,
+     "b": 20604,
+     "part": false,
+     "lab": "May",
+     "v": 111.04999999999998,
+     "n": 11
+    },
+    {
+     "a": 20605,
+     "b": 20634,
+     "part": false,
+     "lab": "Jun",
+     "v": 114.81000000000002,
+     "n": 12
+    },
+    {
+     "a": 20635,
+     "b": 20665,
+     "part": false,
+     "lab": "Jul",
+     "v": 101.06,
+     "n": 10
+    },
+    {
+     "a": 20666,
+     "b": 20696,
+     "part": false,
+     "lab": "Aug",
+     "v": 111.4,
+     "n": 11
+    },
+    {
+     "a": 20697,
+     "b": 20726,
+     "part": false,
+     "lab": "Sep",
+     "v": 108.78999999999999,
+     "n": 12
+    },
+    {
+     "a": 20727,
+     "b": 20757,
+     "part": false,
+     "lab": "Oct",
+     "v": 117.41,
+     "n": 13
+    },
+    {
+     "a": 20758,
+     "b": 20787,
+     "part": false,
+     "lab": "Nov",
+     "v": 99.55999999999999,
+     "n": 11
+    },
+    {
+     "a": 20788,
+     "b": 20818,
+     "part": true,
+     "lab": "Dec",
+     "v": 93.71,
+     "n": 10
+    }
+   ],
+   "zones": [
+    100,
+    107518,
+    248083,
+    67003,
+    6138
+   ],
+   "best": [
+    {
+     "n": 1,
+     "t": 303,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 5,
+     "t": 1544,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 10,
+     "t": 3217,
+     "id": 315,
+     "rec": true
+    },
+    {
+     "n": 21.1,
+     "t": 6828,
+     "id": 315,
+     "rec": true
+    }
+   ]
+  }
+ },
+ "all": {
+  "period": {
+   "s": 20339,
+   "e": 20811,
+   "ps": null,
+   "pe": null,
+   "prev": null,
+   "unit": "month"
+  },
+  "insights": [
+   {
+    "sp": "running",
+    "sc": 90,
+    "h": "Your easy runs are faster, at a lower heart rate.",
+    "ev": "Easy runs went from 6:15 /km at 150 bpm (8 Sep 2025 to 7 Oct 2025) to 5:47 /km at 141 bpm (25 Nov to 24 Dec).",
+    "est": false,
+    "to": "pace",
+    "lk": "See pace per run"
+   },
+   {
+    "sp": "strength",
+    "sc": 75,
+    "h": "Bench press has been flat for 5 weeks.",
+    "ev": "Estimated 1RM stayed between 82.5 and 84 kg from 16 Nov to 21 Dec.",
+    "est": true,
+    "to": "rm",
+    "lk": "See estimated 1RM"
+   },
+   {
+    "sp": "cycling",
+    "sc": 65,
+    "h": "You ride with more power at a similar heart rate.",
+    "ev": "Average power went from 154 W at 137 bpm in your first three indoor rides of this period to 160 W at 135 bpm in the last three.",
+    "est": false,
+    "to": "pace",
+    "lk": "See power per ride"
+   },
+   {
+    "sp": "skating",
+    "sc": 60,
+    "h": "Your best laps on ice are getting quicker.",
+    "ev": "The best lap averaged 49.0 s in your first three sessions of this period and 44.5 s in the last three.",
+    "est": false,
+    "to": "best",
+    "lk": "See best laps"
+   },
+   {
+    "sp": "cycling",
+    "sc": 58,
+    "h": "You have only cycled indoors lately.",
+    "ev": "Your last outdoor ride was on 10 Oct. The 6 rides since then were indoors.",
+    "est": false,
+    "to": "volume",
+    "lk": "See indoor and outdoor distance"
+   },
+   {
+    "sp": "strength",
+    "sc": 55,
+    "h": "Hip thrust went up the most.",
+    "ev": "Estimated 1RM went from 101.5 kg on 12 Sep 2025 to 143 kg on 18 Dec.",
+    "est": true,
+    "to": "lifts",
+    "lk": "See exercises"
+   },
+   {
+    "sp": "running",
+    "sc": 50,
+    "h": "You had 4 quiet running weeks.",
+    "ev": "The latest, the week of 9 Nov, had 6.1 km. Your middle week in this period is 25.6 km.",
+    "est": false,
+    "to": "volume",
+    "lk": "See volume"
+   },
+   {
+    "sp": "strength",
+    "sc": 45,
+    "h": "You trained strength less than twice in 14 weeks.",
+    "ev": "That is 14 of the 67 full weeks in this period. The latest was the week of 9 Nov.",
+    "est": false,
+    "to": "muscle",
+    "lk": "See sets per muscle group"
+   }
+  ],
+  "sports": [
+   {
+    "sport": "running",
+    "value": "1,569",
+    "delta": "",
+    "sessions": 172,
+    "time": "156 h 14",
+    "spark": [
+     64.1,
+     83.88,
+     95.10000000000001,
+     100.95000000000003,
+     53.67999999999999,
+     89.28,
+     107.58999999999997,
+     116.16000000000001,
+     111.04999999999998,
+     114.81000000000002,
+     101.06,
+     111.4,
+     108.78999999999999,
+     117.41,
+     99.55999999999999,
+     93.71
+    ]
+   },
+   {
+    "sport": "cycling",
+    "value": "2,985",
+    "delta": "",
+    "sessions": 77,
+    "time": "105 h 42",
+    "spark": [
+     198.85,
+     340.21999999999997,
+     121.07,
+     140.06,
+     62.68,
+     124.19999999999999,
+     112.05000000000001,
+     364.53000000000003,
+     200.43,
+     211.52999999999997,
+     268.14,
+     319.01,
+     262.03000000000003,
+     144.26999999999998,
+     60.64,
+     55.56
+    ]
+   },
+   {
+    "sport": "strength",
+    "value": "1,088,358",
+    "delta": "",
+    "sessions": 119,
+    "time": "117 h 42",
+    "spark": [
+     51670,
+     61027.5,
+     67292.5,
+     63545,
+     49737.5,
+     73897.5,
+     72377.5,
+     62827.5,
+     77010,
+     70750,
+     80072.5,
+     61032.5,
+     87522.5,
+     89822.5,
+     59522.5,
+     60250
+    ]
+   },
+   {
+    "sport": "skating",
+    "value": "389",
+    "delta": "",
+    "sessions": 17,
+    "time": "16 h 37",
+    "spark": [
+     0,
+     0,
+     71.43,
+     77.64999999999999,
+     24.16,
+     20.5,
+     0,
+     0,
+     0,
+     0,
+     16.8,
+     21.07,
+     0,
+     26.23,
+     66.05,
+     64.95
+    ]
+   }
+  ],
+  "hours": [
+   {
+    "a": 20339,
+    "b": 20345,
+    "part": false,
+    "lab": "8 Sep",
+    "long": "Week of 8 Sep 2025",
+    "n": 6,
+    "h": [
+     1.3666666666666667,
+     3.126388888888889,
+     1.9308333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20346,
+    "b": 20352,
+    "part": false,
+    "lab": "15 Sep",
+    "long": "Week of 15 Sep 2025",
+    "n": 5,
+    "h": [
+     1.8777777777777778,
+     1.4002777777777777,
+     1.8069444444444445,
+     0
+    ]
+   },
+   {
+    "a": 20353,
+    "b": 20359,
+    "part": false,
+    "lab": "22 Sep",
+    "long": "Week of 22 Sep 2025",
+    "n": 7,
+    "h": [
+     2.7969444444444447,
+     2.6533333333333333,
+     1.8902777777777777,
+     0
+    ]
+   },
+   {
+    "a": 20360,
+    "b": 20366,
+    "part": false,
+    "lab": "29 Sep",
+    "long": "Week of 29 Sep 2025",
+    "n": 7,
+    "h": [
+     2.2644444444444445,
+     3.2511111111111113,
+     1.983888888888889,
+     0
+    ]
+   },
+   {
+    "a": 20367,
+    "b": 20373,
+    "part": false,
+    "lab": "6 Oct",
+    "long": "Week of 6 Oct 2025",
+    "n": 5,
+    "h": [
+     1.732222222222222,
+     2.8041666666666667,
+     1.1680555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20374,
+    "b": 20380,
+    "part": false,
+    "lab": "13 Oct",
+    "long": "Week of 13 Oct 2025",
+    "n": 6,
+    "h": [
+     1.9269444444444446,
+     2.8297222222222222,
+     2.067222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20381,
+    "b": 20387,
+    "part": false,
+    "lab": "20 Oct",
+    "long": "Week of 20 Oct 2025",
+    "n": 7,
+    "h": [
+     2.609166666666667,
+     3.3397222222222225,
+     1.8158333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20388,
+    "b": 20394,
+    "part": false,
+    "lab": "27 Oct",
+    "long": "Week of 27 Oct 2025",
+    "n": 4,
+    "h": [
+     1.6508333333333334,
+     0,
+     1.131388888888889,
+     0.8897222222222222
+    ]
+   },
+   {
+    "a": 20395,
+    "b": 20401,
+    "part": false,
+    "lab": "3 Nov",
+    "long": "Week of 3 Nov 2025",
+    "n": 7,
+    "h": [
+     2.5991666666666666,
+     0.9952777777777778,
+     1.8922222222222222,
+     1.1427777777777777
+    ]
+   },
+   {
+    "a": 20402,
+    "b": 20408,
+    "part": false,
+    "lab": "10 Nov",
+    "long": "Week of 10 Nov 2025",
+    "n": 5,
+    "h": [
+     1.931111111111111,
+     1.0875,
+     1.7966666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20409,
+    "b": 20415,
+    "part": false,
+    "lab": "17 Nov",
+    "long": "Week of 17 Nov 2025",
+    "n": 6,
+    "h": [
+     2.7294444444444443,
+     0.9786111111111111,
+     1.8,
+     0
+    ]
+   },
+   {
+    "a": 20416,
+    "b": 20422,
+    "part": false,
+    "lab": "24 Nov",
+    "long": "Week of 24 Nov 2025",
+    "n": 6,
+    "h": [
+     1.7602777777777778,
+     0.8541666666666666,
+     2.2202777777777776,
+     0.8925
+    ]
+   },
+   {
+    "a": 20423,
+    "b": 20429,
+    "part": false,
+    "lab": "1 Dec",
+    "long": "Week of 1 Dec 2025",
+    "n": 7,
+    "h": [
+     2.4294444444444445,
+     0.9486111111111111,
+     1.9469444444444444,
+     1.176111111111111
+    ]
+   },
+   {
+    "a": 20430,
+    "b": 20436,
+    "part": false,
+    "lab": "8 Dec",
+    "long": "Week of 8 Dec 2025",
+    "n": 6,
+    "h": [
+     2.722777777777778,
+     0.9813888888888889,
+     0.8927777777777778,
+     1.0147222222222223
+    ]
+   },
+   {
+    "a": 20437,
+    "b": 20443,
+    "part": false,
+    "lab": "15 Dec",
+    "long": "Week of 15 Dec 2025",
+    "n": 7,
+    "h": [
+     2.8730555555555553,
+     0.8463888888888889,
+     1.72,
+     1.041388888888889
+    ]
+   },
+   {
+    "a": 20444,
+    "b": 20450,
+    "part": false,
+    "lab": "22 Dec",
+    "long": "Week of 22 Dec 2025",
+    "n": 6,
+    "h": [
+     2.3341666666666665,
+     0.8280555555555555,
+     1.9483333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20451,
+    "b": 20457,
+    "part": false,
+    "lab": "29 Dec",
+    "long": "Week of 29 Dec 2025",
+    "n": 5,
+    "h": [
+     1.8391666666666666,
+     1.0902777777777777,
+     1.9491666666666667,
+     0
+    ]
+   },
+   {
+    "a": 20458,
+    "b": 20464,
+    "part": false,
+    "lab": "5 Jan",
+    "long": "Week of 5 Jan",
+    "n": 6,
+    "h": [
+     2.860833333333333,
+     0.9983333333333333,
+     2.168333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20465,
+    "b": 20471,
+    "part": false,
+    "lab": "12 Jan",
+    "long": "Week of 12 Jan",
+    "n": 0,
+    "h": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "a": 20472,
+    "b": 20478,
+    "part": false,
+    "lab": "19 Jan",
+    "long": "Week of 19 Jan",
+    "n": 0,
+    "h": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "a": 20479,
+    "b": 20485,
+    "part": false,
+    "lab": "26 Jan",
+    "long": "Week of 26 Jan",
+    "n": 6,
+    "h": [
+     1.9825,
+     1.0855555555555556,
+     2.0141666666666667,
+     1.0463888888888888
+    ]
+   },
+   {
+    "a": 20486,
+    "b": 20492,
+    "part": false,
+    "lab": "2 Feb",
+    "long": "Week of 2 Feb",
+    "n": 7,
+    "h": [
+     2.6583333333333337,
+     1.0283333333333333,
+     2.096111111111111,
+     0.8838888888888888
+    ]
+   },
+   {
+    "a": 20493,
+    "b": 20499,
+    "part": false,
+    "lab": "9 Feb",
+    "long": "Week of 9 Feb",
+    "n": 5,
+    "h": [
+     2.100277777777778,
+     0.8625,
+     1.9108333333333332,
+     0
+    ]
+   },
+   {
+    "a": 20500,
+    "b": 20506,
+    "part": false,
+    "lab": "16 Feb",
+    "long": "Week of 16 Feb",
+    "n": 5,
+    "h": [
+     1.8422222222222222,
+     1.0386111111111112,
+     1.635,
+     0
+    ]
+   },
+   {
+    "a": 20507,
+    "b": 20513,
+    "part": false,
+    "lab": "23 Feb",
+    "long": "Week of 23 Feb",
+    "n": 5,
+    "h": [
+     1.3069444444444445,
+     1.0872222222222223,
+     1.9208333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20514,
+    "b": 20520,
+    "part": false,
+    "lab": "2 Mar",
+    "long": "Week of 2 Mar",
+    "n": 6,
+    "h": [
+     2.811111111111111,
+     0.8861111111111111,
+     1.8900000000000001,
+     0
+    ]
+   },
+   {
+    "a": 20521,
+    "b": 20527,
+    "part": false,
+    "lab": "9 Mar",
+    "long": "Week of 9 Mar",
+    "n": 5,
+    "h": [
+     2.1352777777777776,
+     0.9183333333333333,
+     2.3383333333333334,
+     0
+    ]
+   },
+   {
+    "a": 20528,
+    "b": 20534,
+    "part": false,
+    "lab": "16 Mar",
+    "long": "Week of 16 Mar",
+    "n": 5,
+    "h": [
+     2.450277777777778,
+     1.0086111111111111,
+     0.8413888888888889,
+     0
+    ]
+   },
+   {
+    "a": 20535,
+    "b": 20541,
+    "part": false,
+    "lab": "23 Mar",
+    "long": "Week of 23 Mar",
+    "n": 6,
+    "h": [
+     2.6849999999999996,
+     0.9269444444444445,
+     1.7325,
+     0
+    ]
+   },
+   {
+    "a": 20542,
+    "b": 20548,
+    "part": false,
+    "lab": "30 Mar",
+    "long": "Week of 30 Mar",
+    "n": 6,
+    "h": [
+     2.8944444444444444,
+     0.8236111111111111,
+     2.228888888888889,
+     0
+    ]
+   },
+   {
+    "a": 20549,
+    "b": 20555,
+    "part": false,
+    "lab": "6 Apr",
+    "long": "Week of 6 Apr",
+    "n": 7,
+    "h": [
+     2.7725,
+     3.5625,
+     1.904722222222222,
+     0
+    ]
+   },
+   {
+    "a": 20556,
+    "b": 20562,
+    "part": false,
+    "lab": "13 Apr",
+    "long": "Week of 13 Apr",
+    "n": 6,
+    "h": [
+     2.5483333333333333,
+     3.978888888888889,
+     0.8861111111111111,
+     0
+    ]
+   },
+   {
+    "a": 20563,
+    "b": 20569,
+    "part": false,
+    "lab": "20 Apr",
+    "long": "Week of 20 Apr",
+    "n": 7,
+    "h": [
+     2.8019444444444446,
+     3.6336111111111116,
+     2.0508333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20570,
+    "b": 20576,
+    "part": false,
+    "lab": "27 Apr",
+    "long": "Week of 27 Apr",
+    "n": 6,
+    "h": [
+     2.7394444444444446,
+     1.2019444444444445,
+     1.9758333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20577,
+    "b": 20583,
+    "part": false,
+    "lab": "4 May",
+    "long": "Week of 4 May",
+    "n": 6,
+    "h": [
+     2.897222222222222,
+     1.113611111111111,
+     2.0986111111111114,
+     0
+    ]
+   },
+   {
+    "a": 20584,
+    "b": 20590,
+    "part": false,
+    "lab": "11 May",
+    "long": "Week of 11 May",
+    "n": 6,
+    "h": [
+     2.7205555555555554,
+     1.15,
+     2.2266666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20591,
+    "b": 20597,
+    "part": false,
+    "lab": "18 May",
+    "long": "Week of 18 May",
+    "n": 4,
+    "h": [
+     1.9094444444444445,
+     1.0533333333333332,
+     1.0627777777777778,
+     0
+    ]
+   },
+   {
+    "a": 20598,
+    "b": 20604,
+    "part": false,
+    "lab": "25 May",
+    "long": "Week of 25 May",
+    "n": 6,
+    "h": [
+     2.1658333333333335,
+     3.891388888888889,
+     1.9794444444444443,
+     0
+    ]
+   },
+   {
+    "a": 20605,
+    "b": 20611,
+    "part": false,
+    "lab": "1 Jun",
+    "long": "Week of 1 Jun",
+    "n": 6,
+    "h": [
+     3.04,
+     1.4341666666666666,
+     2.065,
+     0
+    ]
+   },
+   {
+    "a": 20612,
+    "b": 20618,
+    "part": false,
+    "lab": "8 Jun",
+    "long": "Week of 8 Jun",
+    "n": 7,
+    "h": [
+     2.5388888888888888,
+     3.155277777777778,
+     1.9216666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20619,
+    "b": 20625,
+    "part": false,
+    "lab": "15 Jun",
+    "long": "Week of 15 Jun",
+    "n": 6,
+    "h": [
+     2.7736111111111112,
+     1.073888888888889,
+     1.968611111111111,
+     0
+    ]
+   },
+   {
+    "a": 20626,
+    "b": 20632,
+    "part": false,
+    "lab": "22 Jun",
+    "long": "Week of 22 Jun",
+    "n": 5,
+    "h": [
+     3.0030555555555556,
+     2.013333333333333,
+     0.9091666666666667,
+     0
+    ]
+   },
+   {
+    "a": 20633,
+    "b": 20639,
+    "part": false,
+    "lab": "29 Jun",
+    "long": "Week of 29 Jun",
+    "n": 6,
+    "h": [
+     2.2819444444444446,
+     3.4191666666666665,
+     2.102222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20640,
+    "b": 20646,
+    "part": false,
+    "lab": "6 Jul",
+    "long": "Week of 6 Jul",
+    "n": 8,
+    "h": [
+     2.6663888888888887,
+     3.425,
+     1.9758333333333336,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20647,
+    "b": 20653,
+    "part": false,
+    "lab": "13 Jul",
+    "long": "Week of 13 Jul",
+    "n": 5,
+    "h": [
+     2.1758333333333333,
+     1.9236111111111112,
+     2.0108333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20654,
+    "b": 20660,
+    "part": false,
+    "lab": "20 Jul",
+    "long": "Week of 20 Jul",
+    "n": 5,
+    "h": [
+     2.2475,
+     1.13,
+     1.9716666666666667,
+     0
+    ]
+   },
+   {
+    "a": 20661,
+    "b": 20667,
+    "part": false,
+    "lab": "27 Jul",
+    "long": "Week of 27 Jul",
+    "n": 2,
+    "h": [
+     0.5791666666666667,
+     0,
+     0.9152777777777777,
+     0
+    ]
+   },
+   {
+    "a": 20668,
+    "b": 20674,
+    "part": false,
+    "lab": "3 Aug",
+    "long": "Week of 3 Aug",
+    "n": 6,
+    "h": [
+     2.796666666666667,
+     3.0250000000000004,
+     1.1225,
+     0
+    ]
+   },
+   {
+    "a": 20675,
+    "b": 20681,
+    "part": false,
+    "lab": "10 Aug",
+    "long": "Week of 10 Aug",
+    "n": 7,
+    "h": [
+     2.6702777777777778,
+     3.7811111111111115,
+     2.025,
+     0
+    ]
+   },
+   {
+    "a": 20682,
+    "b": 20688,
+    "part": false,
+    "lab": "17 Aug",
+    "long": "Week of 17 Aug",
+    "n": 7,
+    "h": [
+     2.955,
+     3.223888888888889,
+     0.9216666666666666,
+     1.0863888888888888
+    ]
+   },
+   {
+    "a": 20689,
+    "b": 20695,
+    "part": false,
+    "lab": "24 Aug",
+    "long": "Week of 24 Aug",
+    "n": 5,
+    "h": [
+     2.4344444444444444,
+     1.4197222222222223,
+     1.9994444444444446,
+     0
+    ]
+   },
+   {
+    "a": 20696,
+    "b": 20702,
+    "part": false,
+    "lab": "31 Aug",
+    "long": "Week of 31 Aug",
+    "n": 7,
+    "h": [
+     2.6525000000000003,
+     3.43,
+     2.0455555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20703,
+    "b": 20709,
+    "part": false,
+    "lab": "7 Sep",
+    "long": "Week of 7 Sep",
+    "n": 7,
+    "h": [
+     2.830277777777778,
+     3.1933333333333334,
+     2.1841666666666666,
+     0
+    ]
+   },
+   {
+    "a": 20710,
+    "b": 20716,
+    "part": false,
+    "lab": "14 Sep",
+    "long": "Week of 14 Sep",
+    "n": 5,
+    "h": [
+     3.104722222222222,
+     0,
+     1.9836111111111112,
+     0
+    ]
+   },
+   {
+    "a": 20717,
+    "b": 20723,
+    "part": false,
+    "lab": "21 Sep",
+    "long": "Week of 21 Sep",
+    "n": 6,
+    "h": [
+     1.2352777777777777,
+     2.9577777777777774,
+     1.9755555555555557,
+     0
+    ]
+   },
+   {
+    "a": 20724,
+    "b": 20730,
+    "part": false,
+    "lab": "28 Sep",
+    "long": "Week of 28 Sep",
+    "n": 5,
+    "h": [
+     3.3197222222222225,
+     0,
+     1.8972222222222221,
+     0
+    ]
+   },
+   {
+    "a": 20731,
+    "b": 20737,
+    "part": false,
+    "lab": "5 Oct",
+    "long": "Week of 5 Oct",
+    "n": 7,
+    "h": [
+     2.230833333333333,
+     3.3066666666666666,
+     1.8252777777777778,
+     0
+    ]
+   },
+   {
+    "a": 20738,
+    "b": 20744,
+    "part": false,
+    "lab": "12 Oct",
+    "long": "Week of 12 Oct",
+    "n": 6,
+    "h": [
+     2.2791666666666663,
+     0.8247222222222222,
+     2.1133333333333333,
+     0
+    ]
+   },
+   {
+    "a": 20745,
+    "b": 20751,
+    "part": false,
+    "lab": "19 Oct",
+    "long": "Week of 19 Oct",
+    "n": 6,
+    "h": [
+     2.4699999999999998,
+     0.8777777777777778,
+     2.3097222222222222,
+     0
+    ]
+   },
+   {
+    "a": 20752,
+    "b": 20758,
+    "part": false,
+    "lab": "26 Oct",
+    "long": "Week of 26 Oct",
+    "n": 6,
+    "h": [
+     2.6505555555555556,
+     0,
+     1.67,
+     1.1566666666666667
+    ]
+   },
+   {
+    "a": 20759,
+    "b": 20765,
+    "part": false,
+    "lab": "2 Nov",
+    "long": "Week of 2 Nov",
+    "n": 6,
+    "h": [
+     2.4880555555555555,
+     0.9075,
+     1.0283333333333333,
+     0.9172222222222223
+    ]
+   },
+   {
+    "a": 20766,
+    "b": 20772,
+    "part": false,
+    "lab": "9 Nov",
+    "long": "Week of 9 Nov",
+    "n": 2,
+    "h": [
+     0.5827777777777777,
+     0,
+     0.8380555555555556,
+     0
+    ]
+   },
+   {
+    "a": 20773,
+    "b": 20779,
+    "part": false,
+    "lab": "16 Nov",
+    "long": "Week of 16 Nov",
+    "n": 6,
+    "h": [
+     2.723333333333333,
+     0,
+     2.137777777777778,
+     0.9225
+    ]
+   },
+   {
+    "a": 20780,
+    "b": 20786,
+    "part": false,
+    "lab": "23 Nov",
+    "long": "Week of 23 Nov",
+    "n": 7,
+    "h": [
+     2.671111111111111,
+     1.0797222222222222,
+     1.8344444444444445,
+     0.8827777777777778
+    ]
+   },
+   {
+    "a": 20787,
+    "b": 20793,
+    "part": false,
+    "lab": "30 Nov",
+    "long": "Week of 30 Nov",
+    "n": 6,
+    "h": [
+     2.892777777777778,
+     0,
+     2.0127777777777776,
+     0.8733333333333333
+    ]
+   },
+   {
+    "a": 20794,
+    "b": 20800,
+    "part": false,
+    "lab": "7 Dec",
+    "long": "Week of 7 Dec",
+    "n": 7,
+    "h": [
+     2.673611111111111,
+     1.0155555555555555,
+     2.089722222222222,
+     0.89
+    ]
+   },
+   {
+    "a": 20801,
+    "b": 20807,
+    "part": false,
+    "lab": "14 Dec",
+    "long": "Week of 14 Dec",
+    "n": 7,
+    "h": [
+     2.8611111111111107,
+     0.8144444444444444,
+     1.8536111111111109,
+     0.9213888888888889
+    ]
+   },
+   {
+    "a": 20808,
+    "b": 20814,
+    "part": true,
+    "lab": "21 Dec",
+    "long": "Week of 21 Dec",
+    "n": 2,
+    "h": [
+     0.6847222222222222,
+     0,
+     1.0666666666666667,
+     0
+    ]
+   }
+  ],
+  "running": {
+   "kpi": [
+    [
+     "1,569",
+     ""
+    ],
+    [
+     "172",
+     ""
+    ],
+    [
+     "156 h 14",
+     ""
+    ],
+    [
+     "5:59",
+     ""
+    ],
+    [
+     "151",
+     ""
+    ]
+   ],
+   "volume": [
+    {
+     "a": 20332,
+     "b": 20361,
+     "part": true,
+     "lab": "Sep ’25",
+     "v": 64.1,
+     "n": 8
+    },
+    {
+     "a": 20362,
+     "b": 20392,
+     "part": false,
+     "lab": "Oct",
+     "v": 83.88,
+     "n": 10
+    },
+    {
+     "a": 20393,
+     "b": 20422,
+     "part": false,
+     "lab": "Nov",
+     "v": 95.10000000000001,
+     "n": 11
+    },
+    {
+     "a": 20423,
+     "b": 20453,
+     "part": false,
+     "lab": "Dec",
+     "v": 100.95000000000003,
+     "n": 12
+    },
+    {
+     "a": 20454,
+     "b": 20484,
+     "part": false,
+     "lab": "Jan ’26",
+     "v": 53.67999999999999,
+     "n": 6
+    },
+    {
+     "a": 20485,
+     "b": 20512,
+     "part": false,
+     "lab": "Feb",
+     "v": 89.28,
+     "n": 10
+    },
+    {
+     "a": 20513,
+     "b": 20543,
+     "part": false,
+     "lab": "Mar",
+     "v": 107.58999999999997,
+     "n": 12
+    },
+    {
+     "a": 20544,
+     "b": 20573,
+     "part": false,
+     "lab": "Apr",
+     "v": 116.16000000000001,
+     "n": 13
+    },
+    {
+     "a": 20574,
+     "b": 20604,
+     "part": false,
+     "lab": "May",
+     "v": 111.04999999999998,
+     "n": 11
+    },
+    {
+     "a": 20605,
+     "b": 20634,
+     "part": false,
+     "lab": "Jun",
+     "v": 114.81000000000002,
+     "n": 12
+    },
+    {
+     "a": 20635,
+     "b": 20665,
+     "part": false,
+     "lab": "Jul",
+     "v": 101.06,
+     "n": 10
+    },
+    {
+     "a": 20666,
+     "b": 20696,
+     "part": false,
+     "lab": "Aug",
+     "v": 111.4,
+     "n": 11
+    },
+    {
+     "a": 20697,
+     "b": 20726,
+     "part": false,
+     "lab": "Sep",
+     "v": 108.78999999999999,
+     "n": 12
+    },
+    {
+     "a": 20727,
+     "b": 20757,
+     "part": false,
+     "lab": "Oct",
+     "v": 117.41,
+     "n": 13
+    },
+    {
+     "a": 20758,
+     "b": 20787,
+     "part": false,
+     "lab": "Nov",
+     "v": 99.55999999999999,
+     "n": 11
+    },
+    {
+     "a": 20788,
+     "b": 20818,
+     "part": true,
+     "lab": "Dec",
+     "v": 93.71,
+     "n": 10
+    }
+   ],
+   "zones": [
+    100,
+    128715,
+    325684,
+    93790,
+    8729
+   ],
+   "best": [
+    {
+     "n": 1,
+     "t": 303,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 5,
+     "t": 1544,
+     "id": 371,
+     "rec": true
+    },
+    {
+     "n": 10,
+     "t": 3217,
+     "id": 315,
+     "rec": true
+    },
+    {
+     "n": 21.1,
+     "t": 6828,
+     "id": 315,
+     "rec": true
+    }
+   ]
+  }
+ },
+ "noCompare": ""
+}

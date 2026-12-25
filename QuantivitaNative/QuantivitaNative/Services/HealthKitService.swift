@@ -835,6 +835,9 @@ final class HealthKitService {
                 var telemetry = await trainingTelemetry(for: workout)
                 telemetry.kilometerSplits = Self.routeSplits(route, events: workout.workoutEvents ?? [])
                 if !telemetry.kilometerSplits.isEmpty { telemetry.splitMethod = "gps-distance-active-time" }
+                let points = WorkoutFidelity.routePoints(route, start: workout.startDate)
+                telemetry.routePoints = points.isEmpty ? nil : points
+                telemetry.indoorWorkout = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool
                 result[result.count - 1].telemetry = telemetry
                 result[result.count - 1].normalizedPowerWatts = telemetry.normalizedPowerWatts
             }

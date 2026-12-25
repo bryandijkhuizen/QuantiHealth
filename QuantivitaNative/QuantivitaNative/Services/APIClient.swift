@@ -63,6 +63,12 @@ final class APIClient {
         try await request(path: "/api/users/\(escaped(account.accountId))/workout-merges/\(escaped(id))/undo", method: "POST", token: account.syncToken)
     }
 
+    /// A workout in progress, for Quantivita for Mac. The server passes it on and does not store it.
+    func sendLiveWorkout(account: QuantivitaAccount, report: [String: Any]) async throws {
+        let _: EmptyResponse = try await request(
+            path: "/api/users/\(escaped(account.accountId))/live", method: "POST", token: account.syncToken, body: report, timeout: 6)
+    }
+
     func register(_ account: QuantivitaAccount) async throws {
         _ = try await request(
             path: "/api/accounts/register", method: "POST",

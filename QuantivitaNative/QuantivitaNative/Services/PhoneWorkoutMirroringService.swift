@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import HealthKit
 import WatchConnectivity
@@ -25,6 +26,18 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     /// Latest heart-rate reading (heartRateBpm is the session average, for the Finish screen).
     @Published var currentHeartRateBpm: Double?
     @Published var activeEnergyKcal: Double = 0
+    // Read along from the mirrored session, for Quantivita for Mac (LiveWorkoutForwarder).
+    // nil until the watch has measured it; power and cadence only where the watch records them.
+    @Published private(set) var distanceMeters: Double?
+    @Published private(set) var speedMetersPerSecond: Double?
+    @Published private(set) var powerWatts: Double?
+    @Published private(set) var cadence: Double?
+    /// The watch's latest GPS fix, which it sends along while it records an outdoor workout.
+    @Published private(set) var watchPosition: CLLocationCoordinate2D?
+    /// What the watch is recording, and since when: set while a mirrored session is attached.
+    @Published private(set) var mirroredActivity: HKWorkoutActivityType?
+    @Published private(set) var mirroredStart: Date?
+    @Published private(set) var isPaused = false
     @Published var lastError: String?
     @Published var noticeText: String?
     /// Set when the mirrored session reaches .ended without this device's own finish()
@@ -39,6 +52,13 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
     private var mirroredBuilder: HKLiveWorkoutBuilder?
     private var localBuilder: HKWorkoutBuilder?
     private var externalId: String?
+    /// The id of the mirrored recording: the Quantivita workout id when this iPhone started it,
+    /// otherwise one made up when the watch's own session attached.
+    private(set) var mirroredId: String?
+    /// True between asking the watch to start and its session attaching: that session is ours.
+    private var awaitingMirror = false
+    /// False for a session the watch started by itself (a run from its Start screen).
+    private var ownsMirroredSession = false
     /// WatchFinishedWorkoutEvent per externalId, plus anyone awaiting one (outdoor Finish).
     private var finishedEvents: [String: WatchFinishedWorkoutEvent] = [:]
     private var finishedWaiters: [String: [CheckedContinuation<WatchFinishedWorkoutEvent?, Never>]] = [:]
@@ -105,6 +125,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
                     }
                 }
                 isRecordingOnWatch = true
+                awaitingMirror = true
                 noticeText = "Recording on Apple Watch"
                 return
             } catch {
@@ -164,6 +185,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
             self.mirroredSession = nil
             self.mirroredBuilder = nil
             isRecordingOnWatch = false
+            LiveWorkoutForwarder.shared.stop(ended: true)
             if !extraMetadata.isEmpty, let externalId {
                 // Tagged with the externalId it belongs to, not just sent bare: WCSession's
                 // application context is a single replaced-in-place dictionary, so without
@@ -209,6 +231,7 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         let endingSession = mirroredSession
         mirroredSession = nil
         mirroredBuilder = nil
+        if endingSession != nil { LiveWorkoutForwarder.shared.stop(ended: true) }
         localBuilder?.discardWorkout()
         localBuilder = nil
         isRecordingOnWatch = false
@@ -249,8 +272,16 @@ final class PhoneWorkoutMirroringService: NSObject, ObservableObject {
         builder.delegate = self
         mirroredSession = session
         mirroredBuilder = builder
+        ownsMirroredSession = awaitingMirror
+        awaitingMirror = false
+        mirroredId = ownsMirroredSession ? externalId ?? UUID().uuidString : UUID().uuidString
+        mirroredActivity = session.workoutConfiguration.activityType
+        mirroredStart = session.startDate ?? Date()
+        isPaused = session.state == .paused
+        distanceMeters = nil; speedMetersPerSecond = nil; powerWatts = nil; cadence = nil; watchPosition = nil
         isRecordingOnWatch = true
         isRecordingOnPhone = false
+        LiveWorkoutForwarder.shared.start()
         noticeText = "Recording on Apple Watch"
     }
 
@@ -278,7 +309,10 @@ extension PhoneWorkoutMirroringService: HKWorkoutSessionDelegate {
         _ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
         from fromState: HKWorkoutSessionState, date: Date
     ) {
-        guard toState == .ended else { return }
+        guard toState == .ended else {
+            Task { @MainActor in self.isPaused = toState == .paused }
+            return
+        }
         Task { @MainActor in
             // finish()/discard() on this device both clear mirroredSession *before*
             // calling .end() (same reentrancy reasoning as the watch side), so seeing it
@@ -287,12 +321,23 @@ extension PhoneWorkoutMirroringService: HKWorkoutSessionDelegate {
             self.mirroredSession = nil
             self.mirroredBuilder = nil
             self.isRecordingOnWatch = false
-            self.endedRemotely = true
+            LiveWorkoutForwarder.shared.stop(ended: true)
+            // Only a workout this iPhone started has a screen waiting to move on to Finish. A run the
+            // watch started by itself must not leave this set for the next strength workout to find.
+            self.endedRemotely = self.ownsMirroredSession
         }
     }
 
     nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Task { @MainActor in self.lastError = error.localizedDescription }
+    }
+
+    /// The watch sends its latest GPS fix along (WatchWorkoutManager.sendPosition).
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+        guard let position = data.compactMap(WatchLivePosition.decode).last else { return }
+        Task { @MainActor in
+            self.watchPosition = CLLocationCoordinate2D(latitude: position.latitude, longitude: position.longitude)
+        }
     }
 }
 
@@ -314,6 +359,14 @@ extension PhoneWorkoutMirroringService: HKLiveWorkoutBuilderDelegate {
                     self.currentHeartRateBpm = statistics.mostRecentQuantity()?.doubleValue(for: unit)
                 case HKQuantityTypeIdentifier.activeEnergyBurned.rawValue:
                     self.activeEnergyKcal = statistics.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                case HKQuantityTypeIdentifier.distanceWalkingRunning.rawValue, HKQuantityTypeIdentifier.distanceCycling.rawValue:
+                    self.distanceMeters = statistics.sumQuantity()?.doubleValue(for: .meter())
+                case HKQuantityTypeIdentifier.runningSpeed.rawValue, HKQuantityTypeIdentifier.cyclingSpeed.rawValue:
+                    self.speedMetersPerSecond = statistics.mostRecentQuantity()?.doubleValue(for: HKUnit.meter().unitDivided(by: .second()))
+                case HKQuantityTypeIdentifier.runningPower.rawValue, HKQuantityTypeIdentifier.cyclingPower.rawValue:
+                    self.powerWatts = statistics.mostRecentQuantity()?.doubleValue(for: .watt())
+                case HKQuantityTypeIdentifier.cyclingCadence.rawValue:
+                    self.cadence = statistics.mostRecentQuantity()?.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
                 default:
                     break
                 }

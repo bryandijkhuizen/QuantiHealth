@@ -93,6 +93,55 @@ final class WorkoutFidelityTests: XCTestCase {
     }
 }
 
+extension WorkoutFidelityTests {
+    func testRoutePointsAreThinnedAndKeepBothEnds() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        let locations = (0..<10).map {
+            CLLocation(coordinate: CLLocationCoordinate2D(latitude: 52.123456789, longitude: 4 + Double($0) / 1000), altitude: 3.26,
+                       horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: start.addingTimeInterval(Double($0) * 10))
+        }
+        let all = WorkoutFidelity.routePoints(locations, start: start)
+        XCTAssertEqual(all.count, 10)
+        XCTAssertEqual(all[1], [52.12346, 4.001, 3.3, 10])
+        let thin = WorkoutFidelity.routePoints(locations, start: start, limit: 4)
+        XCTAssertEqual(thin.map { $0[3] }, [0, 30, 60, 90])
+        XCTAssertEqual(WorkoutFidelity.routePoints([locations[0]], start: start), [])
+    }
+}
+
+final class LiveWorkoutReportTests: XCTestCase {
+    func testOnlyMeasuredValuesGoAlong() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var report = LiveWorkoutReport(id: "w1", sport: LiveWorkoutReport.sport(for: .running), state: .running, startedAt: start, elapsedSeconds: 61.4,
+                                       heartRate: 141.6, distanceMeters: 0, speedMetersPerSecond: 2.957)
+        var body = report.body
+        XCTAssertEqual(body["sport"] as? String, "running")
+        XCTAssertEqual(body["state"] as? String, "running")
+        XCTAssertEqual(body["elapsedSeconds"] as? Double, 61)
+        XCTAssertEqual(body["heartRate"] as? Double, 142)
+        XCTAssertEqual(body["speedMetersPerSecond"] as? Double, 2.96)
+        // Nothing measured yet is left out, not sent as zero.
+        XCTAssertNil(body["distanceMeters"])
+        XCTAssertNil(body["powerWatts"])
+        XCTAssertNil(body["position"])
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(body))
+
+        report.position = CLLocationCoordinate2D(latitude: 52.123456789, longitude: 4.987654321)
+        report.state = .ended
+        body = report.body
+        XCTAssertEqual(body["position"] as? [Double], [52.12346, 4.98765])
+        XCTAssertEqual(body["state"] as? String, "ended")
+        XCTAssertEqual(LiveWorkoutReport.sport(for: .traditionalStrengthTraining), "strength")
+        XCTAssertEqual(LiveWorkoutReport.sport(for: .yoga), "other")
+    }
+
+    func testWatchPositionSurvivesTheTrip() {
+        let position = WatchLivePosition(latitude: 52.1, longitude: 5.2)
+        XCTAssertEqual(position.encoded.flatMap(WatchLivePosition.decode), position)
+        XCTAssertNil(WatchLivePosition.decode(Data("nonsense".utf8)))
+    }
+}
+
 final class BodyMeasurementsTests: XCTestCase {
     func testRowsShowTheLatestValueAndTheChangeOverThePeriod() throws {
         let json = """

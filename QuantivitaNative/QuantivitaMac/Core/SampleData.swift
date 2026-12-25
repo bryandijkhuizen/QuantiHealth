@@ -13,6 +13,8 @@ struct Dashboard {
     /// What was eaten per day, oldest first, and the plan from Vitaplate.
     var foodDays: [FoodDay] = []
     var foodPlan: FoodPlan?
+    /// false when the server is too old to send food: the page then says so instead of "nothing logged".
+    var foodAvailable = true
     var goal: PlanGoal?
     /// When each source last brought data in. Empty for sample data.
     var sources: [SourceStatus] = []

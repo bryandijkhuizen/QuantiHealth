@@ -13,8 +13,10 @@ struct NutritionPage: View {
         Page(title: "Nutrition") {
             if sample.foodDays.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("No food logged yet").font(QVFont.head(20)).foregroundStyle(QV.ink)
-                    Text("Log what you eat in Vitaplate, or in any app that writes nutrition to Apple Health. It shows up here per day.")
+                    Text(sample.foodAvailable ? "No food logged yet" : "Nutrition is not on the server yet").font(QVFont.head(20)).foregroundStyle(QV.ink)
+                    Text(sample.foodAvailable
+                         ? "Log what you eat in Vitaplate, or in any app that writes nutrition to Apple Health. It shows up here per day."
+                         : "Your Quantivita server does not send food to the Mac yet. What you logged in Vitaplate shows up here after the server is updated.")
                         .font(QVFont.text()).foregroundStyle(QV.muted).frame(maxWidth: 620, alignment: .leading)
                 }
                 .card()

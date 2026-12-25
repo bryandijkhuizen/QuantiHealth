@@ -53,6 +53,8 @@ struct DashWorkout: Identifiable, Equatable {
     var title: String
     var seconds: Double
     var heartRate: Double?
+    /// Active energy of the workout, in kcal.
+    var energyKcal: Double?
 
     var distanceKm: Double?
     var climbMeters: Double?

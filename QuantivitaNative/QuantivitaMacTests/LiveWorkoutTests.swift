@@ -63,6 +63,8 @@ final class LiveWorkoutTests: XCTestCase {
         XCTAssertEqual(SyncLine.text(reachable: true, lastData: last, lastFromPhone: last, live: .streaming, now: now).0, "Live")
         XCTAssertTrue(SyncLine.text(reachable: true, lastData: last, lastFromPhone: last, live: .lost(since: now.addingTimeInterval(-90)), now: now).0.hasPrefix("iPhone not reachable · last data "))
         XCTAssertEqual(SyncLine.text(reachable: true, lastData: last, lastFromPhone: last, now: now).0, "Updated 5 min ago")
+        // After a sync the line counts from the sync, also when it brought nothing new.
+        XCTAssertEqual(SyncLine.text(reachable: true, lastData: last, lastFromPhone: last, lastChecked: now, now: now).0, "Synced just now")
         // Without a connection to the server nothing streams in, whatever was last known.
         XCTAssertTrue(SyncLine.text(reachable: false, lastData: last, lastFromPhone: last, live: .streaming, now: now).0.hasPrefix("Offline"))
     }

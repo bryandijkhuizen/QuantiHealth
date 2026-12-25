@@ -13,6 +13,10 @@ final class SyncEngine {
     private(set) var reachable = false
     /// The first answer has not arrived and nothing was stored.
     private(set) var loading = true
+    /// True while a sync the user asked for is running.
+    private(set) var syncing = false
+    /// When the server last answered a check, also when nothing had changed.
+    private(set) var lastChecked: Date?
     /// The token was refused: the app goes back to the sign-in screen.
     private(set) var refused = false
     /// Workouts that arrived while the app was open, marked "New" for a while.
@@ -84,6 +88,16 @@ final class SyncEngine {
         guard !refused, let data = try? await client.workoutDetail(account, id: id), let fresh = try? WorkoutDetail.decode(data) else { return }
         details[id] = fresh
         try? data.write(to: file, options: .atomic)
+    }
+
+    /// Everything the five-minute check does, on request.
+    func syncNow() async {
+        guard !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        await fetch()
+        await fetchLive()
+        await fetchBody()
     }
 
     func start() {
@@ -163,6 +177,7 @@ final class SyncEngine {
                 }
                 reachable = true
                 loading = false
+                lastChecked = Date()
             } catch ServerError.refused {
                 refused = true
             } catch is CancellationError {

@@ -14,6 +14,8 @@ struct QuantivitaMacApp: App {
             case "overview": state.page = .overview
             case "plan": state.page = .plan
             case "body": state.page = .body
+            case "heart": state.page = .heart
+            case "nutrition": state.page = .nutrition
             case "workouts": state.page = .workouts
             // -page run opens the newest run once the log is there; -page run:<id> a given one.
             case "run": openRun = ""
@@ -32,6 +34,7 @@ struct QuantivitaMacApp: App {
         }
         #if DEBUG
         if defaults.bool(forKey: "stale") { state.makeSampleStale() }
+        if defaults.string(forKey: "page") == "swimming" { state.addSampleSwims() }
         // -live run | lost: a made-up workout in progress on the sample log, to check that screen.
         if let kind = defaults.string(forKey: "live"), state.mode == .sample {
             let n = 90, now = Date()
@@ -95,8 +98,15 @@ struct QuantivitaMacApp: App {
                 ForEach(Array(Sport.allCases.enumerated()), id: \.element) { i, sport in
                     Button(sport.title) { state.go(.sport(sport)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 3))))
                 }
-                Button("All workouts") { state.go(.workouts) }.keyboardShortcut("7")
-                Button("Body") { state.go(.body) }.keyboardShortcut("8")
+                Button("All workouts") { state.go(.workouts) }.keyboardShortcut("8")
+                Button("Heart") { state.go(.heart) }.keyboardShortcut("9")
+                Button("Nutrition") { state.go(.nutrition) }
+                Button("Body") { state.go(.body) }.keyboardShortcut("0")
+            }
+            CommandGroup(after: .toolbar) {
+                Button("Sync Now") { Task { await state.sync?.syncNow() } }
+                    .keyboardShortcut("r")
+                    .disabled(state.sync == nil)
             }
             CommandMenu("Period") {
                 ForEach(PeriodKey.allCases) { key in

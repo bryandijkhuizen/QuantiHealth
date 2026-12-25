@@ -4,7 +4,7 @@ import SwiftUI
 @Observable
 final class AppState {
     enum Page: Hashable {
-        case overview, plan, workouts, body, heart
+        case overview, plan, workouts, body, heart, nutrition
         case sport(Sport)
         /// One run, opened from a table.
         case workout(String)
@@ -16,6 +16,7 @@ final class AppState {
             case .workouts: "All workouts"
             case .body: "Body"
             case .heart: "Heart"
+            case .nutrition: "Nutrition"
             case .sport(let s): s.title
             case .workout: "Workout"
             }

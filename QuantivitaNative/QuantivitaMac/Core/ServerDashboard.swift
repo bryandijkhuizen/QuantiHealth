@@ -8,6 +8,8 @@ struct ServerDashboard: Decodable, Equatable {
     var days: [DayValues]
     var plan: [Planned]
     var zones: [Zone]
+    /// Not sent by a server older than 0.24.
+    var nutrition: Nutrition?
     var sources: Sources
 
     struct Workout: Decodable, Equatable {
@@ -32,6 +34,27 @@ struct ServerDashboard: Decodable, Equatable {
         var bestLapSeconds: Double?
         var lapSeconds: [Double]?
         var swim: Swim?
+    }
+
+    struct Nutrition: Decodable, Equatable {
+        var plan: Plan?
+        var days: [FoodRow]
+
+        struct Plan: Decodable, Equatable {
+            var restDayMaximum: Double
+            var trainingExtra: Double?
+            var trainingWeekdays: [Int]?
+            var proteinGrams: Double?
+            var fatGrams: Double?
+        }
+
+        struct FoodRow: Decodable, Equatable {
+            var date: String
+            var kcal: Double
+            var protein: Double?
+            var carbs: Double?
+            var fat: Double?
+        }
     }
 
     struct Swim: Decodable, Equatable {
@@ -138,6 +161,20 @@ extension ServerDashboard {
         let data = TrainingData(log: log, today: today, asOf: asOf, trackingStart: log.last?.day ?? today)
 
         let todayRow = days.first { Self.day($0.date) == today }
+        // Last night's resting heart rate, or yesterday's when today has none yet.
+        let restingRows: [(Day, Double)] = days.compactMap { row in
+            guard let d = Self.day(row.date), let bpm = row.restingHeartBpm, d <= today, d >= today - 1 else { return nil }
+            return (d, bpm)
+        }
+        let resting: Int? = restingRows.max { $0.0 < $1.0 }.map { Int($0.1.rounded()) }
+        let foodDays: [FoodDay] = (nutrition?.days ?? []).compactMap { row in
+            guard let d = Self.day(row.date) else { return nil }
+            return FoodDay(day: d, kcal: row.kcal, protein: row.protein, carbs: row.carbs, fat: row.fat)
+        }
+        let foodPlan: FoodPlan? = nutrition?.plan.map {
+            FoodPlan(restDayMaximum: $0.restDayMaximum, trainingExtra: $0.trainingExtra ?? 0, trainingWeekdays: $0.trainingWeekdays ?? [],
+                     proteinGrams: $0.proteinGrams, fatGrams: $0.fatGrams)
+        }
         return Dashboard(
             data: data,
             zones: zones.sorted { $0.zone < $1.zone }.map { z in
@@ -151,11 +188,11 @@ extension ServerDashboard {
             },
             plan: planWeeks(),
             today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil,
-                         restingHeartRate: days.compactMap { row in Self.day(row.date).flatMap { d in row.restingHeartBpm.map { (d, $0) } } }
-                             .filter { $0.0 <= today && $0.0 >= today - 1 }.max { $0.0 < $1.0 }.map { Int($0.1.rounded()) }),
+                         restingHeartRate: resting),
             health: healthReadings(today: today),
             heartDays: days.compactMap { row in Self.day(row.date).map { HeartDay(day: $0, restingBpm: row.restingHeartBpm, hrvMs: row.hrvMs) } }
                 .filter { $0.day <= today && ($0.restingBpm != nil || $0.hrvMs != nil) }.sorted { $0.day < $1.day },
+            foodDays: foodDays.sorted { $0.day < $1.day }, foodPlan: foodPlan,
             sources: [
                 .init(name: "Apple Watch", connected: true, lastReceived: Self.date(sources.watch.lastReceivedAt), note: "End of the last workout from the Watch"),
                 .init(name: "iPhone", connected: true, lastReceived: lastFromPhone),

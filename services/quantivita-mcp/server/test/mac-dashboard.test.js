@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
-import { dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
+import { dashboardNutrition, dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
 
 const MAC_BUNDLE = 'com.example.quantivita.mac';
 // One heart rate sample every 30 seconds.
@@ -97,6 +97,20 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   assert.deepEqual(kinds, {
     a: ['easy', 'derived'], b: ['easy', 'derived'], c: ['quality', 'derived'], d: ['long', 'derived'], e: ['race', 'plan'],
   });
+});
+
+test('food per day: Vitaplate wins over Apple Health, and the plan comes along', () => {
+  const out = dashboardNutrition(
+    { daily: [{ date: '2026-12-14', dietaryEnergyKcal: 2100, dietaryProteinG: 120 }, { date: '2026-12-15', dietaryEnergyKcal: 1900 }, { date: '2026-12-16', steps: 4000 }] },
+    { current: { plan: { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 } } },
+    [{ date: '2026-12-15', entries: [{ kcal: 500.4, protein: 30, carbs: 50, fat: 10 }, { kcal: 700, protein: 40.6, carbs: 80, fat: 20 }] }, { date: '2026-12-17', entries: [] }],
+  );
+  assert.deepEqual(out.days, [
+    { date: '2026-12-14', kcal: 2100, protein: 120, carbs: null, fat: null, source: 'health' },
+    { date: '2026-12-15', kcal: 1200, protein: 71, carbs: 130, fat: 30, source: 'vitaplate' },
+  ]);
+  assert.deepEqual(out.plan, { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 });
+  assert.equal(dashboardNutrition({}, null, []).plan, null);
 });
 
 test('a swim reports its own distance, pace per 100 m and SWOLF', () => {

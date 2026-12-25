@@ -10,6 +10,9 @@ struct Dashboard {
     var health: [HealthReading]
     /// Resting heart rate and HRV per day, oldest first.
     var heartDays: [HeartDay] = []
+    /// What was eaten per day, oldest first, and the plan from Vitaplate.
+    var foodDays: [FoodDay] = []
+    var foodPlan: FoodPlan?
     var goal: PlanGoal?
     /// When each source last brought data in. Empty for sample data.
     var sources: [SourceStatus] = []
@@ -119,6 +122,7 @@ struct Dashboard {
                 HealthReading(label: "Resting HR", value: "50", unit: "bpm", isHeartRate: true, scale: 42...60, normal: 48...53, position: 50, normalText: "48–53 bpm"),
             ],
             heartDays: HeartStats.sample(today: file.today),
+            foodDays: NutritionStats.sample(today: file.today).days, foodPlan: NutritionStats.sample(today: file.today).plan,
             goal: file.goal.map { g in
                 PlanGoal(name: g.name, raceDay: g.d, targetSeconds: g.t, startDay: g.start, phases: (file.phases ?? []).compactMap { parts in
                     guard parts.count == 2, case .name(let name) = parts[0], case .weeks(let weeks) = parts[1] else { return nil }

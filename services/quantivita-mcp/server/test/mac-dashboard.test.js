@@ -155,6 +155,17 @@ test('an exercise gets one of the seven muscle groups, from Progressa or else fr
   for (const [name, group] of Object.entries(groups)) assert.equal(muscleGroupFor({ name, muscleGroup: '' }), group, name);
   assert.equal(muscleGroupFor({ name: 'Machine 4', muscleGroup: 'Quadriceps' }), 'Legs');
   assert.equal(muscleGroupFor({ name: 'Leg Press', muscleGroup: 'Glutes' }), 'Glutes');
+  assert.equal(muscleGroupFor({ name: 'Machine 4', muscleGroup: 'Arms' }), 'Arms');
+});
+
+test('one arm in the name does not make it an arm exercise', () => {
+  const groups = {
+    'One Arm Dumbell Row': 'Back', 'Single Arm Lat Pulldown': 'Back', 'Straight Arm Pulldown': 'Back',
+    'Kettlebell Floor Press (één arm)': 'Chest', 'Dumbell Floor Press': 'Chest', 'Dumbell Lat Raise': 'Shoulders',
+    'Kettlebell Skull Crusher': 'Arms', 'Overhead Extensions': 'Arms', 'Leg Extensions': 'Legs',
+    'Rotary Torso': 'Core', 'Kettlebell Around the World': 'Core', 'Lat Pull': 'Back', 'Dips': 'Arms',
+  };
+  for (const [name, group] of Object.entries(groups)) assert.equal(muscleGroupFor({ name, muscleGroup: '' }), group, name);
 });
 
 test('a strength session reports working sets and an estimated one-rep max', () => {

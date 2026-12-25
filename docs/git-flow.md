@@ -25,6 +25,7 @@ Do not use one global version for the whole workspace.
 Use target-specific tags:
 
 - Quantivita iOS: `quantivita-native-ios-v<version>`
+- Quantivita for Mac: `quantivita-mac-v<version>`
 - Progressa iOS: `progressa-native-ios-v<version>`
 - Vitaplate iOS: `vitaplate-native-ios-v<version>`
 - Vitaskate iOS: `vitaskate-native-ios-v<version>`

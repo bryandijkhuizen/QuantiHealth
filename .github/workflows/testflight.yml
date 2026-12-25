@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "quantivita-native-ios-v*.*.*"
+      - "quantivita-mac-v*.*.*"
       - "progressa-native-ios-v*.*.*"
       - "vitaplate-native-ios-v*.*.*"
       - "vitaskate-native-ios-v*.*.*"
@@ -64,6 +65,8 @@ jobs:
       APP_PATH: ${{ matrix.app.path }}
       APP_PLATFORM: ${{ matrix.app.platform }}
       IOS_SCHEME: ${{ matrix.app.scheme }}
+      # Only set for an app whose project is not named after its scheme (Quantivita for Mac).
+      IOS_PROJECT: ${{ matrix.app.project }}
       IOS_TEAM_ID: ${{ matrix.app.teamId }}
       IOS_APP_IDENTIFIER: ${{ matrix.app.bundleIdentifier }}
       IOS_EXTENSION_IDENTIFIERS: ${{ join(matrix.app.extensionBundleIdentifiers, ',') }}
@@ -112,6 +115,9 @@ jobs:
         if: matrix.app.id == 'quantivita-native'
         run: bash scripts/test_quantivita_native.sh
 
+      - name: Test Quantivita for Mac before distribution
+        if: matrix.app.id == 'quantivita-mac'
+        run: bash scripts/test_quantivita_mac.sh
       - name: Test Progressa before distribution
         if: matrix.app.id == 'progressa-native'
         run: bash scripts/test_progressa_native.sh

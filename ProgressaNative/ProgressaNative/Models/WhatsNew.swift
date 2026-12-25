@@ -18,6 +18,13 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.6.0", items: [
+            WhatsNewItem(
+                symbol: "heart.text.square",
+                title: "Measurements in Apple Health",
+                detail: "Body measurements you save here, like your weight and waist, are now also written to Apple Health, so your other apps see them too."
+            ),
+        ]),
         WhatsNewRelease(version: "2.5.1", items: [
             WhatsNewItem(
                 symbol: "wrench.and.screwdriver",

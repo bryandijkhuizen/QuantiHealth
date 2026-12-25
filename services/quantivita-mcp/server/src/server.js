@@ -7,7 +7,7 @@ import {
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
 import { weekProgress, plannedByDate, groupDuplicateWorkouts, isUntypedWorkout, isEmptyProgressaLog, DEFAULT_MIN_WORKOUT_MINUTES } from './week-progress.js';
-import { localDateOf } from './local-date.js';
+import { ACCOUNT_TIME_ZONE, localDateOf } from './local-date.js';
 import { estimateMaxHeartRate, normalizeHeartRateSettings, resolveHeartRateSettings, timeInZones } from './heart-rate-zones.js';
 import { metricHistory, METRIC_HISTORY_METRICS, METRIC_HISTORY_AGGREGATES } from './metric-history.js';
 import { sportMetricFields } from './sport-metrics.js';
@@ -55,6 +55,10 @@ import {
 import { importLegacyJson as importLegacyAccount } from './legacy-import.js';
 import { registerVitaAppRoutes, vitaDirs, appForToken, appTokenMayAccess, parseAppBundles } from './vita-apps.js';
 import { workoutDisplayTitle, normalizeWorkoutLog, mergeByDate, mergeById } from './workout-docs.js';
+import {
+  MAC_APP, macTokenMayAccess, registerMacRoutes, workoutDetail, dashboardWorkouts, dashboardDays, dashboardPlan, dashboardSources,
+  withSkating, readSkateSessions,
+} from './mac-dashboard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -108,6 +112,8 @@ const appleJwks = createRemoteJWKSet(new URL(process.env.APPLE_JWKS_URL || 'http
 // The Vita apps that may sign in with Apple's identity token, each with its bundle id.
 const vitaApps = parseAppBundles(process.env.VITA_APP_BUNDLE_IDS
   || 'vitaskate=com.bryandijkh.vitaskate,vitaplate=com.bryandijkh.vitaplate');
+// Quantivita for Mac signs in like a Vita app; its token can only read (src/mac-dashboard.js).
+vitaApps[MAC_APP] = process.env.QUANTIVITA_MAC_BUNDLE_ID || 'com.bryandijkh.quantivita.mac';
 const appleStates = new Set();
 const appleReturnTo = new Map();
 const observability = createObservability({
@@ -388,7 +394,7 @@ app.use('/api/users/:accountId', async (request, response, next) => {
   }
   // A Vita app's token only opens the shared profile and that app's own routes.
   const tokenApp = await appOfToken(request.params.accountId, token);
-  if (tokenApp && appTokenMayAccess(tokenApp, request.path)) {
+  if (tokenApp === MAC_APP ? macTokenMayAccess(request.method, request.path) : tokenApp && appTokenMayAccess(tokenApp, request.path)) {
     next();
     return;
   }
@@ -412,6 +418,35 @@ const vitaLive = registerVitaAppRoutes(app, {
     return { weightKg, weightMeasuredAt, heightCm, birthYear, biologicalSex };
   },
   appDataDeleters: { vitaplate: deleteVitaplateData },
+  // A skating session came in or was removed: an open Mac fetches the dashboard again.
+  onSkateSessionChange: (accountId) => macLive.notify(accountId, 'health'),
+});
+
+// What Quantivita for Mac shows: read-only, one row per activity.
+const macLive = registerMacRoutes(app, {
+  safeAccountId,
+  readWorkoutDetail: async (accountId, workoutId) => {
+    const [data, enrichment] = await Promise.all([mcpData(accountId), readEnrichment(accountId)]);
+    return workoutDetail(data.workouts, workoutId, (id) => {
+      const link = enrichment.links[id];
+      return link?.status === 'matched' ? enrichment.activities[link.stravaActivityId] || null : null;
+    });
+  },
+  readDashboard: async (accountId) => {
+    const [data, library, accounts, enrichment] = await Promise.all([
+      mcpData(accountId), readPlanLibrary(accountId), readAccounts(), readEnrichment(accountId),
+    ]);
+    const heartRate = await heartRateSettingsFor(accountId, data);
+    const skating = await readSkateSessions(path.join(dataDir, `${safeAccountId(accountId)}.vitaskate`));
+    return {
+      timeZone: ACCOUNT_TIME_ZONE,
+      workouts: withSkating(dashboardWorkouts(data, { heartRate, library }), skating),
+      days: dashboardDays(data),
+      plan: dashboardPlan(library),
+      zones: (heartRate.zones || []).map(({ zone, minBpm, maxBpm }) => ({ zone, minBpm, maxBpm })),
+      sources: dashboardSources(data, { account: accounts[safeAccountId(accountId)] || {}, enrichment }),
+    };
+  },
 });
 
 // Vitaplate's own data. Registered after the /api/users/:accountId check above.
@@ -610,8 +645,8 @@ async function readEnrichment(accountId) {
 
 async function writeEnrichment(accountId, cache) {
   const pg = await postgresUserFor(accountId);
-  if (pg) return pg.store.writeEnrichmentCache(pg.userId, cache);
-  return writeEnrichmentCache(dataDir, safeAccountId(accountId), cache);
+  await (pg ? pg.store.writeEnrichmentCache(pg.userId, cache) : writeEnrichmentCache(dataDir, safeAccountId(accountId), cache));
+  macLive.notify(accountId, 'strava');
 }
 
 async function readUserData(accountId) {
@@ -700,11 +735,14 @@ async function readPlanLibrary(accountId) {
 }
 async function writePlanLibrary(accountId, library) {
   const pg = await postgresUserFor(accountId);
-  if (pg) return pg.store.writePlanLibrary(pg.userId, library);
-  await mkdir(dataDir, { recursive: true });
-  const file = path.join(dataDir, `${safeAccountId(accountId)}.plans.json`);
-  await writeFile(`${file}.tmp`, JSON.stringify(library));
-  await rename(`${file}.tmp`, file);
+  if (pg) await pg.store.writePlanLibrary(pg.userId, library);
+  else {
+    await mkdir(dataDir, { recursive: true });
+    const file = path.join(dataDir, `${safeAccountId(accountId)}.plans.json`);
+    await writeFile(`${file}.tmp`, JSON.stringify(library));
+    await rename(`${file}.tmp`, file);
+  }
+  macLive.notify(accountId, 'plan');
 }
 /** Runs `change(library)` under the account's plan lock and persists `result.library`. */
 async function mutatePlanLibrary(accountId, change) {
@@ -3460,7 +3498,7 @@ async function workoutDetailsForMcp(data, requestedId, accountId, { includeStrea
 
 // Raw per-sample arrays make a run's details ~130k characters (mostly Strava streams); the
 // default answer leaves them out and says so. includeStreams: true returns everything.
-const RAW_SAMPLE_FIELDS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples', 'runningPowerSamples', 'swimLaps'];
+const RAW_SAMPLE_FIELDS = ['heartRateSamples', 'speedSamples', 'powerSamples', 'cadenceSamples', 'runningPowerSamples', 'swimLaps', 'routePoints'];
 function withoutStreams(details) {
   const workout = { ...details.workout };
   const omitted = [];
@@ -3662,6 +3700,7 @@ async function mcpData(accountId) {
         maxPowerWatts: activity?.computed?.hasPowerMeter ? detail?.maxWatts ?? null : null,
         normalizedPowerWatts: activity?.computed?.normalizedPowerWatts ?? null,
         avgCadenceRpm: detail?.averageCadence ?? null,
+        indoor: detail ? detail.trainer === true || detail.sportType === 'VirtualRide' : null,
       };
       metrics.note = stravaMetricsNote(activity, metrics);
       return { ...workout, stravaMetrics: metrics };
@@ -4991,10 +5030,14 @@ function safeWebReturnOrigin(value) {
 
 async function writeUserData(accountId, data) {
   const pg = await postgresUserFor(accountId);
-  if (pg) return pg.store.writeUserData(pg.userId, accountId, data);
-  await mkdir(dataDir, { recursive: true });
-  const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
-  await writeFileAtomic(file, `${JSON.stringify(data, null, 2)}\n`);
+  if (pg) await pg.store.writeUserData(pg.userId, accountId, data);
+  else {
+    await mkdir(dataDir, { recursive: true });
+    const file = path.join(dataDir, `${safeAccountId(accountId)}.json`);
+    await writeFileAtomic(file, `${JSON.stringify(data, null, 2)}\n`);
+  }
+  // Workouts, day values and Progressa logs all arrive through here.
+  macLive.notify(accountId, 'health');
 }
 
 /**

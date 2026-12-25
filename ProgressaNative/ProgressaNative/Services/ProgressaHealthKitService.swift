@@ -146,4 +146,38 @@ final class ProgressaHealthKitService {
         default: return "Workout"
         }
     }
+
+    // MARK: Body measurements
+
+    /// Apple Health has a type for weight, body fat and waist; the other circumferences have none.
+    static func healthQuantity(for measurement: ProgressaMeasurement) -> (HKQuantityTypeIdentifier, HKQuantity)? {
+        switch measurement.type {
+        case .weight: return (.bodyMass, HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: measurement.value))
+        case .bodyFat: return (.bodyFatPercentage, HKQuantity(unit: .percent(), doubleValue: measurement.value / 100))
+        case .waist: return (.waistCircumference, HKQuantity(unit: .meterUnit(with: .centi), doubleValue: measurement.value))
+        default: return nil
+        }
+    }
+
+    /// Writes a logged measurement to Apple Health. Returns false when Apple Health has no type
+    /// for it. iOS asks for permission the first time; a refusal throws.
+    @discardableResult
+    func saveMeasurement(_ measurement: ProgressaMeasurement) async throws -> Bool {
+        guard HKHealthStore.isHealthDataAvailable(), let (identifier, quantity) = Self.healthQuantity(for: measurement),
+              let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return false }
+        try await store.requestAuthorization(toShare: [type], read: [])
+        try await store.save(HKQuantitySample(
+            type: type, quantity: quantity, start: measurement.measuredAt, end: measurement.measuredAt,
+            metadata: [HKMetadataKeyExternalUUID: measurement.id, HKMetadataKeyWasUserEntered: true]
+        ))
+        return true
+    }
+
+    /// Removes the Apple Health sample Progressa wrote for a deleted measurement.
+    func deleteMeasurement(_ measurement: ProgressaMeasurement) async {
+        guard HKHealthStore.isHealthDataAvailable(), let (identifier, _) = Self.healthQuantity(for: measurement),
+              let type = HKQuantityType.quantityType(forIdentifier: identifier) else { return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [measurement.id])
+        _ = try? await store.deleteObjects(of: type, predicate: predicate)
+    }
 }

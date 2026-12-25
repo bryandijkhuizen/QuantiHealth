@@ -126,6 +126,7 @@ export function registerVitaAppRoutes(app, deps) {
     verifyAppleIdentityToken, accountIdForAppleSubject, quantivitaProfile,
     // Per app: removes what that app keeps outside its folder (a database, for instance).
     appDataDeleters = {},
+    onSkateSessionChange = () => {},
   } = deps;
   const dirFor = (accountId, name) => path.join(dataDir, `${safeAccountId(accountId)}.${name}`);
   const sharedFile = (accountId) => path.join(dirFor(accountId, 'vita'), 'profile.json');
@@ -305,6 +306,7 @@ export function registerVitaAppRoutes(app, deps) {
     index[sessionId] = { revision, deleted: false, updatedAt: new Date().toISOString() };
     await writeJson(indexFile(accountId), index);
     notify(accountId, 'vitaskate');
+    onSkateSessionChange(accountId);
     response.json({ id: sessionId, ...index[sessionId] });
   });
 
@@ -320,6 +322,7 @@ export function registerVitaAppRoutes(app, deps) {
     index[sessionId] = { revision: null, deleted: true, updatedAt: new Date().toISOString() };
     await writeJson(indexFile(accountId), index);
     notify(accountId, 'vitaskate');
+    onSkateSessionChange(accountId);
     response.status(204).end();
   });
 

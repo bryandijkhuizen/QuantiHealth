@@ -21,6 +21,7 @@ struct ServerDashboard: Decodable, Equatable {
         var seconds: Double
         var distanceKm: Double?
         var heartRate: Double?
+        var energyKcal: Double?
         var climbMeters: Double?
         var zoneSeconds: [Double]?
         var kmSplits: [Double]?
@@ -84,6 +85,7 @@ struct ServerDashboard: Decodable, Equatable {
         var date: String
         var steps: Double?
         var activeEnergyKcal: Double?
+        var basalEnergyKcal: Double?
         var restingHeartBpm: Double?
         var hrvMs: Double?
         var sleepMinutes: Double?
@@ -146,7 +148,7 @@ extension ServerDashboard {
         let log = workouts.compactMap { w -> DashWorkout? in
             guard let sport = Sport(rawValue: w.sport), let day = Self.day(w.localDate), w.seconds > 0 else { return nil }
             return DashWorkout(
-                id: w.id, sport: sport, day: day, startMinute: w.startMinute, title: w.title, seconds: w.seconds, heartRate: w.heartRate,
+                id: w.id, sport: sport, day: day, startMinute: w.startMinute, title: w.title, seconds: w.seconds, heartRate: w.heartRate, energyKcal: w.energyKcal,
                 distanceKm: w.distanceKm, climbMeters: w.climbMeters, zoneSeconds: w.zoneSeconds?.count == 5 ? w.zoneSeconds : nil,
                 runKind: w.runKind.flatMap(RunKind.init), kmSplits: (w.kmSplits?.isEmpty ?? true) ? nil : w.kmSplits,
                 indoor: w.indoor, powerWatts: w.powerWatts, normalizedPowerWatts: w.normalizedPowerWatts, cadence: w.cadence,
@@ -196,6 +198,10 @@ extension ServerDashboard {
             health: healthReadings(today: today),
             heartDays: days.compactMap { row in Self.day(row.date).map { HeartDay(day: $0, restingBpm: row.restingHeartBpm, hrvMs: row.hrvMs) } }
                 .filter { $0.day <= today && ($0.restingBpm != nil || $0.hrvMs != nil) }.sorted { $0.day < $1.day },
+            activityDays: days.compactMap { row -> ActivityDay? in
+                guard let d = Self.day(row.date), d <= today, row.steps != nil || row.activeEnergyKcal != nil || row.basalEnergyKcal != nil else { return nil }
+                return ActivityDay(day: d, steps: row.steps, activeKcal: row.activeEnergyKcal, restingKcal: row.basalEnergyKcal)
+            }.sorted { $0.day < $1.day },
             foodDays: foodDays.sorted { $0.day < $1.day }, foodPlan: foodPlan, foodAvailable: nutrition != nil,
             sources: [
                 .init(name: "Apple Watch", connected: true, lastReceived: Self.date(sources.watch.lastReceivedAt), note: "End of the last workout from the Watch"),

@@ -10,6 +10,8 @@ struct Dashboard {
     var health: [HealthReading]
     /// Resting heart rate and HRV per day, oldest first.
     var heartDays: [HeartDay] = []
+    /// Steps and energy per day, oldest first.
+    var activityDays: [ActivityDay] = []
     /// What was eaten per day, oldest first, and the plan from Vitaplate.
     var foodDays: [FoodDay] = []
     var foodPlan: FoodPlan?
@@ -99,7 +101,7 @@ struct Dashboard {
         let log = file.log.compactMap { r -> DashWorkout? in
             guard let sport = Sport(rawValue: r.sport) else { return nil }
             return DashWorkout(
-                id: String(r.id), sport: sport, day: r.d, startMinute: r.min, title: r.title, seconds: r.sec, heartRate: r.hr,
+                id: String(r.id), sport: sport, day: r.d, startMinute: r.min, title: r.title, seconds: r.sec, heartRate: r.hr, energyKcal: (Double(r.sec) / 60 * (sport == .strength ? 6 : 10)).rounded(),
                 distanceKm: r.dist, climbMeters: r.elev, zoneSeconds: r.zones,
                 runKind: r.kind.flatMap(RunKind.init), kmSplits: r.splits,
                 indoor: r.indoor, powerWatts: r.power, normalizedPowerWatts: r.np, cadence: r.cad,
@@ -124,6 +126,7 @@ struct Dashboard {
                 HealthReading(label: "Resting HR", value: "50", unit: "bpm", isHeartRate: true, scale: 42...60, normal: 48...53, position: 50, normalText: "48–53 bpm"),
             ],
             heartDays: HeartStats.sample(today: file.today),
+            activityDays: ActivityStats.sample(today: file.today, log: log),
             foodDays: NutritionStats.sample(today: file.today).days, foodPlan: NutritionStats.sample(today: file.today).plan,
             goal: file.goal.map { g in
                 PlanGoal(name: g.name, raceDay: g.d, targetSeconds: g.t, startDay: g.start, phases: (file.phases ?? []).compactMap { parts in

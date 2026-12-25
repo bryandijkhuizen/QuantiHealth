@@ -37,8 +37,9 @@ struct SyncStatusButton: View {
         case .server:
             guard let sync = state.sync else { return ("Not connected", .warning) }
             if sync.loading { return ("Connecting", .quiet) }
+            if sync.syncing { return ("Syncing", .quiet) }
             let live: SyncLine.Live = sync.live.map { $0.isLost(now: now) ? .lost(since: $0.receivedAt) : .streaming } ?? .none
-            return SyncLine.text(reachable: sync.reachable, lastData: sync.server?.lastData, lastFromPhone: sync.server?.lastFromPhone, live: live, now: now)
+            return SyncLine.text(reachable: sync.reachable, lastData: sync.server?.lastData, lastFromPhone: sync.server?.lastFromPhone, lastChecked: sync.lastChecked, live: live, now: now)
         }
     }
 

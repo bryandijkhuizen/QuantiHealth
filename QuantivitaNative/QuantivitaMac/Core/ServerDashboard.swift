@@ -141,7 +141,9 @@ extension ServerDashboard {
                 return HeartZone(name: "Z\(z.zone)", range: range)
             },
             plan: planWeeks(),
-            today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil),
+            today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil,
+                         restingHeartRate: days.compactMap { row in Self.day(row.date).flatMap { d in row.restingHeartBpm.map { (d, $0) } } }
+                             .filter { $0.0 <= today && $0.0 >= today - 1 }.max { $0.0 < $1.0 }.map { Int($0.1.rounded()) }),
             health: healthReadings(today: today),
             heartDays: days.compactMap { row in Self.day(row.date).map { HeartDay(day: $0, restingBpm: row.restingHeartBpm, hrvMs: row.hrvMs) } }
                 .filter { $0.day <= today && ($0.restingBpm != nil || $0.hrvMs != nil) }.sorted { $0.day < $1.day },
@@ -225,7 +227,9 @@ enum SyncLine {
     ///   - reachable: the last request to the server succeeded.
     ///   - lastData: when any source last brought data in.
     ///   - lastFromPhone: when the iPhone last sent Apple Health data.
-    static func text(reachable: Bool, lastData: Date?, lastFromPhone: Date?, live: Live = .none, now: Date, calendar: Calendar = .current) -> (String, Tone) {
+    ///   - lastChecked: when the server last answered, also when nothing was new. The line counts from there,
+    ///     so it moves when the user syncs; without it, it counts from the last data.
+    static func text(reachable: Bool, lastData: Date?, lastFromPhone: Date?, lastChecked: Date? = nil, live: Live = .none, now: Date, calendar: Calendar = .current) -> (String, Tone) {
         if reachable, live == .streaming { return ("Live", .fresh) }
         if reachable, case .lost(let since) = live { return ("iPhone not reachable · last data \(clock(since, now: now, calendar: calendar))", .warning) }
         guard let lastData else { return (reachable ? "Connected · no data yet" : "Offline · no data yet", reachable ? .quiet : .warning) }
@@ -233,6 +237,7 @@ enum SyncLine {
         if let phone = lastFromPhone, now.timeIntervalSince(phone) > 24 * 3600 {
             return ("iPhone not reachable · last data \(clock(phone, now: now, calendar: calendar))", .warning)
         }
+        if let lastChecked { return ("Synced \(ago(lastChecked, now: now))", .fresh) }
         return ("Updated \(ago(lastData, now: now))", .fresh)
     }
 

@@ -22,6 +22,8 @@ struct Dashboard {
         var steps: Int?
         var energyKcal: Int?
         var heartRate: Int?
+        /// Last night's resting heart rate. Shown when there is no current heart rate, which the iPhone does not send.
+        var restingHeartRate: Int?
     }
 
     struct SourceStatus: Identifiable, Equatable {

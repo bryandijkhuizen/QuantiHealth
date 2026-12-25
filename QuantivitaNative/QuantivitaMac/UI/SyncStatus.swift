@@ -17,7 +17,7 @@ struct SyncStatusButton: View {
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 6).padding(.trailing, 30).padding(.vertical, 10)
+                .padding(.leading, 6).padding(.trailing, state.sync == nil ? 6 : 30).padding(.vertical, 10)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -50,6 +50,52 @@ enum StrengthStats {
         return n / max(1, Double(days) / 7)
     }
 
+    // The same rules as the server's (mac-dashboard.js), so the groups fill with an older server too.
+    // The first rule that fits wins: "leg raise" is core before it is legs, "leg curl" is legs before it is arms.
+    private static let muscleRules: [(String, String)] = [
+        ("Core", #"\babs?\b|abdominal|crunch|plank|oblique|leg raise|sit.?up|\bcore\b"#),
+        ("Glutes", #"glute|hip thrust|abduct"#),
+        ("Legs", #"\bleg|quad|hamstring|cal(f|ves)|squat|lunge|deadlift|adduct"#),
+        ("Shoulders", #"shoulder|delt|lateral raise|overhead press|military press|face pull"#),
+        ("Arms", #"bicep|tricep|curl|forearm|pushdown|\bdips?\b|\barms?\b"#),
+        ("Chest", #"chest|\bpec|bench|\bfly|push.?up"#),
+        ("Back", #"\brow|\blats?\b|pull|\bback\b|trap|rhomboid"#),
+    ]
+
+    /// The muscle group of an exercise: the stored one, and without one the group its name points to.
+    static func muscleGroup(stored: String?, name: String) -> String {
+        func from(_ text: String?) -> String? {
+            guard let text = text?.lowercased(), !text.isEmpty else { return nil }
+            return muscleRules.first { text.range(of: $0.1, options: .regularExpression) != nil }?.0
+        }
+        return from(stored) ?? from(name) ?? ""
+    }
+
+    /// How the sets of the last weeks compare with a common rule of thumb for building muscle.
+    enum Volume: String {
+        case none = "None", low = "Low", below = "Below", onTrack = "On track", high = "High"
+        /// Sets per week from which a group counts as on track, and above which it is a lot.
+        static let target = 10.0, ceiling = 20.0
+
+        static func of(_ setsPerWeek: Double) -> Volume {
+            switch setsPerWeek {
+            case ..<0.5: .none
+            case ..<(target / 2): .low
+            case ..<target: .below
+            case ...ceiling: .onTrack
+            default: .high
+            }
+        }
+    }
+
+    /// Average sets per week for a muscle group over the last four complete weeks.
+    static func recentSetsPerWeek(_ log: [DashWorkout], muscle: String, asOf: Day) -> Double {
+        let end = DayMath.weekStart(asOf) - 1, start = end - 27
+        let sets = log.filter { $0.sport == .strength && $0.day >= start && $0.day <= end }
+            .reduce(0) { total, w in total + (w.exercises ?? []).filter { $0.muscle == muscle }.reduce(0) { $0 + $1.sets } }
+        return Double(sets) / 4
+    }
+
     /// One exercise over a period.
     struct Lift: Identifiable, Equatable {
         var name: String

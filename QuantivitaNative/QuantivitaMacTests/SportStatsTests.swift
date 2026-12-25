@@ -67,4 +67,17 @@ final class SportStatsTests: XCTestCase {
         XCTAssertEqual(SkatingStats.middleLap([50, 44, 47, 46, 45]), 46)
         XCTAssertNil(SkatingStats.middleLap([]))
     }
+
+    func testMuscleGroupComesFromTheNameWhenNoneIsStored() {
+        let groups = ["Lat Pull": "Back", "Cable Lateral Raise": "Shoulders", "Hanging Leg Raise": "Core", "Seated Leg Curl": "Legs",
+                      "iso Lateral Low Row": "Back", "Pushups": "Chest", "Kettlebell Overhead Press": "Shoulders", "Hip Thrust": "Glutes",
+                      "Overhead Tricep": "Arms", "Farmer walk": ""]
+        for (name, group) in groups { XCTAssertEqual(StrengthStats.muscleGroup(stored: "", name: name), group, name) }
+        XCTAssertEqual(StrengthStats.muscleGroup(stored: "Quadriceps", name: "Machine 4"), "Legs")
+        XCTAssertEqual(StrengthStats.muscleGroup(stored: nil, name: "Bench press"), "Chest")
+    }
+
+    func testVolumeStatusFollowsTheRuleOfThumb() {
+        XCTAssertEqual([0, 3, 7, 10, 20, 21].map { StrengthStats.Volume.of($0) }, [.none, .low, .below, .onTrack, .onTrack, .high])
+    }
 }

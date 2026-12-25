@@ -119,7 +119,7 @@ extension ServerDashboard {
                 sets: w.strength?.sets, volumeKg: w.strength?.volumeKg,
                 // An exercise without weight (push-ups) has no estimated 1RM; it stays, so its sets count.
                 exercises: w.strength?.exercises.map { e in
-                    LiftEntry(name: e.name, muscle: e.muscle ?? "", sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
+                    LiftEntry(name: e.name, muscle: StrengthStats.muscleGroup(stored: e.muscle, name: e.name), sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
                 },
                 isNew: newIDs.contains(w.id))
         }.sorted(by: DashWorkout.newestFirst)

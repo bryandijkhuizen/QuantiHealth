@@ -206,6 +206,8 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
       seconds: round(Number(merged.durationMinutes || 0) * 60),
       distanceKm: distance === null ? null : round(distance / 1000, 3),
       heartRate: round(positive(merged.averageHeartRate)),
+      // Active energy of the workout itself; the highest any copy of it reports.
+      energyKcal: round(Math.max(0, ...members.map((w) => Number(w.energyKcal ?? w.activeEnergyKcal) || 0))) || null,
       climbMeters: round(positive(merged.elevationGainMeters)),
       zoneSeconds: zones ? Object.keys(zones).sort().map((key) => zones[key]) : null,
       kmSplits: split ? fullKilometreSplits(split) : null,
@@ -296,7 +298,7 @@ export async function readSkateSessions(folder) {
   return read.filter(Boolean);
 }
 
-const DAY_FIELDS = ['steps', 'activeEnergyKcal', 'restingHeartBpm', 'hrvMs', 'sleepMinutes', 'recoveryScore'];
+const DAY_FIELDS = ['steps', 'activeEnergyKcal', 'basalEnergyKcal', 'restingHeartBpm', 'hrvMs', 'sleepMinutes', 'recoveryScore'];
 
 /** The last days of Apple Health values, over a year so the Heart page can show "This year". A value that was not measured is left out. */
 export function dashboardDays(data, { days = 400 } = {}) {

@@ -124,6 +124,13 @@ test('food per day: Vitaplate wins over Apple Health, and the plan comes along',
   assert.equal(dashboardNutrition({}, null, []).plan, null);
 });
 
+test('a workout carries its active energy and a day its resting energy', () => {
+  const [run] = dashboardWorkouts({ workouts: [{ id: 'r', source: 'healthkit', typeCode: 1, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30, energyKcal: 312.4 }] });
+  assert.equal(run.energyKcal, 312);
+  const [day] = dashboardDays({ daily: [{ date: '2026-12-16', activeEnergyKcal: 480, basalEnergyKcal: 1810 }] });
+  assert.equal(day.basalEnergyKcal, 1810);
+});
+
 test('a swim reports its own distance, pace per 100 m and SWOLF', () => {
   const [swim] = dashboardWorkouts({ workouts: [{
     id: 'swim', source: 'healthkit', typeCode: 4, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30,

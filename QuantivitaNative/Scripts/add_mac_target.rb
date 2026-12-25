@@ -32,6 +32,9 @@ app.build_configurations.each do |c|
     'INFOPLIST_KEY_CFBundleDisplayName' => 'Quantivita',
     'INFOPLIST_KEY_LSApplicationCategoryType' => 'public.app-category.healthcare-fitness',
     'INFOPLIST_KEY_NSHumanReadableCopyright' => '',
+    # Asked for by App Store Connect: an icon, and that the app only uses the system's encryption.
+    'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon',
+    'INFOPLIST_KEY_ITSAppUsesNonExemptEncryption' => 'NO',
     'MACOSX_DEPLOYMENT_TARGET' => MACOS,
     'SDKROOT' => 'macosx',
     'SWIFT_VERSION' => '5.0',
@@ -63,6 +66,7 @@ end
 
 files('QuantivitaMac/{App,Core,UI}/**/*.swift').each { |f| add(project, app, f) }
 (files('QuantivitaMac/Resources/*.json') + files('QuantivitaMac/Resources/Fonts/*.{otf,ttf,txt}')).each { |f| add(project, app, f, resource: true) }
+add(project, app, 'QuantivitaMac/Resources/Assets.xcassets', resource: true)
 ent = 'QuantivitaMac/QuantivitaMac.entitlements'
 g = group_for(project, 'QuantivitaMac')
 g.new_file(File.basename(ent)) unless g.files.any? { |f| f.path == File.basename(ent) }

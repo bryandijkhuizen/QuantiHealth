@@ -10,8 +10,8 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            RoundedRectangle(cornerRadius: 14).fill(QV.mintFill).frame(width: 56, height: 56)
-                .overlay(Text("Q").font(QVFont.head(32)).foregroundStyle(QV.onMint))
+            Image("Logo").resizable().interpolation(.high).frame(width: 64, height: 64)
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous)).accessibilityHidden(true)
             Text("Quantivita").font(QVFont.head(40)).tracking(-0.8).foregroundStyle(QV.ink)
             Text("Your training on the Mac. Sign in with the Apple ID you use for Quantivita on your iPhone. This Mac can only read your data.")
                 .font(QVFont.text()).foregroundStyle(QV.muted).multilineTextAlignment(.center).lineSpacing(3)

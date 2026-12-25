@@ -1,7 +1,7 @@
 import Foundation
 
 enum Sport: String, CaseIterable, Identifiable, Hashable {
-    case running, cycling, strength, skating
+    case running, cycling, strength, skating, swimming
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum Sport: String, CaseIterable, Identifiable, Hashable {
         case .cycling: "Cycling"
         case .strength: "Strength"
         case .skating: "Skating"
+        case .swimming: "Swimming"
         }
     }
 }
@@ -74,6 +75,14 @@ struct DashWorkout: Identifiable, Equatable {
     var bestLapSeconds: Double?
     var lapSeconds: [Double]?
 
+    // Swimming
+    /// false in a pool, true in open water, nil when the watch did not say.
+    var openWater: Bool?
+    /// Seconds plus strokes for one pool length, averaged. Lower is more efficient.
+    var swolf: Double?
+    var poolLengthMeters: Double?
+    var strokeRate: Double?
+
     // Strength
     var sets: Int?
     var volumeKg: Double?
@@ -92,6 +101,9 @@ struct DashWorkout: Identifiable, Equatable {
         guard let distanceKm, distanceKm > 0 else { return nil }
         return seconds / distanceKm
     }
+
+    /// Seconds per 100 metres, from this workout's own time and distance.
+    var paceSecondsPer100m: Double? { paceSecondsPerKm.map { $0 / 10 } }
 
     var speedKmh: Double? {
         guard let distanceKm, seconds > 0 else { return nil }

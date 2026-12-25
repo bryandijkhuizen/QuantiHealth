@@ -98,7 +98,8 @@ final class PrototypeParityTests: XCTestCase {
                 XCTAssertEqual(g.partial, w.part, g.longLabel)
                 XCTAssertEqual(g.label, w.lab)
                 XCTAssertEqual(g.longLabel, w.long)
-                for (i, sport) in Sport.allCases.enumerated() {
+                // The prototype has four sports; swimming was added later and is not in the sample.
+                for (i, sport) in Sport.allCases.enumerated() where i < w.h.count {
                     XCTAssertEqual(Stats.seconds(g.workouts.filter { $0.sport == sport }) / 3600, w.h[i], accuracy: 1e-9)
                 }
             }

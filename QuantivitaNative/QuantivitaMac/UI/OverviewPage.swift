@@ -132,7 +132,7 @@ struct OverviewPage: View {
     // MARK: Hours
 
     private func hours(_ data: TrainingData, _ p: Period) -> some View {
-        let order: [Sport] = [.strength, .running, .cycling, .skating].filter { data.sports.contains($0) }
+        let order: [Sport] = [.strength, .running, .cycling, .skating, .swimming].filter { data.sports.contains($0) }
         return VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: "Training hours per week") {
                 HStack(spacing: 16) {

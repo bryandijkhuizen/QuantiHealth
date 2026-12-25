@@ -99,6 +99,17 @@ test('the kind of run comes from the plan, and is otherwise derived', () => {
   });
 });
 
+test('a swim reports its own distance, pace per 100 m and SWOLF', () => {
+  const [swim] = dashboardWorkouts({ workouts: [{
+    id: 'swim', source: 'healthkit', typeCode: 4, startTime: '2026-12-16T07:00:00Z', durationMinutes: 30,
+    swimmingDistanceMeters: 1500, swimmingLapLengthMeters: 25, swimmingLocationType: 'pool',
+    swimLaps: [{ durationSeconds: 30, strokeCount: 20 }, { durationSeconds: 32, strokeCount: 22 }],
+  }] });
+  assert.equal(swim.sport, 'swimming');
+  assert.equal(swim.distanceKm, 1.5);
+  assert.deepEqual(swim.swim, { distanceMeters: 1500, pacePer100mSeconds: 120, swolf: 52, poolLengthMeters: 25, lengths: 2, strokeRate: 40.6, openWater: false });
+});
+
 test('an exercise gets one of the seven muscle groups, from Progressa or else from its name', () => {
   const groups = {
     'Lat Pull': 'Back', 'Cable Lateral Raise': 'Shoulders', 'Triceps Pushdown': 'Arms', 'Leg Press': 'Legs',

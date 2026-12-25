@@ -31,6 +31,14 @@ struct ServerDashboard: Decodable, Equatable {
         var onIce: Bool?
         var bestLapSeconds: Double?
         var lapSeconds: [Double]?
+        var swim: Swim?
+    }
+
+    struct Swim: Decodable, Equatable {
+        var swolf: Double?
+        var poolLengthMeters: Double?
+        var strokeRate: Double?
+        var openWater: Bool?
     }
 
     struct Strength: Decodable, Equatable {
@@ -116,6 +124,7 @@ extension ServerDashboard {
                 runKind: w.runKind.flatMap(RunKind.init), kmSplits: (w.kmSplits?.isEmpty ?? true) ? nil : w.kmSplits,
                 indoor: w.indoor, powerWatts: w.powerWatts, normalizedPowerWatts: w.normalizedPowerWatts, cadence: w.cadence,
                 onIce: w.onIce, bestLapSeconds: w.bestLapSeconds, lapSeconds: w.lapSeconds,
+                openWater: w.swim?.openWater, swolf: w.swim?.swolf, poolLengthMeters: w.swim?.poolLengthMeters, strokeRate: w.swim?.strokeRate,
                 sets: w.strength?.sets, volumeKg: w.strength?.volumeKg,
                 // An exercise without weight (push-ups) has no estimated 1RM; it stays, so its sets count.
                 exercises: w.strength?.exercises.map { e in

@@ -71,6 +71,7 @@
 		427C12E0FF3475C29A17316F /* ProgressaWorkoutLinkerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFD2B7A66D4531E37B4E49D2 /* ProgressaWorkoutLinkerTests.swift */; };
 		43E861D6F1A9945F0DF1ADAC /* Periods.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5639FD0C1E612DA8CD31D81 /* Periods.swift */; };
 		4451B35EF1FE159F70693653 /* Aggregates.swift in Sources */ = {isa = PBXBuildFile; fileRef = B94EDD7FD79CD2C881CAEB05 /* Aggregates.swift */; };
+		44FDC04BDE1C6AA6DF1FF629 /* SwimmingPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24636639979582544581A79 /* SwimmingPage.swift */; };
 		4598C5E7D7D74473A3B74DCF /* RDUseAsTemplateScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA89743DA7C44FABA2686398 /* RDUseAsTemplateScreen.swift */; };
 		45C8B969F6F64688819CBCD8 /* RDAddExerciseScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93B23567F944024B5F23416 /* RDAddExerciseScreen.swift */; };
 		473A75DEDE60D97DB2B1A8C7 /* StrengthPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E72ACAFA2410885A9577234 /* StrengthPage.swift */; };
@@ -567,6 +568,7 @@
 		D045D6FA5BE1B33043790902 /* MindModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MindModels.swift; path = Models/MindModels.swift; sourceTree = "<group>"; };
 		D0B576C4B28C660AC9246F5E /* RDOutdoorActivityDetailScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDOutdoorActivityDetailScreen.swift; path = UI/Health/RDOutdoorActivityDetailScreen.swift; sourceTree = "<group>"; };
 		D1263A4810CC6242A541CB2C /* MergeValidationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MergeValidationTests.swift; sourceTree = "<group>"; };
+		D24636639979582544581A79 /* SwimmingPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwimmingPage.swift; sourceTree = "<group>"; };
 		D30FE5CA000EE9DE0019917B /* RDResumeWorkout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDResumeWorkout.swift; path = UI/Components/RDResumeWorkout.swift; sourceTree = "<group>"; };
 		D474DC42E0480F3817AECEF9 /* WatchMindManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchMindManager.swift; sourceTree = "<group>"; };
 		D4CE0AE1A7C2EAFB62B800BC /* Compare.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Compare.swift; sourceTree = "<group>"; };
@@ -1028,6 +1030,7 @@
 				378AEAF245A9BB308ABBBA21 /* LiveCard.swift */,
 				7DFF1E105776E35A0F0E1EC0 /* BodyPage.swift */,
 				C79A23DF40C2AAC2BB89AF06 /* HeartPage.swift */,
+				D24636639979582544581A79 /* SwimmingPage.swift */,
 			);
 			name = UI;
 			path = UI;
@@ -1454,6 +1457,7 @@
 				9DABA94DC7F2E49B9857E336 /* BodyPage.swift in Sources */,
 				3A9E3DD369AAC2BD398D2BEE /* HeartStats.swift in Sources */,
 				D6E52FC2E7A58A00837BB2D9 /* HeartPage.swift in Sources */,
+				44FDC04BDE1C6AA6DF1FF629 /* SwimmingPage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

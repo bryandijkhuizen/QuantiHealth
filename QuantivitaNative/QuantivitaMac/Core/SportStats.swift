@@ -23,6 +23,7 @@ enum SportFilter {
         switch sport {
         case .cycling: [("out", "Outdoor"), ("in", "Indoor")]
         case .skating: [("ice", "Ice"), ("road", "Road")]
+        case .swimming: [("pool", "Pool"), ("open", "Open water")]
         default: []
         }
     }
@@ -33,6 +34,8 @@ enum SportFilter {
         case (.cycling, "in"): { $0.indoor == true }
         case (.skating, "ice"): { $0.onIce == true }
         case (.skating, "road"): { $0.onIce != true }
+        case (.swimming, "pool"): { $0.openWater != true }
+        case (.swimming, "open"): { $0.openWater == true }
         default: nil
         }
     }

@@ -7,6 +7,7 @@ import { timeInZones } from './heart-rate-zones.js';
 import { ACCOUNT_TIME_ZONE, localDateOf } from './local-date.js';
 import { DEFAULT_MIN_WORKOUT_MINUTES, groupDuplicateWorkouts, isEmptyProgressaLog } from './week-progress.js';
 import { workoutDisplayTitle } from './workout-docs.js';
+import { swimmingMetrics } from './sport-metrics.js';
 
 export const MAC_APP = 'mac';
 
@@ -17,7 +18,7 @@ export function macTokenMayAccess(method, subPath) {
 }
 
 // 39 is Apple Health's skating.
-const SPORT_BY_TYPE = { 1: 'running', 3: 'cycling', 5: 'strength', 6: 'strength', 18: 'strength', 39: 'skating' };
+const SPORT_BY_TYPE = { 1: 'running', 3: 'cycling', 4: 'swimming', 5: 'strength', 6: 'strength', 18: 'strength', 39: 'skating' };
 const RUN_KIND_BY_STYLE = {
   easy: 'easy', recovery: 'easy', endurance: 'easy', shakeout: 'easy',
   long: 'long', tempo: 'quality', intervals: 'quality', threshold: 'quality', race: 'race',
@@ -85,6 +86,21 @@ function muscleFrom(text) {
  */
 export function muscleGroupFor(exercise) {
   return muscleFrom(exercise?.muscleGroup) ?? muscleFrom(exercise?.name);
+}
+
+/** What only a swim has. A value the watch did not record is null. */
+function swimFields(members) {
+  const metrics = members.map((workout) => swimmingMetrics(workout)).find(Boolean);
+  if (!metrics) return null;
+  return {
+    distanceMeters: metrics.distanceMeters,
+    pacePer100mSeconds: metrics.pacePer100mSeconds,
+    swolf: metrics.avgSwolf,
+    poolLengthMeters: metrics.lapLengthMeters,
+    lengths: metrics.lapCount,
+    strokeRate: metrics.strokeRatePerMinute,
+    openWater: metrics.locationType === 'openWater' ? true : metrics.locationType === 'pool' ? false : null,
+  };
 }
 
 /** Working sets per exercise, with the heaviest estimated one-rep max (Epley). */
@@ -175,7 +191,8 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
     const start = merged.startTime || merged.date;
     const type = typeOf(merged);
     const sport = SPORT_BY_TYPE[type] || (details ? 'strength' : 'other');
-    const distance = merged.distanceAvailable === false ? null : positive(merged.distanceMeters);
+    const swim = sport === 'swimming' ? swimFields(ranked) : null;
+    const distance = positive(swim?.distanceMeters) ?? (merged.distanceAvailable === false ? null : positive(merged.distanceMeters));
     return {
       id: String(merged.id),
       // Every copy this row stands for, so the Mac never shows one of them again.
@@ -200,6 +217,7 @@ export function dashboardWorkouts(data, { heartRate = null, library = null, minM
         : strava && typeof strava.indoor === 'boolean' ? strava.indoor
         : members.map((w) => w.indoorWorkout).find((flag) => typeof flag === 'boolean') ?? null,
       strength: strengthFields(details),
+      swim,
       sources: [...new Set(members.map((workout) => workout.sourceName || workout.source || 'quantivita'))],
       strava: Boolean(strava) || members.some((workout) => /strava/i.test(`${workout.sourceName || ''} ${workout.provider || ''}`)),
     };

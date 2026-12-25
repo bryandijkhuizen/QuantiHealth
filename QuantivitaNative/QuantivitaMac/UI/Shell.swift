@@ -40,6 +40,7 @@ struct RootView: View {
             case .sport(.cycling): CyclingPage(sample: dashboard)
             case .sport(.strength): StrengthPage(sample: dashboard)
             case .sport(.skating): SkatingPage(sample: dashboard)
+            case .sport(.swimming): SwimmingPage(sample: dashboard)
             case .workouts: WorkoutsPage(sample: dashboard)
             case .plan: PlanPage(sample: dashboard)
             case .body: BodyPage(sample: dashboard)

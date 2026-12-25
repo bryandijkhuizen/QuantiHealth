@@ -143,6 +143,8 @@ extension ServerDashboard {
             plan: planWeeks(),
             today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil),
             health: healthReadings(today: today),
+            heartDays: days.compactMap { row in Self.day(row.date).map { HeartDay(day: $0, restingBpm: row.restingHeartBpm, hrvMs: row.hrvMs) } }
+                .filter { $0.day <= today && ($0.restingBpm != nil || $0.hrvMs != nil) }.sorted { $0.day < $1.day },
             sources: [
                 .init(name: "Apple Watch", connected: true, lastReceived: Self.date(sources.watch.lastReceivedAt), note: "End of the last workout from the Watch"),
                 .init(name: "iPhone", connected: true, lastReceived: lastFromPhone),

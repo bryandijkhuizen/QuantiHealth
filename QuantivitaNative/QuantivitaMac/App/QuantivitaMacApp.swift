@@ -14,6 +14,7 @@ struct QuantivitaMacApp: App {
             case "overview": state.page = .overview
             case "plan": state.page = .plan
             case "body": state.page = .body
+            case "heart": state.page = .heart
             case "workouts": state.page = .workouts
             // -page run opens the newest run once the log is there; -page run:<id> a given one.
             case "run": openRun = ""
@@ -96,7 +97,8 @@ struct QuantivitaMacApp: App {
                     Button(sport.title) { state.go(.sport(sport)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 3))))
                 }
                 Button("All workouts") { state.go(.workouts) }.keyboardShortcut("7")
-                Button("Body") { state.go(.body) }.keyboardShortcut("8")
+                Button("Heart") { state.go(.heart) }.keyboardShortcut("8")
+                Button("Body") { state.go(.body) }.keyboardShortcut("9")
             }
             CommandMenu("Period") {
                 ForEach(PeriodKey.allCases) { key in

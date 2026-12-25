@@ -280,8 +280,8 @@ export async function readSkateSessions(folder) {
 
 const DAY_FIELDS = ['steps', 'activeEnergyKcal', 'restingHeartBpm', 'hrvMs', 'sleepMinutes', 'recoveryScore'];
 
-/** The last days of Apple Health values. A value that was not measured is left out. */
-export function dashboardDays(data, { days = 61 } = {}) {
+/** The last days of Apple Health values, over a year so the Heart page can show "This year". A value that was not measured is left out. */
+export function dashboardDays(data, { days = 400 } = {}) {
   return [...(data?.daily || [])].filter((row) => row?.date).sort((a, b) => a.date.localeCompare(b.date)).slice(-days)
     .map((row) => {
       const out = { date: row.date, computedAt: row.computedAt || null };

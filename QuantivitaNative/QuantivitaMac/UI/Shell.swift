@@ -43,6 +43,7 @@ struct RootView: View {
             case .workouts: WorkoutsPage(sample: dashboard)
             case .plan: PlanPage(sample: dashboard)
             case .body: BodyPage(sample: dashboard)
+            case .heart: HeartPage(sample: dashboard)
             case .workout(let id): WorkoutPage(sample: dashboard, id: id)
             default: LaterPage(page: state.page)
             }
@@ -87,6 +88,7 @@ struct Sidebar: View {
             Text("Log").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
             item(.workouts, "list.bullet")
             Text("You").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
+            item(.heart, "heart")
             item(.body, "figure")
             Spacer(minLength: 0)
             LivePill()

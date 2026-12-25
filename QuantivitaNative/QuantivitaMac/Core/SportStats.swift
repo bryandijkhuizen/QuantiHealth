@@ -56,12 +56,12 @@ enum StrengthStats {
     // The same rules as the server's (mac-dashboard.js), so the groups fill with an older server too.
     // The first rule that fits wins: "leg raise" is core before it is legs, "leg curl" is legs before it is arms.
     private static let muscleRules: [(String, String)] = [
-        ("Core", #"\babs?\b|abdominal|crunch|plank|oblique|leg raise|sit.?up|\bcore\b"#),
+        ("Core", #"\babs?\b|abdominal|crunch|plank|oblique|leg raise|sit.?up|\bcore\b|torso|around the world"#),
         ("Glutes", #"glute|hip thrust|abduct"#),
         ("Legs", #"\bleg|quad|hamstring|cal(f|ves)|squat|lunge|deadlift|adduct"#),
-        ("Shoulders", #"shoulder|delt|lateral raise|overhead press|military press|face pull"#),
-        ("Arms", #"bicep|tricep|curl|forearm|pushdown|\bdips?\b|\barms?\b"#),
-        ("Chest", #"chest|\bpec|bench|\bfly|push.?up"#),
+        ("Shoulders", #"shoulder|delt|lat(eral)? raise|overhead press|military press|face pull"#),
+        ("Arms", #"bicep|tricep|curl|forearm|pushdown|\bdips?\b|skull.?crusher|overhead ext|^arms?$"#),
+        ("Chest", #"chest|\bpec|bench|\bfly|push.?up|floor press"#),
         ("Back", #"\brow|\blats?\b|pull|\bback\b|trap|rhomboid"#),
     ]
 

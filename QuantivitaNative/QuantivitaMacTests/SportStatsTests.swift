@@ -71,7 +71,10 @@ final class SportStatsTests: XCTestCase {
     func testMuscleGroupComesFromTheNameWhenNoneIsStored() {
         let groups = ["Lat Pull": "Back", "Cable Lateral Raise": "Shoulders", "Hanging Leg Raise": "Core", "Seated Leg Curl": "Legs",
                       "iso Lateral Low Row": "Back", "Pushups": "Chest", "Kettlebell Overhead Press": "Shoulders", "Hip Thrust": "Glutes",
-                      "Overhead Tricep": "Arms", "Farmer walk": ""]
+                      "Overhead Tricep": "Arms", "Farmer walk": "",
+                      "One Arm Dumbell Row": "Back", "Single Arm Lat Pulldown": "Back", "Straight Arm Pulldown": "Back",
+                      "Kettlebell Floor Press (één arm)": "Chest", "Dumbell Lat Raise": "Shoulders", "Kettlebell Skull Crusher": "Arms",
+                      "Overhead Extensions": "Arms", "Leg Extensions": "Legs", "Rotary Torso": "Core"]
         for (name, group) in groups { XCTAssertEqual(StrengthStats.muscleGroup(stored: "", name: name), group, name) }
         XCTAssertEqual(StrengthStats.muscleGroup(stored: "Quadriceps", name: "Machine 4"), "Legs")
         XCTAssertEqual(StrengthStats.muscleGroup(stored: nil, name: "Bench press"), "Chest")

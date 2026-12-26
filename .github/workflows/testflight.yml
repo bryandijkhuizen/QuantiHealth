@@ -73,6 +73,9 @@ jobs:
       # Only used when bootstrap_signing registers a new App ID.
       IOS_CAPABILITIES: ${{ join(matrix.app.capabilities, ',') }}
       VP_CONTACT_EMAIL: ${{ secrets.VITAPLATE_CONTACT_EMAIL }}
+      # Vitaskate uploads sessions to Strava with the same Strava application as the homeserver.
+      VS_STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+      VS_STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
 
       APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

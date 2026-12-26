@@ -23,6 +23,8 @@ public struct TourSummaryModel {
                          Split("15 – 20 km", "13:36", "22.1"), Split("20 – 24.6 km", "12:44", "21.7")]
     public var extras = [StatB("Stops", "2, 6:40", "min"), StatB("Heart rate", "148", "bpm", heart: true),
                          StatB("Wind", "SW 14", "km/h"), StatB("Climbed", "18", "m")]
+    /// De regel over Strava; nil zonder koppeling, zoals in het ontwerp.
+    public var strava: (note: String, done: Bool)?
     public init() {}
 
     public static let sample = TourSummaryModel()
@@ -32,6 +34,7 @@ public struct TourSummaryActions {
     public var back: () -> Void = {}
     public var share: () -> Void = {}
     public var saveRoute: () -> Void = {}
+    public var strava: () -> Void = {}
     public init() {}
 }
 
@@ -96,6 +99,10 @@ public struct TourSummaryScreen: View {
             .padding(.vertical, 4).padding(.horizontal, 16).card()
 
             StatGrid(m.extras, columns: 2).padding(16).card()
+
+            if let s = m.strava {
+                StravaRow(note: s.note, done: s.done, action: on.strava).row(border: false).padding(.vertical, 4).padding(.horizontal, 16).card()
+            }
 
             Button(action: on.saveRoute) { T("Save as route") }.buttonStyle(.sec)
         }

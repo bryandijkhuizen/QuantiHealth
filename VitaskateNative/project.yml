@@ -7,7 +7,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.3.3"
+    MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "3"
     VERSIONING_SYSTEM: apple-generic
     CODE_SIGN_STYLE: Automatic
@@ -41,6 +41,12 @@ targets:
         NSLocationWhenInUseUsageDescription: Vitaskate records your route, distance and lap line outdoors, and keeps counting with the screen off.
         NSHealthShareUsageDescription: Vitaskate shows your heart rate and keeps heart rate and energy with your session. If you ask for it, it reads your weight, height, birth year and sex for your profile.
         NSHealthUpdateUsageDescription: Vitaskate saves each session as one workout, with distance, laps and route.
+        StravaClientID: $(STRAVA_CLIENT_ID)
+        StravaClientSecret: $(STRAVA_CLIENT_SECRET)
+        StravaAPIBaseURL: $(STRAVA_API_BASE_URL)
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
     entitlements:
       path: App/iPhone/Vitaskate.entitlements
       properties: {com.apple.developer.healthkit: true, com.apple.developer.applesignin: [Default]}

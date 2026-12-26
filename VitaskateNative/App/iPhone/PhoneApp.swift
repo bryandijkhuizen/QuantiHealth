@@ -16,6 +16,7 @@ struct VitaskateApp: App {
     @StateObject private var link = WatchLink.shared
     @StateObject private var library = Library()
     @StateObject private var account = Account()
+    @StateObject private var strava = Strava()
     @Environment(\.scenePhase) private var phase
     @AppStorage("appearance") private var appearance = 0
 
@@ -24,7 +25,7 @@ struct VitaskateApp: App {
     var body: some Scene {
         WindowGroup {
             Fit { RootView() }
-                .environmentObject(recorder).environmentObject(link).environmentObject(library).environmentObject(account)
+                .environmentObject(recorder).environmentObject(link).environmentObject(library).environmentObject(account).environmentObject(strava)
                 .preferredColorScheme(appearance == 1 ? .light : (appearance == 2 ? .dark : nil))
                 .task {
                     link.activate()
@@ -34,10 +35,11 @@ struct VitaskateApp: App {
                     for s in library.sessions where !s.isCopy && SessionStore.health(s.id) == .failed { try? await HealthRetry.save(s.url) }
                     await account.sync(library)
                     account.listen(library, active: phase == .active)
+                    await strava.sendNew(library)
                 }
                 // PR-9: met een account gaan nieuwe sessies vanzelf mee, zodra de app weer in beeld is of er een sessie bij komt.
                 .onChange(of: phase) { _, now in
-                    if now == .active { Task { await account.sync(library) } }
+                    if now == .active { Task { await account.sync(library); await strava.sendNew(library) } }
                     // PR-13: alleen live zolang de app in beeld is.
                     account.listen(library, active: now == .active)
                 }
@@ -77,6 +79,7 @@ struct StartRequest: Equatable {
 struct RootView: View {
     @EnvironmentObject private var recorder: SessionRecorder
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var strava: Strava
     @State private var tab = NavTab.skate
     @State private var path: [Route] = []
     @State private var filter = 0
@@ -132,6 +135,7 @@ struct RootView: View {
                 manual = false
                 guard let s = library.sessions.first(where: { $0.url.lastPathComponent == url?.lastPathComponent }) else { return }
                 path = SessionStore.health(s.id) == .failed ? [.session(s.id), .healthFail(s.id)] : [.session(s.id)]
+                await strava.sendNew(library)
             }
         }
     }
@@ -389,6 +393,14 @@ struct RinkFlow: View {
             on.shorter = { rink.length = max(50, rink.length - 10) }     // BA-3
             on.longer = { rink.length += 10 }
             on.pickType = { rink.indoor = $0 == 0 }
+            // Alleen voor de getekende baan op Strava, dus alleen met Strava en voor een overdekte baan.
+            if Strava.isAvailable, rink.indoor {
+                let c = rink.course ?? 90
+                let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+                m.course = "\(Int(c))° " + L("compass." + names[Int((c / 45).rounded()) % 8])
+                on.turnLeft = { rink.course = (c + 350).truncatingRemainder(dividingBy: 360) }
+                on.turnRight = { rink.course = (c + 10).truncatingRemainder(dividingBy: 360) }
+            }
             on.check = { check(save()) } }()
         LapLineScreen(m, on: on)
             .onAppear {
@@ -534,6 +546,7 @@ struct RecoveredFlow: View {
 
 struct SessionFlow: View {
     @EnvironmentObject private var library: Library
+    @EnvironmentObject private var strava: Strava
     var id: UUID
     var back: () -> Void
     var open: (Route) -> Void
@@ -546,8 +559,10 @@ struct SessionFlow: View {
             Group {
                 if s.isTour {
                     var on = TourSummaryActions()
-                    let _ = { on.back = back; on.share = { open(.share(id)) } }()
-                    TourSummaryScreen(library.tourModel(s), on: on)
+                    var m = library.tourModel(s)
+                    let _ = { on.back = back; on.share = { open(.share(id)) }
+                        m.strava = strava.row(s); on.strava = { strava.tap(s, library) } }()
+                    TourSummaryScreen(m, on: on)
                 } else if s.laps.isEmpty {
                     // FO-8: geen rondes gevonden. Zelf het aantal opgeven, of alleen de tijd bewaren.
                     let n = manual ?? max(UserDefaults.standard.integer(forKey: "manual." + id.uuidString), Int((s.duration / 45).rounded()))
@@ -559,9 +574,11 @@ struct SessionFlow: View {
                     NoLapsScreen(m, on: on)
                 } else {
                     var on = SummaryActions()
+                    var m = library.summaryModel(s, selected: selected)
                     let _ = { on.back = back; on.share = { open(.share(id)) }; on.estimate = { open(.estimate) }
-                        on.pickLap = { selected = $0 }; on.checkLaps = { open(.fix(id)) } }()
-                    SummaryScreen(library.summaryModel(s, selected: selected), on: on)
+                        on.pickLap = { selected = $0 }; on.checkLaps = { open(.fix(id)) }
+                        m.strava = strava.row(s); on.strava = { strava.tap(s, library) } }()
+                    SummaryScreen(m, on: on)
                 }
             }
             // Voor de tests van hoofdstuk 11: twee seconden ingedrukt houden toont wat er in Apple Gezondheid staat.
@@ -648,9 +665,11 @@ struct HealthFailFlow: View {
 struct SettingsFlow: View {
     @EnvironmentObject private var library: Library
     @EnvironmentObject private var account: Account
+    @EnvironmentObject private var strava: Strava
     var back: () -> Void
     var open: (Route) -> Void
     var rinks: () -> Void
+    @State private var leaveStrava = false
     @AppStorage("speakTimes") private var speak = true
     @AppStorage("tapOnWrist") private var tap = true
     @AppStorage("hideRouteEnds") private var hide = true
@@ -672,6 +691,14 @@ struct SettingsFlow: View {
             m.version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
             m.profile = (account.profile.name, account.profile.initials, account.photoImage, account.status)
             m.signedIn = account.signedIn
+            if Strava.isAvailable {
+                let status = strava.connecting ? L("Connecting…") : strava.problem
+                    ?? (strava.connected ? (strava.name.map { L("As %@. Tap to disconnect.", $0) } ?? L("Tap to disconnect."))
+                                         : L("Your sessions as an activity, with route and laps"))
+                m.strava = (status, strava.connected, strava.auto)
+                on.strava = { if strava.connected { leaveStrava = true } else { Task { await strava.connect(); await strava.sendNew(library) } } }
+                on.stravaAuto = { strava.auto = $0; if $0 { Task { await strava.sendNew(library) } } }
+            }
             on.back = back; on.profile = { open(.profile) }
             on.speakTimes = { speak = $0 }; on.tapOnWrist = { tap = $0 }; on.hideRouteEnds = { hide = $0 }; on.appearance = { appearance = $0 }
             let settings = { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
@@ -682,6 +709,9 @@ struct SettingsFlow: View {
             on.delete = { if confirming { library.deleteEverything(); confirming = false; Task { await account.sync(library, force: true) } } else { confirming = true } }
             on.keep = { confirming = false } }()
         SettingsScreen(m, on: on).sheet(item: $export) { Activity(items: [$0.text]) }
+            .confirmationDialog(L("Disconnect from Strava?"), isPresented: $leaveStrava, titleVisibility: .visible) {
+                Button(L("Disconnect"), role: .destructive) { Task { await strava.disconnect() } }
+            } message: { Text(L("What is on Strava stays there.")) }
     }
 
     /// IN-5: alle sessies en rondes in één tabel.

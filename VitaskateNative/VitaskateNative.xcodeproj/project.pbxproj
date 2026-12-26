@@ -30,6 +30,7 @@
 		91422B943E575859EEDB28E8 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */; };
 		97A3735990B58E91C51F4771 /* HealthRetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59725389DEE2ACC95178C09D /* HealthRetry.swift */; };
 		A748CE04B21A1A385BD13F09 /* VitaskateKit in Frameworks */ = {isa = PBXBuildFile; productRef = 843465CBABAC967CF9F63B89 /* VitaskateKit */; };
+		AC60E82A52F6BE82151A5084 /* Strava.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E3F94EACAE9B0F9ACCC618 /* Strava.swift */; };
 		B4DE7BB0093600984175F514 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37423A4D4C3674B61B9C41C6 /* Library.swift */; };
 		BB60E5A672DEA826331DD449 /* WatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8AE6E4A24C97ED25405C74 /* WatchApp.swift */; };
 		CC9F1D7877D6300DCEF402E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6A5C84A6CBA2DBCEBFCEFD77 /* Assets.xcassets */; };
@@ -66,6 +67,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		03E3F94EACAE9B0F9ACCC618 /* Strava.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strava.swift; sourceTree = "<group>"; };
 		37423A4D4C3674B61B9C41C6 /* Library.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Library.swift; sourceTree = "<group>"; };
 		384A47802D715F5BB33394CC /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		3B8519E3426BF0F5D829A200 /* nl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = nl; path = nl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -82,6 +84,7 @@
 		AC5E8F3BA9D4697B8907BCE1 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		AFC744E5D810A8BF5D529226 /* PhoneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneApp.swift; sourceTree = "<group>"; };
 		B10DF609A9DE78803C3B4055 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B70836C8A80767C2A2FFF2F8 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		B95456636D8A693243C0EC9B /* VitaskateWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VitaskateWatch.entitlements; sourceTree = "<group>"; };
 		B9E83081D6C9E5B24F16E4CF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BA15280ED13072DD3155E499 /* VitaskateKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = VitaskateKit; path = VitaskateKit; sourceTree = SOURCE_ROOT; };
@@ -127,6 +130,7 @@
 				37423A4D4C3674B61B9C41C6 /* Library.swift */,
 				AFC744E5D810A8BF5D529226 /* PhoneApp.swift */,
 				848F4D2CEF714D64773EE018 /* ProfileFlows.swift */,
+				03E3F94EACAE9B0F9ACCC618 /* Strava.swift */,
 				919208588124635F611F071E /* Vitaskate.entitlements */,
 			);
 			name = iPhone;
@@ -156,6 +160,7 @@
 		7196FB779F7BBAD1DD9E76F1 = {
 			isa = PBXGroup;
 			children = (
+				E48A17E965DFD9DE4918A92C /* Config */,
 				D1A97C9DF9210D18030C37C1 /* Gedeeld */,
 				2E687452D9620E1426B863E1 /* iPhone */,
 				32C36F62479854B323A6866C /* Packages */,
@@ -197,6 +202,14 @@
 			);
 			name = Gedeeld;
 			path = App/Gedeeld;
+			sourceTree = "<group>";
+		};
+		E48A17E965DFD9DE4918A92C /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				B70836C8A80767C2A2FFF2F8 /* Base.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -342,6 +355,7 @@
 				0B65EC052C892307EC32617B /* Sensors.swift in Sources */,
 				223B15314B115515C7E0D56B /* SessionRecorder.swift in Sources */,
 				436A3AEFFB1E42AB10DCD495 /* SessionStore.swift in Sources */,
+				AC60E82A52F6BE82151A5084 /* Strava.swift in Sources */,
 				E2664EA8D8B5F4E08CD837E8 /* Style.swift in Sources */,
 				7FE1E07AAE6A3CFB08EEE6C3 /* WatchLink.swift in Sources */,
 				319239D3A827C08E95D7C66E /* WorkoutSaver.swift in Sources */,
@@ -386,6 +400,7 @@
 		};
 		18D1A8F5BD2322367EC768CD /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B70836C8A80767C2A2FFF2F8 /* Base.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/iPhone/Vitaskate.entitlements;
@@ -403,6 +418,7 @@
 		};
 		36EDB9A5A599F1DD43E4AB45 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = B70836C8A80767C2A2FFF2F8 /* Base.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/iPhone/Vitaskate.entitlements;
@@ -474,7 +490,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.3.3;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -550,7 +566,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.3.3;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

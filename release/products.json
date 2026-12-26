@@ -81,7 +81,7 @@
       "platform": "native-ios",
       "scheme": "VitaskateNative",
       "tagPrefix": "vitaskate-native-ios-v",
-      "currentVersion": "0.3.3",
+      "currentVersion": "0.4.0",
       "bundleIdentifier": "com.bryandijkh.vitaskate",
       "extensionBundleIdentifiers": [
         "com.bryandijkh.vitaskate.watchkitapp"

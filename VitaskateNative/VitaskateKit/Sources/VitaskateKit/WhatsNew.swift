@@ -18,6 +18,18 @@ public struct WhatsNewRelease: Equatable, Sendable {
 /// TestFlight of de App Store gaat; een versie zonder regel toont geen scherm.
 public enum WhatsNewCatalog {
     public static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "0.4.0", items: [
+            WhatsNewItem(
+                icon: "M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4",
+                title: "Your sessions on Strava",
+                detail: "Connect Strava in Settings and every new session goes there by itself, as skating, with your route and one lap for every lap."
+            ),
+            WhatsNewItem(
+                icon: "M8 6h8a6 6 0 0 1 0 12H8A6 6 0 0 1 8 6z",
+                title: "A map for indoor rinks too",
+                detail: "There is no GPS under a roof, so Vitaskate draws the rink where you skated, from your lap times. Set the direction per rink so it lies the right way round."
+            ),
+        ]),
         WhatsNewRelease(version: "0.3.3", items: [
             WhatsNewItem(
                 icon: "M13 2L4 14h7l-1 8 9-12h-7l1-8z",

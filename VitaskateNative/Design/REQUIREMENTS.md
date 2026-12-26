@@ -347,7 +347,7 @@ De Watch-app is een recorder, geen volledige app.
 | Baanlengte | Apple heeft er een eigen sleutel voor, dus geen eigen sleutel nodig |
 | Toestemming lezen | iOS 27 laat de gebruiker kiezen tussen alles en alleen de laatste 30 dagen. Quantivita kan oudere sessies dan missen |
 
-**Besluit 26 december 2026:** Vitaskate uploadt zelf naar Strava, omdat een training uit Apple Gezondheid daar zonder kaart en zonder afstand aankomt. Koppelen staat bij Instellingen. Na het koppelen gaat elke nieuwe sessie vanzelf mee, als schaatsen of skeeleren, met één ronde per ronde. Buiten is de route gemeten. In een hal is er geen GPS: daar tekent de app de baan op de plek van de ijsbaan (de plek van de baan, anders de grove plek uit de opname) en zegt dat in de beschrijving. De richting van de getekende baan is nog vast, oost-west. Oudere sessies stuur je zelf, per sessie.
+**Besluit 26 december 2026:** Vitaskate uploadt zelf naar Strava, omdat een training uit Apple Gezondheid daar zonder kaart en zonder afstand aankomt. Koppelen staat bij Instellingen. Na het koppelen gaat elke nieuwe sessie vanzelf mee, als schaatsen of skeeleren, met één ronde per ronde. Buiten is de route gemeten. In een hal is er geen GPS: daar tekent de app de baan op de plek van de ijsbaan (de plek van de baan, anders de grove plek uit de opname) en zegt dat in de beschrijving. De richting van de getekende baan stel je per overdekte baan in, in stappen van 10 graden; zonder keuze ligt hij oost-west. Oudere sessies stuur je zelf, per sessie.
 
 ---
 

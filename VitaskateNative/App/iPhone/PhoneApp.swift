@@ -393,6 +393,14 @@ struct RinkFlow: View {
             on.shorter = { rink.length = max(50, rink.length - 10) }     // BA-3
             on.longer = { rink.length += 10 }
             on.pickType = { rink.indoor = $0 == 0 }
+            // Alleen voor de getekende baan op Strava, dus alleen met Strava en voor een overdekte baan.
+            if Strava.isAvailable, rink.indoor {
+                let c = rink.course ?? 90
+                let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+                m.course = "\(Int(c))° " + L("compass." + names[Int((c / 45).rounded()) % 8])
+                on.turnLeft = { rink.course = (c + 350).truncatingRemainder(dividingBy: 360) }
+                on.turnRight = { rink.course = (c + 10).truncatingRemainder(dividingBy: 360) }
+            }
             on.check = { check(save()) } }()
         LapLineScreen(m, on: on)
             .onAppear {

@@ -8,6 +8,9 @@ public struct LapLineModel {
     /// Lengte van een ronde in meters.
     public var length = "400"
     public var outdoor = false
+    /// De richting waarin je bij de lijn schaatst, zoals "90° E". Alleen voor de getekende baan op Strava;
+    /// nil laat het vak weg, zoals in het ontwerp.
+    public var course: String?
     public init() {}
 
     public static let sample = LapLineModel()
@@ -23,6 +26,9 @@ public struct LapLineActions {
     /// 0 = binnen, 1 = buiten
     public var pickType: (Int) -> Void = { _ in }
     public var check: () -> Void = {}
+    /// De richting bij de lijn een stap tegen de klok in of met de klok mee.
+    public var turnLeft: () -> Void = {}
+    public var turnRight: () -> Void = {}
     public init() {}
 }
 
@@ -72,6 +78,22 @@ public struct LapLineScreen: View {
                     .sm().mut().frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
             }
             .padding(16).card()
+
+            if let c = m.course {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 12) {
+                        T("Direction at the line").inter(16, 600).frame(maxWidth: .infinity, alignment: .leading)
+                        Button(action: on.turnLeft) { Icon("M5 12h14", size: 18, width: 2.4) }
+                            .buttonStyle(.rnd).accessibilityLabel(T("Turn left"))
+                        V(c).grotesk(20).lineLimit(1).frame(width: 84)
+                        Button(action: on.turnRight) { Icon("M12 5v14M5 12h14", size: 18, width: 2.4) }
+                            .buttonStyle(.rnd).accessibilityLabel(T("Turn right"))
+                    }
+                    T("The way you skate when you cross the line: 0° is north, 90° is east. Strava uses it to draw an indoor rink the right way round.")
+                        .sm().mut()
+                }
+                .padding(16).card()
+            }
         } footer: {
             Button(action: on.check) { T("Skate one lap to check") }.buttonStyle(.pri)
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 24, trailing: 16))

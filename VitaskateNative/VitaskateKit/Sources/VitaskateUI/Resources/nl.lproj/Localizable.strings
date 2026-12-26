@@ -471,3 +471,15 @@
 "%@ laps of %@ m" = "%@ rondes van %@ m";
 "best lap %@ s" = "snelste ronde %@ s";
 "Indoor rink: the map is drawn from the lap times, not measured with GPS." = "Overdekte baan: de kaart is getekend uit de rondetijden, niet gemeten met GPS.";
+"Direction at the line" = "Rijrichting";
+"Turn left" = "Draai linksom";
+"Turn right" = "Draai rechtsom";
+"The way you skate when you cross the line: 0° is north, 90° is east. Strava uses it to draw an indoor rink the right way round." = "De kant die je op schaatst als je over de lijn komt: 0° is noord, 90° is oost. Strava gebruikt dit om een overdekte baan goed gedraaid te tekenen.";
+"compass.N" = "N";
+"compass.NE" = "NO";
+"compass.E" = "O";
+"compass.SE" = "ZO";
+"compass.S" = "Z";
+"compass.SW" = "ZW";
+"compass.W" = "W";
+"compass.NW" = "NW";

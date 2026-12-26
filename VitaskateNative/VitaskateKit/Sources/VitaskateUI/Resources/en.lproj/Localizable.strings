@@ -11,3 +11,11 @@
 "With an account, a new weight in Quantivita or a session from another device now shows up while Vitaskate is open. No need to reopen the app." = "With an account, a new weight in Quantivita or a session from another device now shows up while Vitaskate is open. No need to reopen the app.";
 "The newest weight wins" = "The newest weight wins";
 "Between Quantivita and Apple Health, Vitaskate now shows the most recent measurement." = "Between Quantivita and Apple Health, Vitaskate now shows the most recent measurement.";
+"compass.N" = "N";
+"compass.NE" = "NE";
+"compass.E" = "E";
+"compass.SE" = "SE";
+"compass.S" = "S";
+"compass.SW" = "SW";
+"compass.W" = "W";
+"compass.NW" = "NW";

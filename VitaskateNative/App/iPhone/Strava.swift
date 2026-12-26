@@ -194,9 +194,11 @@ final class Strava: NSObject, ObservableObject, ASWebAuthenticationPresentationC
             let place = library.rinkName(s.id)
             let rink = library.rinks.first { $0.name == place && $0.latitude != nil && $0.longitude != nil }
             let line = rink.map { (latitude: $0.latitude!, longitude: $0.longitude!) }
+            // De richting hoort bij de baan, ook als die geen vastgelegde plek heeft.
+            let course = (rink ?? library.rinks.first { $0.name == place })?.course ?? 90
             let file = try await Task.detached(priority: .userInitiated) {
                 let r = try RecordingFile.read(url)
-                return StravaFile(r, plan: WorkoutPlan(SessionAnalyzer.run(r), duration: r.duration), lapDurations: laps, line: line)
+                return StravaFile(r, plan: WorkoutPlan(SessionAnalyzer.run(r), duration: r.duration), lapDurations: laps, line: line, course: course)
             }.value
 
             var about: [String] = []

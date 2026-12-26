@@ -28,6 +28,18 @@ final class StravaFileTests: XCTestCase {
         }
     }
 
+    func testCourseTurnsTheRink() {
+        // Een kwart ronde verder lig je recht voor de lijn uit en links ervan: bij koers noord dus ten noordwesten.
+        let east = StravaFile.oval(100, lapLength: 400, line: line, course: 90)
+        let north = StravaFile.oval(100, lapLength: 400, line: line, course: 0)
+        XCTAssertGreaterThan(east.longitude, line.longitude); XCTAssertGreaterThan(east.latitude, line.latitude)
+        XCTAssertGreaterThan(north.latitude, line.latitude); XCTAssertLessThan(north.longitude, line.longitude)
+        // De eerste meters gaan in de opgegeven richting.
+        let start = StravaFile.oval(10, lapLength: 400, line: line, course: 0)
+        XCTAssertEqual(start.longitude, line.longitude, accuracy: 1e-9)
+        XCTAssertGreaterThan(start.latitude, line.latitude)
+    }
+
     func testIndoorDrawsTheRinkAtTheLine() {
         let (r, plan) = make { _ in }
         let f = StravaFile(r, plan: plan, line: line)

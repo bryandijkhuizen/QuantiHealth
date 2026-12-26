@@ -80,8 +80,10 @@ final class Sensors: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        if coarse { return }     // alleen om wakker te blijven
         for l in locations {
+            // In de hal alleen om wakker te blijven. Een plek tot op 150 m bewaren we wel: daarmee
+            // weet de upload naar Strava bij welk gebouw de baan getekend moet worden. De telling gebruikt hem niet.
+            if coarse, !(0...150).contains(l.horizontalAccuracy) { continue }
             let t = l.timestamp.timeIntervalSince(start)
             guard t >= 0 else { continue }      // een oud punt van voor de start
             emit?(.location(LocationSample(t: t, latitude: l.coordinate.latitude, longitude: l.coordinate.longitude,

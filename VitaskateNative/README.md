@@ -134,6 +134,8 @@ Werkt in de app: welkom, de vier hoofdschermen met hun lege varianten, nieuwe se
 
 Profiel en account (eisen hoofdstuk 14): het profiel werkt op het toestel. Inloggen met Apple en synchroniseren werken pas als de Quantivita-server met de routes uit `services/quantivita-mcp/server/src/vita-apps.js` is uitgerold en de app is gebouwd met de capability Sign in with Apple. Bij het testen wijst `-VitaskateAPIBaseURL http://localhost:<poort>` naar een eigen server.
 
+Strava: de app toont de koppeling alleen als hij gebouwd is met de gegevens van een Strava-applicatie. Kopieer `Config/Secrets.example.xcconfig` naar `Config/Secrets.xcconfig` en vul ze in; de build op GitHub gebruikt de secrets `STRAVA_CLIENT_ID` en `STRAVA_CLIENT_SECRET`. Niet op echte toestellen geprobeerd: koppelen, en of Strava de rondes en de getekende baan in de hal toont.
+
 Nog niet werkend, het scherm is er wel:
 
 - Vaste afstand en intervallen (staan daarom niet in de keuzelijst).

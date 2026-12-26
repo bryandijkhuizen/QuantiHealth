@@ -17,6 +17,8 @@ public struct SettingsModel {
     public var profile: (name: String, initials: String, photo: Image?, status: String)?
     /// Met een account wist "Delete everything" de sessies ook daar.
     public var signedIn = false
+    /// De koppeling met Strava: de stand, en of nieuwe sessies vanzelf meegaan. Nil laat de regels weg, zoals in het ontwerp.
+    public var strava: (status: String, connected: Bool, auto: Bool)?
     public init() {}
     public static let sample = SettingsModel()
 }
@@ -34,6 +36,8 @@ public struct SettingsActions {
     public var skates: () -> Void = {}
     public var rinks: () -> Void = {}
     public var export: () -> Void = {}
+    public var strava: () -> Void = {}
+    public var stravaAuto: (Bool) -> Void = { _ in }
     /// Eerste tik vraagt om bevestiging, de tweede wist alles.
     public var delete: () -> Void = {}
     public var keep: () -> Void = {}
@@ -90,6 +94,13 @@ public struct SettingsScreen: View {
                 .accessibilityElement(children: .combine)
                 link(on.skates) { TitledRow(T("Your skates")) { Icon("m9 5 7 7-7 7", size: 18) } }
                 link(on.rinks) { TitledRow(T("Rinks and routes")) { Icon("m9 5 7 7-7 7", size: 18) } }
+            }
+
+            if let s = m.strava {
+                group("Strava") {
+                    link(on.strava, border: false) { TitledRow(T(s.connected ? "Connected to Strava" : "Connect to Strava"), V(s.status)) { Icon("m9 5 7 7-7 7", size: 18) } }
+                    if s.connected { toggle("Send new sessions", "With the route and your laps", s.auto, on.stravaAuto) }
+                }
             }
 
             group("Your data") {

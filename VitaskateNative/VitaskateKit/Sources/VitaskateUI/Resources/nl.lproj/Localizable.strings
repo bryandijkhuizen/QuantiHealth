@@ -446,3 +446,28 @@
 "With an account, a new weight in Quantivita or a session from another device now shows up while Vitaskate is open. No need to reopen the app." = "Met een account zie je een nieuw gewicht uit Quantivita of een sessie van een ander toestel meteen, terwijl Vitaskate open is. Je hoeft de app niet opnieuw te openen.";
 "The newest weight wins" = "Het nieuwste gewicht wint";
 "Between Quantivita and Apple Health, Vitaskate now shows the most recent measurement." = "Tussen Quantivita en Apple Gezondheid toont Vitaskate nu de meest recente meting.";
+
+/* Strava */
+"Connect to Strava" = "Koppel met Strava";
+"Connected to Strava" = "Gekoppeld met Strava";
+"Your sessions as an activity, with route and laps" = "Je sessies als activiteit, met route en rondes";
+"As %@. Tap to disconnect." = "Als %@. Tik om te ontkoppelen.";
+"Tap to disconnect." = "Tik om te ontkoppelen.";
+"Connecting…" = "Bezig met koppelen…";
+"Send new sessions" = "Stuur nieuwe sessies";
+"With the route and your laps" = "Met de route en je rondes";
+"Disconnect from Strava?" = "Ontkoppelen van Strava?";
+"Disconnect" = "Ontkoppel";
+"What is on Strava stays there." = "Wat al op Strava staat, blijft daar staan.";
+"Tap to send this session" = "Tik om deze sessie te sturen";
+"Sending…" = "Bezig met sturen…";
+"On Strava. Tap to open." = "Staat op Strava. Tik om te openen.";
+"On Strava" = "Staat op Strava";
+"Not sent: %@. Tap to try again." = "Niet gestuurd: %@. Tik om het opnieuw te proberen.";
+"Strava didn’t answer as expected." = "Strava gaf een onverwacht antwoord.";
+"Allow Vitaskate to upload activities, or it can’t send your sessions." = "Geef Vitaskate toestemming om activiteiten te uploaden, anders kan het je sessies niet sturen.";
+"Not connected to Strava." = "Niet gekoppeld met Strava.";
+"Strava answered with an error (%@)" = "Strava gaf een fout (%@)";
+"%@ laps of %@ m" = "%@ rondes van %@ m";
+"best lap %@ s" = "snelste ronde %@ s";
+"Indoor rink: the map is drawn from the lap times, not measured with GPS." = "Overdekte baan: de kaart is getekend uit de rondetijden, niet gemeten met GPS.";

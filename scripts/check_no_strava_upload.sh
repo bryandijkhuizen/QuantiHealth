@@ -3,6 +3,10 @@
 # resurfaces anywhere. Read-only Strava import/connect must keep working — this only
 # forbids the write/upload side: activity:write scope requests, upload endpoints, and
 # the Swift/JS upload symbols that implemented them.
+#
+# One exception, decided on 26 December 2026: Vitaskate uploads its own sessions, because a
+# skating workout that reaches Strava through Apple Health has no map and no distance.
+# VitaskateNative is therefore not checked. Everything else stays forbidden.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,6 +30,7 @@ MATCHES="$(grep -rnE "$PATTERN" \
   --include='*.swift' --include='*.js' --include='*.ts' \
   --exclude-dir=node_modules --exclude-dir=graphify-out --exclude-dir=Pods \
   --exclude-dir=.build --exclude-dir=DerivedData \
+  --exclude-dir=VitaskateNative \
   . || true)"
 
 if [ -n "$MATCHES" ]; then

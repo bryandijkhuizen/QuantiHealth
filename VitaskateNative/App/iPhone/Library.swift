@@ -101,6 +101,8 @@ struct Rink: Codable, Identifiable, Equatable {
     var latitude: Double?
     var longitude: Double?
     var hasLine = false
+    /// De richting waarin je bij de lijn schaatst, in graden vanaf het noorden. Voor de getekende baan op Strava.
+    var course: Double?
 }
 
 /// Alle sessies, banen en keuzes op dit toestel.

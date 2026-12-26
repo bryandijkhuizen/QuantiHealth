@@ -27,6 +27,8 @@ public struct SummaryModel {
     public var gearNote = "72 km since sharpening"
     public var savedToHealth = true
     public var inQuantivita = true
+    /// De regel over Strava: wat er staat, en of de sessie er al is. Nil zonder koppeling, zoals in het ontwerp.
+    public var strava: (note: String, done: Bool)?
     public init() {}
 
     public static let sample = SummaryModel()
@@ -50,6 +52,7 @@ public struct SummaryActions {
     public var pickLap: (Int) -> Void = { _ in }
     public var checkLaps: () -> Void = {}
     public var gear: () -> Void = {}
+    public var strava: () -> Void = {}
     public init() {}
 }
 
@@ -182,6 +185,7 @@ public struct SummaryScreen: View {
                 RowCheck()
             }))
         }
+        if let s = m.strava { rows.append(AnyView(StravaRow(note: s.note, done: s.done, action: on.strava))) }
         return rows
     }
 
@@ -194,5 +198,23 @@ public struct SummaryScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Icon(PathB.forward, size: 18)
         }
+    }
+}
+
+/// De regel over Strava onder een sessie: tik om te sturen, of om de activiteit te openen.
+struct StravaRow: View {
+    var note: String, done: Bool, action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    T("Strava").inter(16, 600)
+                    V(note).sm().mut()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if done { RowCheck() } else { Icon(PathB.forward, size: 18) }
+            }
+        }
+        .buttonStyle(.bare)
     }
 }

@@ -37,6 +37,12 @@
 	<string>Vitaskate records your route, distance and lap line outdoors, and keeps counting with the screen off.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Vitaskate counts your laps from the way you turn.</string>
+	<key>StravaAPIBaseURL</key>
+	<string>$(STRAVA_API_BASE_URL)</string>
+	<key>StravaClientID</key>
+	<string>$(STRAVA_CLIENT_ID)</string>
+	<key>StravaClientSecret</key>
+	<string>$(STRAVA_CLIENT_SECRET)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

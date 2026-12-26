@@ -64,7 +64,10 @@ def signing_xcargs
     "CODE_SIGN_IDENTITY=\"Apple Distribution\"",
     "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}",
     # Vitaplate's contact address for Open Food Facts. It is a secret so it stays out of the repo.
-    ("VP_CONTACT_EMAIL=\"#{ENV["VP_CONTACT_EMAIL"]}\"" if app_scheme == "VitaplateNative" && !ENV.fetch("VP_CONTACT_EMAIL", "").empty?)
+    ("VP_CONTACT_EMAIL=\"#{ENV["VP_CONTACT_EMAIL"]}\"" if app_scheme == "VitaplateNative" && !ENV.fetch("VP_CONTACT_EMAIL", "").empty?),
+    # Vitaskate's Strava application. Without both, the app shows no Strava at all.
+    ("STRAVA_CLIENT_ID=\"#{ENV["VS_STRAVA_CLIENT_ID"]}\"" if app_scheme == "VitaskateNative" && !ENV.fetch("VS_STRAVA_CLIENT_ID", "").empty?),
+    ("STRAVA_CLIENT_SECRET=\"#{ENV["VS_STRAVA_CLIENT_SECRET"]}\"" if app_scheme == "VitaskateNative" && !ENV.fetch("VS_STRAVA_CLIENT_SECRET", "").empty?)
   ].compact.join(" ")
 end
 

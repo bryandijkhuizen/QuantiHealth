@@ -1,0 +1,7 @@
+// Strava: de gegevens van je API-applicatie staan in Secrets.xcconfig (niet in git, zie Secrets.example.xcconfig).
+// Leeg = Strava is in de app niet te zien. De build op GitHub geeft ze mee vanuit de GitHub Secrets.
+STRAVA_CLIENT_ID =
+STRAVA_CLIENT_SECRET =
+// Leeg = de standaard-URL van Strava. In een xcconfig begint // een opmerking: schrijf een URL als https:/$()/voorbeeld.nl
+STRAVA_API_BASE_URL =
+#include? "Secrets.xcconfig"

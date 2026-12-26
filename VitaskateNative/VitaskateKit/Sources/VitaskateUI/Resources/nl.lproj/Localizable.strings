@@ -483,3 +483,7 @@
 "compass.SW" = "ZW";
 "compass.W" = "W";
 "compass.NW" = "NW";
+"Your sessions on Strava" = "Je sessies op Strava";
+"Connect Strava in Settings and every new session goes there by itself, as skating, with your route and one lap for every lap." = "Koppel Strava bij Instellingen en elke nieuwe sessie gaat er vanzelf heen, als schaatsen, met je route en één ronde per ronde.";
+"A map for indoor rinks too" = "Ook een kaart voor overdekte banen";
+"There is no GPS under a roof, so Vitaskate draws the rink where you skated, from your lap times. Set the direction per rink so it lies the right way round." = "Onder een dak is er geen GPS, dus Vitaskate tekent de baan op de plek waar je schaatste, uit je rondetijden. Stel per baan de richting in, zodat hij goed gedraaid ligt.";

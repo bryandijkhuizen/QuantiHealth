@@ -114,6 +114,24 @@ struct StrengthPage: View {
         }
     }
 
+    /// One number in the grid of sets. On its own, so the compiler does not have to work it out inside the grid.
+    private func setsCell(_ v: Double, top: Double, muscle: String, bucket b: Bucket) -> some View {
+        let number: String = Fmt.num(v, v == v.rounded() ? 0 : 1)
+        let strength: Double = v > 0 ? 0.06 + 0.4 * v / top : 0
+        let help: String = "\(number) sets, \(muscle), \(b.longLabel)" + (b.partial ? " (partial)" : "")
+        return Text(v > 0 ? number : "0")
+            .font(QVFont.text(13, .medium)).monospacedDigit()
+            .foregroundStyle(v > 0 ? QV.ink : QV.muted)
+            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 30)
+            .background(RoundedRectangle(cornerRadius: 6).fill(Sport.strength.color.opacity(strength)))
+            .overlay {
+                if b.partial {
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(QV.axis, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+            }
+            .help(help)
+    }
+
     private func muscles(_ data: TrainingData, _ p: Period, _ sessions: [DashWorkout]) -> some View {
         let buckets = data.buckets(sessions, p, unit: p.unit).filter { $0.end >= p.start }
         let cell = { (b: Bucket, m: String) in StrengthStats.sets(b, muscle: m, period: p, asOf: data.asOf) }
@@ -135,18 +153,7 @@ struct StrengthPage: View {
                         GridRow {
                             Text(muscle).font(QVFont.text()).foregroundStyle(QV.ink).lineLimit(1).fixedSize().gridColumnAlignment(.leading).padding(.trailing, 12)
                             ForEach(buckets) { b in
-                                let v = cell(b, muscle), whole = v == v.rounded()
-                                Text(v > 0 ? Fmt.num(v, whole ? 0 : 1) : "0")
-                                    .font(QVFont.text(13, .medium)).monospacedDigit()
-                                    .foregroundStyle(v > 0 ? QV.ink : QV.muted)
-                                    .frame(minWidth: 44, maxWidth: .infinity, minHeight: 30)
-                                    .background(RoundedRectangle(cornerRadius: 6).fill(Sport.strength.color.opacity(v > 0 ? 0.06 + 0.4 * v / top : 0)))
-                                    .overlay {
-                                        if b.partial {
-                                            RoundedRectangle(cornerRadius: 6).strokeBorder(QV.axis, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                                        }
-                                    }
-                                    .help("\(Fmt.num(v, whole ? 0 : 1)) sets, \(muscle), \(b.longLabel)\(b.partial ? " (partial)" : "")")
+                                setsCell(cell(b, muscle), top: top, muscle: muscle, bucket: b)
                             }
                         }
                     }

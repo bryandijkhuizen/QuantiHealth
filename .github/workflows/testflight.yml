@@ -172,11 +172,9 @@ jobs:
       - name: Build and upload to TestFlight
         run: bundle exec fastlane ios beta
 
-      # fastlane's setup_ci makes a temporary keychain the Mac's default. Put the login
-      # keychain back and remove the temporary one, also after a failed run.
-      - name: Restore the login keychain
+      # Remove the temporary keychain fastlane made, also after a failed run. Only our own:
+      # resetting the search list would drop the keychain of another project's build that
+      # runs on this Mac at the same moment.
+      - name: Remove the temporary keychain
         if: always()
-        run: |
-          security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db"
-          security delete-keychain fastlane_tmp_keychain-db 2>/dev/null || true
-          security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
+        run: security delete-keychain "$HOME/Library/Keychains/fastlane_tmp_quantihealth-db" 2>/dev/null || true

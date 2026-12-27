@@ -51,3 +51,21 @@ Validation rules:
 - For MCP/server changes, run `npm test` in `services/quantivita-mcp/server`.
 - After code changes, run `graphify update .`.
 - Before committing, check `git status --short` and avoid staging secrets, build output, `node_modules/`, `Pods/`, `graphify-out/`, local notes, or nested standalone repos.
+
+## Quantivita Design System
+
+All UI changes must follow the official Quantivita Design System.
+
+Before introducing new components, colors, typography or
+layout patterns, consult the existing design tokens and
+component library.
+
+Reuse existing components and semantic tokens.
+Do not introduce independent styling decisions.
+
+Current sources (in order of authority):
+- The Quantivita style guide, once deployed (canonical source — update this
+  line with its URL once live).
+- `docs/quantivita-desktop-vision.md` (section 4, "Design system") for the
+  interim design philosophy and domain color tokens.
+- `.claude/skills/qh-frontend` for how this applies to native iOS vs. web.

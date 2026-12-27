@@ -59,3 +59,6 @@ Progressa/progressa-landing-page/progressa-landing/
 
 # Local notes / exports
 Progressa/*.txt
+
+# Vitaride: eigen repository (bryandijkhuizen/vitaride), staat hier alleen als map
+VitarideNative/

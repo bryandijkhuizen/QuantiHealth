@@ -57,11 +57,21 @@ def provisioning_profile_name
   profile_name(app_identifier)
 end
 
+# This Mac holds several certificates named "Apple Distribution: ...", and for a Mac build Xcode
+# takes one by name that the match profile does not carry. Its hash names the right one.
+def profile_certificate_sha1
+  path = ENV.fetch("sigh_#{app_identifier}_appstore_macos_profile-path")
+  profile = sh("security", "cms", "-D", "-i", path, log: false)
+  certificate = profile[%r{<key>DeveloperCertificates</key>\s*<array>\s*<data>(.*?)</data>}m, 1]
+  UI.user_error!("No certificate in #{path}") unless certificate
+  OpenSSL::Digest::SHA1.hexdigest(Base64.decode64(certificate)).upcase
+end
+
 def signing_xcargs
   [
     "CODE_SIGN_STYLE=Manual",
     ("PROVISIONING_PROFILE_SPECIFIER=\"#{provisioning_profile_name}\"" if ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").empty?),
-    "CODE_SIGN_IDENTITY=\"Apple Distribution\"",
+    "CODE_SIGN_IDENTITY=\"#{mac_app? ? profile_certificate_sha1 : "Apple Distribution"}\"",
     "DEVELOPMENT_TEAM=#{ENV.fetch("IOS_TEAM_ID")}",
     # Vitaplate's contact address for Open Food Facts. It is a secret so it stays out of the repo.
     ("VP_CONTACT_EMAIL=\"#{ENV["VP_CONTACT_EMAIL"]}\"" if app_scheme == "VitaplateNative" && !ENV.fetch("VP_CONTACT_EMAIL", "").empty?),

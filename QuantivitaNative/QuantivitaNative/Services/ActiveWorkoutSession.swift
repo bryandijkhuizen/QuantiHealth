@@ -25,6 +25,13 @@ struct ActiveSetDraft: Identifiable, Equatable, Codable {
     var side: String?
     var isWarmup = false
     var isSaving = false
+    /// Edited again while its first save was still on its way: saved once more when that
+    /// save returns, as an update of the same server row rather than a second insert.
+    var needsResave = false
+
+    /// The two save flags are left out: a workout restored after the app quit mid-save must
+    /// not come back with a set that looks like it is still being saved.
+    private enum CodingKeys: String, CodingKey { case id, serverId, weightKg, reps, rir, side, isWarmup }
 
     var input: TrainingSetInput { TrainingSetInput(weightKg: weightKg, reps: reps, rir: rir, side: side, isWarmup: isWarmup) }
     var isValid: Bool { reps > 0 && weightKg >= 0 }
@@ -49,6 +56,13 @@ enum ActiveSetFieldValidation {
 
     static func parseDecimal(_ raw: String) -> Double? {
         Double(raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+    }
+
+    /// `Int(_:)` traps on NaN, infinity and anything outside Int's range, which a long
+    /// enough string of digits in a number field produces.
+    static func wholeNumber(_ value: Double) -> Int? {
+        guard value.isFinite, abs(value) <= 1_000_000 else { return nil }
+        return Int(value)
     }
 
     static func format(_ value: Double) -> String {
@@ -311,21 +325,46 @@ final class ActiveWorkoutSession: ObservableObject {
 
     func commitSet(exerciseIndex: Int, setIndex: Int, model: AppModel) async {
         guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
-        var draft = exercises[exerciseIndex].sets[setIndex]
-        guard draft.isValid else { return }
-        draft.isSaving = true
-        exercises[exerciseIndex].sets[setIndex] = draft
-        let saved: TrainingSetRecord?
-        if let serverId = draft.serverId {
-            saved = await model.updateTrainingSet(serverId, set: draft.input)
-        } else if let workout {
-            saved = await model.addTrainingSet(workoutId: workout.id, exerciseId: exercises[exerciseIndex].exerciseId, exerciseBlockId: exercises[exerciseIndex].id, set: draft.input)
-        } else {
-            saved = nil
+        let exercise = exercises[exerciseIndex]
+        await commitSet(id: exercise.sets[setIndex].id) { [workout] draft in
+            if let serverId = draft.serverId {
+                return await model.updateTrainingSet(serverId, set: draft.input)?.id
+            }
+            guard let workout else { return nil }
+            return await model.addTrainingSet(
+                workoutId: workout.id, exerciseId: exercise.exerciseId, exerciseBlockId: exercise.id, set: draft.input
+            )?.id
         }
-        guard exercises.indices.contains(exerciseIndex), exercises[exerciseIndex].sets.indices.contains(setIndex) else { return }
-        exercises[exerciseIndex].sets[setIndex].isSaving = false
-        if let saved { exercises[exerciseIndex].sets[setIndex].serverId = saved.id }
+    }
+
+    /// Saves one set through `save`, which returns the server id (nil when the write failed).
+    /// A set that is edited again while its first save is still under way is not inserted a
+    /// second time: it is marked and saved once more, as an update, when that save returns.
+    /// Looks the set up by id on both sides of the wait, since rows can be added or removed.
+    func commitSet(id: UUID, save: (ActiveSetDraft) async -> String?) async {
+        guard let start = locateSet(id) else { return }
+        let draft = exercises[start.exercise].sets[start.set]
+        guard draft.isValid else { return }
+        if draft.isSaving {
+            exercises[start.exercise].sets[start.set].needsResave = true
+            return
+        }
+        exercises[start.exercise].sets[start.set].isSaving = true
+        let savedId = await save(draft)
+        guard let end = locateSet(id) else { return }
+        exercises[end.exercise].sets[end.set].isSaving = false
+        if let savedId { exercises[end.exercise].sets[end.set].serverId = savedId }
+        guard exercises[end.exercise].sets[end.set].needsResave else { return }
+        exercises[end.exercise].sets[end.set].needsResave = false
+        // Without a server row the retry would be the second insert this guards against.
+        if savedId != nil { await commitSet(id: id, save: save) }
+    }
+
+    private func locateSet(_ id: UUID) -> (exercise: Int, set: Int)? {
+        for (exerciseIndex, exercise) in exercises.enumerated() {
+            if let setIndex = exercise.sets.firstIndex(where: { $0.id == id }) { return (exerciseIndex, setIndex) }
+        }
+        return nil
     }
 
     func startRest(seconds: TimeInterval = 90) {

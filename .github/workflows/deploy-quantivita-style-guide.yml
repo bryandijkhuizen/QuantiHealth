@@ -8,7 +8,7 @@ on:
 jobs:
   build-and-deploy:
     name: Build Quantivita Style Guide
-    runs-on: ubuntu-latest
+    runs-on: quantivita-deploy
     steps:
       - uses: actions/checkout@v4
 

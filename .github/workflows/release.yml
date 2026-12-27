@@ -15,7 +15,7 @@ permissions:
 jobs:
   resolve:
     name: Find the product
-    runs-on: ubuntu-latest
+    runs-on: quantivita-deploy
     outputs:
       product: ${{ steps.find.outputs.product }}
       kind: ${{ steps.find.outputs.kind }}
@@ -35,7 +35,7 @@ jobs:
     name: Test ${{ fromJson(needs.resolve.outputs.product).name }}
     needs: resolve
     if: needs.resolve.outputs.kind == 'service'
-    runs-on: ubuntu-latest
+    runs-on: quantivita-deploy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,7 +62,8 @@ jobs:
   merge-back:
     name: Merge main back into develop
     needs: [resolve, deploy-service]
-    runs-on: ubuntu-latest
+    # Needs the gh command, which is installed on the homeserver (apt package gh).
+    runs-on: quantivita-deploy
     steps:
       - uses: actions/checkout@v4
         with:

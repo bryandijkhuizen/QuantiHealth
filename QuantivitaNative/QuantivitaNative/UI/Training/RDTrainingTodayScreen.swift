@@ -181,7 +181,7 @@ struct RDTrainingTodayScreen: View {
                         .font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     Text(workout.progressaWorkoutTitle ?? workout.title).font(RDFont.cardTitle()).foregroundStyle(RDColor.ink)
                     RDStatRow(tiles: [
-                        RDStatTile(value: "\(Int(workout.effectiveDurationMinutes))", label: "Duration", valueSuffix: "min"),
+                        RDStatTile(value: workout.shownDurationMinutes(), label: "Duration", valueSuffix: "min"),
                         RDStatTile(value: "\(workout.progressaDetails?.exerciseCount ?? 0)", label: "Exercises"),
                         RDStatTile(value: "\(workout.progressaDetails?.totalSets ?? 0)", label: "Sets"),
                     ])

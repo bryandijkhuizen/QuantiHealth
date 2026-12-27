@@ -43,11 +43,18 @@ struct QuantivitaMacApp: App {
                 let a = Double(i) / 240 * 2 * .pi, r = 1 + 0.22 * sin(3 * a) + 0.1 * cos(5 * a)
                 return [0.004 * r * sin(a), 0.007 * r * cos(a)]
             }
+            // In parts, with their types: as one expression the compiler on GitHub gives up on it.
+            let received: Date = kind == "lost" ? now.addingTimeInterval(-340) : now.addingTimeInterval(3600)
+            let speed: Double = 1000.0 / 346.0
+            let heartRates: [Double] = (0..<n).map { i -> Double in
+                let t = Double(i)
+                return 140.0 + 4.0 * sin(t / 7.0) + t / 30.0
+            }
             state.sampleLive = LiveWorkout(
                 id: "sample-live", sport: .running, state: .running, startedAt: now.addingTimeInterval(-1503),
-                receivedAt: kind == "lost" ? now.addingTimeInterval(-340) : now.addingTimeInterval(3600), elapsedSeconds: 1503,
-                heartRate: 143, distanceKm: 4.21, speedMetersPerSecond: 1000 / 346, trail: trail,
-                heartRates: (0..<n).map { 140 + 4 * sin(Double($0) / 7) + Double($0) / 30 })
+                receivedAt: received, elapsedSeconds: 1503,
+                heartRate: 143, distanceKm: 4.21, speedMetersPerSecond: speed, trail: trail,
+                heartRates: heartRates)
         }
         // To try the app against a local test server without Apple: an account of that server.
         if let id = defaults.string(forKey: "QuantivitaDevAccount"), let token = defaults.string(forKey: "QuantivitaDevToken") {

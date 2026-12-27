@@ -1,5 +1,4 @@
 import XCTest
-@testable import Quantivita
 
 final class ActivityStatsTests: XCTestCase {
     private let day = DayMath.day(2026, 12, 20)

@@ -135,6 +135,18 @@ struct Workout: Codable, Identifiable, Hashable {
         guard durationMinutes <= 0, let details = progressaDetails else { return durationMinutes }
         return min(180, Double(details.totalSets) * 2.5 + Double(details.exerciseCount) * 4)
     }
+    /// A log with sets but no duration that started in the last six hours is still being
+    /// logged: the server only knows its duration once it's finished. The sets-based estimate
+    /// above is meant for old logs that were never given an end time, not for this one.
+    func isStillBeingLogged(now: Date = .now) -> Bool {
+        guard durationMinutes <= 0, progressaDetails != nil else { return false }
+        let age = now.timeIntervalSince(startTime)
+        return age >= 0 && age < 6 * 3600
+    }
+    /// Whole minutes for display, or a dash while the log is still open.
+    func shownDurationMinutes(now: Date = .now) -> String {
+        isStillBeingLogged(now: now) ? "–" : "\(Int(effectiveDurationMinutes))"
+    }
     var effectiveEnergyKcal: Double {
         guard energyKcal <= 0, let details = progressaDetails else { return energyKcal }
         return min(900, effectiveDurationMinutes * 4.5 + details.totalVolumeKg / 120)

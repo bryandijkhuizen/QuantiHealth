@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     name: Build Quantivita Desktop
-    runs-on: ubuntu-latest
+    runs-on: quantivita-deploy
     steps:
       - uses: actions/checkout@v4
 

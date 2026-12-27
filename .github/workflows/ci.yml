@@ -9,10 +9,14 @@ on:
     branches:
       - develop
 
+# Our own runners do the work: GitHub's hosted macOS runners kept cancelling jobs they never
+# picked up. The Mac jobs run on Bryan's Mac (quanti-mac), the others on the homeserver
+# (quantivita-deploy). This repository is public, so a pull request from a fork never reaches
+# them: it runs on GitHub's hosted runners instead.
 jobs:
   progressa-native:
     name: Progressa Native Tests
-    runs-on: macos-26
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","quanti-mac"]') || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
       - name: Run workout unit tests
@@ -20,7 +24,7 @@ jobs:
 
   quantivita-mac:
     name: Quantivita Mac Tests
-    runs-on: macos-26
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","quanti-mac"]') || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
       - name: Run the Mac unit tests
@@ -28,7 +32,7 @@ jobs:
 
   vitaskate-native:
     name: Vitaskate Native Tests
-    runs-on: macos-26
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","quanti-mac"]') || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
       - name: Run lap detection unit tests
@@ -36,9 +40,9 @@ jobs:
 
   quantivita-native:
     name: Quantivita Native Tests
-    runs-on: macos-15
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","quanti-mac"]') || 'macos-15' }}
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      DEVELOPER_DIR: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.3.app/Contents/Developer' }}
     steps:
       - uses: actions/checkout@v4
       # QuantivitaNative now embeds a watchOS companion target (QuantivitaWatch), so
@@ -67,7 +71,7 @@ jobs:
 
   quantivita-server:
     name: Quantivita Server Tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'quantivita-deploy' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -84,7 +88,7 @@ jobs:
 
   app-matrix:
     name: Validate App Matrix
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'quantivita-deploy' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate release app manifest
@@ -96,7 +100,7 @@ jobs:
 
   strava-upload-removed:
     name: Strava Upload Stays Removed
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && 'quantivita-deploy' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Check for Strava upload references

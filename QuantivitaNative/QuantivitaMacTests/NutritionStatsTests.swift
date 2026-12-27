@@ -1,5 +1,4 @@
 import XCTest
-@testable import Quantivita
 
 final class NutritionStatsTests: XCTestCase {
     private let plan = FoodPlan(restDayMaximum: 2000, trainingExtra: 400, trainingWeekdays: [1], proteinGrams: 150, fatGrams: 70)

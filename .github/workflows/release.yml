@@ -62,8 +62,8 @@ jobs:
   merge-back:
     name: Merge main back into develop
     needs: [resolve, deploy-service]
-    # GitHub's own runner: this job needs the gh command, which the homeserver does not have.
-    runs-on: ubuntu-latest
+    # Needs the gh command, which is installed on the homeserver (apt package gh).
+    runs-on: quantivita-deploy
     steps:
       - uses: actions/checkout@v4
         with:

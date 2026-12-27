@@ -86,7 +86,9 @@ platform :ios do
   lane :beta do
     api_key = app_store_api_key
 
-    setup_ci if ENV["CI"]
+    # This Mac also builds other projects, sometimes at the same moment. A keychain of our own,
+    # with the owner's default keychain left as it is, keeps the two out of each other's way.
+    setup_ci(keychain_name: "fastlane_tmp_quantihealth", set_default_keychain: false) if ENV["CI"]
 
     identifiers = [app_identifier] + ENV.fetch("IOS_EXTENSION_IDENTIFIERS", "").split(",").reject(&:empty?)
     profiles = identifiers.to_h { |identifier| [identifier, profile_name(identifier)] }

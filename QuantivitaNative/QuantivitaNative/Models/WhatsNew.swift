@@ -18,6 +18,18 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.13.2", items: [
+            WhatsNewItem(
+                symbol: "checkmark.circle",
+                title: "No more double sets",
+                detail: "Changing a set right after you entered it could save it twice. It is now saved once."
+            ),
+            WhatsNewItem(
+                symbol: "arrow.triangle.merge",
+                title: "Better merge suggestions",
+                detail: "Two recordings are only suggested as one split activity when they come from the same watch or app."
+            ),
+        ]),
         WhatsNewRelease(version: "2.13.1", items: [
             WhatsNewItem(
                 symbol: "timer",

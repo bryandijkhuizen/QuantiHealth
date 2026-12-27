@@ -173,7 +173,9 @@ platform :ios do
           output_name: app_scheme,
           xcargs: "#{signing_xcargs} CURRENT_PROJECT_VERSION=#{ENV.fetch("GITHUB_RUN_NUMBER", Time.now.to_i.to_s)}",
           export_options: {
-            provisioningProfiles: profiles
+            provisioningProfiles: profiles,
+            # The export picks a certificate by name too, so it gets the same hash as the archive.
+            signingCertificate: profile_certificate_sha1
           }
         )
         upload_to_testflight(

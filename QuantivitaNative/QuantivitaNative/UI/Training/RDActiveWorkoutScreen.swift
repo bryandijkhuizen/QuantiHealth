@@ -316,7 +316,7 @@ struct RDActiveWorkoutScreen: View {
             let current = editingText[field].flatMap(ActiveSetFieldValidation.parseDecimal) ?? set.weightKg
             editingText[field] = ActiveSetFieldValidation.format(max(0, min(500, current + direction * 2.5)))
         case .reps:
-            let current = editingText[field].flatMap(ActiveSetFieldValidation.parseDecimal).map(Int.init) ?? set.reps
+            let current = editingText[field].flatMap(ActiveSetFieldValidation.parseDecimal).flatMap(ActiveSetFieldValidation.wholeNumber) ?? set.reps
             editingText[field] = "\(max(0, min(100, current + Int(direction))))"
         case .rir:
             let current = editingText[field].flatMap(ActiveSetFieldValidation.parseDecimal) ?? (set.rir ?? 0)

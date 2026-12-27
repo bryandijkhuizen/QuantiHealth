@@ -567,6 +567,7 @@ test('addProgressaExerciseWithClient adds the block then each set, in order', as
     if (state.table === 'workout_exercise_blocks' && state.ops.some((op) => op[0] === 'insert')) {
       return { data: { id: 'b1', workout_id: 'w1', exercise_id: 'e1', sort_order: 0 }, error: null };
     }
+    if (state.table === 'workout_exercise_blocks') return { data: null, error: null };
     if (state.table === 'workout_exercise_block_order') return { data: null, error: null };
     if (state.table === 'sets') {
       const row = state.ops.find((op) => op[0] === 'insert')[1];
@@ -585,6 +586,31 @@ test('addProgressaExerciseWithClient adds the block then each set, in order', as
   assert.ok(inserts.every((row) => row.exercise_block_id === 'b1' && row.workout_id === 'w1'));
 });
 
+test('addProgressaExerciseWithClient never reuses the position of an exercise the workout already has', async () => {
+  const positions = [];
+  const run = async (lastPosition, requested) => {
+    const client = createFakeClient((state) => {
+      if (state.table === 'workouts') return { data: { id: 'w1' }, error: null };
+      if (state.table === 'workout_exercise_blocks') {
+        const insert = state.ops.find((op) => op[0] === 'insert');
+        if (!insert) return { data: lastPosition === null ? null : { sort_order: lastPosition }, error: null };
+        positions.push(insert[1].sort_order);
+        return { data: { id: 'b1', ...insert[1] }, error: null };
+      }
+      if (state.table === 'workout_exercise_block_order') {
+        positions.push(state.ops.find((op) => op[0] === 'upsert')[1].sort_order);
+        return { data: null, error: null };
+      }
+      throw new Error(`unexpected table ${state.table}`);
+    });
+    await addProgressaExerciseWithClient(client, 'prog-user', { workoutId: 'w1', exerciseId: 'e1', sortOrder: requested, sets: [] });
+  };
+  await run(2, 0); // resumed on another device: the app knows no exercises, the workout has three
+  await run(1, 2); // the usual case: the app's own count is already the next position
+  await run(null, undefined); // first exercise, no position sent
+  assert.deepEqual(positions, [3, 3, 2, 2, 0, 0]);
+});
+
 test('addProgressaExerciseWithClient rolls the exercise block back if a set insert fails', async () => {
   let blockDeleted = false;
   const client = createFakeClient((state) => {
@@ -592,6 +618,7 @@ test('addProgressaExerciseWithClient rolls the exercise block back if a set inse
     if (state.table === 'workout_exercise_blocks') {
       if (state.ops.some((op) => op[0] === 'insert')) return { data: { id: 'b1', workout_id: 'w1', exercise_id: 'e1' }, error: null };
       if (state.ops.some((op) => op[0] === 'delete')) { blockDeleted = true; return { data: null, error: null }; }
+      return { data: null, error: null };
     }
     if (state.table === 'workout_exercise_block_order') return { data: null, error: null };
     if (state.table === 'sets') return { data: null, error: { message: 'insert failed' } };

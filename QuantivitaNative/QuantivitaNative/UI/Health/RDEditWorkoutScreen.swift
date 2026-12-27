@@ -175,7 +175,7 @@ private struct EditBody: View {
             numberField(
                 value: Binding(
                     get: { set.reps.map(Double.init) },
-                    set: { session.setReps(exercise.id, setId: set.id, value: $0.map { Int($0) }) }
+                    set: { session.setReps(exercise.id, setId: set.id, value: $0.flatMap(ActiveSetFieldValidation.wholeNumber)) }
                 ),
                 placeholder: "0", keyboard: .numberPad
             )

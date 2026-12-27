@@ -23,7 +23,7 @@ on:
 jobs:
   matrix:
     name: Build app matrix
-    runs-on: ubuntu-latest
+    runs-on: quantivita-deploy
     outputs:
       apps: ${{ steps.matrix.outputs.apps }}
     steps:

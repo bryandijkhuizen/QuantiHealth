@@ -717,10 +717,25 @@ export async function addProgressaExercise(progressaUserId, input) {
 
 export async function addProgressaExerciseWithClient(client, progressaUserId, { workoutId, exerciseId, sortOrder, sets }) {
   await assertProgressaWorkoutOwnership(client, workoutId, progressaUserId);
+  // The app counts the exercises it knows about, and after resuming a workout on another
+  // device that is none: never hand out a position an existing exercise already has.
+  const { data: last, error: lastError } = await withTimeout(
+    client
+      .from('workout_exercise_blocks')
+      .select('sort_order')
+      .eq('workout_id', workoutId)
+      .order('sort_order', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    queryTimeoutMs,
+    'Supabase exercise block lookup timed out',
+  );
+  if (lastError) throw wrapError(lastError);
+  sortOrder = Math.max(Number(sortOrder) || 0, last ? Number(last.sort_order) + 1 : 0);
   const { data: block, error: blockError } = await withTimeout(
     client
       .from('workout_exercise_blocks')
-      .insert({ workout_id: workoutId, exercise_id: exerciseId, sort_order: sortOrder ?? 0 })
+      .insert({ workout_id: workoutId, exercise_id: exerciseId, sort_order: sortOrder })
       .select('id, workout_id, exercise_id, sort_order')
       .single(),
     queryTimeoutMs,
@@ -733,7 +748,7 @@ export async function addProgressaExerciseWithClient(client, progressaUserId, { 
       client
         .from('workout_exercise_block_order')
         .upsert(
-          { workout_id: workoutId, exercise_block_id: block.id, sort_order: sortOrder ?? 0 },
+          { workout_id: workoutId, exercise_block_id: block.id, sort_order: sortOrder },
           { onConflict: 'workout_id,exercise_block_id' },
         ),
       queryTimeoutMs,

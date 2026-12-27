@@ -40,4 +40,23 @@ final class MergeValidationTests: XCTestCase {
         XCTAssertTrue(MergeValidation.isValidSelection([a, b]))
         XCTAssertTrue(MergeValidation.hasLongGap([a, b]))
     }
+
+    private func recording(_ id: String, start: TimeInterval, bundle: String?, name: String? = nil) -> Workout {
+        Workout(
+            id: id, title: "Run", startTime: Date(timeIntervalSince1970: start), durationMinutes: 30, energyKcal: 0,
+            typeCode: 1, sourceName: name, sourceBundleIdentifier: bundle
+        )
+    }
+
+    func testSplitSuggestionNeedsTheSameSource() {
+        // 30 minutes, a 5 minute gap, then the second recording.
+        let sameApp = [recording("a", start: 0, bundle: "com.apple.watch"), recording("b", start: 2100, bundle: "com.apple.watch")]
+        XCTAssertEqual(SplitRunCandidate.detect(in: sameApp).map(\.id), ["a"])
+
+        let twoDevices = [recording("a", start: 0, bundle: "com.apple.watch"), recording("b", start: 2100, bundle: "com.garmin.connect")]
+        XCTAssertTrue(SplitRunCandidate.detect(in: twoDevices).isEmpty)
+
+        let namesOnly = [recording("a", start: 0, bundle: nil, name: "Watch"), recording("b", start: 2100, bundle: nil, name: "Bike computer")]
+        XCTAssertTrue(SplitRunCandidate.detect(in: namesOnly).isEmpty)
+    }
 }

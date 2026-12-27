@@ -377,7 +377,7 @@ struct RDHealthTodayScreen: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(workout.title).font(RDFont.headline()).foregroundStyle(RDColor.ink).lineLimit(1)
                     Spacer(minLength: RDSpacing.sm)
-                    Text("\(Int(workout.effectiveDurationMinutes)) min" + (workout.energyAvailable == false ? "" : " · \(Int(workout.effectiveEnergyKcal)) kcal"))
+                    Text("\(workout.shownDurationMinutes()) min" + (workout.energyAvailable == false ? "" : " · \(Int(workout.effectiveEnergyKcal)) kcal"))
                         .font(RDFont.bodyBold())
                         .foregroundStyle(RDColor.ink)
                         .lineLimit(1)

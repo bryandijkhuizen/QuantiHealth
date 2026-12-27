@@ -84,7 +84,7 @@ struct RDTrainingLogScreen: View {
                     if let details = workout.progressaDetails {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text("\(Int(details.totalVolumeKg).formatted()) kg").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                            Text("\(Int(workout.effectiveDurationMinutes)) min · \(details.totalSets) sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                            Text("\(workout.shownDurationMinutes()) min · \(details.totalSets) sets").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         }
                     }
                 }

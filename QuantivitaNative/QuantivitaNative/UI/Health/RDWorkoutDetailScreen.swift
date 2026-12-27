@@ -96,7 +96,7 @@ struct RDWorkoutDetailScreen: View {
     // can link to Heart's hour screen.
     private var statTileGrid: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: RDSpacing.lg), count: 2), alignment: .leading, spacing: RDSpacing.lg) {
-            RDStatTile(value: "\(Int(liveWorkout.effectiveDurationMinutes)) min", label: "Duration", valueSize: 24)
+            RDStatTile(value: "\(liveWorkout.shownDurationMinutes()) min", label: "Duration", valueSize: 24)
             RDStatTile(value: "\(Int(liveWorkout.effectiveEnergyKcal))", label: "Energy", valueSuffix: "kcal", valueSize: 24)
             heartRateTile(value: liveWorkout.averageHeartRate, label: "Avg heart rate")
             heartRateTile(value: liveWorkout.maxHeartRate, label: "Max heart rate")

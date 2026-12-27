@@ -217,6 +217,7 @@
 		C3C1B8FAB8944E6192DEC63A /* RDSetEntryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C258108D13149A0983A8977 /* RDSetEntryScreen.swift */; };
 		C3E7C5526BC56E0C9037B53C /* RDHeartDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10ABBC29FA9D9B8C3DAF7538 /* RDHeartDestination.swift */; };
 		C45E2C195962CD7132B21926 /* LogOverviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */; };
+		C45E2C195962CD7132B21AA1 /* OpenLogDurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DECAB3DEA0C36C1017F85AA1 /* OpenLogDurationTests.swift */; };
 		C4E28A6B4189D49B78E13E6A /* Inter-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = F11E80FC44E23EE98DE35A30 /* Inter-Regular.otf */; };
 		C59CDBD8D04AA8C3EF0373AF /* LiveCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 378AEAF245A9BB308ABBBA21 /* LiveCard.swift */; };
 		C812FEE046E457710805ED3B /* RDTrainingLoadScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A915CFA04147F15E57620472 /* RDTrainingLoadScreen.swift */; };
@@ -600,6 +601,7 @@
 		DEBAC74CC9A2F9934B6E228A /* Theme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DEC0BFA918964EF72982D5F6 /* BodyBatterySharedState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BodyBatterySharedState.swift; sourceTree = "<group>"; };
 		DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LogOverviewTests.swift; sourceTree = "<group>"; };
+		DECAB3DEA0C36C1017F85AA1 /* OpenLogDurationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OpenLogDurationTests.swift; sourceTree = "<group>"; };
 		DEE98CC9C33BB52836EAA674 /* LinkedProgressaUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkedProgressaUITests.swift; sourceTree = "<group>"; };
 		DFF88710DF2844F9AC2BC011 /* RDActiveWorkoutScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RDActiveWorkoutScreen.swift; path = UI/Training/RDActiveWorkoutScreen.swift; sourceTree = "<group>"; };
 		E03FB33648A3D8D6D0EB69C4 /* SharedAccountService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SharedAccountService.swift; path = Services/SharedAccountService.swift; sourceTree = "<group>"; };
@@ -990,6 +992,7 @@
 				36D3F5E64E834C41A29FB37C /* StravaMetricsCalculatorTests.swift */,
 				7927C4F20D3843C295981092 /* StravaEnrichmentRouteTests.swift */,
 				DECAB3DEA0C36C1017F85173 /* LogOverviewTests.swift */,
+				DECAB3DEA0C36C1017F85AA1 /* OpenLogDurationTests.swift */,
 				2A5D346D460342A190B2BAE8 /* WhatsNewStoreTests.swift */,
 				1FE2D707F7EFC40D69480C88 /* WorkoutEditSessionTests.swift */,
 				D1263A4810CC6242A541CB2C /* MergeValidationTests.swift */,
@@ -1559,6 +1562,7 @@
 				A82BEFB3F024E6F5D99F6224 /* StravaMetricsCalculatorTests.swift in Sources */,
 				3BC30CAF06F449A48CD7193E /* StravaEnrichmentRouteTests.swift in Sources */,
 				C45E2C195962CD7132B21926 /* LogOverviewTests.swift in Sources */,
+				C45E2C195962CD7132B21AA1 /* OpenLogDurationTests.swift in Sources */,
 				88FF43F3AEF46B6F4653D073 /* WhatsNewStoreTests.swift in Sources */,
 				489A043D03501B2231B30810 /* WorkoutEditSessionTests.swift in Sources */,
 				C92120C3DAD0273B7E8AD395 /* MergeValidationTests.swift in Sources */,

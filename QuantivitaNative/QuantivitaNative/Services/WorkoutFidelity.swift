@@ -72,6 +72,14 @@ enum WorkoutFidelity {
         }
     }
 
+    /// Elevation gain for a workout: from its route when it has one, otherwise the total the recording app
+    /// stored on the workout (`HKMetadataKeyElevationAscended`). Indoor rides on a virtual route, such as
+    /// Vitaride's, have no HealthKit route but do carry that total.
+    static func elevationGain(_ locations: [CLLocation], recordedAscent: Double?) -> Double {
+        guard locations.isEmpty, let recordedAscent, recordedAscent.isFinite, recordedAscent > 0 else { return elevationGain(locations) }
+        return recordedAscent
+    }
+
     static func elevationGain(_ locations: [CLLocation]) -> Double {
         zip(locations, locations.dropFirst()).reduce(0) { total, pair in
             let gain = pair.1.altitude - pair.0.altitude

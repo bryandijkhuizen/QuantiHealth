@@ -41,6 +41,17 @@ final class WorkoutFidelityTests: XCTestCase {
         XCTAssertEqual(WorkoutFidelity.elevationGain(locations), 13, accuracy: 0.001)
     }
 
+    func testElevationGainUsesRecordedAscentOnlyWithoutRoute() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        let locations = [10.0, 16.0].enumerated().map {
+            location(latitude: 52, longitude: 4 + Double($0.offset) / 100, altitude: $0.element, date: start.addingTimeInterval(Double($0.offset)))
+        }
+        XCTAssertEqual(WorkoutFidelity.elevationGain([], recordedAscent: 84), 84, accuracy: 0.001)
+        XCTAssertEqual(WorkoutFidelity.elevationGain(locations, recordedAscent: 84), 6, accuracy: 0.001)
+        XCTAssertEqual(WorkoutFidelity.elevationGain([], recordedAscent: nil), 0, accuracy: 0.001)
+        XCTAssertEqual(WorkoutFidelity.elevationGain([], recordedAscent: -3), 0, accuracy: 0.001)
+    }
+
     func testMovingDurationCountsActiveTimeNotMultiDaySpan() {
         let day1 = Date(timeIntervalSince1970: 1_000_000)
         let day3 = day1.addingTimeInterval(2 * 86_400) // two days later

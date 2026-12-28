@@ -803,7 +803,7 @@ final class HealthKitService {
                 energyKcal: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()) ?? 0,
                 totalEnergyKcal: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()) ?? 0,
                 distanceMeters: workout.totalDistance?.doubleValue(for: .meter()) ?? 0,
-                elevationGainMeters: WorkoutFidelity.elevationGain(route),
+                elevationGainMeters: WorkoutFidelity.elevationGain(route, recordedAscent: (workout.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())),
                 averageHeartRate: metrics.average, maxHeartRate: metrics.maximum,
                 typeCode: workout.workoutActivityType.quantivitaCode, hasRoute: !route.isEmpty,
                 sourceName: source.name, sourceBundleIdentifier: source.bundleIdentifier

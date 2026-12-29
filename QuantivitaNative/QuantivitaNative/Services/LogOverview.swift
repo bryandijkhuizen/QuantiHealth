@@ -41,7 +41,10 @@ enum LogOverview {
         let weekStart: Date
         let workouts: [Workout]
 
-        var totalDurationMinutes: Double { workouts.reduce(0) { $0 + $1.effectiveDurationMinutes } }
+        /// A log that is still open has no duration yet, so its estimate stays out of the total.
+        var totalDurationMinutes: Double {
+            workouts.reduce(0) { $0 + ($1.isStillBeingLogged() ? 0 : $1.effectiveDurationMinutes) }
+        }
         var totalEnergyKcal: Double { workouts.reduce(0) { $0 + $1.effectiveEnergyKcal } }
         var totalDistanceMeters: Double { workouts.reduce(0) { $0 + $1.distanceMeters } }
     }

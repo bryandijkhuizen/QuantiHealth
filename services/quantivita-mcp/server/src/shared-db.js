@@ -114,8 +114,12 @@ export function selectLinkedWorkouts(workouts, healthLinksByWorkoutId, linkedOnl
 // response assembly exactly, so normalizeProgressaWorkouts(...) sees the same row shapes
 // whether they came over HTTP (existing path) or straight from Postgres (this path).
 export function buildNormalizeInputRows(setRows, selectedWorkouts, healthLinksByWorkoutId) {
+  // The workout embedded in a set row lacks start_time/end_time, which left every log with
+  // sets without a duration; the workout row itself has them.
+  const workoutsById = new Map(selectedWorkouts.map((workout) => [String(workout.id), workout]));
   const rows = (setRows || []).map((row) => ({
     ...row,
+    workouts: workoutsById.get(String(row.workout_id)) || row.workouts,
     total_weight_kg: row.weight_kg,
     health_activity: healthLinksByWorkoutId.get(String(row.workout_id)) || null,
   }));

@@ -882,3 +882,23 @@ test('a workout without sets comes back with no exercises and its real duration'
   assert.equal(result.progressaDetails.exerciseCount, 0);
   assert.equal(result.progressaDetails.totalSets, 0);
 });
+
+// 29-12-2026: 28 sets over 10 exercises in 53 minutes came back without a duration, so the
+// app fell back on its sets-based estimate and showed 110 min.
+test('a finished workout with sets comes back with its real duration', () => {
+  const workout = {
+    id: 'w1', title: 'Hip Thrust', created_at: '2026-12-29T09:55:20Z',
+    start_time: '2026-12-29T09:55:24Z', end_time: '2026-12-29T10:49:04Z',
+  };
+  // The set query embeds the workout without its times.
+  const embedded = { id: 'w1', title: 'Hip Thrust', created_at: workout.created_at };
+  const setRows = [1, 2].map((n) => ({
+    workout_id: 'w1', exercise_id: 'e1', weight_kg: 80, reps: 10, workouts: embedded, exercises: { id: 'e1', name: `Hip Thrust ${n}` },
+  }));
+  const [finished] = normalizeProgressaWorkouts(buildNormalizeInputRows(setRows, [workout], new Map()));
+  assert.equal(finished.durationMinutes, 53);
+  assert.equal(finished.progressaDetails.totalSets, 2);
+
+  const [open] = normalizeProgressaWorkouts(buildNormalizeInputRows(setRows, [{ ...workout, end_time: null }], new Map()));
+  assert.equal(open.durationMinutes, 0, 'an open workout has no duration yet');
+});

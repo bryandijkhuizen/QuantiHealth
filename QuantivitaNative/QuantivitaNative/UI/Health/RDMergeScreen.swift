@@ -141,7 +141,7 @@ struct RDMergeCenterScreen: View {
                         if workout.distanceAvailable != false, workout.distanceMeters > 0 {
                             Text("\((workout.distanceMeters / 1000).formatted(.number.precision(.fractionLength(1)))) km").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
                         }
-                        Text("\(Int(workout.effectiveDurationMinutes)) min").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Text("\(workout.shownDurationMinutes()) min").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                     }
                     Button { selectedIds.removeAll { $0 == workout.id } } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(RDColor.muted)

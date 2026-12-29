@@ -18,6 +18,13 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.13.4", items: [
+            WhatsNewItem(
+                symbol: "stopwatch",
+                title: "Strength workouts show their real duration",
+                detail: "A finished workout no longer shows an estimate that could be twice as long. While you are still logging, the duration is a dash."
+            ),
+        ]),
         WhatsNewRelease(version: "2.13.3", items: [
             WhatsNewItem(
                 symbol: "mountain.2",

@@ -33,4 +33,13 @@ final class OpenLogDurationTests: XCTestCase {
         XCTAssertFalse(old.isStillBeingLogged(now: now))
         XCTAssertEqual(old.shownDurationMinutes(now: now), "102")
     }
+
+    func testWeekTotalLeavesOutTheEstimateOfAnOpenLog() {
+        var open = log(startedMinutesAgo: 52)
+        open.startTime = Date().addingTimeInterval(-52 * 60)
+        var finished = log(startedMinutesAgo: 70, durationMinutes: 59)
+        finished.startTime = Date().addingTimeInterval(-26 * 3600)
+        let week = LogOverview.WeekGroup(id: "week", weekStart: now, workouts: [open, finished])
+        XCTAssertEqual(week.totalDurationMinutes, 59, accuracy: 0.01)
+    }
 }

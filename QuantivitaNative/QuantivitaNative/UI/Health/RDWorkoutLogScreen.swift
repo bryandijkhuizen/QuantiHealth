@@ -148,7 +148,7 @@ struct RDWorkoutLogScreen: View {
     private func statTiles(_ workout: Workout) -> [RDStatTile] {
         if let details = workout.progressaDetails {
             return [
-                RDStatTile(value: "\(Int(workout.effectiveDurationMinutes)) min", label: "Time"),
+                RDStatTile(value: "\(workout.shownDurationMinutes()) min", label: "Time"),
                 RDStatTile(value: "\(details.exerciseCount) · \(details.totalSets)", label: "Exercises · sets"),
                 RDStatTile(value: "\(Int(details.totalVolumeKg))", label: "Volume", valueSuffix: "kg"),
             ]

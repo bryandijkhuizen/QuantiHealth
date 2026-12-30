@@ -34,9 +34,10 @@ see below. **Not for the live project without the
 
 # Social
 
-`migrations/20270102_progressa_social.sql` is the base of friends, the feed and notifications. It
-needs `20261231_progressa_profiles_private.sql` (on the live project since 2026-12-30). It deletes no
-row and changes no privacy setting.
+`migrations/20270102_progressa_social.sql` is the base of friends, the feed and notifications
+(applied to production on 2026-12-30; change the database further with a new file). It needs
+`20261231_progressa_profiles_private.sql` (on the live project since 2026-12-30). It deletes no row
+and changes no privacy setting.
 
 - One set of rules (`social.can_view_post`, `social.can_view_profile`, `social.hidden_user`) decides
   what everyone sees. The row policies, the functions of the old app (1.6.2, same signatures) and the

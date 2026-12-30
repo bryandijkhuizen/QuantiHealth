@@ -14,7 +14,7 @@
     <key>LSApplicationQueriesSchemes</key><array><string>progressa</string></array>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSHealthShareUsageDescription</key><string>Quantivita reads selected Apple Health data to calculate recovery, sleep and workout insights.</string>
-    <key>NSHealthUpdateUsageDescription</key><string>So your Quantivita workouts show up in Apple Fitness and count towards your rings, and so the weight, height and body fat you type here are saved as measurements.</string>
+    <key>NSHealthUpdateUsageDescription</key><string>So your mindful sessions, merged workouts and the weight, height and body fat you type here are saved to Apple Health.</string>
     <key>UIBackgroundModes</key><array><string>fetch</string></array>
     <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.bryandijkh.quantivita.health-sync</string></array>
     <key>UILaunchScreen</key><dict/>

@@ -66,26 +66,15 @@ final class HealthKitService {
                 if let type = HKObjectType.quantityType(forIdentifier: identifier) { reads.insert(type) }
             }
         }
-        // The watch's HKLiveWorkoutDataSource only records what Quantivita may write, so
-        // every metric a run/ride/walk can produce is listed (running dynamics, cycling).
-        var shares: Set<HKSampleType> = Set([
+        // What a merged workout is written with (exportMergedWorkout).
+        let shares: Set<HKSampleType> = Set([
             HKObjectType.workoutType(), HKSeriesType.workoutRoute(),
             HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
-            HKObjectType.quantityType(forIdentifier: .basalEnergyBurned),
             HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
             HKObjectType.quantityType(forIdentifier: .distanceCycling),
             HKObjectType.quantityType(forIdentifier: .distanceSwimming),
             HKObjectType.quantityType(forIdentifier: .heartRate),
-            HKObjectType.quantityType(forIdentifier: .stepCount),
-            HKObjectType.quantityType(forIdentifier: .runningSpeed),
-            HKObjectType.quantityType(forIdentifier: .runningPower),
-            HKObjectType.quantityType(forIdentifier: .runningStrideLength),
-            HKObjectType.quantityType(forIdentifier: .runningGroundContactTime),
-            HKObjectType.quantityType(forIdentifier: .runningVerticalOscillation),
         ].compactMap { $0 })
-        for identifier: HKQuantityTypeIdentifier in [.cyclingPower, .cyclingCadence, .cyclingSpeed] {
-            if let type = HKObjectType.quantityType(forIdentifier: identifier) { shares.insert(type) }
-        }
         try await store.requestAuthorization(toShare: shares, read: reads)
     }
 
@@ -153,29 +142,6 @@ final class HealthKitService {
             }
             store.execute(query)
         }
-    }
-
-    /// Preliminary log row for a workout the Quantivita Watch app just saved, built from the
-    /// summary it sends over WatchConnectivity. Same id as the HKWorkout (its UUID), so the
-    /// full row from HealthKit sync later replaces it on the server instead of duplicating it.
-    static func watchFinishedWorkout(_ event: WatchFinishedWorkoutEvent) -> Workout {
-        let type = HKWorkoutActivityType(rawValue: event.activityTypeRaw) ?? .other
-        var workout = Workout(
-            id: event.hkWorkoutUUID, title: event.title ?? type.displayName,
-            startTime: event.start, durationMinutes: event.durationSeconds / 60,
-            energyKcal: event.energyKcal, totalEnergyKcal: event.energyKcal,
-            distanceMeters: event.distanceMeters,
-            averageHeartRate: event.averageHeartRate ?? 0, maxHeartRate: event.maxHeartRate ?? 0,
-            typeCode: type.quantivitaCode, sourceName: "Quantivita Watch",
-            sourceBundleIdentifier: "com.bryandijkh.quantivita.watchkitapp"
-        )
-        workout.elapsedDurationMinutes = event.end.timeIntervalSince(event.start) / 60
-        workout.importedVia = "watch-direct"
-        workout.provider = "com.bryandijkh.quantivita.watchkitapp"
-        workout.externalWorkoutId = event.externalId
-        workout.distanceAvailable = event.distanceMeters > 0
-        workout.energyAvailable = event.energyKcal > 0
-        return workout
     }
 
     func load(days: Int? = 30) async throws -> (HealthSummary, [Workout]) {

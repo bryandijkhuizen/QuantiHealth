@@ -9,6 +9,7 @@ enum RDHealthRoute: Hashable {
     case heart(HeartRoute)
     case recovery
     case trainingLoad
+    case performance
     case sleep
     case report
     case bodyBattery
@@ -82,6 +83,8 @@ struct RDAppShell: View {
                     RDRecoveryDetailScreen()
                 case .trainingLoad:
                     RDTrainingLoadScreen()
+                case .performance:
+                    RDPerformanceScreen()
                 case .sleep:
                     RDSleepScreen()
                 case .report:

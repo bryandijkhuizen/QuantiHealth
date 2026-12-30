@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 import UIKit
 
 /// Strength workouts are logged in Progressa now. A workout that was still running in an older
@@ -48,6 +49,9 @@ final class TrainingHandoff: ObservableObject {
     @Published private(set) var leftover: Leftover?
     @Published private(set) var savingSetId: UUID?
     @Published var error: String?
+
+    /// A workout an older watch app is recording, mirrored to this iPhone.
+    var watchRecording: HKWorkoutSession?
 
     private let defaults: UserDefaults
 
@@ -105,14 +109,25 @@ final class TrainingHandoff: ObservableObject {
     func finish(model: AppModel) async {
         guard let leftover else { return }
         // The older version started the watch along with the workout. Leave any other recording alone.
-        let mirroring = PhoneWorkoutMirroringService.shared
-        if mirroring.mirroredActivity == .traditionalStrengthTraining, let start = mirroring.mirroredStart,
-           abs(start.timeIntervalSince(leftover.startedAt)) < 5 * 60 {
-            mirroring.endMirrored()
+        if let recording = watchRecording, recording.workoutConfiguration.activityType == .traditionalStrengthTraining,
+           let start = recording.startDate, abs(start.timeIntervalSince(leftover.startedAt)) < 5 * 60 {
+            watchRecording = nil
+            await end(recording)
         }
         await model.finishTrainingWorkout(leftover.workout.id)
         clear()
         await model.refreshTrainingWorkouts(showErrors: false)
+    }
+
+    /// The watch saves the workout when its session ends.
+    private func end(_ session: HKWorkoutSession) async {
+        // end() only works from .running or .stopped, not .paused.
+        if session.state == .paused {
+            session.resume()
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        session.stopActivity(with: .now)
+        session.end()
     }
 
     func clear() {

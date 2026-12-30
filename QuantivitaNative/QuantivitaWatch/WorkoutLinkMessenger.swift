@@ -26,84 +26,27 @@ struct WatchSessionSnapshot: Codable {
     }
 }
 
-/// The watch's latest GPS fix during an outdoor workout, sent to the iPhone over the mirrored
-/// workout session so Quantivita for Mac can draw the route while it is being run.
-struct WatchLivePosition: Codable, Equatable {
-    var latitude: Double
-    var longitude: Double
-
-    var encoded: Data? { try? JSONEncoder().encode(self) }
-    static func decode(_ data: Data) -> WatchLivePosition? { try? JSONDecoder().decode(WatchLivePosition.self, from: data) }
-}
-
-/// Sent by the watch the moment it saves a workout, so the iPhone can put it in the log and
-/// on the backend right away instead of waiting for the HKWorkout to sync over to the
-/// phone's Health store. `hkWorkoutUUID` is the saved HKWorkout's UUID — the same id the
-/// HealthKit anchored sync uses later, so the later full row replaces this one.
-struct WatchFinishedWorkoutEvent: Codable, Equatable {
-    static let kind = "workoutFinished"
-    var hkWorkoutUUID: String
-    var externalId: String?
-    var title: String?
-    var activityTypeRaw: UInt
-    var start: Date
-    var end: Date
-    var durationSeconds: Double
-    var energyKcal: Double
-    var distanceMeters: Double
-    var averageHeartRate: Double?
-    var maxHeartRate: Double?
-    var finishedAt: Date
-    /// GPS points the watch attached as the workout's route (outdoor sessions only). 0/nil
-    /// means the watch recorded no route.
-    var routePointCount: Int? = nil
-
-    var asEventPayload: [String: Any] {
-        ["kind": Self.kind, "payload": (try? JSONEncoder().encode(self)) ?? Data()]
-    }
-
-    static func decode(from event: [String: Any]) -> WatchFinishedWorkoutEvent? {
-        guard event["kind"] as? String == kind, let data = event["payload"] as? Data else { return nil }
-        return try? JSONDecoder().decode(WatchFinishedWorkoutEvent.self, from: data)
-    }
-}
-
 /// The WatchConnectivity channel between the iPhone and the watch app, next to HealthKit's own
 /// mirroring session. Compiled into both apps; only the methods common to WCSession on both
 /// platforms are used here.
 final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     static let shared = WorkoutLinkMessenger()
 
-    /// externalId -> (most recently known) finished HKWorkout UUID, filled in by the watch
-    /// once it saves the workout, read by the iPhone side after Finish. Also carries the
-    /// latest "what's on screen right now" snapshot (current exercise/set, Body Battery for
-    /// the watch's idle screens) — context is the right transport for all of that because
-    /// only the newest value ever matters; an earlier one being superseded before delivery
-    /// is fine.
+    /// The newest known state: what the watch's Home screen shows, and the id and type of a
+    /// mindful session the iPhone starts. Context fits because only the newest value matters.
     private(set) var lastKnownContext: [String: Any] = [:]
     var onContextChanged: (([String: Any]) -> Void)?
 
-    /// Discrete actions — "a set was logged", "the active exercise changed" — where losing
-    /// one to a later update winning (as context would) is wrong: each needs to arrive and
-    /// be applied once. transferUserInfo queues them in order and keeps retrying until
-    /// delivered, even across an app relaunch, unlike sendMessage which needs the
-    /// counterpart reachable right now.
-    ///
-    /// Several independent features each decode their own event kind out of the same stream
-    /// (workout set-logging on one side, Mindfulness's end/save command on the other) — a
-    /// single `var onEventReceived` would have the later feature to register silently
-    /// overwrite the earlier one's handler. `addEventHandler` instead keeps a list, so every
-    /// registered feature's handler always runs, each ignoring events it doesn't recognize.
+    /// One-shot messages (a mindful session was saved, or must end) that each have to arrive
+    /// once. transferUserInfo queues them in order and retries until delivered, even across a
+    /// relaunch. Every handler sees every event and ignores the kinds it doesn't know.
     private var eventHandlers: [([String: Any]) -> Void] = []
     func addEventHandler(_ handler: @escaping ([String: Any]) -> Void) {
         eventHandlers.append(handler)
     }
 
-    /// updateApplicationContext replaces the whole context in one call, but several
-    /// independent features (externalId at start, the finish-time summary metadata, the
-    /// idle/active session snapshot) each call `send` with only the keys they own — merging
-    /// onto what was last SENT (not received) keeps one feature's send from wiping another's
-    /// keys it never touched.
+    /// updateApplicationContext replaces the whole context, so each `send` is merged onto what was
+    /// last sent: one feature's keys must not wipe another's.
     private var lastSentContext: [String: Any] = [:]
 
     private override init() {
@@ -133,28 +76,11 @@ final class WorkoutLinkMessenger: NSObject, WCSessionDelegate {
     }
 
     /// Queued, ordered, retried-until-delivered — for one-shot actions a later update must
-    /// never silently replace (set logged, exercise switched). See `send` for continuously
+    /// never silently replace. See `send` for continuously
     /// superseded state instead.
     func sendEvent(_ event: [String: Any]) {
         guard WCSession.isSupported() else { return }
         WCSession.default.transferUserInfo(event)
-    }
-
-    /// For an event that should reach the iPhone *now*: sendMessage wakes the iOS app in the
-    /// background when it's reachable; otherwise (or if that fails) it falls back to the
-    /// queued transferUserInfo, delivered the next time the iPhone app runs. Handlers must be
-    /// idempotent — a failed sendMessage may still have been delivered.
-    func sendUrgentEvent(_ event: [String: Any]) {
-        guard WCSession.isSupported() else { return }
-        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
-            sendEvent(event)
-            return
-        }
-        WCSession.default.sendMessage(event, replyHandler: nil) { [weak self] _ in self?.sendEvent(event) }
-    }
-
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        for handler in eventHandlers { handler(message) }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {}

@@ -297,44 +297,4 @@ final class HealthWorkoutSyncTests: XCTestCase {
         XCTAssertEqual(body?["deletedIds"] as? [String], ["HK-0"])
         XCTAssertEqual(body?["trigger"] as? String, "observer")
     }
-
-    func testWatchFinishedEventBecomesALogRowWithTheHealthKitId() throws {
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        let event = WatchFinishedWorkoutEvent(
-            hkWorkoutUUID: "5A3F-UUID", externalId: "q-1", title: "Push day",
-            activityTypeRaw: HKWorkoutActivityType.traditionalStrengthTraining.rawValue,
-            start: start, end: start.addingTimeInterval(3000), durationSeconds: 2700,
-            energyKcal: 320, distanceMeters: 0, averageHeartRate: 118, maxHeartRate: 160, finishedAt: start.addingTimeInterval(3001)
-        )
-        XCTAssertEqual(WatchFinishedWorkoutEvent.decode(from: event.asEventPayload), event)
-        let workout = HealthKitService.watchFinishedWorkout(event)
-        XCTAssertEqual(workout.id, "5A3F-UUID")
-        XCTAssertEqual(workout.typeCode, 5)
-        XCTAssertEqual(workout.durationMinutes, 45)
-        XCTAssertEqual(workout.elapsedDurationMinutes, 50)
-        XCTAssertEqual(workout.importedVia, "watch-direct")
-        XCTAssertEqual(workout.distanceAvailable, false)
-        XCTAssertEqual(APIClient().workoutPayload(workout)["id"] as? String, "5A3F-UUID")
-    }
-
-    func testWatchFinishedEventCarriesRoutePointsAndStaysCompatibleWithOlderWatches() throws {
-        let start = Date(timeIntervalSince1970: 1_800_000_000)
-        let event = WatchFinishedWorkoutEvent(
-            hkWorkoutUUID: "RUN-UUID", externalId: "q-run", title: nil,
-            activityTypeRaw: HKWorkoutActivityType.running.rawValue,
-            start: start, end: start.addingTimeInterval(1800), durationSeconds: 1800,
-            energyKcal: 410, distanceMeters: 5200, averageHeartRate: 151, maxHeartRate: 178,
-            finishedAt: start.addingTimeInterval(1801), routePointCount: 640
-        )
-        XCTAssertEqual(WatchFinishedWorkoutEvent.decode(from: event.asEventPayload)?.routePointCount, 640)
-
-        // A watch on an older build sends no routePointCount: the iPhone treats that as
-        // "no watch route" and attaches its own GPS track.
-        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(event)) as? [String: Any])
-        legacy.removeValue(forKey: "routePointCount")
-        let payload: [String: Any] = ["kind": WatchFinishedWorkoutEvent.kind, "payload": try JSONSerialization.data(withJSONObject: legacy)]
-        let decoded = try XCTUnwrap(WatchFinishedWorkoutEvent.decode(from: payload))
-        XCTAssertNil(decoded.routePointCount)
-        XCTAssertEqual(decoded.hkWorkoutUUID, "RUN-UUID")
-    }
 }

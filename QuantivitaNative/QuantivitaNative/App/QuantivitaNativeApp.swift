@@ -25,10 +25,9 @@ struct QuantivitaNativeApp: App {
     init() {
         // Activates WCSession and registers the mirroring start handler right at launch,
         // not lazily — WCSession.isPaired/isWatchAppInstalled are unreliable until activation
-        // (asynchronous) has actually completed, and a workout started on the watch can
+        // (asynchronous) has actually completed, and a mindful session started on the watch can
         // attach at any moment.
         _ = WorkoutLinkMessenger.shared
-        _ = PhoneWorkoutMirroringService.shared
         _ = PhoneMindMirroringService.shared
         _ = TrainingHandoff.shared
     }

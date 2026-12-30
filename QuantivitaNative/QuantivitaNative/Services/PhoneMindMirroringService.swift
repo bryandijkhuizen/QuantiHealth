@@ -2,14 +2,14 @@ import Foundation
 import HealthKit
 import WatchConnectivity
 
-/// The Mindfulness equivalent of PhoneWorkoutMirroringService: starts the Watch recording a
+/// Starts the Watch recording a
 /// `.mindAndBody` HKWorkoutSession (heart rate only — never saved, see
 /// docs/design/mind/PROMPT.md §4) and mirrors it back to the iPhone for live heart rate
 /// display and pause/resume/end control. Falls back to a plain local timer (no heart rate)
 /// when no watch is reachable — MindSessionController owns that fallback, this service only
 /// ever represents "the watch path."
 ///
-/// Same minimum-iOS reasoning as PhoneWorkoutMirroringService: reading live heart rate off
+/// Reading live heart rate off
 /// the mirrored session needs `associatedWorkoutBuilder()`/`HKLiveWorkoutBuilder`, already
 /// covered by the app's iOS 26.0 deployment target.
 @MainActor
@@ -19,7 +19,7 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
     @Published var isRecordingOnWatch = false
     @Published var heartRateBpm: Double?
     @Published var lastError: String?
-    /// Mirrors PhoneWorkoutMirroringService.endedRemotely: set when the Watch's own End
+    /// Set when the Watch's own End
     /// button ended the mirrored session, not a tap on this iPhone's own End/minimize UI.
     @Published var endedRemotely = false
     /// Filled in once the Watch relays WatchMindSessionSavedEvent after actually saving the
@@ -33,6 +33,14 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
 
     private override init() {
         super.init()
+        // HealthKit keeps one handler per app. The only other recording that can still come in is
+        // one from a watch app of before training moved to Progressa.
+        store.workoutSessionMirroringStartHandler = { [weak self] session in
+            Task { @MainActor in
+                if session.workoutConfiguration.activityType == .mindAndBody { self?.attachMirrored(session) }
+                else { TrainingHandoff.shared.watchRecording = session }
+            }
+        }
         WorkoutLinkMessenger.shared.addEventHandler { [weak self] event in
             if let saved = WatchMindSessionSavedEvent.decode(from: event) {
                 Task { @MainActor in self?.lastSavedStats = saved }
@@ -82,8 +90,7 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
     func pause() { mirroredSession?.pause() }
     func resume() { mirroredSession?.resume() }
 
-    /// Relays "save" to the Watch, then ends the mirrored session — same two-step shape as
-    /// PhoneWorkoutMirroringService.finish(), needed because `.end()` alone can't tell the
+    /// Relays "save" to the Watch, then ends the mirrored session: two steps because `.end()` alone can't tell the
     /// Watch whether to save or discard (see WatchMindEndCommand).
     func finish() async {
         guard let mirroredSession, let externalId else { return }
@@ -105,8 +112,7 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
     }
 
     private func endMirroredSession(_ session: HKWorkoutSession) async {
-        // Cleared before .end(): same reentrancy reasoning as PhoneWorkoutMirroringService —
-        // this device's own HKWorkoutSessionDelegate callback can fire from .end() itself.
+        // Cleared before .end(): this device's own HKWorkoutSessionDelegate callback can fire from .end() itself.
         mirroredSession = nil
         mirroredBuilder = nil
         isRecordingOnWatch = false
@@ -171,17 +177,5 @@ extension PhoneMindMirroringService: HKLiveWorkoutBuilderDelegate {
                 self.heartRateBpm = statistics.mostRecentQuantity()?.doubleValue(for: unit)
             }
         }
-    }
-}
-
-extension PhoneMindMirroringService {
-    /// Registered once at app launch (see QuantivitaNativeApp.init) alongside
-    /// PhoneWorkoutMirroringService's own handler — HKHealthStore only allows one
-    /// `workoutSessionMirroringStartHandler` at a time, so both features share it and
-    /// dispatch by activity type.
-    static func attachIfMindSession(_ session: HKWorkoutSession) -> Bool {
-        guard session.workoutConfiguration.activityType == .mindAndBody else { return false }
-        Task { @MainActor in shared.attachMirrored(session) }
-        return true
     }
 }

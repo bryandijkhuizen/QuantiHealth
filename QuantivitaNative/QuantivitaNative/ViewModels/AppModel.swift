@@ -388,9 +388,7 @@ final class AppModel: ObservableObject {
             loaded = true
             summary = result.0
             healthConnectionLabel = result.0.hasAnyHealthData ? "Data available" : "Permission reviewed"
-            // Watch-direct rows only fill the gap until HealthKit's own copy (same id) arrives.
-            var fresh = merge(HealthWorkoutSync.shared.recentWatchWorkouts(), with: result.1)
-            fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            var fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: result.1)
             fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
             // Arrived while Health was being read: not in this result, but already on screen.
             let late = WorkoutArrivals.late(arrivedWorkoutIds.subtracting(arrivedBefore), shown: workouts, fresh: fresh)
@@ -790,6 +788,25 @@ final class AppModel: ObservableObject {
         let loadedIds = Set(workouts.map(\.id))
         let combined = workouts + summaries.filter { !loadedIds.contains($0.id) }
         return mergeState.applying(to: combined).filter { $0.startTime >= since }
+    }
+
+    /// Makes sure full workout detail (splits, samples, Strava data) covers `days` days, for
+    /// Performance's pace and power bests. Same fetch as "Load more", in one step.
+    func ensureWorkoutsLoaded(days: Int) async {
+        guard days > loadedWorkoutDays, !isLoadingMoreWorkouts, account != nil else { return }
+        let generation = sessionGeneration
+        isLoadingMoreWorkouts = true
+        defer { isLoadingMoreWorkouts = false }
+        do {
+            let fresh = try await health.load(days: days).1
+            guard generation == sessionGeneration, account != nil else { return }
+            var merged = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
+            merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
+            workouts = merged
+            loadedWorkoutDays = days
+            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
+            triggerStravaEnrichment(for: workouts)
+        } catch {}
     }
 
     /// A training log matched to a Health activity by its own times has no stored link yet:

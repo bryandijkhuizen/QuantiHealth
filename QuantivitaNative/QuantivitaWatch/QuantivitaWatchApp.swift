@@ -6,8 +6,14 @@ import HealthKit
 /// HKHealthStore.startWatchApp(with:) call, which only a mindful session uses: watchOS delivers
 /// the workout configuration here instead of a normal scene launch.
 final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
-    static let manager = WatchWorkoutManager()
+    static let home = WatchHomeModel()
+    static let leftover = WatchLeftoverWorkout()
     static let mindManager = WatchMindManager()
+
+    /// watchOS relaunched the app while a session was running.
+    func handleActiveWorkoutRecovery() {
+        Task { @MainActor in Self.leftover.recoverIfNeeded() }
+    }
 
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         guard workoutConfiguration.activityType == .mindAndBody else { return }
@@ -38,8 +44,9 @@ struct QuantivitaWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchWorkoutView()
-                .environmentObject(QuantivitaWatchDelegate.manager)
+            WatchRootView()
+                .environmentObject(QuantivitaWatchDelegate.home)
+                .environmentObject(QuantivitaWatchDelegate.leftover)
                 .environmentObject(QuantivitaWatchDelegate.mindManager)
         }
     }

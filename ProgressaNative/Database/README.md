@@ -32,6 +32,50 @@ account" in Progressa; apply it before the server version that calls it). Then
 see below. **Not for the live project without the
 §10.5 approval gate.**
 
+# Social
+
+`migrations/20270102_progressa_social.sql` is the base of friends, the feed and notifications
+(applied to production on 2026-12-30; change the database further with a new file). It needs
+`20261231_progressa_profiles_private.sql` (on the live project since 2026-12-30). It deletes no row
+and changes no privacy setting.
+
+- One set of rules (`social.can_view_post`, `social.can_view_profile`, `social.hidden_user`) decides
+  what everyone sees. The row policies, the functions of the old app (1.6.2, same signatures) and the
+  new `social_*` functions all use it. Schema `social` is not exposed by the API.
+- A public post of a private account is for its followers. `friends` means both follow each other.
+- A block works both ways and ends the following; the other person cannot see that it happened.
+- Reports go to the people in `public.admins`. Hiding a user hides everything of theirs.
+- New accounts are private. Under 16 is also private when the birth date is filled in later.
+- Push: the server claims notifications with `progressa_claim_pushes`. The trigger that sent every
+  notification to the old Supabase project is gone. Tokens are in `social.push_tokens`;
+  `push_devices` and `push_tokens` hold Firebase tokens of the old app and are not used.
+- Photos are in the private bucket `post-photos`, as `<user id>/<name>.jpg`.
+
+**Known effects.** Posts that were set to `private` or `friends` disappear for followers who could
+read them by mistake, and public posts of private accounts for everyone who does not follow them.
+Nobody can read posts, workouts or avatars without signing in.
+
+**Test** on a disposable cluster whose superuser is not called `postgres`, as on Supabase:
+
+```sh
+docker run -d --rm --name progressa-social-test -e POSTGRES_USER=supabase_admin -e POSTGRES_PASSWORD=x postgres:16-alpine
+for f in tests/progressa_social_fixture.sql migrations/20270102_progressa_social.sql tests/progressa_social.sql; do
+  docker exec -i progressa-social-test psql -U supabase_admin -v ON_ERROR_STOP=1 -q < "$f" || break
+done
+docker stop progressa-social-test
+```
+
+**Dry run** on the live project. It runs the whole migration and seven checks, then rolls back. It
+locks the social tables for as long as it takes, so choose a quiet moment. Every check prints what to
+expect. Connect as `supabase_admin`, because the files (`storage.objects`) belong to another role:
+
+```sh
+tests/progressa_social_dry_run.sh | psql "$DATABASE_URL"
+```
+
+**Order of release:** migration, server, app. The server without the migration only logs an error;
+the current apps keep working after the migration.
+
 # Progressa Pro
 
 `migrations/20270101_progressa_pro_subscriptions.sql` applies after `20261231_progressa_delete_user.sql`

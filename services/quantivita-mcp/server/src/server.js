@@ -51,6 +51,9 @@ import { registerProgressaPlanRoutes } from './progressa-plans.js';
 import { createProgressaSession } from './progressa-session.js';
 import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
 import { registerProgressaAccountRoutes } from './progressa-account.js';
+import { apnsConfig, createApnsSender } from './apns.js';
+import { startPushDelivery } from './progressa-push.js';
+import { registerProgressaInviteRoute } from './progressa-invite.js';
 import { createAppleVerifier } from './apple-signed-data.js';
 import { registerProgressaSubscriptionRoutes } from './progressa-subscription.js';
 import { createPostgresStore } from './postgres-store.js';
@@ -846,12 +849,25 @@ registerProgressaPlanRoutes(app, {
   withPlanLock,
   onChange: (accountId) => macLive.notify(accountId, 'plan'),
 });
+registerProgressaInviteRoute(app);
 registerProgressaAccountRoutes(app, {
   progressaSession, client: identityClient, readAccounts, writeAccounts, removeAccountFiles, withPlanLock,
   onFailure: (error) => observability.log('error', 'progressa_account_delete_failed', 'A Progressa account could not be deleted', {
     error_code: 'PROG-ACCOUNT-001', metadata: { cause: error?.message },
   }),
 });
+const apns = apnsConfig();
+if (apns && isSharedDbConfigured()) {
+  startPushDelivery({
+    client: identityClient, sender: createApnsSender(apns),
+    onResult: (result) => observability.log('warn', 'progressa_push_undelivered', 'Apple did not take some push messages', {
+      error_code: 'PROG-PUSH-002', metadata: result,
+    }),
+    onFailure: (error) => observability.log('error', 'progressa_push_failed', 'Push messages for Progressa could not be read', {
+      error_code: 'PROG-PUSH-001', metadata: { cause: error?.code || error?.message },
+    }),
+  });
+}
 registerProgressaSubscriptionRoutes(app, {
   progressaSession, client: identityClient, verifier: createAppleVerifier(),
   onFailure: (error) => observability.log('error', 'progressa_subscription_failed', 'A Progressa subscription could not be read or stored', {

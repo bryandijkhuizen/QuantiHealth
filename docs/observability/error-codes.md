@@ -39,6 +39,9 @@ Common meanings used in dashboards:
 | `PROG-PERF-001` | frontend | warn | Slow startup/load/query | Large local state or slow Supabase | Inspect duration and affected flow | `workout_load_slow` |
 | `PROG-PERF-002` | frontend | warn | Slow tab switch | Expensive rebuild or refetch | Inspect tab and duration metadata | `tab_switch_slow` |
 | `PROG-API-001` | api | error | API request failed with 5xx | Unhandled API/backend error | Inspect request route and server logs | `api_request_failed` |
+| `PROG-PUSH-001` | api | error | Push messages could not be read | Social migration missing, database down | Check the database code in `metadata.cause` | `progressa_push_failed` |
+| `PROG-PUSH-002` | api | warn | Apple did not take some push messages | Wrong APNs key, key ID or team ID (`InvalidProviderToken`), or Apple is busy | Check `metadata.reasons` | `progressa_push_undelivered` |
+| `PROG-CLEANUP-001` | api | error | Unused photos and old reports could not be deleted | Safety migration 20270103 missing, database or storage down | Check `metadata.cause`; it is tried again every ten minutes | `progressa_cleanup_failed` |
 | `PROG-SUBSCRIPTION-001` | api | error | Progressa Pro could not be read or stored | Migration 20270101 missing, database down | Check the database code in `metadata.cause` | `progressa_subscription_failed` |
 
 ## Quantivita

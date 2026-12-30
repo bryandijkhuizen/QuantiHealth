@@ -26,4 +26,8 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/SubscriptionTests \
   -only-testing:ProgressaNativeTests/ProStoreTests \
   -only-testing:ProgressaNativeTests/WatchLinkTests \
+  -only-testing:ProgressaNativeTests/SocialSliceTests \
+  -only-testing:ProgressaNativeTests/SocialFeedContractTests \
+  -only-testing:ProgressaNativeTests/NotificationSliceTests \
+  -only-testing:ProgressaNativeTests/AvatarServiceTests \
   CODE_SIGNING_ALLOWED=NO

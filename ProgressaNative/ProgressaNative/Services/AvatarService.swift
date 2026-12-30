@@ -1,12 +1,18 @@
 import Foundation
 
-actor ProgressaAvatarService {
+/// The photos of posts, in a bucket of their own.
+protocol PostPhotoStoring {
+    func uploadPostPhoto(_ data: Data, session: ProgressaSession) async throws -> String
+    func removePostPhoto(_ path: String, session: ProgressaSession) async throws
+}
+
+actor ProgressaAvatarService: PostPhotoStoring {
     static let shared = ProgressaAvatarService()
 
     private let baseURL: URL
     private let anonKey: String
     private let urlSession: URLSession
-    private var signedURLs: [String: URL] = [:]
+    private var signedURLs: [String: (url: URL, until: Date)] = [:]
 
     init(bundle: Bundle = .main, baseURL: URL? = nil, anonKey: String? = nil, urlSession: URLSession = .shared) {
         self.baseURL = baseURL
@@ -16,9 +22,9 @@ actor ProgressaAvatarService {
         self.urlSession = urlSession
     }
 
-    func signedURL(path: String, session: ProgressaSession) async throws -> URL {
-        if let cached = signedURLs[path] { return cached }
-        var request = try storageRequest("object/sign/avatars/\(encoded(path))", method: "POST", session: session)
+    func signedURL(bucket: String = "avatars", path: String, session: ProgressaSession) async throws -> URL {
+        if let cached = signedURLs[path], cached.until > .now { return cached.url }
+        var request = try storageRequest("object/sign/\(bucket)/\(encoded(path))", method: "POST", session: session)
         request.httpBody = try JSONSerialization.data(withJSONObject: ["expiresIn": 3600])
         let object = try await json(request)
         guard let value = object["signedURL"] as? String ?? object["signedUrl"] as? String else {
@@ -26,7 +32,7 @@ actor ProgressaAvatarService {
         }
         let finalValue = value.hasPrefix("http") ? value : "storage/v1/\(value.trimmingCharacters(in: CharacterSet(charactersIn: "/")))"
         guard let url = URL(string: finalValue, relativeTo: baseURL)?.absoluteURL else { throw ProgressaClientError.invalidResponse }
-        signedURLs[path] = url
+        signedURLs[path] = (url, .now.addingTimeInterval(3000)) // the address itself works for an hour
         return url
     }
 
@@ -54,6 +60,22 @@ actor ProgressaAvatarService {
         }
     }
 
+    static let postPhotos = "post-photos"
+
+    func uploadPostPhoto(_ data: Data, session: ProgressaSession) async throws -> String {
+        let path = "\(session.userId)/\(UUID().uuidString.lowercased()).jpg"
+        var upload = try storageRequest("object/\(Self.postPhotos)/\(encoded(path))", method: "POST", session: session)
+        upload.setValue("image/jpeg", forHTTPHeaderField: "content-type")
+        upload.httpBody = data
+        try await perform(upload)
+        return path
+    }
+
+    func removePostPhoto(_ path: String, session: ProgressaSession) async throws {
+        try await removeObject(path, bucket: Self.postPhotos, session: session)
+        signedURLs[path] = nil
+    }
+
     func clearCache() { signedURLs.removeAll() }
 
     private func updateProfile(path: String?, session: ProgressaSession) async throws {
@@ -68,8 +90,8 @@ actor ProgressaAvatarService {
         try await perform(request)
     }
 
-    private func removeObject(_ path: String, session: ProgressaSession) async throws {
-        var request = try storageRequest("object/avatars", method: "DELETE", session: session)
+    private func removeObject(_ path: String, bucket: String = "avatars", session: ProgressaSession) async throws {
+        var request = try storageRequest("object/\(bucket)", method: "DELETE", session: session)
         request.httpBody = try JSONSerialization.data(withJSONObject: ["prefixes": [path]])
         try await perform(request)
     }
@@ -99,7 +121,7 @@ actor ProgressaAvatarService {
         guard let http = response as? HTTPURLResponse else { throw ProgressaClientError.invalidResponse }
         guard 200..<300 ~= http.statusCode else {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            throw ProgressaClientError.server(http.statusCode, object?["message"] as? String ?? "Avatar request failed")
+            throw ProgressaClientError.server(http.statusCode, object?["message"] as? String ?? "The photo request failed")
         }
     }
 

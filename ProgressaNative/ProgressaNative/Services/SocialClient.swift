@@ -1,25 +1,48 @@
 import Foundation
 
 protocol SocialServing {
-    func fetchFeed(_ mode: FeedMode, session: ProgressaSession) async throws -> [SocialPost]
-    func createPost(text: String, visibility: String, session: ProgressaSession) async throws
+    /// The page after `last`, or the first one. Popular counts what is already shown instead.
+    func feed(_ mode: FeedMode, after last: SocialPost?, offset: Int, session: ProgressaSession) async throws -> [SocialPost]
+    func profilePosts(_ userId: String, after last: SocialPost?, session: ProgressaSession) async throws -> [SocialPost]
+    /// Nil when the post is gone or not for this user.
+    func post(_ id: String, session: ProgressaSession) async throws -> SocialPost?
+    func createPost(text: String, visibility: String, photoPath: String?, workoutId: String?, session: ProgressaSession) async throws -> SocialPost
     func updatePost(id: String, text: String, session: ProgressaSession) async throws
     func deletePost(id: String, session: ProgressaSession) async throws
-    func searchUsers(_ query: String, session: ProgressaSession) async throws -> [SocialUser]
-    func follow(_ userId: String, session: ProgressaSession) async throws -> String
-    func unfollow(_ userId: String, session: ProgressaSession) async throws
-    func followStatus(_ userId: String, session: ProgressaSession) async throws -> String
-    func followers(_ userId: String, session: ProgressaSession) async throws -> [SocialUser]
-    func following(_ userId: String, session: ProgressaSession) async throws -> [SocialUser]
-    func postLikers(_ postId: String, session: ProgressaSession) async throws -> [SocialUser]
-    func profilePosts(_ userId: String, session: ProgressaSession) async throws -> [SocialPost]
-    func isPostLiked(_ postId: String, session: ProgressaSession) async throws -> Bool
     func setPostLiked(_ liked: Bool, postId: String, session: ProgressaSession) async throws
-    func setCommentLiked(_ liked: Bool, commentId: String, session: ProgressaSession) async throws
-    func comments(_ postId: String, session: ProgressaSession) async throws -> [SocialComment]
-    func createComment(postId: String, text: String, parentId: String?, session: ProgressaSession) async throws
+    func postLikers(_ postId: String, session: ProgressaSession) async throws -> [SocialPerson]
+
+    func comments(_ postId: String, after last: SocialComment?, session: ProgressaSession) async throws -> [SocialComment]
+    func createComment(postId: String, text: String, parentId: String?, replyToId: String?, session: ProgressaSession) async throws
     func updateComment(id: String, text: String, session: ProgressaSession) async throws
     func deleteComment(id: String, session: ProgressaSession) async throws
+    func setCommentLiked(_ liked: Bool, commentId: String, session: ProgressaSession) async throws
+
+    func people(_ kind: SocialPeopleKind, query: String?, userId: String?, offset: Int, session: ProgressaSession) async throws -> [SocialPerson]
+    /// By id, or by the handle of an invite link. Nil when there is no such person for this user.
+    func profile(userId: String?, handle: String?, session: ProgressaSession) async throws -> SocialProfile?
+    func follow(_ userId: String, session: ProgressaSession) async throws -> FollowStatus
+    func unfollow(_ userId: String, session: ProgressaSession) async throws
+    /// Also takes away someone who already follows.
+    func respondToFollower(_ userId: String, accept: Bool, session: ProgressaSession) async throws
+
+    func setBlocked(_ blocked: Bool, userId: String, session: ProgressaSession) async throws
+    func setMuted(_ muted: Bool, userId: String, session: ProgressaSession) async throws
+    func report(kind: String, id: String, reason: SocialReportReason, details: String, session: ProgressaSession) async throws
+    func reports(open: Bool, offset: Int, session: ProgressaSession) async throws -> [SocialReport]
+    func moderate(_ report: SocialReport, hide: Bool, session: ProgressaSession) async throws
+}
+
+/// The server said no, with a sentence for the user.
+struct SocialRefusal: LocalizedError {
+    let errorDescription: String?
+}
+
+enum SocialPage {
+    static let posts = 20
+    static let comments = 100
+    static let people = 30
+    static let reports = 50
 }
 
 final class SocialClient: SocialServing {
@@ -38,106 +61,50 @@ final class SocialClient: SocialServing {
         self.urlSession = urlSession
     }
 
-    func fetchFeed(_ mode: FeedMode, session: ProgressaSession) async throws -> [SocialPost] {
-        let name: String
-        var body: [String: Any] = ["p_before": NSNull(), "p_lim": 25]
-        switch mode {
-        case .following: name = "list_feed_posts_following"
-        case .recent: name = "list_feed_posts_recent"
-        case .popular: name = "list_feed_posts_popular"; body["p_since_days"] = 7
-        }
-        return try await enrichedPosts(rows(from: await rpc(name, body: body, session: session)), session: session)
+    // MARK: Posts
+
+    func feed(_ mode: FeedMode, after last: SocialPost?, offset: Int, session: ProgressaSession) async throws -> [SocialPost] {
+        var body: [String: Any] = ["p_mode": mode.rawValue.lowercased(), "p_lim": SocialPage.posts]
+        if mode == .popular { body["p_offset"] = offset } else { addCursor(last?.cursor, last?.id, to: &body, before: true) }
+        return try rows(from: await rpc("social_feed", body: body, session: session)).compactMap(post)
     }
 
-    func createPost(text: String, visibility: String, session: ProgressaSession) async throws {
-        var request = try restRequest(table: "posts", method: "POST", session: session)
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "author_id": session.userId, "type": "post", "text": text, "visibility": visibility,
-        ])
-        try await perform(request)
+    func profilePosts(_ userId: String, after last: SocialPost?, session: ProgressaSession) async throws -> [SocialPost] {
+        var body: [String: Any] = ["p_user_id": userId, "p_lim": SocialPage.posts]
+        addCursor(last?.cursor, last?.id, to: &body, before: true)
+        return try rows(from: await rpc("social_profile_posts", body: body, session: session)).compactMap(post)
+    }
+
+    func post(_ id: String, session: ProgressaSession) async throws -> SocialPost? {
+        (try await rpc("social_post", body: ["p_post_id": id], session: session) as? [String: Any]).flatMap(post)
+    }
+
+    func createPost(text: String, visibility: String, photoPath: String?, workoutId: String?, session: ProgressaSession) async throws -> SocialPost {
+        var body: [String: Any] = ["p_text": text, "p_visibility": visibility]
+        if let photoPath { body["p_photo_path"] = photoPath }
+        if let workoutId { body["p_workout_id"] = workoutId }
+        guard let row = try await rpc("social_create_post", body: body, session: session) as? [String: Any], let post = post(row) else {
+            throw ProgressaClientError.invalidResponse
+        }
+        return post
     }
 
     func updatePost(id: String, text: String, session: ProgressaSession) async throws {
         var request = try restRequest(table: "posts", method: "PATCH", session: session, filters: [
             URLQueryItem(name: "id", value: "eq.\(id)"), URLQueryItem(name: "author_id", value: "eq.\(session.userId)"),
         ])
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text])
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["text": text.isEmpty ? NSNull() : text as Any])
         try await perform(request)
     }
 
     func deletePost(id: String, session: ProgressaSession) async throws {
-        if let shareRequest = try? restRequest(table: "post_workout_shares", method: "DELETE", session: session, filters: [
-            URLQueryItem(name: "post_id", value: "eq.\(id)"),
-        ]) {
-            try? await perform(shareRequest)
-        }
         try await perform(try restRequest(table: "posts", method: "DELETE", session: session, filters: [
             URLQueryItem(name: "id", value: "eq.\(id)"), URLQueryItem(name: "author_id", value: "eq.\(session.userId)"),
         ]))
     }
 
-    func searchUsers(_ query: String, session: ProgressaSession) async throws -> [SocialUser] {
-        let trimmed = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(50))
-        let name = trimmed.isEmpty ? "suggest_users" : "search_users"
-        let body: [String: Any] = trimmed.isEmpty ? ["lim": 30] : ["q": trimmed, "lim": 30]
-        return try rows(from: await rpc(name, body: body, session: session)).compactMap { row in
-            guard let id = string(row["user_id"]), id != session.userId else { return nil }
-            return SocialUser(
-                userId: id, fullName: string(row["full_name"]) ?? "Unknown",
-                handle: normalizedHandle(row), country: string(row["country"]), avatarPath: string(row["avatar_path"]),
-                profileVisibility: string(row["profile_visibility"]) ?? "public"
-            )
-        }
-    }
-
-    func follow(_ userId: String, session: ProgressaSession) async throws -> String {
-        status(from: try await rpc("request_follow", body: ["p_target": userId], session: session), fallback: "accepted")
-    }
-
-    func unfollow(_ userId: String, session: ProgressaSession) async throws {
-        _ = try await rpc("unfollow", body: ["p_target": userId], session: session)
-    }
-
-    func followStatus(_ userId: String, session: ProgressaSession) async throws -> String {
-        status(from: try await rpc("get_follow_status", body: ["p_target": userId], session: session), fallback: "none")
-    }
-
-    func followers(_ userId: String, session: ProgressaSession) async throws -> [SocialUser] {
-        try rows(from: await rpc("list_followers", body: ["uid": userId, "lim": 200], session: session)).compactMap(socialUser)
-    }
-
-    func following(_ userId: String, session: ProgressaSession) async throws -> [SocialUser] {
-        try rows(from: await rpc("list_following", body: ["uid": userId, "lim": 200], session: session)).compactMap(socialUser)
-    }
-
-    func postLikers(_ postId: String, session: ProgressaSession) async throws -> [SocialUser] {
-        try rows(from: await rpc("list_post_likers", body: ["p_post_id": postId, "p_lim": 100], session: session)).compactMap(socialUser)
-    }
-
-    private func socialUser(_ row: [String: Any]) -> SocialUser? {
-        guard let id = string(row["user_id"]) else { return nil }
-        return SocialUser(
-            userId: id, fullName: string(row["full_name"]) ?? "Unknown",
-            handle: normalizedHandle(row), country: string(row["country"]),
-            avatarPath: string(row["avatar_path"]), profileVisibility: string(row["profile_visibility"]) ?? "public"
-        )
-    }
-
-    func profilePosts(_ userId: String, session: ProgressaSession) async throws -> [SocialPost] {
-        let own = userId == session.userId
-        let body: [String: Any] = own ? ["p_uid": userId, "p_lim": 30] : ["p_profile_uid": userId, "p_lim": 30]
-        let rows = try rows(from: await rpc(own ? "list_posts_for_profile" : "list_posts_for_public_profile", body: body, session: session))
-        return try await enrichedPosts(rows, session: session)
-    }
-
-    func isPostLiked(_ postId: String, session: ProgressaSession) async throws -> Bool {
-        var request = try restRequest(table: "post_likes", method: "GET", session: session, filters: [
-            .init(name: "select", value: "post_id"), .init(name: "post_id", value: "eq.\(postId)"),
-            .init(name: "user_id", value: "eq.\(session.userId)"), .init(name: "limit", value: "1"),
-        ])
-        request.setValue("application/json", forHTTPHeaderField: "accept")
-        let (data, response) = try await urlSession.data(for: request); try validate(response, data: data)
-        return ((try JSONSerialization.jsonObject(with: data) as? [[String: Any]])?.isEmpty == false)
+    func postLikers(_ postId: String, session: ProgressaSession) async throws -> [SocialPerson] {
+        try rows(from: await rpc("list_post_likers", body: ["p_post_id": postId, "p_lim": 100], session: session)).compactMap(person)
     }
 
     func setPostLiked(_ liked: Bool, postId: String, session: ProgressaSession) async throws {
@@ -153,46 +120,29 @@ final class SocialClient: SocialServing {
         }
     }
 
-    func setCommentLiked(_ liked: Bool, commentId: String, session: ProgressaSession) async throws {
-        if liked {
-            var request = try restRequest(table: "post_comment_likes", method: "POST", session: session)
-            request.setValue("resolution=ignore-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["comment_id": commentId, "user_id": session.userId])
-            try await perform(request)
-        } else {
-            try await perform(try restRequest(table: "post_comment_likes", method: "DELETE", session: session, filters: [
-                .init(name: "comment_id", value: "eq.\(commentId)"), .init(name: "user_id", value: "eq.\(session.userId)"),
-            ]))
-        }
-    }
+    // MARK: Comments
 
-    func comments(_ postId: String, session: ProgressaSession) async throws -> [SocialComment] {
-        let request = try restRequest(table: "post_comments", method: "GET", session: session, filters: [
-            .init(name: "select", value: "id,post_id,user_id,parent_comment_id,text,created_at,edited_at,profiles:profiles!post_comments_user_id_fkey(full_name,handle,avatar_path),likes_count:post_comment_likes(count),i_liked:post_comment_likes!left(user_id)"),
-            .init(name: "post_id", value: "eq.\(postId)"), .init(name: "order", value: "created_at.asc"), .init(name: "limit", value: "300"),
-        ])
-        let (data, response) = try await urlSession.data(for: request); try validate(response, data: data)
-        guard let values = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw ProgressaClientError.invalidResponse }
-        return values.compactMap { row in
+    func comments(_ postId: String, after last: SocialComment?, session: ProgressaSession) async throws -> [SocialComment] {
+        var body: [String: Any] = ["p_post_id": postId, "p_lim": SocialPage.comments]
+        addCursor(last?.cursor, last?.id, to: &body, before: false)
+        return try rows(from: await rpc("social_comments", body: body, session: session)).compactMap { row in
             guard let id = string(row["id"]), let user = string(row["user_id"]), let text = string(row["text"]),
                   let created = date(row["created_at"]) else { return nil }
-            let profile = row["profiles"] as? [String: Any]
-            let countRows = row["likes_count"] as? [[String: Any]]
-            let likedRows = row["i_liked"] as? [[String: Any]]
             return SocialComment(
-                id: id, postId: postId, userId: user, parentId: string(row["parent_comment_id"]), text: text,
-                createdAt: created, editedAt: date(row["edited_at"]), authorName: string(profile?["full_name"]) ?? "User",
-                authorHandle: string(profile?["handle"]), avatarPath: string(profile?["avatar_path"]),
-                likeCount: integer(countRows?.first?["count"]),
-                isLiked: likedRows?.contains(where: { string($0["user_id"]) == session.userId }) == true
+                id: id, postId: postId, userId: user, parentId: string(row["parent_comment_id"]), replyToId: string(row["reply_to_comment_id"]),
+                text: text, createdAt: created, cursor: string(row["created_at"]), editedAt: date(row["edited_at"]),
+                authorName: string(row["author_name"]) ?? "User", authorHandle: string(row["author_handle"]),
+                avatarPath: string(row["author_avatar_path"]), likeCount: integer(row["like_count"]),
+                isLiked: boolean(row["viewer_has_liked"]), isHidden: boolean(row["hidden"])
             )
         }
     }
 
-    func createComment(postId: String, text: String, parentId: String?, session: ProgressaSession) async throws {
+    func createComment(postId: String, text: String, parentId: String?, replyToId: String?, session: ProgressaSession) async throws {
         var request = try restRequest(table: "post_comments", method: "POST", session: session)
         var body: [String: Any] = ["post_id": postId, "user_id": session.userId, "text": text]
         if let parentId { body["parent_comment_id"] = parentId }
+        if let replyToId { body["reply_to_comment_id"] = replyToId }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         try await perform(request)
     }
@@ -213,12 +163,105 @@ final class SocialClient: SocialServing {
         ]))
     }
 
+    func setCommentLiked(_ liked: Bool, commentId: String, session: ProgressaSession) async throws {
+        if liked {
+            var request = try restRequest(table: "post_comment_likes", method: "POST", session: session)
+            request.setValue("resolution=ignore-duplicates,return=minimal", forHTTPHeaderField: "Prefer")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["comment_id": commentId, "user_id": session.userId])
+            try await perform(request)
+        } else {
+            try await perform(try restRequest(table: "post_comment_likes", method: "DELETE", session: session, filters: [
+                .init(name: "comment_id", value: "eq.\(commentId)"), .init(name: "user_id", value: "eq.\(session.userId)"),
+            ]))
+        }
+    }
+
+    // MARK: People
+
+    func people(_ kind: SocialPeopleKind, query: String?, userId: String?, offset: Int, session: ProgressaSession) async throws -> [SocialPerson] {
+        var body: [String: Any] = ["p_kind": kind.rawValue, "p_offset": offset, "p_lim": SocialPage.people]
+        if let query { body["p_query"] = query }
+        if let userId { body["p_user_id"] = userId }
+        return try rows(from: await rpc("social_people", body: body, session: session)).compactMap(person)
+    }
+
+    func profile(userId: String?, handle: String?, session: ProgressaSession) async throws -> SocialProfile? {
+        let body: [String: Any] = userId.map { ["p_user_id": $0] } ?? ["p_handle": handle ?? ""]
+        guard let row = try await rpc("social_profile", body: body, session: session) as? [String: Any], let person = person(row) else { return nil }
+        return SocialProfile(
+            person: person, canView: boolean(row["can_view"]),
+            followers: integer(row["followers_count"]), following: integer(row["following_count"])
+        )
+    }
+
+    func follow(_ userId: String, session: ProgressaSession) async throws -> FollowStatus {
+        let value = try await rpc("request_follow", body: ["p_target": userId], session: session)
+        let object = (value as? [[String: Any]])?.first ?? value as? [String: Any]
+        guard let status = string(object?["status"]).flatMap({ FollowStatus(rawValue: $0.lowercased()) }) else { throw ProgressaClientError.invalidResponse }
+        return status
+    }
+
+    func unfollow(_ userId: String, session: ProgressaSession) async throws {
+        try await rpc("unfollow", body: ["p_target": userId], session: session)
+    }
+
+    func respondToFollower(_ userId: String, accept: Bool, session: ProgressaSession) async throws {
+        try await rpc("respond_follow_request", body: ["p_follower": userId, "p_action": accept ? "accept" : "reject"], session: session)
+    }
+
+    // MARK: Safety
+
+    func setBlocked(_ blocked: Bool, userId: String, session: ProgressaSession) async throws {
+        try await rpc("social_block", body: ["p_user_id": userId, "p_blocked": blocked], session: session)
+    }
+
+    func setMuted(_ muted: Bool, userId: String, session: ProgressaSession) async throws {
+        try await rpc("social_mute", body: ["p_user_id": userId, "p_muted": muted], session: session)
+    }
+
+    func report(kind: String, id: String, reason: SocialReportReason, details: String, session: ProgressaSession) async throws {
+        try await rpc("social_report", body: [
+            "p_target_type": kind, "p_target_id": id, "p_reason": reason.rawValue, "p_details": details,
+        ], session: session)
+    }
+
+    func reports(open: Bool, offset: Int, session: ProgressaSession) async throws -> [SocialReport] {
+        let body: [String: Any] = ["p_open": open, "p_offset": offset, "p_lim": SocialPage.reports]
+        return try rows(from: await rpc("social_reports", body: body, session: session)).compactMap { row in
+            guard let kind = string(row["target_type"]), let id = string(row["target_id"]), let user = string(row["user_id"]) else { return nil }
+            return SocialReport(
+                kind: kind, targetId: id, status: string(row["status"]) ?? "open", latestAt: date(row["latest_at"]) ?? .distantPast,
+                count: integer(row["reports"]), reasons: row["reasons"] as? [String] ?? [], details: row["details"] as? [String] ?? [],
+                reportedText: string(row["reported_text"]), currentText: string(row["current_text"]), isGone: boolean(row["gone"]),
+                photoPath: string(row["photo_path"]), userId: user, userName: string(row["user_name"]) ?? "User",
+                userHandle: string(row["user_handle"]), userAvatarPath: string(row["user_avatar_path"])
+            )
+        }
+    }
+
+    func moderate(_ report: SocialReport, hide: Bool, session: ProgressaSession) async throws {
+        try await rpc("social_moderate", body: [
+            "p_target_type": report.kind, "p_target_id": report.targetId, "p_action": hide ? "hide" : "dismiss",
+        ], session: session)
+    }
+
+    // MARK: Requests
+
+    /// Pages go by the exact time of the last row; a rounded one would skip or repeat a post.
+    private func addCursor(_ time: String?, _ id: String?, to body: inout [String: Any], before: Bool) {
+        guard let time, let id else { return }
+        body[before ? "p_before" : "p_after"] = time
+        body[before ? "p_before_id" : "p_after_id"] = id
+    }
+
+    @discardableResult
     private func rpc(_ name: String, body: [String: Any], session: ProgressaSession) async throws -> Any {
         var request = try restRequest(table: "rpc/\(name)", method: "POST", session: session)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await urlSession.data(for: request)
         try validate(response, data: data)
-        return try JSONSerialization.jsonObject(with: data)
+        // Functions without a result answer with nothing, and a missing post is a bare null.
+        return data.isEmpty ? NSNull() : try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
     }
 
     private func restRequest(table: String, method: String, session: ProgressaSession, filters: [URLQueryItem] = []) throws -> URLRequest {
@@ -243,6 +286,11 @@ final class SocialClient: SocialServing {
         guard let http = response as? HTTPURLResponse else { throw ProgressaClientError.invalidResponse }
         guard 200..<300 ~= http.statusCode else {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            switch string(object?["code"]) {
+            case "P0001": throw SocialRefusal(errorDescription: string(object?["message"])) // raised by our own rules, written for people
+            case "42501": throw SocialRefusal(errorDescription: "You cannot do this right now.")
+            default: break
+            }
             throw ProgressaClientError.server(http.statusCode, string(object?["message"] ?? object?["error"]) ?? "Request failed")
         }
     }
@@ -252,67 +300,27 @@ final class SocialClient: SocialServing {
         return rows
     }
 
-    private func enrichedPosts(_ rows: [[String: Any]], session: ProgressaSession) async throws -> [SocialPost] {
-        var posts = rows.map(post)
-        let authorIDs = Set(posts.map(\.authorId).filter { !$0.isEmpty })
-        if !authorIDs.isEmpty {
-            let profiles = try await restRows(table: "profiles", filters: [
-                .init(name: "select", value: "user_id,full_name,handle,avatar_path,profile_visibility"),
-                .init(name: "user_id", value: "in.(\(authorIDs.joined(separator: ",")))"),
-            ], session: session)
-            let byID = Dictionary(uniqueKeysWithValues: profiles.compactMap { row -> (String, [String: Any])? in
-                guard let id = string(row["user_id"]) else { return nil }; return (id, row)
-            })
-            for index in posts.indices {
-                guard let profile = byID[posts[index].authorId] else { continue }
-                posts[index].authorName = string(profile["full_name"]) ?? posts[index].authorName
-                posts[index].authorHandle = string(profile["handle"]) ?? posts[index].authorHandle
-                posts[index].avatarPath = string(profile["avatar_path"]) ?? posts[index].avatarPath
-            }
-        }
-
-        let workoutPostIDs = posts.filter { $0.type == "workout_share" }.map(\.id)
-        if !workoutPostIDs.isEmpty {
-            let shares = try await restRows(table: "post_workout_shares", filters: [
-                .init(name: "select", value: "post_id,workout_id,workout_title,snapshot"),
-                .init(name: "post_id", value: "in.(\(workoutPostIDs.joined(separator: ",")))"),
-            ], session: session)
-            let byPost = Dictionary(uniqueKeysWithValues: shares.compactMap { row -> (String, [String: Any])? in
-                guard let id = string(row["post_id"]) else { return nil }; return (id, row)
-            })
-            for index in posts.indices {
-                guard let share = byPost[posts[index].id] else { continue }
-                let title = string(share["workout_title"]) ?? posts[index].workoutTitle ?? "Workout"
-                posts[index].workoutTitle = title
-                posts[index].workoutShare = workoutSnapshot(
-                    share["snapshot"], workoutId: string(share["workout_id"]) ?? "", title: title
-                )
-            }
-        }
-        return posts
-    }
-
-    private func restRows(table: String, filters: [URLQueryItem], session: ProgressaSession) async throws -> [[String: Any]] {
-        let request = try restRequest(table: table, method: "GET", session: session, filters: filters)
-        let (data, response) = try await urlSession.data(for: request); try validate(response, data: data)
-        guard let result = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw ProgressaClientError.invalidResponse }
-        return result
-    }
-
-    private func post(_ row: [String: Any]) -> SocialPost {
-        let created = date(row["effective_created_at"] ?? row["created_at"]) ?? .distantPast
-        let title = string(row["workout_title"] ?? row["workoutTitle"])
+    private func post(_ row: [String: Any]) -> SocialPost? {
+        guard let id = string(row["id"]), let author = string(row["author_id"]), let created = date(row["created_at"]) else { return nil }
+        let title = string(row["workout_title"])
         return SocialPost(
-            id: string(row["id"]) ?? UUID().uuidString, authorId: string(row["author_id"]) ?? "",
-            text: string(row["text"]), visibility: string(row["visibility"]) ?? "public", createdAt: created,
-            authorName: string(row["author_name"] ?? row["author_full_name"] ?? row["full_name"]) ?? "User",
-            authorHandle: string(row["author_handle"] ?? row["handle"]), avatarPath: string(row["author_avatar_path"] ?? row["avatar_path"]),
-            type: string(row["type"]) ?? "post", workoutTitle: title,
-            workoutShare: workoutSnapshot(
-                row["workout_snapshot"] ?? row["workoutSnapshot"] ?? row["snapshot"],
-                workoutId: string(row["workout_id"] ?? row["workoutId"]) ?? "", title: title ?? "Workout"
-            ),
-            likeCount: integer(row["like_count"] ?? row["likes_count"]), commentsCount: integer(row["comments_count"])
+            id: id, authorId: author, text: string(row["text"]), visibility: string(row["visibility"]) ?? "public",
+            createdAt: created, cursor: string(row["created_at"]), authorName: string(row["author_name"]) ?? "User",
+            authorHandle: string(row["author_handle"]), avatarPath: string(row["author_avatar_path"]),
+            type: string(row["type"]) ?? "post", photoPath: string(row["photo_path"]), workoutTitle: title,
+            workoutShare: workoutSnapshot(row["workout_snapshot"], workoutId: string(row["workout_id"]) ?? "", title: title ?? "Workout"),
+            likeCount: integer(row["like_count"]), commentsCount: integer(row["comments_count"]),
+            liked: boolean(row["viewer_has_liked"]), hidden: boolean(row["hidden"])
+        )
+    }
+
+    private func person(_ row: [String: Any]) -> SocialPerson? {
+        guard let id = string(row["user_id"]) else { return nil }
+        return SocialPerson(
+            userId: id, fullName: string(row["full_name"]) ?? "User", handle: string(row["handle"]), avatarPath: string(row["avatar_path"]),
+            isPrivate: string(row["profile_visibility"]) == "private",
+            follow: string(row["follow_status"]).flatMap(FollowStatus.init), followsMe: string(row["follows_me"]).flatMap(FollowStatus.init),
+            isFriend: boolean(row["is_friend"]), isMuted: boolean(row["muted"]), isBlocked: boolean(row["blocked"])
         )
     }
 
@@ -359,17 +367,7 @@ final class SocialClient: SocialServing {
         return string(value).flatMap(Int.init)
     }
 
-    private func status(from value: Any, fallback: String) -> String {
-        let object = (value as? [[String: Any]])?.first ?? value as? [String: Any]
-        return string(object?["status"])?.lowercased() ?? fallback
-    }
-
-    private func normalizedHandle(_ row: [String: Any]) -> String? {
-        for key in ["handle", "username", "user_handle", "profile_handle"] {
-            if let value = string(row[key]) { return value.hasPrefix("@") ? String(value.dropFirst()) : value }
-        }
-        return nil
-    }
+    private func boolean(_ value: Any?) -> Bool { (value as? NSNumber)?.boolValue ?? false }
 
     private func string(_ value: Any?) -> String? {
         guard let value, !(value is NSNull) else { return nil }

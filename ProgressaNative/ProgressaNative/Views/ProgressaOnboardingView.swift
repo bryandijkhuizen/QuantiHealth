@@ -46,7 +46,7 @@ struct ProgressaOnboardingView: View {
                         LabeledContent("Birthdate", value: birthdate?.formatted(date: .numeric, time: .omitted) ?? "Select")
                     }
                 } header: { Text("Personal details").pgHeader() } footer: {
-                    Text("Your birthdate is used for estimates and is not shown on your profile.").foregroundStyle(PGColor.muted)
+                    Text("Your birthdate is used for estimates and is not shown on your profile. New profiles are private: you approve who follows you. You can change this later under Me.").foregroundStyle(PGColor.muted)
                 }
                 .pgRow()
                 Section {

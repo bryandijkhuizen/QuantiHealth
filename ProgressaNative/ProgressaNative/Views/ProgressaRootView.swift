@@ -255,27 +255,28 @@ private struct ProgressaResetPasswordView: View {
 
 private struct ProgressaTabs: View {
     @EnvironmentObject private var model: ProgressaModel
+    @EnvironmentObject private var notifications: ProgressaNotificationModel
     @State private var selection = 0
     @State private var keyboardVisible = false
 
     /// A workout in progress stays one tap away. The Workouts tab has its own card for it.
     private var showsResumeBar: Bool { model.activeWorkout != nil && selection != 1 }
 
-    private let items = [
-        PGTabItem(title: "Feed", systemImage: "bubble.left.and.bubble.right"),
+    private var items: [PGTabItem] { [
+        PGTabItem(title: "Feed", systemImage: "bubble.left.and.bubble.right", hasNews: notifications.status.unread > 0),
         PGTabItem(title: "Workouts", systemImage: "dumbbell"),
         PGTabItem(title: "Stats", systemImage: "chart.bar"),
         PGTabItem(title: "Measure", systemImage: "ruler"),
         PGTabItem(title: "Me", systemImage: "person"),
-    ]
+    ] }
 
     var body: some View {
         TabView(selection: $selection) {
-            NavigationStack { ProgressaFeedView() }.toolbar(.hidden, for: .tabBar).tag(0)
+            SocialStack(opensLinks: true) { ProgressaFeedView() }.toolbar(.hidden, for: .tabBar).tag(0)
             NavigationStack { ProgressaWorkoutsView() }.toolbar(.hidden, for: .tabBar).tag(1)
             NavigationStack { ProgressaStatsView() }.toolbar(.hidden, for: .tabBar).tag(2)
             NavigationStack { ProgressaMeasurementsView() }.toolbar(.hidden, for: .tabBar).tag(3)
-            NavigationStack { ProgressaMoreView() }.toolbar(.hidden, for: .tabBar).tag(4)
+            SocialStack { ProgressaMoreView() }.toolbar(.hidden, for: .tabBar).tag(4)
         }
         // The pill floats over the tabs; screens reserve its height through `pgTabBarInset`
         // so list ends and bottom bars (such as Finish workout) stay above it.
@@ -293,7 +294,9 @@ private struct ProgressaTabs: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
-        .onAppear { if model.workoutRoute != nil { selection = 1 } }
+        .onChange(of: model.socialRoute) { route in if route != nil { selection = 0 } }
+        .onAppear { if model.workoutRoute != nil { selection = 1 } else if model.socialRoute != nil { selection = 0 } }
+        .socialAlert()
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
     }
 }
@@ -491,6 +494,7 @@ struct ProgressaWorkoutDetail: View {
     @State private var editingBase: ProgressaExercise?
     @State private var showingSequence = false
     @State private var showingTimes = false
+    @State private var showingShare = false
     @State private var editMode: EditMode = .inactive
     @State private var finishing: FinishTarget?
     @State private var showingSettings = false
@@ -632,11 +636,15 @@ struct ProgressaWorkoutDetail: View {
                         editMode = editMode.isEditing ? .inactive : .active
                     }
                     Button("Workout Settings", systemImage: "gearshape") { showingSettings = true }
+                    if let workout, !workout.isInProgress, workout.totalSets > 0 {
+                        Button("Share to Feed", systemImage: "square.and.arrow.up") { showingShare = true }
+                    }
                     Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 } label: { Image(systemName: "ellipsis").accessibilityLabel("Workout options") }.disabled(workout == nil)
             }
         }
         .environment(\.editMode, $editMode)
+        .sheet(isPresented: $showingShare) { SocialPostEditor(workoutId: workoutId) }
         .sheet(isPresented: $showingTimes) { if let workout { WorkoutTimesEditor(workout: workout) } }
         .sheet(item: $editingBase) { LoggedBaseEditor(workout: workoutId, exercise: $0) }
         .sheet(isPresented: $showingSequence) { WorkoutSequenceEditor(workoutID: workoutId) }

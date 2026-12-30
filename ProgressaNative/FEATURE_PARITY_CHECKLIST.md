@@ -20,7 +20,7 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 
 - [x] Native tab shell: Feed, Workouts, Stats, Measurements, Me.
 - [~] Home feed and own workout overview; Flutter news banner, combined dashboard and premium presentation remain.
-- [ ] Notification badge and deep-link routing across every Flutter route.
+- [~] Unread badge (tab, inbox, app icon) and routing of notifications and profile links; other Flutter routes remain.
 - [ ] Changelog/news presentation.
 
 ## 3. Workouts
@@ -77,13 +77,19 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 - [x] Feed and profile posts enrich author names/private avatars and render strength, cardio and non-fitness activity workout cards. `T`
 - [x] Twitter-style post detail (post on top, comments below, reply composer) with a liker list. `T`
 - [ ] Comment liker lists.
-- [~] Rich workout post preview cards (strength + non-fitness health card with GPS route map) exist; dedicated friend snapshot viewer sheet remains.
+- [~] Workout post cards (strength, and old activity posts without a map) exist; dedicated friend snapshot viewer sheet remains.
+- [x] Paged feed, profile posts, comments and people lists. `T`
+- [x] Share a finished workout, with an optional photo in a private bucket. `T`
+- [x] @handle mentions open the profile. `T`
 - [ ] Repost/share workflow.
 - [ ] Realtime feed/comment refresh.
 
 ## 7. People and profiles
 
 - [x] User search and suggestions. `T`
+- [x] Friends screen: incoming and sent requests, friends, invite by link. `T`
+- [x] Block, mute, remove follower, and report a post, comment or person. `T`
+- [x] Reports for admins: hide or dismiss.
 - [x] Follow/request/unfollow state. `T`
 - [x] Public profile summary and profile posts.
 - [x] Followers/following lists with profile navigation. `T`
@@ -122,10 +128,10 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 
 - [x] Notifications inbox, read state and follow-request handling. `T`
 - [~] Pagination currently loads the latest 80; incremental paging remains.
-- [ ] Push permission, APNs token registration and device cleanup.
-- [x] Notification preferences for follows, likes and comments. `T`
+- [~] Push permission, APNs token registration and device cleanup. `T`; delivery on a physical iPhone still has to be checked.
+- [x] Notification preferences per kind: likes, comments, replies, mentions, followers, requests. `T`
 - [ ] Plateau and supplement notification preferences.
-- [ ] Push routing to posts, profiles, workouts and reminders.
+- [~] Push routing to posts, profiles and reports; workouts and reminders remain. `T`
 - [ ] App badge synchronization.
 
 ## 13. Settings and account

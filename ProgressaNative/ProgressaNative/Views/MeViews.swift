@@ -4,6 +4,7 @@ import UIKit
 
 struct ProgressaMoreView: View {
     @EnvironmentObject private var app: ProgressaModel
+    @EnvironmentObject private var notifications: ProgressaNotificationModel
     @StateObject private var model = NutritionModel()
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var confirmingAvatarRemoval = false
@@ -57,13 +58,34 @@ struct ProgressaMoreView: View {
             } header: { Text("Training").pgHeader() }
             .pgRow()
             Section {
-                NavigationLink { ProgressaNotificationsView() } label: {
-                    PGNavRow(title: "Inbox", subtitle: "Likes, comments and follow requests", systemImage: "bell")
+                if let userId = app.session?.userId {
+                    NavigationLink(value: SocialRoute.person(userId)) {
+                        PGNavRow(title: "My profile", subtitle: "Your posts and followers, as others see them", systemImage: "person.text.rectangle")
+                    }
                 }
-                NavigationLink { ProgressaNotificationSettingsView() } label: {
-                    PGNavRow(title: "Notification settings", subtitle: "Followers, likes and comments", systemImage: "slider.horizontal.3")
+                NavigationLink(value: SocialRoute.friends) {
+                    PGNavRow(title: "Friends", subtitle: "Find people, answer requests, invite", systemImage: "person.2")
                 }
-            } header: { Text("Notifications").pgHeader() }
+                NavigationLink(value: SocialRoute.notifications) {
+                    PGNavRow(title: "Notifications", subtitle: "Likes, comments and follow requests", systemImage: "bell")
+                }
+                .badge(notifications.status.unread)
+                NavigationLink(value: SocialRoute.notificationSettings) {
+                    PGNavRow(title: "Notification settings", subtitle: "What you get a message about", systemImage: "slider.horizontal.3")
+                }
+                NavigationLink(value: SocialRoute.people(.list(.blocked))) {
+                    PGNavRow(title: "Blocked people", systemImage: "hand.raised")
+                }
+                NavigationLink(value: SocialRoute.people(.list(.muted))) {
+                    PGNavRow(title: "Muted people", systemImage: "speaker.slash")
+                }
+                if notifications.status.isModerator {
+                    NavigationLink(value: SocialRoute.reports) {
+                        PGNavRow(title: "Reports", subtitle: "Reported posts, comments and people", systemImage: "flag")
+                    }
+                    .badge(notifications.status.openReports)
+                }
+            } header: { Text("Friends").pgHeader() }
             .pgRow()
             Section {
                 NavigationLink { ProgressaProfileSettingsView() } label: {
@@ -120,7 +142,7 @@ private struct ProgressaProfileSettingsView: View {
     @State private var height = ""
     @State private var units = "metric"
     @State private var sex = ""
-    @State private var visibility = "public"
+    @State private var visibility = "private"
     @State private var confirmingDelete = false
     @State private var saving = false
 
@@ -147,8 +169,8 @@ private struct ProgressaProfileSettingsView: View {
             }
             .pgRow()
             Section {
-                PGChoiceRow(title: "Public", subtitle: "Everyone can open your profile", systemImage: "globe", isSelected: visibility == "public") { visibility = "public" }
-                PGChoiceRow(title: "Private", subtitle: "People need your approval to see posts", systemImage: "lock", isSelected: visibility == "private") { visibility = "private" }
+                PGChoiceRow(title: "Public", subtitle: "Everyone can follow you and see your public posts", systemImage: "globe", isSelected: visibility == "public") { visibility = "public" }
+                PGChoiceRow(title: "Private", subtitle: "You approve who follows you and sees your posts", systemImage: "lock", isSelected: visibility == "private") { visibility = "private" }
             } header: { Text("Privacy").pgHeader() }
             .pgRow()
             Section {
@@ -186,7 +208,7 @@ private struct ProgressaProfileSettingsView: View {
             guard let profile = app.profile else { return }
             fullName = profile.fullName ?? ""; handle = profile.handle ?? ""; country = profile.country ?? ""
             birthdate = profile.birthdate ?? .now; height = profile.heightCm.map { String($0) } ?? ""
-            units = profile.unitSystem ?? "metric"; sex = profile.sex ?? ""; visibility = profile.profileVisibility ?? "public"
+            units = profile.unitSystem ?? "metric"; sex = profile.sex ?? ""; visibility = profile.profileVisibility ?? "private"
         }
         .confirmationDialog("Delete your account permanently?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) { Task { if await app.deleteAccount() { dismiss() } } }

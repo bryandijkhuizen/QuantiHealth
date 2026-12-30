@@ -28,13 +28,16 @@ struct ProgressaNativeApp: App {
                 .environmentObject(model)
                 .environmentObject(model.plans)
                 .environmentObject(model.analysis)
+                .environmentObject(model.social)
+                .environmentObject(model.notifications)
+                .task(id: model.session?.userId) { await PushNotifications.shared.refresh(); await model.notifications.start() }
                 .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
                 .task {
                     #if DEBUG
                     if LiveWorkoutPreview.isActive { return await LiveWorkoutPreview.start(model) }
-                    if AnalysisPreview.isActive { return }
+                    if AnalysisPreview.isActive || SocialPreview.isActive { return }
                     #endif
                     if ProgressaRootView.isWorkoutPreview {
                         #if DEBUG
@@ -55,14 +58,14 @@ struct ProgressaNativeApp: App {
                     model.workoutRoute = model.activeWorkout?.id
                 }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() } }
+                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() }; Task { await model.notifications.refreshStatus(); await PushNotifications.shared.refresh() } }
                 }
         }
     }
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if AnalysisPreview.isActive { AnalysisPreview() } else { ProgressaRootView() }
+        if AnalysisPreview.isActive { AnalysisPreview() } else if SocialPreview.isActive { SocialPreview() } else { ProgressaRootView() }
         #else
         ProgressaRootView()
         #endif
@@ -77,6 +80,11 @@ final class ProgressaAppDelegate: NSObject, UIApplicationDelegate {
         #endif
         _ = ProgressaNativeApp.sharedModel
         WatchConnectivityTransport.shared.activate()
+        PushNotifications.shared.activate(ProgressaNativeApp.sharedModel)
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PushNotifications.shared.received(deviceToken)
     }
 }

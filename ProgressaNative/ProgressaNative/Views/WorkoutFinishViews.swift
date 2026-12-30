@@ -19,8 +19,13 @@ struct WorkoutFinishSheet: View {
     @State private var problem: String?
     @State private var saving = false
     @State private var logging = false
+    @State private var sharing = false
 
     var body: some View {
+        if sharing { SocialPostEditor(workoutId: target.workoutId) } else { form }
+    }
+
+    private var form: some View {
         NavigationStack {
             PGForm {
                 if let workout = model.workout(id: target.workoutId) {
@@ -59,6 +64,10 @@ struct WorkoutFinishSheet: View {
                         Button { Task { await finish() } } label: {
                             HStack { if saving { ProgressView().tint(PGColor.onAccent) }; Text("Finish workout") }
                         }.buttonStyle(.pgPrimary).disabled(saving || logging)
+                        if summary.setCount > 0 {
+                            Button("Finish and share") { Task { await finish(share: true) } }
+                                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(saving || logging)
+                        }
                         Button("Keep training") { dismiss() }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(saving)
                     }.pgPlainRow()
                 }
@@ -99,11 +108,11 @@ struct WorkoutFinishSheet: View {
         }
     }
 
-    private func finish() async {
+    private func finish(share: Bool = false) async {
         saving = true
         problem = await model.live.finish(target.workoutId, at: target.end)
         saving = false
-        if problem == nil { dismiss() }
+        if problem == nil { if share { sharing = true } else { dismiss() } }
     }
 }
 

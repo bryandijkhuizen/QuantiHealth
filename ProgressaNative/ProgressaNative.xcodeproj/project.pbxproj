@@ -27,6 +27,7 @@
 		23AC87B599ACCE2B975D9E98 /* SupplementReminderScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51C3D08003B1958EA6080463 /* SupplementReminderScheduler.swift */; };
 		2A47D57E7C6FC21CFC443DDF /* WatchSessionModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18015D48E4962E913EDBB6B /* WatchSessionModel.swift */; };
 		2C0E1BC3ADEEFFF92263C494 /* SetTableViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 121DE2BF2146FBC344AA8193 /* SetTableViews.swift */; };
+		2D9D2E5D84334E5AC3674D17 /* SocialPostViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F38AEA03EE6023509DFC0D9 /* SocialPostViews.swift */; };
 		319C766E32639FFC168EEE2A /* WatchPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 782B267C2028935250A17DBA /* WatchPreview.swift */; };
 		33493D4FFC4271C55D9FF4AD /* LiveWorkoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 633DD6D817998EF4F1D281F0 /* LiveWorkoutTests.swift */; };
 		33A00A38BD489F58FC7AE47B /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = 548E02F0BEB5FE2E7BC9AA1F /* WhatsNew.swift */; };
@@ -54,12 +55,14 @@
 		5FBFC3987DFA128C1BE805C4 /* PGComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21407F8A56353B0E22FEF35 /* PGComponents.swift */; };
 		631480AD96F77F571658A5E2 /* PhoneWatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4951B297F07FF7C83F908D89 /* PhoneWatchLink.swift */; };
 		643ADC3B27E2F92C7EAAC544 /* WatchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57F2F716EADB98142DC3B799 /* WatchRootView.swift */; };
+		6450A8015FF9C7B2D5F534F0 /* PushNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23BC71305704FD608BA508EC /* PushNotifications.swift */; };
 		6568CAB5EB2524A2F2976F5F /* ProgressaNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F050EBD46CFC71151B5935BF /* ProgressaNativeApp.swift */; };
 		694747B65A0E17280F3BB09B /* NotificationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3E4009917002A73679B0019 /* NotificationModel.swift */; };
 		695B5653F39474ED8E76A344 /* PlanEditViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 104F21E6EF97F7A06BA334D3 /* PlanEditViews.swift */; };
 		6B2A12C8E01DCF2912FC982A /* PlanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEF5260DE2AFE2B40C4985A8 /* PlanViews.swift */; };
 		6B709C66EB14791135A0F178 /* SetEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6427652C4AD892650F4AE061 /* SetEntry.swift */; };
 		6C38DB6BEE1AB68FC213FFFF /* LiveWorkoutModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770B5EA702D7C95A1F4C36B8 /* LiveWorkoutModel.swift */; };
+		6C5E6D3EE54A3A17375553EF /* SocialSafetyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8F8EB7EDB57BA0AB1CBB73 /* SocialSafetyViews.swift */; };
 		6F1EABD27D3EF03945BE88BC /* AvatarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4265F05575A2F9BF062C212 /* AvatarService.swift */; };
 		723143B583357241A0FB345B /* AnalysisModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8089A19836F3D6049025271B /* AnalysisModel.swift */; };
 		72697AABC632DE78C7379666 /* StatsMeasurementsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6723549716056241303506 /* StatsMeasurementsService.swift */; };
@@ -68,6 +71,7 @@
 		75C5430E7A8A44E616406452 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A47E744DD725DDD7008B0173 /* Assets.xcassets */; };
 		7609FF89B9D15D8D4F05703C /* ProgressaRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B8421EFC7AE67F1CCC96CB /* ProgressaRootView.swift */; };
 		7708D6ED66B3EEBC52B773BB /* WorkoutLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA66351878EDDB6BB0A41D7E /* WorkoutLiveActivity.swift */; };
+		77AA19DF660D15D41F0BAB83 /* SocialPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685F16ACA52621AF535E6AAE /* SocialPreview.swift */; };
 		79891D6951E68AA67EC935FA /* SocialFeedContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F5BF7CF9CA739FA9261AA4 /* SocialFeedContractTests.swift */; };
 		7AA09A14D7D6DB6966F9E186 /* ProgressaModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F633E5F83FD62A1AD4D425 /* ProgressaModel.swift */; };
 		7AFBFAE3ABDE232083FF82D7 /* WatchTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDFC43C814DA812EBBEDBE7 /* WatchTransport.swift */; };
@@ -127,6 +131,7 @@
 		F082C7F35B67CC572449FFFF /* RestTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD61A3D68A67E38432851137 /* RestTimer.swift */; };
 		F12CD581F3C11D4D66CC6B25 /* PlansModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 386E0A0AB15BE55CFEE68785 /* PlansModel.swift */; };
 		F16E5964C5E5572CAC41FA70 /* WorkoutTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23FF8A998D3843D8337B97F8 /* WorkoutTime.swift */; };
+		F610300206B1F144B3E2C56F /* SocialPeopleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABA286647FED1A1C8040DB1 /* SocialPeopleViews.swift */; };
 		F7B252D991B5568EEA43F8BB /* RoutineSliceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD776AE790B0F2E794F4D00 /* RoutineSliceTests.swift */; };
 		FC2D82EB8E944B2F593E54F5 /* WhatsNewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07F7CE64F9DBD4031F220F29 /* WhatsNewSheet.swift */; };
 		FD48887D0766ABC17FA64AA5 /* TrainingAnalysisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B48E6672D0E66F8DC12434 /* TrainingAnalysisTests.swift */; };
@@ -197,7 +202,10 @@
 		1A16024F90CADA29B2D3C981 /* StrengthHealthSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StrengthHealthSync.swift; path = Workout/StrengthHealthSync.swift; sourceTree = "<group>"; };
 		1C223812B2673A916D9E374B /* NotificationSliceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationSliceTests.swift; sourceTree = "<group>"; };
 		1DD7667B5B10EF1BCA635A43 /* StrengthProgressView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StrengthProgressView.swift; path = Views/StrengthProgressView.swift; sourceTree = "<group>"; };
+		1F38AEA03EE6023509DFC0D9 /* SocialPostViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialPostViews.swift; path = Views/SocialPostViews.swift; sourceTree = "<group>"; };
+		23BC71305704FD608BA508EC /* PushNotifications.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PushNotifications.swift; path = Services/PushNotifications.swift; sourceTree = "<group>"; };
 		23FF8A998D3843D8337B97F8 /* WorkoutTime.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkoutTime.swift; path = Workout/WorkoutTime.swift; sourceTree = "<group>"; };
+		2E8F8EB7EDB57BA0AB1CBB73 /* SocialSafetyViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialSafetyViews.swift; path = Views/SocialSafetyViews.swift; sourceTree = "<group>"; };
 		3333722DE10BA9347BEB7DAC /* ProgressIndexView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressIndexView.swift; path = Views/ProgressIndexView.swift; sourceTree = "<group>"; };
 		386E0A0AB15BE55CFEE68785 /* PlansModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlansModel.swift; path = ViewModels/PlansModel.swift; sourceTree = "<group>"; };
 		38F5BF7CF9CA739FA9261AA4 /* SocialFeedContractTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SocialFeedContractTests.swift; sourceTree = "<group>"; };
@@ -226,6 +234,7 @@
 		58618628FE30A19BFC15FCBC /* RoutineService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RoutineService.swift; path = Services/RoutineService.swift; sourceTree = "<group>"; };
 		59B10F2F71DA857D402F9652 /* SocialViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialViews.swift; path = Views/SocialViews.swift; sourceTree = "<group>"; };
 		5AB050FCCDE0E8E29FEB104C /* AnalysisPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AnalysisPreview.swift; path = App/AnalysisPreview.swift; sourceTree = "<group>"; };
+		5ABA286647FED1A1C8040DB1 /* SocialPeopleViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialPeopleViews.swift; path = Views/SocialPeopleViews.swift; sourceTree = "<group>"; };
 		5BAFB8C16F3604F7F56C8B59 /* ProgressaClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProgressaClient.swift; path = Services/ProgressaClient.swift; sourceTree = "<group>"; };
 		5F4BB93E3B7DF077289A5009 /* TrainingAnalysisModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingAnalysisModels.swift; path = Models/TrainingAnalysisModels.swift; sourceTree = "<group>"; };
 		604D6CDDDF933D0A01FAF530 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -236,6 +245,7 @@
 		65A3DE4A9702D7D659394C5A /* AvatarServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AvatarServiceTests.swift; sourceTree = "<group>"; };
 		67D124A1DF152BCEC41A484E /* ProgressaNative.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ProgressaNative.xcconfig; sourceTree = "<group>"; };
 		67DC5E4CEA798B23728F42A3 /* WorkoutAPIContractTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutAPIContractTests.swift; sourceTree = "<group>"; };
+		685F16ACA52621AF535E6AAE /* SocialPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SocialPreview.swift; path = App/SocialPreview.swift; sourceTree = "<group>"; };
 		69D72C8B97FD436DBA529C5B /* HealthModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthModels.swift; path = Models/HealthModels.swift; sourceTree = "<group>"; };
 		6A500DB9AD71C567F936B1FE /* HealthViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HealthViews.swift; path = Views/HealthViews.swift; sourceTree = "<group>"; };
 		6AAB6D54B43EACAFECF97E4D /* MeViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MeViews.swift; path = Views/MeViews.swift; sourceTree = "<group>"; };
@@ -482,6 +492,11 @@
 				207E2CC546EC90116DA899EB /* Workout */,
 				1803A309757717D1D42139A1 /* LegalViews.swift */,
 				23FF8A998D3843D8337B97F8 /* WorkoutTime.swift */,
+				1F38AEA03EE6023509DFC0D9 /* SocialPostViews.swift */,
+				5ABA286647FED1A1C8040DB1 /* SocialPeopleViews.swift */,
+				2E8F8EB7EDB57BA0AB1CBB73 /* SocialSafetyViews.swift */,
+				23BC71305704FD608BA508EC /* PushNotifications.swift */,
+				685F16ACA52621AF535E6AAE /* SocialPreview.swift */,
 			);
 			name = ProgressaNative;
 			path = ProgressaNative;
@@ -885,6 +900,11 @@
 				631480AD96F77F571658A5E2 /* PhoneWatchLink.swift in Sources */,
 				8737F41DFCAF837DF4A5E84A /* LegalViews.swift in Sources */,
 				9F7B598E95B1218C24DA0841 /* WorkoutTime.swift in Sources */,
+				2D9D2E5D84334E5AC3674D17 /* SocialPostViews.swift in Sources */,
+				F610300206B1F144B3E2C56F /* SocialPeopleViews.swift in Sources */,
+				6C5E6D3EE54A3A17375553EF /* SocialSafetyViews.swift in Sources */,
+				6450A8015FF9C7B2D5F534F0 /* PushNotifications.swift in Sources */,
+				77AA19DF660D15D41F0BAB83 /* SocialPreview.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

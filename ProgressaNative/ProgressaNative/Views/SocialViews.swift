@@ -1,10 +1,91 @@
 import SwiftUI
 
+// MARK: Getting around
+
+private struct OpenSocialKey: EnvironmentKey { static let defaultValue: (SocialRoute) -> Void = { _ in } }
+
+extension EnvironmentValues {
+    /// Opens a post, a person or a list in the current tab.
+    var openSocial: (SocialRoute) -> Void {
+        get { self[OpenSocialKey.self] }
+        set { self[OpenSocialKey.self] = newValue }
+    }
+}
+
+/// A tab in which every social screen can be opened, also from a notification or a link.
+struct SocialStack<Root: View>: View {
+    @EnvironmentObject private var app: ProgressaModel
+    /// Only one tab answers notifications and links.
+    var opensLinks = false
+    @ViewBuilder var root: Root
+    @State private var path = NavigationPath()
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            root.navigationDestination(for: SocialRoute.self) { SocialDestination(route: $0) }
+        }
+        .environment(\.openSocial) { path.append($0) }
+        // A tapped @handle in a text.
+        .environment(\.openURL, OpenURLAction { url in
+            guard let route = SocialRoute(url: url) else { return .systemAction }
+            path.append(route)
+            return .handled
+        })
+        .onAppear(perform: openLink)
+        .onChange(of: app.socialRoute) { _ in openLink() }
+    }
+
+    private func openLink() {
+        guard opensLinks, let route = app.socialRoute else { return }
+        // After this update: a stack that is still appearing ignores what is pushed.
+        DispatchQueue.main.async { path.append(route); app.socialRoute = nil }
+    }
+}
+
+private struct SocialDestination: View {
+    let route: SocialRoute
+
+    var body: some View {
+        switch route {
+        case let .post(id, commentId): SocialPostScreen(postId: id, commentId: commentId)
+        case let .person(id): SocialProfileScreen(userId: id)
+        case let .handle(handle): SocialProfileScreen(handle: handle)
+        case let .people(source): SocialPeopleScreen(source: source)
+        case .friends: SocialFriendsScreen()
+        case .notifications: ProgressaNotificationsView()
+        case .notificationSettings: ProgressaNotificationSettingsView()
+        case .reports: SocialReportsScreen()
+        }
+    }
+}
+
+/// The one alert for what went wrong. Put it on the tabs, and on every sheet.
+private struct SocialAlert: ViewModifier {
+    @EnvironmentObject private var model: SocialModel
+    let inSheet: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Progressa", isPresented: Binding(
+                get: { model.message != nil && (inSheet || model.openSheets == 0) }, set: { if !$0 { model.message = nil } }
+            )) { Button("OK") { model.message = nil } } message: { Text(model.message ?? "") }
+            .onAppear { if inSheet { model.openSheets += 1 } }
+            .onDisappear { if inSheet { model.openSheets -= 1 } }
+    }
+}
+
+extension View {
+    func socialAlert(inSheet: Bool = false) -> some View { modifier(SocialAlert(inSheet: inSheet)) }
+}
+
+// MARK: Feed
+
 struct ProgressaFeedView: View {
     @EnvironmentObject private var app: ProgressaModel
-    @StateObject private var model = SocialModel()
+    @EnvironmentObject private var model: SocialModel
+    @EnvironmentObject private var notifications: ProgressaNotificationModel
+    @Environment(\.openSocial) private var openSocial
     @State private var showingComposer = false
-    @State private var showingSearch = false
 
     var body: some View {
         PGList {
@@ -17,125 +98,224 @@ struct ProgressaFeedView: View {
             .pgPlainRow()
 
             if case let .cached(savedAt) = model.syncState {
-                Label(savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy", systemImage: "icloud.slash")
+                Label(savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "No connection", systemImage: "icloud.slash")
                     .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                     .pgPlainRow()
             }
 
             ForEach(model.posts) { post in
-                SocialPostRow(post: post, model: model).pgPlainRow()
+                SocialPostRow(post: post).pgPlainRow()
+                    .onAppear { Task { await model.loadMore(after: post) } }
+            }
+            if model.feed.hasMore { SocialLoadingRow() }
+        }
+        .overlay {
+            if model.posts.isEmpty {
+                if model.feed.isLoaded { empty } else if model.isLoading { ProgressView() }
             }
         }
-        .overlay { if model.posts.isEmpty && !model.isLoading { SocialEmptyState() } }
         .navigationTitle("Feed")
-        .refreshable { await model.refresh() }
+        .refreshable { await model.refresh(); await notifications.refreshStatus() }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button { showingSearch = true } label: { Label("Find people", systemImage: "magnifyingglass") }
+                Button { openSocial(.friends) } label: {
+                    SocialBadgeIcon(systemImage: "person.2", count: notifications.status.requests)
+                }
+                .accessibilityLabel(notifications.status.requests > 0 ? "Friends, \(notifications.status.requests) new requests" : "Friends")
+                Button { openSocial(.notifications) } label: {
+                    SocialBadgeIcon(systemImage: "bell", count: notifications.status.unread)
+                }
+                .accessibilityLabel(notifications.status.unread > 0 ? "Notifications, \(notifications.status.unread) unread" : "Notifications")
                 Button { showingComposer = true } label: { Label("New post", systemImage: "square.and.pencil") }
             }
         }
-        .sheet(isPresented: $showingComposer) { SocialPostEditor(model: model) }
-        .sheet(isPresented: $showingSearch) { SocialSearchView(model: model) }
-        .alert("Progressa", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
-            Button("OK") { model.message = nil }
-        } message: { Text(model.message ?? "") }
-        .task(id: app.session?.userId) { if let session = app.session { await model.configure(session: session) } }
+        .sheet(isPresented: $showingComposer) { SocialPostEditor() }
+        .task(id: app.session?.userId) { if !model.feed.isLoaded { await model.refresh() } }
+    }
+
+    private var empty: some View {
+        SocialEmptyState(
+            systemImage: "bubble.left.and.bubble.right", title: "No posts yet",
+            message: model.mode == .following ? "Follow people or write the first post." : "Posts from people on Progressa show up here."
+        ) {
+            if model.mode == .following { Button("Find friends") { openSocial(.friends) }.buttonStyle(.pgSecondary) }
+        }
     }
 }
 
-private struct SocialPostRow: View {
-    let post: SocialPost
-    @ObservedObject var model: SocialModel
-    @State private var showingDetail = false
+/// A toolbar icon with the number of things that wait.
+struct SocialBadgeIcon: View {
+    let systemImage: String
+    let count: Int
     @Environment(\.pgAccent) private var accent
 
     var body: some View {
-        PGCard {
-            SocialPostContent(post: post, model: model, onOpen: { showingDetail = true })
-            HStack(spacing: PGSpacing.sm) {
-                let liked = model.likedPostIDs.contains(post.id)
-                Button { Task { await model.toggleLike(post) } } label: {
-                    Label("\(post.likeCount) like\(post.likeCount == 1 ? "" : "s")", systemImage: liked ? "heart.fill" : "heart")
+        Image(systemName: systemImage)
+            .overlay(alignment: .topTrailing) {
+                if count > 0 {
+                    Text(count > 99 ? "99+" : "\(count)").font(PGFont.text(11, .semibold)).foregroundStyle(PGColor.onAccent)
+                        .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
+                        .background(accent.color, in: Capsule())
+                        .fixedSize().offset(x: 9, y: -8)
                 }
-                .buttonStyle(PGSecondaryButtonStyle(tint: liked ? accent.text : nil))
-                .accessibilityAddTraits(liked ? .isSelected : [])
-                Button { showingDetail = true } label: {
+            }
+    }
+}
+
+struct SocialLoadingRow: View {
+    var body: some View { ProgressView().frame(maxWidth: .infinity).padding(.vertical, PGSpacing.sm).pgPlainRow() }
+}
+
+struct SocialEmptyState<Action: View>: View {
+    let systemImage: String
+    let title: String
+    var message: String? = nil
+    @ViewBuilder var action: Action
+
+    var body: some View {
+        VStack(spacing: PGSpacing.sm) {
+            Image(systemName: systemImage).font(.system(size: 32)).foregroundStyle(PGColor.muted)
+            Text(title).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+            if let message { Text(message).font(PGFont.caption()).foregroundStyle(PGColor.muted).multilineTextAlignment(.center) }
+            action.padding(.top, PGSpacing.sm)
+        }
+        .padding(.horizontal, PGSpacing.xxl)
+    }
+}
+
+extension SocialEmptyState where Action == EmptyView {
+    init(systemImage: String, title: String, message: String? = nil) {
+        self.init(systemImage: systemImage, title: title, message: message) { EmptyView() }
+    }
+}
+
+// MARK: A post
+
+struct SocialPostRow: View {
+    let post: SocialPost
+    @EnvironmentObject private var model: SocialModel
+    @Environment(\.openSocial) private var openSocial
+
+    var body: some View {
+        PGCard {
+            SocialPostContent(post: post) { openSocial(.post(post.id)) }
+            HStack(spacing: PGSpacing.sm) {
+                SocialLikeButton(post: post)
+                Button { openSocial(.post(post.id)) } label: {
                     Label("\(post.commentsCount) comment\(post.commentsCount == 1 ? "" : "s")", systemImage: "bubble.left")
                 }
                 .buttonStyle(.pgSecondary)
             }
         }
-        .task { await model.loadLikeStatus(post) }
-        .sheet(isPresented: $showingDetail) { SocialPostDetailView(post: post, model: model) }
     }
 }
 
-/// Shared author header + text + workout card, used by both the feed row and the
-/// Twitter-style detail view. When `onOpen` is set the body is tappable to open detail.
-private struct SocialPostContent: View {
+struct SocialLikeButton: View {
     let post: SocialPost
-    @ObservedObject var model: SocialModel
+    @EnvironmentObject private var model: SocialModel
+    @Environment(\.pgAccent) private var accent
+
+    var body: some View {
+        Button { Task { await model.toggleLike(post.id) } } label: {
+            Label("\(post.likeCount) like\(post.likeCount == 1 ? "" : "s")", systemImage: post.isLiked ? "heart.fill" : "heart")
+        }
+        .buttonStyle(PGSecondaryButtonStyle(tint: post.isLiked ? accent.text : nil))
+        .accessibilityAddTraits(post.isLiked ? .isSelected : [])
+    }
+}
+
+/// Author, text, photo and workout; the same in the feed and on the post's own screen.
+struct SocialPostContent: View {
+    let post: SocialPost
     var onOpen: (() -> Void)? = nil
-    @State private var editing = false
-    @State private var deleting = false
+    @EnvironmentObject private var app: ProgressaModel
+    @Environment(\.openSocial) private var openSocial
 
     var body: some View {
         VStack(alignment: .leading, spacing: PGSpacing.lg) {
             HStack {
-                NavigationLink { SocialProfileView(user: author, model: model) } label: {
+                Button { openSocial(.person(post.authorId)) } label: {
                     HStack(spacing: PGSpacing.md) {
-                        ProgressaAvatarView(path: post.avatarPath, fallback: post.authorName, session: model.activeSession, size: 44)
+                        ProgressaAvatarView(path: post.avatarPath, fallback: post.authorName, session: app.session, size: 44)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(post.authorName).font(PGFont.headline()).foregroundStyle(PGColor.ink)
-                            Text(post.createdAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                            HStack(spacing: PGSpacing.xs) {
+                                Text(post.createdAt.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
+                                if post.visibility != "public" {
+                                    Image(systemName: post.visibility == "friends" ? "person.2.fill" : "lock.fill")
+                                        .accessibilityLabel(post.visibility == "friends" ? "Friends only" : "Only you")
+                                }
+                            }
+                            .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                         }
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint("Opens the profile")
                 Spacer()
-                if model.isMine(post) {
-                    Menu {
-                        Button("Edit") { editing = true }
-                        Button("Delete", role: .destructive) { deleting = true }
-                    } label: { Image(systemName: "ellipsis") }
-                    .buttonStyle(.pgRound)
-                    .accessibilityLabel("Edit or delete post")
-                }
+                SocialPostMenu(post: post)
             }
-            postBody
-        }
-        .sheet(isPresented: $editing) { SocialPostEditor(model: model, post: post) }
-        .confirmationDialog("Delete this post?", isPresented: $deleting) {
-            Button("Delete post", role: .destructive) { Task { _ = await model.deletePost(post) } }
-        }
-    }
-
-    @ViewBuilder private var postBody: some View {
-        if let onOpen {
-            Button(action: onOpen) { bodyContent }.buttonStyle(.plain)
-        } else {
-            bodyContent
+            if post.isHidden {
+                Label("Hidden by an admin. Only you can see this post.", systemImage: "eye.slash")
+                    .font(PGFont.caption()).foregroundStyle(PGColor.warning)
+            }
+            bodyContent.contentShape(Rectangle()).onTapGesture { onOpen?() }
         }
     }
 
     private var bodyContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: PGSpacing.md) {
             if let text = post.text {
-                Text(text).font(PGFont.body()).foregroundStyle(PGColor.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Text(SocialText.linked(text)).font(PGFont.body()).foregroundStyle(PGColor.ink)
+                    .lineLimit(onOpen == nil ? nil : 12).frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let path = post.photoPath { SocialPhotoView(path: path) }
             if let share = post.workoutShare { WorkoutShareCard(snapshot: share) }
             else if let title = post.workoutTitle { WorkoutTitleCard(title: title) }
-        }.contentShape(Rectangle())
-    }
-
-    private var author: SocialUser {
-        SocialUser(userId: post.authorId, fullName: post.authorName, handle: post.authorHandle, avatarPath: post.avatarPath, profileVisibility: "public")
+        }
     }
 }
 
-private struct WorkoutShareCard: View {
+/// A photo from the private bucket, through an address that works for an hour.
+struct SocialPhotoView: View {
+    let path: String
+    var height: CGFloat = 280
+    @EnvironmentObject private var app: ProgressaModel
+    @State private var image: UIImage?
+    @State private var failed = false
+    /// Photos that were just seen, so scrolling back does not load them again.
+    private static let seen: NSCache<NSString, UIImage> = { let cache = NSCache<NSString, UIImage>(); cache.countLimit = 30; return cache }()
+
+    var body: some View {
+        // The size is known before the photo is there, so the feed does not jump.
+        PGColor.surfaceRaised.frame(maxWidth: .infinity).frame(height: height)
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                else if failed { missing } else { ProgressView() }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
+            .contentShape(Rectangle()) // a tall photo would otherwise take taps above and below it
+            .accessibilityElement().accessibilityLabel("Photo").accessibilityAddTraits(.isImage)
+            .task(id: path) { await load() }
+    }
+
+    private func load() async {
+        if let known = Self.seen.object(forKey: path as NSString) { image = known; return }
+        guard let session = app.session else { return }
+        do {
+            let url = try await ProgressaAvatarService.shared.signedURL(bucket: ProgressaAvatarService.postPhotos, path: path, session: session)
+            let (data, _) = try await URLSession.shared.data(from: url)
+            guard let photo = await UIImage(data: data)?.byPreparingForDisplay() else { throw URLError(.cannotDecodeContentData) }
+            Self.seen.setObject(photo, forKey: path as NSString)
+            image = photo
+        } catch { failed = !Task.isCancelled }
+    }
+
+    private var missing: some View { Image(systemName: "photo").font(.system(size: 28)).foregroundStyle(PGColor.muted) }
+}
+
+struct WorkoutShareCard: View {
     let snapshot: WorkoutShareSnapshot
 
     /// A workout with logged exercises is a strength ("fitness") workout; anything
@@ -159,6 +339,9 @@ private struct WorkoutShareCard: View {
                         Text(group.sets.isEmpty ? "No sets" : "\(group.sets.count) sets").fontWeight(.semibold)
                     }
                     .font(PGFont.caption()).foregroundStyle(PGColor.ink)
+                }
+                if snapshot.groups.count > 3 {
+                    Text("And \(snapshot.groups.count - 3) more").font(PGFont.caption()).foregroundStyle(PGColor.muted)
                 }
             } else {
                 let chips = activityMetrics
@@ -217,7 +400,7 @@ private struct WorkoutShareCard: View {
 }
 
 /// Fallback card for a workout post whose snapshot could not be loaded.
-private struct WorkoutTitleCard: View {
+struct WorkoutTitleCard: View {
     let title: String
 
     var body: some View {
@@ -231,312 +414,5 @@ private struct WorkoutTitleCard: View {
         }
         .padding(PGSpacing.lg)
         .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
-    }
-}
-
-private struct SocialPostEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var model: SocialModel
-    let post: SocialPost?
-    @State private var text: String
-    @State private var visibility: String
-    @State private var saving = false
-
-    init(model: SocialModel, post: SocialPost? = nil) {
-        self.model = model; self.post = post
-        _text = State(initialValue: post?.text ?? "")
-        _visibility = State(initialValue: post?.visibility ?? "public")
-    }
-
-    var body: some View {
-        NavigationStack {
-            PGForm {
-                Section {
-                    TextEditor(text: $text).frame(minHeight: 160).font(PGFont.body())
-                        .scrollContentBackground(.hidden)
-                        .accessibilityLabel("Post text")
-                }
-                if post == nil {
-                    Section {
-                        Picker("Visibility", selection: $visibility) {
-                            Text("Public").tag("public"); Text("Friends").tag("friends"); Text("Private").tag("private")
-                        }
-                        .pickerStyle(.segmented)
-                    } header: { Text("Who can see it").pgHeader() }
-                }
-            }
-            .navigationTitle(post == nil ? "New post" : "Edit post")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            saving = true
-                            let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                            let success = if let post { await model.updatePost(post, text: clean) }
-                                else { await model.createPost(text: clean, visibility: visibility) }
-                            saving = false
-                            if success { dismiss() }
-                        }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || saving)
-                }
-            }
-        }
-    }
-}
-
-private struct SocialSearchView: View {
-    @Environment(\.pgAccent) private var accent
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject var model: SocialModel
-    @State private var query = ""
-
-    var body: some View {
-        NavigationStack {
-            PGList { ForEach(model.people) { user in
-                NavigationLink { SocialProfileView(user: user, model: model) } label: {
-                    HStack(spacing: PGSpacing.md) {
-                        ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(user.fullName).font(PGFont.headline()).foregroundStyle(PGColor.ink)
-                            if let handle = user.handle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                        }
-                        Spacer()
-                        followLabel(user)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .swipeActions {
-                    Button { Task { await model.toggleFollow(user) } } label: { followLabel(user) }.tint(accent.text)
-                }
-            }
-            }
-            .navigationTitle("Find people")
-            .searchable(text: $query, prompt: "Name or handle")
-            .onSubmit(of: .search) { Task { await model.search(query) } }
-            .toolbar { Button("Done") { dismiss() } }
-            .task { await model.search("") }
-        }
-    }
-
-    private func followLabel(_ user: SocialUser) -> some View {
-        PGTag(model.followStatuses[user.id] == "accepted" ? "Following" : model.followStatuses[user.id] == "requested" ? "Requested" : "Follow",
-              accent: model.followStatuses[user.id] == nil || model.followStatuses[user.id] == "none")
-    }
-}
-
-private struct SocialProfileView: View {
-    let user: SocialUser
-    @ObservedObject var model: SocialModel
-
-    var body: some View {
-        PGList {
-            Section {
-                VStack(alignment: .leading, spacing: PGSpacing.lg) {
-                    HStack(spacing: PGSpacing.lg) {
-                        ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession, size: 72)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(user.fullName).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
-                            let details = [user.handle.map { "@\($0)" }, user.country].compactMap { $0 }.joined(separator: ", ")
-                            if !details.isEmpty { Text(details).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                        }
-                    }
-                    if !model.isCurrentUser(user) {
-                        if model.followStatuses[user.id] == "accepted" || model.followStatuses[user.id] == "requested" {
-                            Button(actionTitle) { Task { await model.toggleFollow(user) } }
-                                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
-                        } else {
-                            Button(actionTitle) { Task { await model.toggleFollow(user) } }.buttonStyle(.pgPrimary)
-                        }
-                    }
-                }
-                .padding(.vertical, PGSpacing.sm)
-            }
-            Section {
-                NavigationLink {
-                    SocialUserListView(title: "Followers", model: model) { await model.followers(of: user.id) }
-                } label: { PGNavRow(title: "Followers", systemImage: "person.2") }
-                NavigationLink {
-                    SocialUserListView(title: "Following", model: model) { await model.following(of: user.id) }
-                } label: { PGNavRow(title: "Following", systemImage: "person.2.fill") }
-            }
-            Section {
-                ForEach(model.profilePosts[user.id] ?? []) { post in
-                    SocialPostRow(post: post, model: model).pgPlainRow()
-                }
-            } header: { Text("Posts").pgHeader() }
-        }.navigationTitle("Profile").task { await model.loadProfile(user) }
-    }
-
-    private var actionTitle: String {
-        model.followStatuses[user.id] == "accepted" ? "Unfollow" : model.followStatuses[user.id] == "requested" ? "Cancel request" : "Follow"
-    }
-}
-
-/// Reusable list of users (followers, following, likers) that links to each profile.
-private struct SocialUserListView: View {
-    let title: String
-    @ObservedObject var model: SocialModel
-    let load: () async -> [SocialUser]
-    @State private var users: [SocialUser] = []
-    @State private var loaded = false
-
-    var body: some View {
-        PGList { ForEach(users) { user in
-            NavigationLink { SocialProfileView(user: user, model: model) } label: {
-                HStack {
-                    ProgressaAvatarView(path: user.avatarPath, fallback: user.fullName, session: model.activeSession)
-                    VStack(alignment: .leading) {
-                        Text(user.fullName)
-                        if let handle = user.handle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                    }
-                }
-            }
-        }
-}
-        .overlay {
-            if users.isEmpty && loaded {
-                Text("Nobody yet").foregroundStyle(PGColor.muted)
-            }
-        }
-        .navigationTitle(title)
-        .task { users = await load(); loaded = true }
-    }
-}
-
-/// Twitter-style detail: the post on top, comments below, with a reply composer.
-private struct SocialPostDetailView: View {
-    @Environment(\.pgAccent) private var accent
-    @Environment(\.dismiss) private var dismiss
-    let post: SocialPost
-    @ObservedObject var model: SocialModel
-    @State private var draft = ""
-    @State private var editingComment: SocialComment?
-    @State private var editText = ""
-    @State private var replyTarget: SocialComment?
-    @State private var showingLikers = false
-
-    var body: some View {
-        NavigationStack {
-            PGList {
-                Section {
-                    SocialPostContent(post: post, model: model)
-                    HStack(spacing: PGSpacing.sm) {
-                        let liked = model.likedPostIDs.contains(post.id)
-                        Button { Task { await model.toggleLike(post) } } label: {
-                            Label(liked ? "Liked" : "Like", systemImage: liked ? "heart.fill" : "heart")
-                        }
-                        .buttonStyle(PGSecondaryButtonStyle(tint: liked ? accent.text : nil))
-                        Button { showingLikers = true } label: { Text("See \(post.likeCount) like\(post.likeCount == 1 ? "" : "s")") }
-                            .buttonStyle(.pgSecondary).disabled(post.likeCount == 0)
-                        Spacer()
-                    }
-                    .buttonStyle(.borderless)
-                }
-                Section {
-                    let comments = model.commentsByPost[post.id] ?? []
-                    if comments.isEmpty {
-                        Text("No comments yet. Start the conversation.").foregroundStyle(PGColor.muted).font(PGFont.caption())
-                    }
-                    ForEach(comments) { comment in commentRow(comment) }
-                } header: {
-                    HStack { Text("Comments").pgHeader(); Spacer(); Text("\(post.commentsCount)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 6) {
-                    if let replyTarget {
-                        HStack {
-                            Text("Replying to \(replyTarget.authorHandle.map { "@\($0)" } ?? replyTarget.authorName)")
-                                .font(PGFont.caption()).foregroundStyle(PGColor.muted)
-                            Spacer()
-                            Button { self.replyTarget = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(PGColor.muted) }
-                        }
-                    }
-                    HStack {
-                        TextField(replyTarget == nil ? "Write a comment" : "Write a reply", text: $draft, axis: .vertical)
-                            .padding(.horizontal, PGSpacing.md).padding(.vertical, 10)
-                            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
-                            .accessibilityLabel("Add a comment")
-                        Button("Send") {
-                            Task {
-                                if await model.createComment(postId: post.id, text: draft, parentId: replyTarget?.id) {
-                                    draft = ""; replyTarget = nil
-                                }
-                            }
-                        }
-                        .buttonStyle(PGSecondaryButtonStyle(tint: accent.text))
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-                .padding(.horizontal, PGSpacing.lg).padding(.vertical, PGSpacing.sm)
-                .background(PGColor.background.opacity(0.96))
-            }
-            .navigationTitle("Post")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
-            .sheet(isPresented: $showingLikers) {
-                NavigationStack {
-                    SocialUserListView(title: "Liked by", model: model) { await model.likers(of: post) }
-                        .toolbar { Button("Done") { showingLikers = false } }
-                }
-            }
-            .task { await model.loadLikeStatus(post); await model.loadComments(postId: post.id) }
-            .sheet(item: $editingComment) { comment in
-                NavigationStack {
-                    PGForm { TextEditor(text: $editText).frame(minHeight: 120) }
-                        .navigationTitle("Edit comment")
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { editingComment = nil } }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Save") { Task { if await model.updateComment(comment, text: editText) { editingComment = nil } } }
-                            }
-                        }
-                }
-            }
-        }
-    }
-
-    private func commentRow(_ comment: SocialComment) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            ProgressaAvatarView(path: comment.avatarPath, fallback: comment.authorName, session: model.activeSession, size: 34)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(comment.authorName).font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
-                    if let handle = comment.authorHandle { Text("@\(handle)").font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                }
-                Text(comment.text)
-                Text(comment.createdAt.formatted(date: .abbreviated, time: .shortened)).font(PGFont.micro()).foregroundStyle(PGColor.muted)
-                HStack(spacing: 16) {
-                    Button { Task { await model.toggleCommentLike(comment) } } label: {
-                        Label("\(comment.likeCount)", systemImage: comment.isLiked ? "heart.fill" : "heart")
-                    }.tint(comment.isLiked ? accent.text : PGColor.muted)
-                    Button { replyTarget = comment } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
-                        .tint(PGColor.muted)
-                }.font(PGFont.micro()).buttonStyle(.borderless).padding(.top, 1)
-            }
-            Spacer()
-            if comment.userId == model.activeSession?.userId || post.authorId == model.activeSession?.userId {
-                Menu {
-                    if comment.userId == model.activeSession?.userId {
-                        Button("Edit") { editText = comment.text; editingComment = comment }
-                    }
-                    Button("Delete", role: .destructive) { Task { await model.deleteComment(comment, post: post) } }
-                } label: { Image(systemName: "ellipsis") }
-            }
-        }.padding(.leading, comment.parentId == nil ? 0 : 28)
-    }
-}
-
-private struct SocialEmptyState: View {
-    var body: some View {
-        VStack(spacing: PGSpacing.sm) {
-            Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 32)).foregroundStyle(PGColor.muted)
-            Text("No posts yet").font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
-            Text("Follow people or write the first post.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
-        }
     }
 }

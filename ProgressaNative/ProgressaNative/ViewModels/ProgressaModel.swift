@@ -6,7 +6,7 @@ import UIKit
 final class ProgressaModel: ObservableObject {
     enum ProfileState: Equatable { case loading, required, complete, failed }
 
-    @Published var session: ProgressaSession? { didSet { if session != nil { isBootstrapped = true }; plans.open(userId: session?.userId); analysis.open(userId: session?.userId); subscription.open(userId: session?.userId) } }
+    @Published var session: ProgressaSession? { didSet { if session != nil { isBootstrapped = true }; plans.open(userId: session?.userId); analysis.open(userId: session?.userId); subscription.open(userId: session?.userId); social.open(userId: session?.userId); notifications.open(userId: session?.userId) } }
     /// True when this launch restored a session saved by an earlier run (not a fresh install).
     @Published private(set) var launchedWithSavedSession = false
     @Published var profile: ProgressaProfile? {
@@ -16,6 +16,11 @@ final class ProgressaModel: ObservableObject {
     let plans: PlansModel
     /// Training statistics and weekly goals.
     let analysis: AnalysisModel
+    /// Posts, friends and what others did with them.
+    let social: SocialModel
+    let notifications: ProgressaNotificationModel
+    /// A post, profile or list to open, from a notification or an invite link.
+    @Published var socialRoute: SocialRoute?
     /// Progressa Pro.
     let subscription: SubscriptionModel
     /// A plan opened from a progressa://plans/<id> link.
@@ -66,6 +71,8 @@ final class ProgressaModel: ObservableObject {
         plans: PlansModel? = nil,
         live: LiveWorkoutModel? = nil,
         analysis: AnalysisModel? = nil,
+        social: SocialModel? = nil,
+        notifications: ProgressaNotificationModel? = nil,
         subscription: SubscriptionModel? = nil,
         openURL: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
@@ -81,10 +88,15 @@ final class ProgressaModel: ObservableObject {
         self.plans = plans ?? PlansModel()
         self.live = live ?? LiveWorkoutModel()
         self.analysis = analysis ?? AnalysisModel()
+        self.social = social ?? SocialModel()
+        self.notifications = notifications ?? ProgressaNotificationModel()
         self.subscription = subscription ?? SubscriptionModel()
         self.live.attach(to: self)
         self.plans.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
+        self.social.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
+        self.notifications.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
+        self.social.onStatusChange = { [weak self] in Task { await self?.notifications.refreshStatus() } }
         self.subscription.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.exerciseLibrary = { [weak self] in await self?.searchExercises("") ?? [] }
         self.plans.onMessage = { [weak self] in self?.message = $0 }
@@ -310,13 +322,18 @@ final class ProgressaModel: ObservableObject {
     }
 
     func signOut() {
-        if let userId = session?.userId { workoutCache.clear(userId: userId) }
+        if let session {
+            workoutCache.clear(userId: session.userId)
+            notifications.signingOut(session)
+            UIApplication.shared.unregisterForRemoteNotifications()
+        }
         sessions.clear()
         session = nil
         profile = nil
         profileState = .loading
         workoutRoute = nil
         linkedPlan = nil
+        socialRoute = nil
         live.signedOut()
         workouts = []
         routines = []
@@ -984,6 +1001,10 @@ final class ProgressaModel: ObservableObject {
     func handle(url: URL) {
         if url.scheme == "progressa", url.host == "workout", let id = url.pathComponents.dropFirst().first {
             workoutRoute = id
+            return
+        }
+        if let route = SocialRoute(url: url) {
+            socialRoute = route
             return
         }
         if url.scheme == "progressa", url.host == "plans", let id = url.pathComponents.dropFirst().first {

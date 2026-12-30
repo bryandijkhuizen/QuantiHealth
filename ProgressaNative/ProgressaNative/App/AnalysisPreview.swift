@@ -36,6 +36,7 @@ struct AnalysisPreview: View {
             }
         }
         .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis).environmentObject(model.subscription)
+        .environmentObject(model.social).environmentObject(model.notifications)
         .task { await model.subscription.refresh() }
     }
 }

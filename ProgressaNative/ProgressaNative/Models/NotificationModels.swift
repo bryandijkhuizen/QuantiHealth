@@ -7,17 +7,26 @@ struct ProgressaNotification: Identifiable, Hashable {
     let postId: String?
     let commentId: String?
     let message: String
+    /// The first words of the comment or post it is about.
+    var preview: String? = nil
     let createdAt: Date
+    /// The time exactly as the server wrote it, to ask for the page after this one.
+    var cursor: String? = nil
     var readAt: Date?
-    var actorName: String
+    /// Nil for a message from Progressa itself.
+    var actorName: String?
     var actorHandle: String?
     var actorAvatarPath: String?
     var isUnread: Bool { readAt == nil }
     var isFollowRequest: Bool { type == "follow_request" }
+    var route: SocialRoute? { SocialRoute(notificationType: type, postId: postId, commentId: commentId, actorId: actorId) }
 }
 
 struct ProgressaNotificationPreferences: Equatable {
     var newFollowers = true
+    var followRequests = true
     var likes = true
     var comments = true
+    var replies = true
+    var mentions = true
 }

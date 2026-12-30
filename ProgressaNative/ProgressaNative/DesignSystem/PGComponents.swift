@@ -355,6 +355,8 @@ extension View {
 struct PGTabItem {
     let title: String
     let systemImage: String
+    /// A dot on the icon: something new to see.
+    var hasNews = false
 }
 
 /// The floating pill tab bar from the design (68 high, surface with a hairline border).
@@ -371,6 +373,9 @@ struct PGTabBar: View {
                     VStack(spacing: 4) {
                         Image(systemName: items[index].systemImage)
                             .font(.system(size: 20, weight: selected ? .semibold : .regular))
+                            .overlay(alignment: .topTrailing) {
+                                if items[index].hasNews { Circle().fill(accent.color).frame(width: 9, height: 9).offset(x: 4, y: -3) }
+                            }
                         Text(items[index].title)
                             .font(PGFont.text(12, selected ? .semibold : .medium))
                     }
@@ -380,6 +385,7 @@ struct PGTabBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+                .accessibilityValue(items[index].hasNews ? "New" : "")
             }
         }
         .padding(.horizontal, PGSpacing.sm)

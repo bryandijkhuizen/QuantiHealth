@@ -75,6 +75,15 @@ struct ProgressaMoreView: View {
             } header: { Text("Account").pgHeader() }
             .pgRow()
             Section {
+                Link(destination: ProgressaLegal.privacy) {
+                    PGNavRow(title: "Privacy Policy", subtitle: "What we store and why", systemImage: "hand.raised")
+                }
+                Link(destination: ProgressaLegal.terms) {
+                    PGNavRow(title: "Terms of Service", subtitle: "What we expect from each other", systemImage: "doc.text")
+                }
+            } header: { Text("Legal").pgHeader() }
+            .pgRow()
+            Section {
                 Button("Sign out", role: .destructive) { app.signOut() }
                     .buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
             }

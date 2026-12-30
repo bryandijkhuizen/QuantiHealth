@@ -70,7 +70,7 @@ struct RDPerformanceScreen: View {
                     HStack {
                         Text("\(best.kilometers) km").font(RDFont.body()).foregroundStyle(RDColor.ink).frame(width: 56, alignment: .leading)
                         Text(PerformanceMath.formatTime(best.seconds)).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                        Text(OutdoorActivityMetrics.formatPace(secondsPerKm: best.paceSecondsPerKm) + " /km").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Text(OutdoorActivityMetrics.formatPace(secondsPerKm: best.paceSecondsPerKm)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         Spacer()
                         Text((best.isEstimate ? "whole run · " : "") + best.date.formatted(date: .abbreviated, time: .omitted))
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)

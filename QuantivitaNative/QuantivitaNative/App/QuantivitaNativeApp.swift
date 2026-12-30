@@ -51,6 +51,7 @@ struct QuantivitaNativeApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 HealthWorkoutSync.shared.syncSoon(trigger: .foreground)
+                Task { await model.catchUpWithHealth() }
                 Task { await model.retryMissingStravaEnrichment() }
                 Task { await model.refreshIfDayChanged() }
             }

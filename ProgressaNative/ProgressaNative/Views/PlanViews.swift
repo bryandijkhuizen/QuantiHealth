@@ -76,7 +76,7 @@ struct PlannedSessionRow: View {
     var body: some View {
         let training = plans.library.training(for: session)
         HStack(spacing: PGSpacing.md) {
-            Image(systemName: training.kind.systemImage)
+            Image(systemName: "dumbbell")
                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(PGColor.ink)
                 .frame(width: 44, height: 44)
                 .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
@@ -216,7 +216,7 @@ private struct PlanRow: View {
 }
 
 private func planSummary(_ plan: TrainingPlan) -> String {
-    "\(plan.weeksCount) week\(plan.weeksCount == 1 ? "" : "s") · \(plan.sessionsPerWeek) a week · \(plan.type.title)"
+    "\(plan.weeksCount) week\(plan.weeksCount == 1 ? "" : "s") · \(plan.sessionsPerWeek) a week"
 }
 
 /// Where a plan is on the calendar; nil when nothing is planned from today on.
@@ -256,11 +256,17 @@ struct PlanDetailView: View {
     @State private var confirmingArchive = false
 
     private var plan: TrainingPlan? { plans.library.plan(planId) }
+    private var hiddenNote: String {
+        plans.wholePlan(planId)?.hasHiddenTraining() == true ? " This also counts for the runs and rides in this plan, which Progressa does not show." : ""
+    }
 
     var body: some View {
         PGList {
             if let plan { content(plan) }
-            else { Text("This plan is no longer available.").foregroundStyle(PGColor.muted) }
+            else {
+                Text(plans.wholePlan(planId) == nil ? "This plan is no longer available." : "This plan has no strength training, so Progressa does not show it.")
+                    .foregroundStyle(PGColor.muted)
+            }
         }
         .navigationTitle(plan?.name ?? "Plan")
         .navigationBarTitleDisplayMode(.inline)
@@ -274,17 +280,17 @@ struct PlanDetailView: View {
         .onChange(of: plan?.weeksCount) { count in week = min(week, max(count ?? 1, 1)) }
         .sheet(item: $editingDay) { PlanDayEditor(planId: planId, edited: $0) }
         .sheet(isPresented: $editingPlan) { if let plan { EditPlanView(plan: plan) } }
-        .sheet(isPresented: $scheduling) { if let plan { SchedulePlanView(plan: plan) } }
-        .sheet(item: $reviewing) { ProposalReviewView(proposal: $0, planName: plan?.name ?? "Plan") }
+        .sheet(isPresented: $scheduling) { if let plan { SchedulePlanView(plan: plans.wholePlan(planId) ?? plan) } }
+        .sheet(item: $reviewing) { ProposalReviewView(proposal: $0, planName: plan?.name ?? "Plan", hidden: plans.hiddenChanges(in: $0)) }
         .confirmationDialog("Delete this plan?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete plan", role: .destructive) { plans.delete(planId: planId); dismiss() }
-        } message: { Text("The plan and its planned sessions are deleted everywhere. Workouts you logged stay.") }
+        } message: { Text("The plan and its planned sessions are deleted everywhere. Workouts you logged stay." + hiddenNote) }
         .confirmationDialog("Take this plan off your calendar?", isPresented: $confirmingUnschedule, titleVisibility: .visible) {
             Button("Remove upcoming sessions", role: .destructive) { plans.unschedule(planId: planId) }
-        } message: { Text("Sessions that already passed stay.") }
+        } message: { Text("Sessions that already passed stay." + hiddenNote) }
         .confirmationDialog("Archive this plan?", isPresented: $confirmingArchive, titleVisibility: .visible) {
             Button("Archive plan") { plans.archive(planId: planId) }
-        } message: { Text("Its upcoming sessions leave your calendar. You can restore the plan later.") }
+        } message: { Text("Its upcoming sessions leave your calendar. You can restore the plan later." + hiddenNote) }
     }
 
     private func menu(_ plan: TrainingPlan) -> some View {
@@ -323,7 +329,7 @@ struct PlanDetailView: View {
             }
         }
         if let proposal = plans.library.openProposal(forPlan: plan.id) {
-            let count = proposal.reviewItems.count
+            let count = proposal.reviewItems.count - plans.hiddenChanges(in: proposal).count
             Section {
                 VStack(alignment: .leading, spacing: PGSpacing.md) {
                     Label("\(proposal.author) suggests \(count) change\(count == 1 ? "" : "s")", systemImage: "sparkles")
@@ -356,12 +362,13 @@ struct PlanDetailView: View {
         if plan.weeksCount > 1 {
             Section { WeekPicker(count: plan.weeksCount, selection: $week) }.pgPlainRow()
         }
+        if !plan.days.isEmpty, plan.days(inWeek: week).isEmpty { Section { Text("No strength training this week.").foregroundStyle(PGColor.muted) } }
         ForEach(plan.days(inWeek: week)) { day in
             Section { PlanDayCard(day: day) { editingDay = EditedPlanDay(day: day, isNew: false) } }
         }
         Section {
             Button { editingDay = EditedPlanDay(day: newDay(plan), isNew: true) } label: { Label("Add a day to week \(week)", systemImage: "plus") }
-                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(plan.days(inWeek: week).count >= 7)
+                .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled((plans.wholePlan(plan.id) ?? plan).days(inWeek: week).count >= 7)
         }
         .pgPlainRow()
         if let text = plan.progressionNote, !text.isEmpty { Section { note("Progression", text) } }
@@ -403,7 +410,7 @@ struct PlanDetailView: View {
 
     private func newDay(_ plan: TrainingPlan) -> PlanDay {
         let index = (plan.days(inWeek: week).map(\.index).max() ?? 0) + 1
-        return PlanDay(id: UUID().uuidString, week: week, index: index, name: "Day \(index)", kind: plan.type, runTarget: nil, notes: nil, exercises: [])
+        return PlanDay(id: UUID().uuidString, week: week, index: index, name: "Day \(index)", kind: .strength, runTarget: nil, notes: nil, exercises: [])
     }
 }
 
@@ -439,14 +446,13 @@ private struct PlanDayCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     PGSectionLabel(day.weekdayIndex.map { Calendar.planWeekdays[$0] } ?? "Day \(day.index)")
                     Text(day.name).font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
-                    if day.isIncomplete {
-                        Text(day.kind.isEndurance ? "No target yet" : "No exercises yet").font(PGFont.caption()).foregroundStyle(PGColor.warning)
+                    if day.exercises.isEmpty {
+                        Text(day.summary).font(PGFont.caption()).foregroundStyle(PGColor.warning)
                     }
                 }
                 Spacer()
                 Button(action: onEdit) { Image(systemName: "pencil") }.buttonStyle(.pgRound).accessibilityLabel("Edit \(day.name)")
             }
-            if let target = day.runTarget { RunTargetView(target: target) }
             ForEach(day.exercises.sorted { $0.order < $1.order }) { exercise in
                 HStack(alignment: .firstTextBaseline) {
                     Text(exercise.exerciseName).font(PGFont.body()).foregroundStyle(PGColor.ink)
@@ -465,62 +471,6 @@ extension Calendar {
     static let planWeekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 }
 
-/// Goal, targets and steps of a planned run or ride.
-struct RunTargetView: View {
-    let target: RunTarget
-    @Environment(\.pgAccent) private var accent
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: PGSpacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: PGSpacing.sm) {
-                if let amount = target.amount { Text(amount).font(PGFont.display(24)).foregroundStyle(PGColor.ink) }
-                Text(target.style).font(PGFont.caption()).foregroundStyle(PGColor.muted)
-            }
-            if !details.isEmpty { Text(details.joined(separator: " · ")).font(PGFont.captionBold()).foregroundStyle(PGColor.ink) }
-            if let text = target.description, !text.isEmpty { Text(text).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-            if let structure = target.structure, !structure.isEmpty {
-                bar(PlanSegment.flattened(structure))
-                ForEach(Array(structure.enumerated()), id: \.offset) { _, segment in
-                    if segment.kind == "repeat" {
-                        Text("\(segment.repeatCount ?? 1) times").font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
-                        ForEach(Array((segment.segments ?? []).enumerated()), id: \.offset) { _, inner in row(inner).padding(.leading, PGSpacing.lg) }
-                    } else { row(segment) }
-                }
-            }
-        }
-    }
-
-    private var details: [String] {
-        let minutes = target.distanceKm != nil ? target.durationMin.map { PlanSegment.number($0) + " min" } : nil
-        return [minutes].compactMap { $0 } + target.targetLabels + [target.platform?.capitalized, target.indoor == true ? "Indoor" : nil].compactMap { $0 }
-    }
-
-    private func row(_ segment: PlanSegment) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: PGSpacing.sm) {
-            Text(segment.kindLabel).font(PGFont.captionBold()).foregroundStyle(segment.kind == "work" ? accent.text : PGColor.ink)
-            Text([segment.summary, segment.notes ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(PGFont.caption()).foregroundStyle(PGColor.muted)
-        }
-    }
-
-    /// Widths by distance or time: work filled, recovery raised, the rest outlined.
-    private func bar(_ steps: [PlanSegment]) -> some View {
-        let weights = steps.map { max(0.3, $0.distanceKm ?? (($0.durationMin ?? 1) / 6)) }
-        let total = weights.reduce(0, +)
-        return GeometryReader { proxy in
-            HStack(spacing: 2) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(step.kind == "work" ? accent.color : step.kind == "recovery" ? PGColor.surfaceRaised : .clear)
-                        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(step.kind == "work" ? .clear : PGColor.line, lineWidth: 1))
-                        .frame(width: max(1, (proxy.size.width - CGFloat(steps.count - 1) * 2) * weights[index] / total))
-                }
-            }
-        }
-        .frame(height: 14)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: Proposal
 
 private struct ProposalReviewView: View {
@@ -528,25 +478,29 @@ private struct ProposalReviewView: View {
     @Environment(\.dismiss) private var dismiss
     let proposal: PlanChangeProposal
     let planName: String
+    /// Changes to runs or rides: not shown, and not accepted unseen.
+    let hidden: Set<Int>
     @State private var selected: Set<Int>
     @State private var working = false
 
-    init(proposal: PlanChangeProposal, planName: String) {
+    init(proposal: PlanChangeProposal, planName: String, hidden: Set<Int>) {
         self.proposal = proposal
         self.planName = planName
-        _selected = State(initialValue: Set(proposal.reviewItems.indices))
+        self.hidden = hidden
+        _selected = State(initialValue: Set(proposal.reviewItems.indices).subtracting(hidden))
     }
 
     /// Without a line per change (older proposals) only accepting everything is safe.
     private var canChoose: Bool { proposal.changeSummaries != nil }
-    private var acceptsAll: Bool { selected.count == proposal.reviewItems.count }
+    private var shownCount: Int { proposal.reviewItems.count - hidden.count }
+    private var acceptsAll: Bool { selected.count == shownCount }
 
     var body: some View {
         NavigationStack {
             PGForm {
                 if let summary = proposal.summary, !summary.isEmpty { Section { Text(summary) } }
                 Section {
-                    ForEach(Array(proposal.reviewItems.enumerated()), id: \.offset) { index, text in
+                    ForEach(Array(proposal.reviewItems.enumerated()).filter { !hidden.contains($0.offset) }, id: \.offset) { index, text in
                         if canChoose {
                             Toggle(text, isOn: Binding(
                                 get: { selected.contains(index) }, set: { if $0 { selected.insert(index) } else { selected.remove(index) } }
@@ -554,11 +508,12 @@ private struct ProposalReviewView: View {
                         } else { Text(text) }
                     }
                 } header: { Text(planName).pgHeader() } footer: {
-                    if !proposal.readableWarnings.isEmpty { Text(proposal.readableWarnings.joined(separator: "\n")).foregroundStyle(PGColor.muted) }
+                    let notes = (hidden.isEmpty ? [] : ["Changes to runs and rides are not shown and not accepted here."]) + proposal.readableWarnings
+                    if !notes.isEmpty { Text(notes.joined(separator: "\n")).foregroundStyle(PGColor.muted) }
                 }
                 Section {
-                    Button(acceptsAll ? "Accept all" : "Accept \(selected.count) of \(proposal.reviewItems.count)") {
-                        respond(.accept, indexes: acceptsAll ? nil : selected.sorted())
+                    Button(acceptsAll ? "Accept all" : "Accept \(selected.count) of \(shownCount)") {
+                        respond(.accept, indexes: acceptsAll && hidden.isEmpty ? nil : selected.sorted())
                     }
                     .buttonStyle(.pgPrimary).disabled(selected.isEmpty || working)
                     Button("Dismiss") { respond(.dismiss, indexes: nil) }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(working)

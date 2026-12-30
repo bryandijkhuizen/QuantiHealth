@@ -39,10 +39,6 @@ final class SocialFeedContractTests: XCTestCase {
         XCTAssertEqual(posts.first?.workoutShare?.activityType, "Running")
         XCTAssertEqual(posts.first?.workoutShare?.distanceMeters, 5_200)
         XCTAssertTrue(posts.first?.workoutShare?.isCardio == true)
-        XCTAssertEqual(posts.first?.workoutShare?.routePoints, [
-            RouteCoordinate(latitude: 52.1, longitude: 4.3),
-            RouteCoordinate(latitude: 52.2, longitude: 4.4),
-        ])
     }
 
     func testProfilePostsDecodeLegacyStrengthSnapshotList() async throws {

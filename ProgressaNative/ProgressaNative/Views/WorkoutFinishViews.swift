@@ -29,7 +29,7 @@ struct WorkoutFinishSheet: View {
                         VStack(alignment: .leading, spacing: PGSpacing.lg) {
                             Text(workout.title).font(PGFont.title()).foregroundStyle(PGColor.ink)
                             HStack {
-                                PGStat(label: "Duration", value: OutdoorTrack.timeText(summary.seconds))
+                                PGStat(label: "Duration", value: WorkoutTime.text(summary.seconds))
                                 PGStat(label: "Volume", value: model.workoutWeightForDisplay(summary.volumeKg).formatted(.number.precision(.fractionLength(0))), unit: model.workoutWeightUnit)
                             }
                             HStack {
@@ -118,19 +118,12 @@ private extension SetEntryStore {
 struct LiveResumeBar: View {
     static let height: CGFloat = 64
     @Environment(\.pgAccent) private var accent
-    @ObservedObject var outdoor: OutdoorSession
     @ObservedObject var rest: RestTimer
     let workout: ProgressaWorkout?
     let onOpenWorkout: () -> Void
 
     var body: some View {
-        if let track = outdoor.track, outdoor.isActive {
-            bar(icon: outdoor.phase == .recording ? outdoor.activity.systemImage : "pause.fill",
-                title: outdoor.phase == .recording ? outdoor.activity.rawValue : "\(outdoor.activity.rawValue), paused",
-                subtitle: String(format: "%.2f km", track.distanceMeters / 1_000), action: { outdoor.open() }) {
-                TimelineView(.periodic(from: track.startedAt, by: 1)) { context in Text(OutdoorTrack.timeText(track.elapsed(at: context.date))) }
-            }
-        } else if let workout, let start = workout.startedAt {
+        if let workout, let start = workout.startedAt {
             bar(icon: rest.countdown == nil ? "dumbbell.fill" : "timer", title: workout.title,
                 subtitle: rest.countdown == nil ? "In progress" : "Rest", action: onOpenWorkout) {
                 if let countdown = rest.countdown { RestClock(countdown: countdown) } else { Text(start, style: .timer) }

@@ -262,7 +262,35 @@ final class ProgressaClient: ProgressaWorkoutServing {
             ], session: session
         )
         guard !headers.isEmpty else { return [] }
-        return workoutHeaders(headers)
+        return workoutHeaders(try await strengthOnly(headers, session: session))
+    }
+
+    /// The proxy in front of the database refuses an answer to a request with about 100 ids or more.
+    private static let idBatch = 50
+
+    /// The one place where runs, rides and other sports are left out of Progressa. A workout with
+    /// exercises or sets is always strength, and so is one that was not imported.
+    private func strengthOnly(_ headers: [[String: Any]], session: ProgressaSession) async throws -> [[String: Any]] {
+        let imported = headers.filter { ($0["source"] as? String ?? "manual") != "manual" }
+        var hidden: Set<String> = []
+        for start in stride(from: 0, to: imported.count, by: Self.idBatch) {
+            let batch = imported[start..<min(start + Self.idBatch, imported.count)]
+            let details = try await rows("workout_health_metadata", "workout_id,activity_type", of: batch.compactMap { $0["id"] as? String }, session: session)
+            let types = Dictionary(details.map { ($0["workout_id"] as? String, $0["activity_type"] as? String) }, uniquingKeysWith: { first, _ in first })
+            let others = batch.filter { StrengthOnly.isOtherSport(type: types[$0["id"] as? String] ?? nil, title: $0["title"] as? String ?? "") }
+                .compactMap { $0["id"] as? String }
+            guard !others.isEmpty else { continue }
+            async let blocks = rows("workout_exercise_blocks", "workout_id", of: others, session: session)
+            async let sets = rows("sets", "workout_id", of: others, session: session)
+            hidden.formUnion(Set(others).subtracting(try await (blocks + sets).compactMap { $0["workout_id"] as? String }))
+        }
+        return hidden.isEmpty ? headers : headers.filter { !hidden.contains($0["id"] as? String ?? "") }
+    }
+
+    private func rows(_ table: String, _ select: String, of workouts: [String], session: ProgressaSession) async throws -> [[String: Any]] {
+        try await restRows(table: table, query: [
+            .init(name: "select", value: select), .init(name: "workout_id", value: "in.(\(workouts.joined(separator: ",")))"),
+        ], session: session)
     }
 
     func fetchWorkout(id: String, session: ProgressaSession) async throws -> ProgressaWorkout? {
@@ -276,7 +304,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
                 .init(name: "limit", value: "1"),
             ], session: session
         )
-        return try await workoutSnapshots(headers: headers, session: session).first
+        let workout = try await workoutSnapshots(headers: headers, session: session).first
+        if workout?.exercises.isEmpty == true, try await strengthOnly(headers, session: session).isEmpty { return nil }
+        return workout
     }
 
     func createWorkout(title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
@@ -558,9 +588,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
     private func workoutSnapshots(headers: [[String: Any]], session: ProgressaSession) async throws -> [ProgressaWorkout] {
         if headers.count > 100 {
             var snapshots: [ProgressaWorkout] = []
-            for start in stride(from: 0, to: headers.count, by: 100) {
+            for start in stride(from: 0, to: headers.count, by: Self.idBatch) {
                 snapshots.append(contentsOf: try await workoutSnapshots(
-                    headers: Array(headers[start..<min(start + 100, headers.count)]), session: session
+                    headers: Array(headers[start..<min(start + Self.idBatch, headers.count)]), session: session
                 ))
             }
             return snapshots.sorted { $0.createdAt > $1.createdAt }

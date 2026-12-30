@@ -15,7 +15,7 @@ final class ProgressaHealthMetadataService {
 
     func metadata(workoutId: String, session: ProgressaSession) async throws -> ProgressaHealthMetadata? {
         let rows = try await request("workout_health_metadata", query: [
-            .init(name: "select", value: "workout_id,activity_type,health_start,health_end,duration_secs,calories,avg_heart_rate,max_heart_rate,distance_m,location"),
+            .init(name: "select", value: "workout_id,activity_type,health_start,health_end,duration_secs,calories,avg_heart_rate,max_heart_rate,location"),
             .init(name: "workout_id", value: "eq.\(workoutId)"), .init(name: "limit", value: "1"),
         ], session: session)
         return rows.first.flatMap(metadata)
@@ -27,7 +27,6 @@ final class ProgressaHealthMetadataService {
             "health_start": Self.iso.string(from: health.start), "health_end": Self.iso.string(from: health.end),
             "duration_secs": health.durationSeconds, "calories": health.calories as Any,
             "avg_heart_rate": heartRate.0 as Any, "max_heart_rate": heartRate.1 as Any,
-            "distance_m": health.distanceMeters as Any,
         ]]
         let rows = try await request(
             "workout_health_metadata", method: "POST",
@@ -44,21 +43,14 @@ final class ProgressaHealthMetadataService {
         ], prefer: "return=minimal", session: session, returnsRows: false)
     }
 
-    func importWorkout(health: ProgressaHealthSession, id knownId: String? = nil, heartRate: (Double?, Double?), session: ProgressaSession) async throws -> ProgressaWorkout {
-        var body: [String: Any] = [
+    func importWorkout(health: ProgressaHealthSession, heartRate: (Double?, Double?), session: ProgressaSession) async throws -> ProgressaWorkout {
+        let body: [String: Any] = [
             "user_id": session.userId, "title": health.activityType,
             "created_at": Self.iso.string(from: health.start), "source": "health_import",
             "start_time": Self.iso.string(from: health.start), "end_time": Self.iso.string(from: health.end),
         ]
-        if let knownId { body["id"] = knownId }
-        let id: String
-        do {
-            let rows = try await request("workouts", method: "POST", body: [body], session: session)
-            guard let added = rows.first?["id"] as? String else { throw ProgressaClientError.invalidResponse }
-            id = added
-        } catch ProgressaClientError.server(409, _) where knownId != nil {
-            id = knownId! // an earlier try did arrive
-        }
+        let rows = try await request("workouts", method: "POST", body: [body], session: session)
+        guard let id = rows.first?["id"] as? String else { throw ProgressaClientError.invalidResponse }
         do {
             _ = try await link(workoutId: id, health: health, heartRate: heartRate, session: session)
             return ProgressaWorkout(id: id, title: health.activityType, createdAt: health.start, source: "health_import", exercises: [], startedAt: health.start, endedAt: health.end)
@@ -93,7 +85,7 @@ final class ProgressaHealthMetadataService {
             workoutId: id, activityType: row["activity_type"] as? String ?? "Workout", start: start, end: end,
             durationSeconds: (row["duration_secs"] as? NSNumber)?.intValue ?? Int(end.timeIntervalSince(start)),
             calories: (row["calories"] as? NSNumber)?.doubleValue, averageHeartRate: (row["avg_heart_rate"] as? NSNumber)?.doubleValue,
-            maxHeartRate: (row["max_heart_rate"] as? NSNumber)?.doubleValue, distanceMeters: (row["distance_m"] as? NSNumber)?.doubleValue,
+            maxHeartRate: (row["max_heart_rate"] as? NSNumber)?.doubleValue,
             location: row["location"] as? String
         )
     }

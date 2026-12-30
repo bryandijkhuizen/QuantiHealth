@@ -52,7 +52,7 @@ struct ProgressaNativeApp: App {
                 }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(WatchHandoff.activity) { _ in
-                    if model.live.outdoor.isActive { model.live.outdoor.isPresented = true } else { model.workoutRoute = model.activeWorkout?.id }
+                    model.workoutRoute = model.activeWorkout?.id
                 }
                 .onChange(of: scenePhase) { phase in
                     if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() } }

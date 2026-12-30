@@ -2,7 +2,6 @@ import Foundation
 
 protocol ProgressaStatsMeasurementsServing {
     func fetchAllSets(session: ProgressaSession) async throws -> [ProgressaSetStat]
-    func fetchCardio(session: ProgressaSession) async throws -> [ProgressaCardioSession]
     func fetchMeasurements(session: ProgressaSession) async throws -> [ProgressaMeasurement]
     func addMeasurement(type: ProgressaMeasurementType, value: Double, measuredAt: Date, note: String?, session: ProgressaSession) async throws -> ProgressaMeasurement
     func updateMeasurementNote(id: String, note: String?, session: ProgressaSession) async throws -> ProgressaMeasurement
@@ -52,35 +51,6 @@ final class StatsMeasurementsService: ProgressaStatsMeasurementsServing {
             }
         }
         return rows
-    }
-
-    func fetchCardio(session: ProgressaSession) async throws -> [ProgressaCardioSession] {
-        let query = [
-            URLQueryItem(name: "select", value: "workout_id,activity_type,health_start,health_end,duration_secs,distance_m,calories,avg_heart_rate,max_heart_rate,location,workouts!inner(id,title,created_at,user_id,source)"),
-            URLQueryItem(name: "workouts.user_id", value: "eq.\(session.userId)"),
-            URLQueryItem(name: "order", value: "workouts(created_at).desc"),
-        ]
-        let data = try await send(table: "workout_health_metadata", query: query, session: session)
-        guard let raw = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
-            throw ProgressaClientError.invalidResponse
-        }
-        var indexed: [String: ProgressaCardioSession] = [:]
-        for row in raw {
-            guard let workout = row["workouts"] as? [String: Any],
-                  let id = (row["workout_id"] ?? workout["id"]) as? String,
-                  let date = Self.date(workout["created_at"]) else { continue }
-            indexed[id] = ProgressaCardioSession(
-                workoutId: id, date: date, activityType: row["activity_type"] as? String ?? "",
-                title: workout["title"] as? String ?? "Cardio",
-                durationSeconds: (row["duration_secs"] as? NSNumber)?.intValue,
-                distanceMeters: (row["distance_m"] as? NSNumber)?.doubleValue,
-                calories: (row["calories"] as? NSNumber)?.doubleValue,
-                averageHeartRate: (row["avg_heart_rate"] as? NSNumber)?.doubleValue,
-                maxHeartRate: (row["max_heart_rate"] as? NSNumber)?.doubleValue,
-                location: row["location"] as? String
-            )
-        }
-        return indexed.values.sorted { $0.date > $1.date }
     }
 
     func fetchMeasurements(session: ProgressaSession) async throws -> [ProgressaMeasurement] {

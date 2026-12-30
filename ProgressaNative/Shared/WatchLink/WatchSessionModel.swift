@@ -7,7 +7,6 @@ final class WatchSessionModel: ObservableObject {
     struct Summary: Equatable, Identifiable {
         let id: String
         var title: String
-        var activity: WatchActivity
         var seconds: TimeInterval
         var setCount = 0
         var volumeKg: Double = 0
@@ -30,6 +29,8 @@ final class WatchSessionModel: ObservableObject {
     @Published private(set) var live: WatchLive?
     @Published private(set) var isReachable = false
     @Published private(set) var isStarting = false
+    /// The phone is being asked whether a workout is going on there.
+    @Published private(set) var isAskingPhone = false
     @Published var summary: Summary?
     @Published var message: String?
     let rest: RestTimer
@@ -39,6 +40,7 @@ final class WatchSessionModel: ObservableObject {
     private let recorder: any WatchRecording
     private let storage: WatchLinkStorage
     private let now: () -> Date
+    private let askTimeout: TimeInterval
     private var isSending = false
     private var isStopping = false
     private var isReady = false
@@ -53,8 +55,9 @@ final class WatchSessionModel: ObservableObject {
     static let startWindow: TimeInterval = 300
 
     init(transport: any WatchTransport, recorder: any WatchRecording, alerts: any RestAlerting,
-         defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }) {
+         defaults: UserDefaults = .standard, askTimeout: TimeInterval = 2, now: @escaping () -> Date = { Date() }) {
         self.transport = transport
+        self.askTimeout = askTimeout
         self.recorder = recorder
         self.now = now
         storage = WatchLinkStorage(defaults: defaults)
@@ -81,18 +84,20 @@ final class WatchSessionModel: ObservableObject {
     var hasControls: Bool { settings.watchHasControls || !isReachable }
     var isRecordingWorkout: Bool { recording != nil && recording?.workoutId == workout?.id }
 
-    /// Today's sessions from the plan that are still to do.
+    /// Today's strength sessions from the plan that are still to do.
     var plannedToday: [WatchPlannedSession] {
-        phone.planned.filter { Calendar.current.isDate($0.date, inSameDayAs: now()) }
+        phone.planned.filter { $0.activity == .strength && Calendar.current.isDate($0.date, inSameDayAs: now()) }
     }
 
     private var outbox: [WatchEvent] { saved.outbox.filter { $0.userId == phone.userId } }
 
     /// The phone's workout with everything it has not confirmed yet.
     private func merged() -> WatchActiveWorkout? {
-        var current = phone.workout
+        // An iPhone with version 2.9.0 can be recording a run or ride itself; the watch stays out of that.
+        let phoneWorkout = phone.workout?.activity == .strength ? phone.workout : nil
+        var current = phoneWorkout
         for event in outbox {
-            if case .start(let title, let startedAt, let exercises) = event.action, phone.workout?.id != event.workoutId {
+            if case .start(let title, let startedAt, let exercises) = event.action, phoneWorkout?.id != event.workoutId {
                 current = WatchActiveWorkout(id: event.workoutId, activity: .strength, title: title, startedAt: startedAt, exercises: exercises)
             }
             guard current?.id == event.workoutId else { continue }
@@ -112,9 +117,8 @@ final class WatchSessionModel: ObservableObject {
             case .deleteSet(let blockId, let setId):
                 guard let block = current?.exercises.firstIndex(where: { $0.id == blockId }) else { continue }
                 current?.exercises[block].sets.removeAll { $0.id == setId }
-            case .pause(let isPaused): current?.isPaused = isPaused
-            case .finish: current = phone.workout?.id == event.workoutId ? nil : phone.workout
-            case .recorded, .settings: break
+            case .finish: current = phoneWorkout?.id == event.workoutId ? nil : phoneWorkout
+            case .pause, .recorded, .settings: break
             }
         }
         return current
@@ -133,23 +137,35 @@ final class WatchSessionModel: ObservableObject {
     /// Once at launch: picks up a recording that was running when the app stopped.
     func launched() async {
         if let request = saved.recording {
-            if await recorder.recover(request) {
+            if request.activity != .strength {
+                await endOutdoor(request)
+            } else if await recorder.recover(request) {
                 if request.end != nil || request.isDiscarded { await stopRecording(at: request.end) }
             } else {
                 saved.recording = nil
-                if request.isOwnOutdoor {
-                    message = "watchOS stopped the recording. Look in Apple Health for what was saved."
-                } else {
-                    // Nothing was saved here, so the phone puts the workout in Apple Health.
-                    add(.recorded(WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt,
-                                                       end: request.end ?? now(), activeSeconds: 0)), to: request.workoutId, userId: request.userId)
-                }
+                // Nothing was saved here, so the phone puts the workout in Apple Health.
+                add(.recorded(WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt,
+                                                   end: request.end ?? now(), activeSeconds: 0)), to: request.workoutId, userId: request.userId)
                 refresh()
             }
         }
         isReady = true
         connectionChanged()
         await startForPhone()
+    }
+
+    /// Version 2.9.0 was recording a run or ride when this version was installed. It ends here, and what
+    /// was measured goes to Apple Health.
+    private func endOutdoor(_ request: WatchRecordingRequest) async {
+        let name = request.activity.title.lowercased()
+        guard await recorder.recover(request) else {
+            saved.recording = nil
+            message = "Progressa now records strength workouts only. Look in Apple Health for what was saved of your \(name)."
+            return refresh()
+        }
+        let isSaved = await stopRecording(at: request.isDiscarded ? nil : request.end ?? now())?.healthUUID != nil
+        guard !request.isDiscarded else { return }
+        message = "Progressa now records strength workouts only. Your \(name) has ended\(isSaved ? " and is saved in Apple Health." : ", but Apple Health did not accept it.")"
     }
 
     func cameToFront() {
@@ -177,35 +193,55 @@ final class WatchSessionModel: ObservableObject {
 
     func startStrength(title: String = "Workout", exercises: [WatchExercise] = []) async {
         guard canStart else { return }
+        await askPhone()
+        if let workout { message = "“\(workout.title)” is already going on. Finish it first."; return }
+        guard canStart else { return }
         let id = WatchLinkID.new(), start = now()
         add(.start(title: title, startedAt: start, exercises: exercises.map { $0.copy() }), to: id)
         haptic?()
         await recordHere()
     }
 
-    func startOutdoor(_ activity: WatchActivity, isIndoor: Bool = false, title: String? = nil, target: String? = nil) async {
-        guard canStart, let userId = phone.userId else { return }
-        await record(WatchRecordingRequest(workoutId: WatchLinkID.new(), userId: userId, activity: activity, isIndoor: isIndoor, startedAt: now(),
-                                           title: title ?? (isIndoor ? "Indoor \(activity.title.lowercased())" : activity.title), isOwnOutdoor: true, target: target))
+    func start(_ session: WatchPlannedSession) async {
+        guard session.activity == .strength else { return }
+        await startStrength(title: session.title, exercises: session.exercises)
     }
 
-    func start(_ session: WatchPlannedSession) async {
-        if session.activity == .strength { await startStrength(title: session.title, exercises: session.exercises) }
-        else { await startOutdoor(session.activity, isIndoor: session.isIndoor, title: session.title, target: session.target) }
+    /// What the watch knows can be old: a workout can just have been started on the phone. Out of reach,
+    /// or without an answer in time, the watch starts on its own.
+    private func askPhone() async {
+        guard transport.isReachable else { return }
+        isAskingPhone = true
+        defer { isAskingPhone = false }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            var isDone = false
+            func done() {
+                guard !isDone else { return }
+                isDone = true
+                continuation.resume()
+            }
+            transport.send(.hello) { [weak self] answer in
+                if let answer { self?.receive(answer) }
+                done()
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(askTimeout))
+                done()
+            }
+        }
     }
 
     private var canStart: Bool {
         guard isSignedIn else { message = "Open Progressa on your iPhone and sign in first."; return false }
         guard !isStopping else { message = "The last workout is still being saved."; return false }
-        return !isStarting && workout == nil && recording == nil
+        return !isStarting && !isAskingPhone && workout == nil && recording == nil
     }
 
     /// Records the workout that is going on. The user asks for it, or the phone did.
     func recordHere() async {
-        guard let workout, recording == nil, let userId = phone.userId else { return }
-        await record(WatchRecordingRequest(workoutId: workout.id, userId: userId, activity: workout.activity, isIndoor: workout.activity == .strength,
-                                           startedAt: workout.startedAt, title: workout.title, target: workout.target))
-        if workout.isPaused { recorder.setPaused(true) }
+        guard let workout, workout.activity == .strength, recording == nil, let userId = phone.userId else { return }
+        await record(WatchRecordingRequest(workoutId: workout.id, userId: userId, activity: .strength, isIndoor: true,
+                                           startedAt: workout.startedAt, title: workout.title))
     }
 
     private func record(_ request: WatchRecordingRequest) async {
@@ -260,54 +296,41 @@ final class WatchSessionModel: ObservableObject {
         add(.deleteSet(blockId: blockId, setId: setId), to: workout.id)
     }
 
-    // MARK: Pausing and finishing
-
-    var isPaused: Bool { recording?.isOwnOutdoor == true ? live?.isPaused == true : workout?.isPaused == true }
-
-    /// Only for outdoor workouts: a strength workout has one duration, and rests belong to it.
-    func setPaused(_ paused: Bool) {
-        if recording?.isOwnOutdoor == true { return recorder.setPaused(paused) }
-        guard let workout, workout.activity != .strength, workout.isPaused != paused else { return }
-        add(.pause(paused), to: workout.id)
-        if isRecordingWorkout { recorder.setPaused(paused) }
-    }
+    // MARK: Finishing
 
     func finish() async {
         let end = now()
-        if recording?.isOwnOutdoor == true { return await stopRecording(at: end) }
         guard let workout else { return }
         rest.stop()
         let isRecorded = isRecordingWorkout
-        summary = Summary(id: workout.id, title: workout.title, activity: workout.activity, seconds: end.timeIntervalSince(workout.startedAt),
+        summary = Summary(id: workout.id, title: workout.title, seconds: end.timeIntervalSince(workout.startedAt),
                           setCount: workout.setCount, volumeKg: workout.volumeKg, isSaving: isRecorded)
         add(.finish(end: end, isRecorded: isRecorded), to: workout.id)
         if isRecorded { await stopRecording(at: end, details: .init(title: workout.title, setCount: workout.setCount, volumeKg: workout.volumeKg)) }
     }
 
-    /// Throws away a recording that was started on the watch.
-    func discardOutdoor() async {
-        guard recording?.isOwnOutdoor == true else { return }
-        await stopRecording(at: nil)
-    }
-
     /// `end` nil: nothing is saved.
-    private func stopRecording(at end: Date?, details: WatchRecordingDetails? = nil) async {
-        guard var request = saved.recording, !isStopping else { return }
+    @discardableResult
+    private func stopRecording(at end: Date?, details: WatchRecordingDetails? = nil) async -> WatchRecordingResult? {
+        guard var request = saved.recording, !isStopping else { return nil }
         request.end = end
         request.isDiscarded = end == nil
         saved.recording = request
         refresh()
-        guard !isStarting else { return } // `record` finishes it
+        guard !isStarting else { return nil } // `record` finishes it
         isStopping = true
         defer { isStopping = false }
         // The phone keeps strength out of Apple Health when the user asked for that.
         let isKept = request.activity != .strength || phone.savesStrengthToHealth
         guard let end, isKept else {
             await recorder.discard()
-            return report(WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt,
-                                               end: end ?? now(), activeSeconds: 0), of: request)
+            report(WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt,
+                                        end: end ?? now(), activeSeconds: 0), of: request)
+            return nil
         }
-        report(await recorder.finish(request, at: end, details: details ?? .init(title: request.title)), of: request)
+        let result = await recorder.finish(request, at: end, details: details ?? .init(title: request.title))
+        report(result, of: request)
+        return result
     }
 
     private func recordingStopped(_ result: WatchRecordingResult) {
@@ -319,11 +342,9 @@ final class WatchSessionModel: ObservableObject {
     private func report(_ result: WatchRecordingResult, of request: WatchRecordingRequest) {
         saved.recording = nil
         live = nil
-        // An outdoor workout from the watch that was thrown away never existed for the phone.
+        // A run or ride that was thrown away never existed for the phone.
         if !(request.isOwnOutdoor && request.isDiscarded) { add(.recorded(result), to: request.workoutId, userId: request.userId) } else { refresh() }
-        if request.isOwnOutdoor, !request.isDiscarded {
-            summary = Summary(id: result.workoutId, title: request.title, activity: request.activity, seconds: result.activeSeconds, result: result, isSaving: false)
-        } else if summary?.id == result.workoutId {
+        if summary?.id == result.workoutId {
             summary?.result = result
             summary?.isSaving = false
         }
@@ -448,22 +469,16 @@ final class WatchSessionModel: ObservableObject {
         if phoneAskedAt != nil { Task { await startForPhone() } }
     }
 
-    /// The recording ends, pauses and goes on together with the phone's workout.
+    /// The recording ends together with the phone's workout.
     private func followPhone() {
-        guard let request = saved.recording, !request.isOwnOutdoor, request.end == nil, !request.isDiscarded else { return }
+        guard let request = saved.recording, request.activity == .strength, request.end == nil, !request.isDiscarded else { return }
         if request.userId != phone.userId {
             // Signed out: what was measured stays in Apple Health.
             Task { await stopRecording(at: now()) }
         } else if let ended = phone.ended.last(where: { $0.id == request.workoutId }) {
             Task { await stopRecording(at: ended.end) }
-        } else if workout?.id != request.workoutId, request.activity != .strength {
-            // The iPhone lost its recording, for example because iOS stopped the app: this one is all there is.
-            saved.recording?.isOwnOutdoor = true
-            refresh()
         } else if let workout, workout.id != request.workoutId {
             Task { await stopRecording(at: now()) }
-        } else if let workout, workout.id == request.workoutId, let live, live.isPaused != workout.isPaused, workout.activity != .strength {
-            recorder.setPaused(workout.isPaused)
         }
     }
 }

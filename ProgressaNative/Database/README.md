@@ -23,7 +23,8 @@ migration, `tests/quantivita_shared_db.sql`, `tests/quantivita_hard_link_seed_v1
 `migrations/20261221_quantivita_identity_merge.sql` and `tests/quantivita_identity_merge.sql`
 (the merge carries Quantivita's own rows to the target user, see §10.9). Last:
 `migrations/20261230_progressa_plan_merge.sql` and `tests/progressa_plan_merge.sql` (joins the plan
-libraries of both users, see §10.13). Then `migrations/20261231_progressa_delete_user.sql` and
+libraries of both users, see §10.13). Then `migrations/20261231_progressa_profiles_private.sql` (a full profile is for its owner only; others read
+`public_profiles`; applied to production on 2026-12-30), then `migrations/20261231_progressa_delete_user.sql` and
 `tests/progressa_delete_user.sql` (deletes a user with everything that is theirs, for "Delete
 account" in Progressa; apply it before the server version that calls it). **Not for the live project without the
 §10.5 approval gate.**

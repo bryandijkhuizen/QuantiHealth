@@ -2,7 +2,7 @@
 import Foundation
 
 /// Made-up data behind `--watch-preview`, to look at the screens without a phone, sensors or an account.
-/// `--strength`, `--run`, `--passive` and `--summary` choose what is going on.
+/// `--strength`, `--passive` and `--summary` choose what is going on.
 @MainActor
 enum WatchPreview {
     static let isActive = has("--watch-preview")
@@ -22,7 +22,6 @@ enum WatchPreview {
             await model.launched()
             link.onPacket(.state(state()), nil)
             if has("--strength") || has("--passive") { await model.recordHere(); model.rest.start(seconds: 75) }
-            if has("--run") { await model.startOutdoor(.run, title: "Easy run", target: "8 km · Zone 2") }
             if has("--summary") { await model.recordHere(); await model.finish() }
         }
     }
@@ -40,7 +39,6 @@ enum WatchPreview {
         state.settings.watchHasControls = !has("--passive")
         state.planned = [
             WatchPlannedSession(id: "p1", date: .now, title: "Push Day", subtitle: "Strength base · week 2", activity: .strength, exercises: [bench, dips]),
-            WatchPlannedSession(id: "p2", date: .now, title: "Easy run", subtitle: "Half marathon · week 5", activity: .run, target: "8 km · Zone 2"),
         ]
         state.recentExercises = [bench, dips, row]
         if has("--strength") || has("--passive") || has("--summary") {
@@ -55,7 +53,7 @@ private final class PreviewTransport: WatchTransport {
     let isReachable = true, isCounterpartInstalled = true
     var onPacket: (WatchPacket, ((WatchPacket) -> Void)?) -> Void = { _, _ in }
     var onChange: () -> Void = {}
-    func send(_ packet: WatchPacket, reply: ((WatchPacket?) -> Void)?) {}
+    func send(_ packet: WatchPacket, reply: ((WatchPacket?) -> Void)?) { reply?(nil) }
     func queue(_ packet: WatchPacket) -> Bool { true }
     func publish(_ packet: WatchPacket) {}
 }
@@ -67,14 +65,13 @@ private final class PreviewRecorder: WatchRecording {
     var onEnded: (WatchRecordingResult) -> Void = { _ in }
 
     func start(_ request: WatchRecordingRequest) async throws {
-        live = WatchLive(workoutId: request.workoutId, activity: request.activity, date: .now, activeSeconds: 1_452, isPaused: false, heartRate: 132,
-                         heartRateDate: .now, distanceMeters: request.activity == .strength ? nil : 4_310, energyKcal: 214)
+        live = WatchLive(workoutId: request.workoutId, activity: request.activity, date: .now, activeSeconds: 1_452, heartRate: 132,
+                         heartRateDate: .now, energyKcal: 214)
     }
     func recover(_ request: WatchRecordingRequest) async -> Bool { false }
-    func setPaused(_ paused: Bool) { live?.isPaused = paused; onLive() }
     func finish(_ request: WatchRecordingRequest, at end: Date, details: WatchRecordingDetails) async -> WatchRecordingResult {
         WatchRecordingResult(workoutId: request.workoutId, healthUUID: UUID(), activity: request.activity, start: request.startedAt, end: end, activeSeconds: live?.activeSeconds ?? 0,
-                             energyKcal: 214, distanceMeters: live?.distanceMeters, averageHeartRate: 124, maxHeartRate: 158)
+                             energyKcal: 214, averageHeartRate: 124, maxHeartRate: 158)
     }
     func discard() async { live = nil }
     func delete(_ recordings: [UUID]) async {}

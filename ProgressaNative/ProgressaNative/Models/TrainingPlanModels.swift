@@ -5,120 +5,45 @@ import Foundation
 // workout, as a copy. Cleared optional fields are sent as null, because the server keeps its own
 // value for a field that is left out.
 
-enum TrainingPlanType: String, Codable, CaseIterable, Identifiable {
-    case strength, running, cycling, hybrid
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    var isEndurance: Bool { self == .running || self == .cycling }
-    var systemImage: String {
-        switch self {
-        case .strength: return "dumbbell"
-        case .running: return "figure.run"
-        case .cycling: return "bicycle"
-        case .hybrid: return "figure.mixed.cardio"
-        }
-    }
+//
+// Progressa shows strength training only. The library is shared with Quantivita, so runs and rides
+// in it are kept exactly as they came and only left out of what is on screen: `strengthOnly`.
+
+/// Any text, because a kind this version does not know has to survive a save.
+struct TrainingPlanType: RawRepresentable, Codable, Hashable {
+    let rawValue: String
+    static let strength = TrainingPlanType(rawValue: "strength")
 }
 
 enum TrainingPlanStatus: String, Codable { case draft, scheduled, archived }
 enum PlanSource: String, Codable { case app, mcp }
 
-struct RunTarget: Codable, Hashable {
-    var distanceKm: Double?
-    var style: String
-    var durationMin: Double? = nil
-    var paceMin: String? = nil
-    var paceMax: String? = nil
-    var hrMax: Int? = nil
-    var powerWMin: Int? = nil
-    var powerWMax: Int? = nil
-    var description: String? = nil
-    var indoor: Bool? = nil
-    var platform: String? = nil
-    var structure: [PlanSegment]? = nil
+/// JSON that Progressa keeps but does not read, such as the target of a run.
+enum KeptJSON: Codable, Hashable {
+    case text(String), whole(Int), number(Double), flag(Bool), list([KeptJSON]), object([String: KeptJSON]), null
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .flag(value) }
+        else if let value = try? container.decode(Int.self) { self = .whole(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .text(value) }
+        else if let value = try? container.decode([KeptJSON].self) { self = .list(value) }
+        // Version 2.9.0 stored empty fields as null; the server leaves them out.
+        else { self = .object(try container.decode([String: KeptJSON].self).filter { $0.value != .null }) }
+    }
 
     func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(distanceKm, forKey: .distanceKm)
-        try container.encode(style, forKey: .style)
-        try container.encode(durationMin, forKey: .durationMin)
-        try container.encode(paceMin, forKey: .paceMin)
-        try container.encode(paceMax, forKey: .paceMax)
-        try container.encode(hrMax, forKey: .hrMax)
-        try container.encode(powerWMin, forKey: .powerWMin)
-        try container.encode(powerWMax, forKey: .powerWMax)
-        try container.encode(description, forKey: .description)
-        try container.encode(indoor, forKey: .indoor)
-        try container.encode(platform, forKey: .platform)
-        try container.encode(structure, forKey: .structure)
-    }
-
-    /// "8 km" or "60 min", whichever is the goal.
-    var amount: String? {
-        if let distanceKm { return PlanSegment.number(distanceKm) + " km" }
-        return durationMin.map { PlanSegment.number($0) + " min" }
-    }
-
-    /// "8 km · Zone 2".
-    var shortSummary: String { [amount, style.isEmpty ? nil : style].compactMap { $0 }.joined(separator: " · ") }
-
-    /// "6:20–6:30 /km", "85–110 W", "HR < 150": whichever targets are set.
-    var targetLabels: [String] {
-        [PlanSegment.range(paceMin, paceMax).map { "\($0) /km" },
-         PlanSegment.range(powerWMin.map(String.init), powerWMax.map(String.init)).map { "\($0) W" },
-         hrMax.map { "HR < \($0)" }].compactMap { $0 }
-    }
-}
-
-/// One step of a structured run or ride: warmup, work, recovery, cooldown, or a repeat of steps.
-struct PlanSegment: Codable, Hashable {
-    var kind: String
-    var distanceKm: Double?
-    var durationMin: Double?
-    var paceMin: String?
-    var paceMax: String?
-    var hrMax: Int?
-    var powerWMin: Int?
-    var powerWMax: Int?
-    var notes: String?
-    var repeatCount: Int?
-    var segments: [PlanSegment]?
-
-    enum CodingKeys: String, CodingKey {
-        case kind, distanceKm, durationMin, paceMin, paceMax, hrMax, powerWMin, powerWMax, notes, segments
-        case repeatCount = "repeat"
-    }
-
-    static func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...2))) }
-
-    static func range(_ low: String?, _ high: String?) -> String? {
-        if let low, let high, low != high { return "\(low)–\(high)" }
-        return low ?? high
-    }
-
-    var kindLabel: String {
-        switch kind {
-        case "warmup": return "Warm-up"
-        case "work": return "Work"
-        case "recovery": return "Recovery"
-        case "cooldown": return "Cool-down"
-        default: return kind.capitalized
-        }
-    }
-
-    /// "2 km @ 5:10 /km".
-    var summary: String {
-        [distanceKm.map { Self.number($0) + " km" }, durationMin.map { Self.number($0) + " min" },
-         Self.range(paceMin, paceMax).map { "@ \($0) /km" },
-         Self.range(powerWMin.map(String.init), powerWMax.map(String.init)).map { "@ \($0) W" },
-         hrMax.map { "· HR < \($0)" }].compactMap { $0 }.joined(separator: " ")
-    }
-
-    /// Repeats written out as plain steps, for drawing the bar.
-    static func flattened(_ segments: [PlanSegment]) -> [PlanSegment] {
-        segments.flatMap { segment -> [PlanSegment] in
-            guard segment.kind == "repeat", let inner = segment.segments else { return [segment] }
-            return Array(repeating: inner, count: min(100, max(1, segment.repeatCount ?? 1))).flatMap { $0 }
+        var container = encoder.singleValueContainer()
+        switch self {
+        case let .text(value): try container.encode(value)
+        case let .whole(value): try container.encode(value)
+        case let .number(value): try container.encode(value)
+        case let .flag(value): try container.encode(value)
+        case let .list(value): try container.encode(value)
+        case let .object(value): try container.encode(value)
+        case .null: try container.encodeNil()
         }
     }
 }
@@ -171,8 +96,8 @@ struct TrainingPlan: Codable, Identifiable, Hashable {
     var needsReview: Bool { source == .mcp && reviewedAt == nil }
     var author: String { sourceClient ?? "an AI assistant" }
 
-    /// A strength day without exercises or a run without a target is not filled in yet.
-    var hasIncompleteDays: Bool { days.contains(where: \.isIncomplete) }
+    /// A day without exercises is not filled in yet.
+    var hasIncompleteDays: Bool { days.contains(where: \.exercises.isEmpty) }
 
     func days(inWeek week: Int) -> [PlanDay] {
         days.filter { $0.week == week }.sorted { $0.index < $1.index }
@@ -192,7 +117,8 @@ struct PlanDay: Codable, Identifiable, Hashable {
     var index: Int
     var name: String
     var kind: TrainingPlanType
-    var runTarget: RunTarget?
+    /// Of a run or ride, or the run after the exercises of a mixed day. Never shown.
+    var runTarget: KeptJSON?
     var notes: String?
     var exercises: [PlannedExercise]
     /// mon…sun; scheduling puts the day on that weekday.
@@ -202,23 +128,14 @@ struct PlanDay: Codable, Identifiable, Hashable {
     /// 0 = Monday … 6 = Sunday.
     var weekdayIndex: Int? { weekday.flatMap { Self.weekdayKeys.firstIndex(of: $0) } }
 
-    var isIncomplete: Bool {
-        switch kind {
-        case .strength: return exercises.isEmpty
-        case .hybrid: return exercises.isEmpty && runTarget == nil
-        case .running, .cycling: return runTarget == nil
-        }
-    }
+    /// Exercises always count, whatever the day is called.
+    var hasStrength: Bool { kind == .strength || !exercises.isEmpty }
 
-    var summary: String {
-        let count = "\(exercises.count) exercise\(exercises.count == 1 ? "" : "s")"
-        if kind.isEndurance { return runTarget?.shortSummary ?? "No target yet" }
-        return [exercises.isEmpty && runTarget != nil ? nil : count, runTarget?.shortSummary].compactMap { $0 }.joined(separator: " · ")
-    }
+    var summary: String { exercises.isEmpty ? "No exercises yet" : "\(exercises.count) exercise\(exercises.count == 1 ? "" : "s")" }
 
-    /// The same training as a new day, with ids of its own.
+    /// The same strength training as a new day, with ids of its own.
     func copy(week: Int, index: Int? = nil) -> PlanDay {
-        PlanDay(id: UUID().uuidString, week: week, index: index ?? self.index, name: name, kind: kind, runTarget: runTarget,
+        PlanDay(id: UUID().uuidString, week: week, index: index ?? self.index, name: name, kind: .strength, runTarget: nil,
                 notes: notes, exercises: exercises.map { $0.copy() }, weekday: weekday)
     }
 
@@ -261,7 +178,8 @@ struct PlannedExercise: Codable, Identifiable, Hashable {
 enum ScheduledSessionSource: Codable, Hashable {
     case plan(planId: String, dayId: String)
     case template(templateId: String)
-    case adHocRun(name: String, target: RunTarget)
+    /// A loose run from an earlier version. Never shown.
+    case adHocRun(name: String, target: KeptJSON)
 }
 
 struct ScheduledSession: Codable, Identifiable, Hashable {
@@ -282,9 +200,11 @@ struct TrainingPlanTemplate: Codable, Identifiable, Hashable {
     var name: String
     var sourceLabel: String
     var kind: TrainingPlanType
-    var runTarget: RunTarget?
+    var runTarget: KeptJSON?
     var exercises: [PlannedExercise]
     var createdAt: Date
+
+    var hasStrength: Bool { kind == .strength || !exercises.isEmpty }
 }
 
 /// An edit an assistant proposed for a plan the user owns or reviewed. Nothing in the plan
@@ -332,8 +252,6 @@ struct TrainingPlanLibrary: Codable, Equatable {
 struct PlannedTraining: Hashable {
     var title: String
     var subtitle: String
-    var kind: TrainingPlanType
-    var runTarget: RunTarget?
     var exercises: [PlannedExercise]
     var notes: String?
     var planId: String?
@@ -369,22 +287,86 @@ extension TrainingPlanLibrary {
         switch session.source {
         case let .plan(planId, dayId):
             guard let plan = plan(planId), let day = plan.days.first(where: { $0.id == dayId }) else {
-                return PlannedTraining(title: "Planned session", subtitle: "", kind: .strength, exercises: [])
+                return PlannedTraining(title: "Planned session", subtitle: "", exercises: [])
             }
-            result = PlannedTraining(title: day.name, subtitle: "\(plan.name) · week \(day.week)", kind: day.kind, runTarget: day.runTarget,
+            result = PlannedTraining(title: day.name, subtitle: "\(plan.name) · week \(day.week)",
                                      exercises: day.exercises.sorted { $0.order < $1.order }, notes: day.notes, planId: planId)
         case let .template(templateId):
             guard let template = templates.first(where: { $0.id == templateId }) else {
-                return PlannedTraining(title: "Template session", subtitle: "This template was deleted", kind: .strength, exercises: [])
+                return PlannedTraining(title: "Template session", subtitle: "This template was deleted", exercises: [])
             }
-            result = PlannedTraining(title: template.name, subtitle: "Template", kind: template.kind, runTarget: template.runTarget,
+            result = PlannedTraining(title: template.name, subtitle: "Template",
                                      exercises: template.exercises.sorted { $0.order < $1.order })
-        case let .adHocRun(name, target):
-            result = PlannedTraining(title: name, subtitle: "Run", kind: .running, runTarget: target, exercises: [])
+        case let .adHocRun(name, _):
+            result = PlannedTraining(title: name, subtitle: "", exercises: [])
         }
         if let note = session.notesOverride, !note.isEmpty { result.notes = note }
         return result
     }
+}
+
+// MARK: Strength only
+
+extension TrainingPlan {
+    /// What Progressa shows of a plan; nil when there is no strength in it. Only for the screen:
+    /// saving this would drop the runs and rides.
+    var strengthPart: TrainingPlan? {
+        let shown = days.filter(\.hasStrength)
+        guard !shown.isEmpty || (days.isEmpty && type == .strength) else { return nil }
+        var plan = self
+        plan.type = .strength
+        plan.days = shown.map { day in
+            var day = day
+            day.kind = .strength; day.runTarget = nil
+            return day
+        }
+        if shown.count != days.count { plan.updateSessionsPerWeek() }
+        return plan
+    }
+
+    /// Runs or rides after this week that Progressa does not show.
+    func hasHiddenTraining(afterWeek week: Int = 0) -> Bool { days.contains { $0.week > week && (!$0.hasStrength || $0.runTarget != nil) } }
+}
+
+extension TrainingPlanLibrary {
+    var strengthOnly: TrainingPlanLibrary {
+        var result = self
+        result.plans = plans.compactMap(\.strengthPart)
+        result.templates = templates.filter(\.hasStrength).map { template in
+            var template = template
+            template.kind = .strength; template.runTarget = nil
+            return template
+        }
+        let hiddenPlans = Set(plans.map(\.id)).subtracting(result.plans.map(\.id))
+        let hiddenDays = Set(plans.flatMap { plan in plan.days.filter { !$0.hasStrength }.map { [plan.id, $0.id] } })
+        let hiddenTemplates = Set(templates.filter { !$0.hasStrength }.map(\.id))
+        result.sessions = sessions.filter { session in
+            switch session.source {
+            case let .plan(planId, dayId): return !hiddenPlans.contains(planId) && !hiddenDays.contains([planId, dayId])
+            case let .template(templateId): return !hiddenTemplates.contains(templateId)
+            case .adHocRun: return false
+            }
+        }
+        result.proposals = proposals.filter { proposal in
+            !hiddenPlans.contains(proposal.planId) && (proposal.reviewItems.isEmpty || hiddenChanges(in: proposal).count < proposal.reviewItems.count)
+        }
+        return result
+    }
+
+    /// The changes of a proposal that are only about runs or rides. The server names the day in
+    /// every line; a line that names no such day is shown.
+    func hiddenChanges(in proposal: PlanChangeProposal) -> Set<Int> {
+        guard let summaries = proposal.changeSummaries, let plan = plan(proposal.planId) else { return [] }
+        func labels(_ days: [PlanDay]) -> [String] { days.flatMap { ["Week \($0.week) · \($0.name): ", "Week \($0.week): remove day \"\($0.name)\""] } }
+        let shown = labels(plan.days.filter(\.hasStrength)), hidden = labels(plan.days.filter { !$0.hasStrength })
+        return Set(summaries.indices.filter { index in
+            let lines = summaries[index].split(separator: "\n")
+            return !lines.isEmpty && lines.allSatisfy { line in hidden.contains { line.hasPrefix($0) } && !shown.contains { line.hasPrefix($0) } }
+        })
+    }
+
+    /// Whether everything planned on this day is a run or ride.
+    func hidesEverything(on date: Date, shown: TrainingPlanLibrary) -> Bool { !sessions(on: date).isEmpty && shown.sessions(on: date).isEmpty }
 }
 
 /// Spreads a plan over the calendar.

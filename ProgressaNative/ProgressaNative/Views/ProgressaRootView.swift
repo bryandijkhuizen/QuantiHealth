@@ -271,7 +271,7 @@ private struct ProgressaTabs: View {
     }
 }
 
-private struct ProgressaWorkoutsView: View {
+struct ProgressaWorkoutsView: View {
     @EnvironmentObject private var model: ProgressaModel
     @State private var showingCreate = false
     @State private var createdWorkoutID: String?
@@ -327,6 +327,7 @@ private struct ProgressaWorkoutsView: View {
                 .pgPlainRow()
             }
             PlansEntrySection()
+            WeeklyGoalsEntrySection()
             if case let .cached(savedAt) = model.workoutSyncState {
                 Label(
                     savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy",
@@ -353,6 +354,7 @@ private struct ProgressaWorkoutsView: View {
         .navigationTitle("Workouts")
         .navigationDestination(for: String.self) { ProgressaWorkoutDetail(workoutId: $0) }
         .planDestinations()
+        .analysisDestinations()
         .navigationDestination(isPresented: Binding(
             get: { createdWorkoutID != nil }, set: { if !$0 { createdWorkoutID = nil } }
         )) {

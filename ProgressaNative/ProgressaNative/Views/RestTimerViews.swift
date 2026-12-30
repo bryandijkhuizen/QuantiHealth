@@ -117,6 +117,7 @@ struct RestSettingsSection: View {
 struct WorkoutSettingsView: View {
     @ObservedObject var rest: RestTimer
     @ObservedObject var health: StrengthHealthSync
+    var watch: PhoneWatchLink?
 
     var body: some View {
         PGForm {
@@ -126,6 +127,7 @@ struct WorkoutSettingsView: View {
             } header: { Text("Apple Health").pgHeader() } footer: {
                 Text("If your watch or another app recorded the same workout, Progressa links that one and does not add a second.")
             }
+            if let watch { WatchSettingsSection(watch: watch) }
         }
         .navigationTitle("Workout settings")
         .onChange(of: health.isEnabled) { if $0 { Task { await health.requestAccess() } } }
@@ -135,8 +137,70 @@ struct WorkoutSettingsView: View {
 struct WorkoutSettingsLink: View {
     let live: LiveWorkoutModel
     var body: some View {
-        NavigationLink { WorkoutSettingsView(rest: live.rest, health: live.health) } label: {
+        NavigationLink { WorkoutSettingsView(rest: live.rest, health: live.health, watch: live.watch) } label: {
             PGNavRow(title: "Workout settings", subtitle: "Rest timer and Apple Health", systemImage: "timer")
         }
+    }
+}
+
+/// Only there when Progressa is on a paired Apple Watch.
+private struct WatchSettingsSection: View {
+    @ObservedObject var watch: PhoneWatchLink
+
+    var body: some View {
+        if watch.isInstalled {
+            Section {
+                Toggle("Measure with Apple Watch", isOn: binding(\.recordsWithWatch))
+                Toggle("Controls on Apple Watch", isOn: binding(\.watchHasControls))
+                Toggle("Haptics", isOn: binding(\.hapticsEnabled))
+                Picker("Weight unit", selection: binding(\.weightUnit)) {
+                    Text("As in your profile").tag(WatchSettings.WeightUnit.profile)
+                    Text("kg").tag(WatchSettings.WeightUnit.kg)
+                    Text("lb").tag(WatchSettings.WeightUnit.lb)
+                }
+                Picker("Crown step, weight", selection: binding(\.weightStepKg)) {
+                    ForEach(WatchSettings.weightStepChoices, id: \.self) { Text(WatchSettings.stepText($0, usesPounds: watch.usesPoundsOnWatch)).tag($0) }
+                }
+                Picker("Crown step, reps", selection: binding(\.repsStep)) { ForEach(Array(WatchSettings.repsSteps), id: \.self) { Text("\($0)").tag($0) } }
+            } header: { Text("Apple Watch").pgHeader() } footer: {
+                Text("A workout you start here also starts on your watch, for live heart rate and one entry in Apple Health. With the controls off, the watch only measures. Rest settings are the same on both.")
+            }
+        }
+    }
+
+    private func binding<Value>(_ path: WritableKeyPath<WatchSettings, Value>) -> Binding<Value> {
+        Binding(get: { watch.settings[keyPath: path] }, set: { value in watch.change { $0[keyPath: path] = value } })
+    }
+}
+
+/// An outdoor workout that was started on the watch; the phone only shows it.
+struct WatchLiveBar: View {
+    @ObservedObject var watch: PhoneWatchLink
+
+    var body: some View {
+        if let live = watch.outdoorOnWatch {
+            TimelineView(.periodic(from: live.date, by: 1)) { context in
+                if live.isCurrent(at: context.date) {
+                    HStack(spacing: PGSpacing.md) {
+                        Image(systemName: live.isPaused ? "pause.fill" : live.activity.systemImage).foregroundStyle(PGColor.muted).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(live.activity.title) on Apple Watch").font(PGFont.headline()).foregroundStyle(PGColor.ink).lineLimit(1)
+                            Text(detail(live)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                        }
+                        Spacer(minLength: PGSpacing.sm)
+                        Text(OutdoorTrack.timeText(live.activeSeconds + (live.isPaused ? 0 : max(0, context.date.timeIntervalSince(live.date)))))
+                            .font(PGFont.display(20)).foregroundStyle(PGColor.ink)
+                    }
+                    .padding(.horizontal, PGSpacing.lg).frame(height: LiveResumeBar.height - 8)
+                    .background(PGColor.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(PGColor.line, lineWidth: 1))
+                    .padding(.horizontal, PGSpacing.lg).accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private func detail(_ live: WatchLive) -> String {
+        [String(format: "%.2f km", (live.distanceMeters ?? 0) / 1_000), live.heartRate.map { "\(Int($0.rounded())) bpm" }].compactMap { $0 }.joined(separator: " · ")
     }
 }

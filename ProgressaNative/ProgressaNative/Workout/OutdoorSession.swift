@@ -87,10 +87,11 @@ final class OutdoorSession: NSObject, ObservableObject {
 
     /// Stops and hands over the recording. It is only let go of when `save` succeeds; otherwise it
     /// waits, paused at the moment of finishing, to be saved again, resumed or discarded.
-    func finish(save: (OutdoorRecording) async -> String?) async {
+    /// `finishedAt` is the moment the user finished on the Apple Watch.
+    func finish(at finishedAt: Date? = nil, save: (OutdoorRecording) async -> String?) async {
         guard phase == .recording || phase == .paused, let track else { return }
         // A paused workout ended when it was paused; the wait after it is not part of the workout.
-        let end = track.isPaused ? track.pauses.last?.start ?? now() : now()
+        let end = track.isPaused ? track.pauses.last?.start ?? now() : max(track.startedAt, min(finishedAt ?? now(), now()))
         pause()
         phase = .saving
         saveProblem = nil

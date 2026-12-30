@@ -39,6 +39,9 @@ final class RestTimer: ObservableObject {
     @Published private(set) var countdown: RestCountdown?
     @Published var settings: RestTimerSettings { didSet { if settings != oldValue { settingsChanged() } } }
 
+    /// The user started, changed or stopped the rest here; the other device follows.
+    var onChange: (RestCountdown?) -> Void = { _ in }
+
     private let defaults: UserDefaults
     private let alerts: any RestAlerting
     private let now: () -> Date
@@ -60,18 +63,26 @@ final class RestTimer: ObservableObject {
     func start(seconds: TimeInterval? = nil) {
         let start = now()
         run(RestCountdown(startedAt: start, endsAt: start.addingTimeInterval(seconds ?? settings.seconds)))
+        onChange(countdown)
     }
 
     /// Longer or shorter while it runs. Taking off more than is left ends it.
     func add(_ seconds: TimeInterval) {
         guard var running = countdown, !running.isOver(at: now()) else { return }
         running.endsAt = running.endsAt.addingTimeInterval(seconds)
-        if running.isOver(at: now()) { stop() } else { run(running) }
+        if running.isOver(at: now()) { stop() } else { run(running); onChange(countdown) }
     }
 
     func stop() {
         alerts.cancel()
         clear()
+        onChange(nil)
+    }
+
+    /// Takes over the rest of the other device.
+    func adopt(_ value: RestCountdown?) {
+        guard value != countdown else { return }
+        if let value, !value.isOver(at: now()) { run(value) } else { alerts.cancel(); clear() }
     }
 
     /// Ends a rest whose time is up. `inFront` is false when the app only just came back.

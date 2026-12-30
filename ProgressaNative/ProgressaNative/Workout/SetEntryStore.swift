@@ -35,6 +35,8 @@ final class SetEntryStore: ObservableObject {
         let blockId: String
         var values: SetValues
         var createdAt: Date
+        /// Logged on the Apple Watch, so it is saved without asking again.
+        var fromWatch: Bool?
     }
 
     @Published private(set) var entries: [String: Entry] = [:] { didSet { if entries != oldValue { persist() } } }
@@ -150,9 +152,35 @@ final class SetEntryStore: ObservableObject {
     func commit(_ values: SetValues, to row: SetRow) async {
         guard !removed.contains(row.id) else { return }
         entries[row.id] = Entry(id: row.id, workoutId: row.workoutId, blockId: row.blockId, values: values,
-                                createdAt: entries[row.id]?.createdAt ?? .now)
+                                createdAt: entries[row.id]?.createdAt ?? .now, fromWatch: entries[row.id]?.fromWatch)
         await save(row.id)
     }
+
+    /// A set logged or changed on the Apple Watch, under the id made there. The watch runs its own
+    /// rest after a set, so that is not started here again.
+    func receive(_ values: SetValues, id: String, workoutId: String, blockId: String, at date: Date) async {
+        guard !removed.contains(id) else { return }
+        logged.insert(id)
+        entries[id] = Entry(id: id, workoutId: workoutId, blockId: blockId, values: values, createdAt: entries[id]?.createdAt ?? date, fromWatch: true)
+        await save(id)
+    }
+
+    /// Sets from the watch that could not be saved yet, of every workout.
+    func retryFromWatch() async {
+        for id in entries.values.filter({ $0.fromWatch == true }).sorted(by: { $0.createdAt < $1.createdAt }).map(\.id) {
+            logged.insert(id)
+            await save(id)
+        }
+    }
+
+    var hasWatchSets: Bool { entries.values.contains { $0.fromWatch == true } }
+    func hasWatchSets(in workoutId: String) -> Bool { entries.values.contains { $0.fromWatch == true && $0.workoutId == workoutId } }
+
+    /// The set is gone, so an edit of it has nowhere to go.
+    func drop(_ id: String) { entries[id] = nil; failed.remove(id) }
+
+    /// Entered on the phone, but not confirmed as done yet.
+    func isUnconfirmed(_ row: SetRow) -> Bool { row.state == .new && entries[row.id]?.fromWatch != true }
 
     func save(_ id: String) async {
         guard let first = entries[id], first.values.canBeLogged, !saving.contains(id), let writer else { return }
@@ -207,8 +235,8 @@ final class SetEntryStore: ObservableObject {
     }
 
     /// The workout is over or gone. Its previous sets stay: its screen may still be open.
-    func forget(workoutId: String) {
-        entries = entries.filter { $0.value.workoutId != workoutId }
+    func forget(workoutId: String, keepingWatchSets: Bool = false) {
+        entries = entries.filter { $0.value.workoutId != workoutId || (keepingWatchSets && $0.value.fromWatch == true) }
     }
 
     func forgetEverything() {

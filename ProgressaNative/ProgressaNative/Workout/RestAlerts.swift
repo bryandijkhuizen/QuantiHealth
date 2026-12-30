@@ -7,11 +7,16 @@ import UserNotifications
 final class RestAlerts: RestAlerting {
     private static let identifier = "progressa.rest"
     private var scheduling: Task<Void, Never>?
+    /// The Apple Watch taps the wrist, and iOS would show this notification there as well.
+    private let isLeftToWatch: () -> Bool
+
+    init(isLeftToWatch: @escaping () -> Bool = { false }) { self.isLeftToWatch = isLeftToWatch }
 
     func schedule(at date: Date) {
         // One after the other: a cancelled request must not take away the one that replaced it.
         let earlier = scheduling
         earlier?.cancel()
+        guard !isLeftToWatch() else { return }
         scheduling = Task {
             await earlier?.value
             guard !Task.isCancelled else { return }

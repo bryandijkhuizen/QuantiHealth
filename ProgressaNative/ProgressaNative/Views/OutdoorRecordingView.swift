@@ -40,7 +40,7 @@ struct OutdoorRecordingView: View {
             Button("Discard recording", role: .destructive) { confirmingDiscard = true }
         }
         .alert("Discard this recording?", isPresented: $confirmingDiscard) {
-            Button("Discard", role: .destructive) { outdoor.discard() }
+            Button("Discard", role: .destructive) { model.live.discardOutdoor() }
             Button("Keep", role: .cancel) {}
         } message: { Text("The time, distance and route are deleted.") }
     }
@@ -134,7 +134,7 @@ struct OutdoorRecordingView: View {
 
     private func saveProblem(_ text: String) -> some View {
         VStack(spacing: PGSpacing.sm) {
-            Text(text).font(PGFont.caption()).foregroundStyle(PGColor.danger).multilineTextAlignment(.center)
+            Text(text).font(PGFont.caption()).foregroundStyle(PGColor.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             Text("Your recording is still here.").font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
             Button("Try again") { Task { await model.live.finishOutdoor() } }.buttonStyle(.pgPrimary)
             Button("Save in Progressa only, without route") { Task { await model.live.finishOutdoor(inHealth: false) } }

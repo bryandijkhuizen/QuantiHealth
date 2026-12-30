@@ -19,6 +19,16 @@ jobs:
     runs-on: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","macOS","ARM64","quanti-mac"]') || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
+      # ProgressaNative embeds a watchOS app; see the same step for Quantivita below.
+      - name: Ensure watchOS simulator platform is installed
+        timeout-minutes: 15
+        run: |
+          for attempt in 1 2 3; do
+            xcodebuild -downloadPlatform watchOS && exit 0
+            echo "Attempt $attempt failed; retrying…" >&2
+            sleep 15
+          done
+          exit 1
       - name: Run workout unit tests
         run: bash scripts/test_progressa_native.sh
 

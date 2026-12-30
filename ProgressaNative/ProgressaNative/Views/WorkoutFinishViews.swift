@@ -94,6 +94,7 @@ struct WorkoutFinishSheet: View {
         case .write: return "This workout is added to Apple Health."
         case .other(let name): return "Apple Health already has “\(name)” for this time. Progressa links it and adds no second workout."
         case .notAllowed: return "Progressa may not write workouts in Apple Health. You can allow it in the Health app."
+        case .watch: return "Your Apple Watch records this workout and adds it to Apple Health."
         case .off, nil: return nil
         }
     }

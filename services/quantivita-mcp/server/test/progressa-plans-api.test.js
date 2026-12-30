@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { startFakeSupabase } from './fixtures/fake-postgrest.js';
 import { accountIdForAppleSubject } from '../src/identity.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const APPLE_USER = '11111111-1111-4111-8111-111111111111';
 const EMAIL_USER = '22222222-2222-4222-8222-222222222222';
@@ -238,16 +238,6 @@ test('Progressa plans: 503 while plans are still stored in files', async (t) => 
   assert.equal(response.status, 503);
   assert.equal(response.body.code, 'plans_disabled');
 });
-
-async function availablePort() {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
-  server.close();
-  await once(server, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, child, output) {
   const deadline = Date.now() + 5_000;

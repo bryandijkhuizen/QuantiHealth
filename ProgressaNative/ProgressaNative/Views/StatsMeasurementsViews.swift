@@ -19,6 +19,7 @@ struct ProgressaStatsView: View {
                     LabeledContent("Last training", value: latest.formatted(date: .abbreviated, time: .omitted))
                 }
             } header: { Text("Overview").pgHeader() }
+            AnalysisEntrySection()
             Section {
                 if summary.personalRecords.isEmpty {
                     Text("Complete workouts with sets to build your records.").foregroundStyle(PGColor.muted)
@@ -57,6 +58,7 @@ struct ProgressaStatsView: View {
             } header: { Text("Cardio").pgHeader() }
         }
         .navigationTitle("Stats")
+        .analysisDestinations()
         .refreshable { await model.refreshStats() }
         .overlay { if model.isLoadingStats && model.statsSets.isEmpty { ProgressView() } }
         .task { if model.statsSets.isEmpty && model.cardioSessions.isEmpty { await model.refreshStats() } }

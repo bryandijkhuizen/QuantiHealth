@@ -13,13 +13,17 @@ struct ProgressaNativeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ProgressaRootView()
+            root
                 .environmentObject(model)
                 .environmentObject(model.plans)
+                .environmentObject(model.analysis)
                 .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
                 .task {
+                    #if DEBUG
+                    if AnalysisPreview.isActive { return }
+                    #endif
                     if ProgressaRootView.isWorkoutPreview {
                         #if DEBUG
                         let workout = ProgressaWorkout(
@@ -39,5 +43,13 @@ struct ProgressaNativeApp: App {
                     if phase == .active { model.syncLiveActivity(); Task { await model.refreshWorkouts(); await model.plans.sync() } }
                 }
         }
+    }
+
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if AnalysisPreview.isActive { AnalysisPreview() } else { ProgressaRootView() }
+        #else
+        ProgressaRootView()
+        #endif
     }
 }

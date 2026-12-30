@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { link, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -13,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { findSeedData, withoutSeedData, run as removeSeedData } from '../scripts/remove-seed-data.js';
 import { createPostgresStore } from '../src/postgres-store.js';
 import { startFakeSupabase } from './fixtures/fake-postgrest.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const ACCOUNT = 'storage-safety-account';
 const TOKEN = 'storage-safety-token';
@@ -265,16 +265,6 @@ test('the seed cleanup works on a Postgres account: dry run writes nothing, appl
 
   await assert.rejects(removeSeedData({ storage: 'postgres', dataDir, accountId: 'unknown-account', client }), /not stored in Postgres/);
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

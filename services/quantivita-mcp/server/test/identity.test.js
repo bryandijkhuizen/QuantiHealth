@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -12,6 +11,7 @@ import {
   bindingProblem, mergeProblem, verifySupabaseUser, bindAccountWithClient,
   userIsEmptyWithClient, mergeAppleUserWithClient,
 } from '../src/identity.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const appleUser = (id, sub) => ({ id, identities: [{ provider: 'apple', identity_data: { sub } }] });
 const emailUser = (id) => ({ id, identities: [{ provider: 'email', identity_data: { sub: id } }] });
@@ -134,16 +134,6 @@ test('identity routes stay off until the shared database is configured', async (
   });
   assert.equal(merge.status, 503);
 });
-
-async function availablePort() {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
-  server.close();
-  await once(server, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   for (let attempt = 0; attempt < 50; attempt += 1) {

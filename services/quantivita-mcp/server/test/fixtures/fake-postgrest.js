@@ -59,7 +59,7 @@ function parseList(raw) {
 }
 
 // Top-level columns of a select list; embedded resources such as `exercises:exercise_id ( id )`
-// are left out (rows that need them are not modelled here).
+// are only given back when the stored row has them under that name.
 function selectColumns(select) {
   const columns = [];
   let depth = 0;
@@ -73,6 +73,8 @@ function selectColumns(select) {
   columns.push(current);
   return columns.map((column) => column.trim()).filter((column) => column && !column.includes('('));
 }
+
+const embeddedNames = (select) => [...select.matchAll(/([a-z_]+):[a-z_]+\s*\(/g)].map((match) => match[1]);
 
 function matches(row, filters) {
   return filters.every(([column, expression]) => {
@@ -154,7 +156,9 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
     const wantsObject = String(request.headers.accept || '').includes('vnd.pgrst.object');
     const project = (rows) => {
       const select = url.searchParams.get('select');
-      const shaped = !select || select === '*' ? rows : rows.map((row) => Object.fromEntries(selectColumns(select).map((column) => [column, row[column]])));
+      const shaped = !select || select === '*' ? rows : rows.map((row) => Object.fromEntries(
+        [...selectColumns(select), ...embeddedNames(select).filter((name) => row[name] !== undefined)].map((column) => [column, row[column]]),
+      ));
       const out = shaped.map(outputRow);
       if (!wantsObject) return out;
       return out.length === 1 ? out[0] : null;

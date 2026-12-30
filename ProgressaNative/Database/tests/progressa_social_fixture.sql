@@ -41,7 +41,7 @@ create table public.sets(id uuid primary key default gen_random_uuid(), workout_
 create table public.workout_health_metadata(workout_id uuid primary key references public.workouts(id) on delete cascade, activity_type text, duration_secs integer, calories numeric, avg_heart_rate numeric, max_heart_rate numeric, location text, distance_m numeric, route_points jsonb);
 alter table public.workouts enable row level security;
 create policy workouts_own on public.workouts for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-create table public.admins(user_id uuid primary key);
+create table public.admins(user_id uuid not null constraint admins_pkey primary key constraint admins_user_id_fkey references auth.users(id) on delete cascade, created_at timestamptz not null default now());
 alter table public.admins enable row level security;
 -- Two of the many other functions that everyone may run.
 create function public.start_routine(uuid) returns uuid language sql security definer as $$ select $1 $$;

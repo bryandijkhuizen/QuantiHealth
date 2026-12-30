@@ -1234,6 +1234,8 @@ create policy prefs_update on public.notification_prefs for update to authentica
 revoke all on public.posts, public.post_workout_shares, public.post_comments, public.post_likes, public.post_comment_likes,
   public.profile_follows, public.notifications, public.notification_prefs, public.push_devices, public.push_tokens,
   public.post_comment_counts, public.public_profiles from anon;
+-- Row rules do not cover truncate. Only social.is_moderator reads this table, for the caller.
+revoke all on public.admins from public, anon, authenticated;
 revoke truncate, references, trigger on public.posts, public.post_workout_shares, public.post_comments, public.post_likes,
   public.post_comment_likes, public.profile_follows, public.notifications, public.notification_prefs from authenticated;
 revoke all on public.post_comment_counts, public.public_profiles from authenticated;

@@ -47,6 +47,9 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'public.progressa_
   and not has_function_privilege('authenticated', 'public.notify_post_like()', 'execute')
   and not has_table_privilege('authenticated', 'social.reports', 'select'), 'server and trigger functions are closed');
 
+select pg_temp.ok(not has_table_privilege(r, 'public.admins', 'select, insert, update, delete, truncate'), 'admins is closed for ' || r) from unnest(array['anon', 'authenticated']) r;
+select pg_temp.ok(not has_function_privilege('authenticated', 'social.is_moderator(uuid)', 'execute'), 'nobody can ask who is an admin');
+
 -- Following. Cas is private: a request, never an approval by the follower.
 select pg_temp.be(1);
 select pg_temp.fails('insert into public.profile_follows(follower_id, following_id, status) values (pg_temp.u(1), pg_temp.u(3), ''accepted'')', 'approve yourself');

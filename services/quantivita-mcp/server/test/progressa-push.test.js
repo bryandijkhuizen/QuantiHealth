@@ -76,6 +76,9 @@ test('the message says who did what, and opens the right place', () => {
   assert.deepEqual([payload.post_id, payload.comment_id, payload.actor_id], ['p', 'c', 'u']);
   assert.equal(pushPayload({ type: 'follow_request', actor_name: ' ' }).aps.alert.body, 'Someone wants to follow you');
   assert.equal(pushPayload({ type: 'moderation_report' }).aps.alert.body, 'New report to review');
+  const hidden = pushPayload({ type: 'moderation_hidden', post_id: 'p', preview: 'what I wrote' });
+  assert.match(hidden.aps.alert.body, /^We made a decision/);
+  assert.doesNotMatch(JSON.stringify(hidden), /what I wrote/);
   assert.equal(pushPayload({ type: 'health_import' }), null);
 });
 

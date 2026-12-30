@@ -76,6 +76,54 @@ tests/progressa_social_dry_run.sh | psql "$DATABASE_URL"
 **Order of release:** migration, server, app. The server without the migration only logs an error;
 the current apps keep working after the migration.
 
+## Privacy and safety
+
+`migrations/20270103_progressa_social_safety.sql` builds on it, with the same signatures:
+
+- Heart rate, calories, place and route of a shared workout are for its author only. The fields stay,
+  empty for others. The stored copy (`post_workout_shares.snapshot`, `posts.rich_delta`) has none of
+  it: old copies are cleaned once, new ones by a trigger.
+- A photo in `post-photos` that no post uses is deleted by the server through the storage API
+  (`src/progressa-cleanup.js`, every ten minutes) once it is older than `social.unused_photo_wait()`,
+  one hour. A photo that is being deleted can no longer be used in a post.
+- The country is shown only to who may open the profile.
+- After a decision the author gets a notification with the reason and can ask once to look again
+  (`social_appeal`); that opens the report again. Who reported hears that it was handled. Nobody
+  hears who reported.
+- Handled reports, with their copy of the text, are deleted after `social.report_retention()`, one
+  year. Change that one function to change the period.
+- Text with a word from `social.blocked_words` is refused in posts, comments, shared workouts and
+  names. Whole words, without accents and capitals. What was there before stays. Change the list as
+  `supabase_admin`:
+
+```sql
+insert into social.blocked_words (word, language) values ('word or phrase', 'en');
+delete from social.blocked_words where word = 'word or phrase';
+```
+
+`migrations/20270104_progressa_old_push_tokens.sql` deletes the Firebase tokens of the old app for
+good. The tables stay, empty, so app 1.6.2 gets no error. It is separate because it needs its own yes.
+
+**Test**, on the same kind of cluster:
+
+```sh
+for f in tests/progressa_social_fixture.sql migrations/20270102_progressa_social.sql \
+  tests/progressa_social_safety_before.sql migrations/20270103_progressa_social_safety.sql tests/progressa_social_safety.sql \
+  migrations/20270104_progressa_old_push_tokens.sql tests/progressa_old_push_tokens.sql; do
+  docker exec -i progressa-social-test psql -U supabase_admin -v ON_ERROR_STOP=1 -q < "$f" || break
+done
+```
+
+`tests/progressa_social.sql` also passes after both migrations of the social part.
+
+**Dry run** on the live project, as `supabase_admin`; it ends in a rollback and prints numbers only:
+
+```sh
+tests/progressa_social_safety_dry_run.sh | psql "$DATABASE_URL"
+```
+
+**Order of release:** migration, server, app.
+
 # Progressa Pro
 
 `migrations/20270101_progressa_pro_subscriptions.sql` applies after `20261231_progressa_delete_user.sql`

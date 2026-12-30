@@ -7,6 +7,8 @@ protocol ProgressaNotificationServing {
     func markRead(ids: [String]?, session: ProgressaSession) async throws -> Int
     func status(session: ProgressaSession) async throws -> SocialStatus
     func respond(notification: ProgressaNotification, accept: Bool, session: ProgressaSession) async throws
+    /// Asks us to look again at a decision, with the reason why.
+    func appeal(notification: ProgressaNotification, text: String, session: ProgressaSession) async throws
     func preferences(session: ProgressaSession) async throws -> ProgressaNotificationPreferences
     func save(_ value: ProgressaNotificationPreferences, session: ProgressaSession) async throws
     func registerDevice(token: String, environment: String, session: ProgressaSession) async throws
@@ -42,7 +44,9 @@ final class ProgressaNotificationService: ProgressaNotificationServing {
                 preview: (payload?["text_preview"] as? String).flatMap { $0.isEmpty ? nil : $0 },
                 createdAt: created, cursor: row["created_at"] as? String, readAt: Self.date(row["read_at"]),
                 actorName: row["actor_name"] as? String, actorHandle: row["actor_handle"] as? String,
-                actorAvatarPath: row["actor_avatar_path"] as? String
+                actorAvatarPath: row["actor_avatar_path"] as? String,
+                canAppeal: type == "moderation_hidden" && payload?["can_appeal"] as? Bool == true,
+                appealedAt: type == "moderation_hidden" ? Self.date(row["handled_at"]) : nil
             )
         }
     }
@@ -64,6 +68,10 @@ final class ProgressaNotificationService: ProgressaNotificationServing {
     func respond(notification: ProgressaNotification, accept: Bool, session: ProgressaSession) async throws {
         guard let actor = notification.actorId else { throw ProgressaClientError.invalidResponse }
         try await request("rpc/respond_follow_request", method: "POST", body: ["p_follower": actor, "p_action": accept ? "accept" : "reject"], session: session)
+    }
+
+    func appeal(notification: ProgressaNotification, text: String, session: ProgressaSession) async throws {
+        try await request("rpc/social_appeal", method: "POST", body: ["p_notification_id": notification.id, "p_text": text], session: session)
     }
 
     func preferences(session: ProgressaSession) async throws -> ProgressaNotificationPreferences {

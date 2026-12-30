@@ -43,6 +43,27 @@ final class NotificationSliceTests: XCTestCase {
         XCTAssertEqual(service.responses.first?.1, true)
     }
 
+    func testAskingToLookAgainIsShownOnlyOnceItWasSent() async {
+        var decision = Self.notification(type: "moderation_hidden"); decision.canAppeal = true
+        service.notifications = [decision]
+        let model = makeModel()
+        await model.refresh()
+        service.error = URLError(.timedOut)
+        let failed = await model.appeal(model.notifications[0], text: "It was a joke")
+        XCTAssertNotNil(failed)
+        XCTAssertNil(model.notifications[0].appealedAt)
+        service.error = nil
+        let sent = await model.appeal(model.notifications[0], text: "It was a joke")
+        XCTAssertNil(sent)
+        XCTAssertNotNil(model.notifications[0].appealedAt)
+        XCTAssertEqual(service.appeals, ["It was a joke"])
+    }
+
+    func testOurOwnMessagesLeadToThePostOrNowhere() {
+        XCTAssertEqual(SocialRoute(notificationType: "moderation_hidden", postId: "p", commentId: nil, actorId: nil), .post("p"))
+        XCTAssertNil(SocialRoute(notificationType: "report_handled", postId: nil, commentId: nil, actorId: nil))
+    }
+
     func testASwitchIsSavedAtOnceAndGoesBackWhenThatFails() async {
         service.storedPreferences.likes = false
         let model = makeModel()
@@ -86,6 +107,7 @@ private final class NotificationServiceFake: ProgressaNotificationServing {
     var responses: [(String, Bool)] = []
     var savedPreferences: ProgressaNotificationPreferences?
     var devices: [String] = []
+    var appeals: [String] = []
     var onUnregister: () -> Void = {}
     var error: Error?
 
@@ -93,6 +115,7 @@ private final class NotificationServiceFake: ProgressaNotificationServing {
     func markRead(ids: [String]?, session: ProgressaSession) async throws -> Int { markedReadIDs += ids ?? []; storedStatus.unread = 0; return 0 }
     func status(session: ProgressaSession) async throws -> SocialStatus { storedStatus }
     func respond(notification: ProgressaNotification, accept: Bool, session: ProgressaSession) async throws { responses.append((notification.id, accept)) }
+    func appeal(notification: ProgressaNotification, text: String, session: ProgressaSession) async throws { if let error { throw error }; appeals.append(text) }
     func preferences(session: ProgressaSession) async throws -> ProgressaNotificationPreferences { storedPreferences }
     func save(_ value: ProgressaNotificationPreferences, session: ProgressaSession) async throws { if let error { throw error }; savedPreferences = value }
     func registerDevice(token: String, environment: String, session: ProgressaSession) async throws { devices.append("\(token)|\(environment)|\(session.userId)") }

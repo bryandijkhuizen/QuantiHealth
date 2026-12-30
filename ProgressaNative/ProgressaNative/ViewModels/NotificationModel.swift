@@ -84,6 +84,15 @@ final class ProgressaNotificationModel: ObservableObject {
         catch { show(error, "The follow request could not be answered."); await refresh() }
     }
 
+    /// Returns what went wrong, for the sheet that is open; nil when it was sent.
+    func appeal(_ value: ProgressaNotification, text: String) async -> String? {
+        do {
+            try await call { try await self.service.appeal(notification: value, text: text, session: $0) }
+            if let index = notifications.firstIndex(where: { $0.id == value.id }) { notifications[index].appealedAt = .now }
+            return nil
+        } catch { return "Your message could not be sent. Check your connection and try again." }
+    }
+
     // MARK: Settings
 
     func loadPreferences() async {

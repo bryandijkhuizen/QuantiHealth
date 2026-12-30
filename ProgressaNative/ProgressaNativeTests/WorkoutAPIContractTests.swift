@@ -70,6 +70,40 @@ final class WorkoutAPIContractTests: XCTestCase {
         XCTAssertEqual(paths, ["/rest/v1/workouts"])
     }
 
+    func testOtherSportsStayOutAndEverythingWithSetsOrInDoubtStays() async throws {
+        func row(_ id: String, _ title: String, _ source: String) -> [String: Any] {
+            ["id": id, "title": title, "created_at": "2026-06-18T20:10:11Z", "source": source]
+        }
+        let rows = [
+            row("run", "Running", "health_import"), row("renamed", "With Sam", "health_import"), row("sets", "Running", "health_import"),
+            row("block", "Cycling", "health_import"), row("gym", "Strength Training", "health_import"), row("doubt", "Morning", "health_import"),
+            row("manual", "Running", "manual"),
+        ]
+        WorkoutURLProtocol.handler = { request in
+            let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            XCTAssertEqual(request.httpMethod, "GET", "nothing is deleted")
+            switch request.url!.path {
+            case "/rest/v1/workouts":
+                let id = items.first { $0.name == "id" }?.value?.dropFirst(3)
+                return (200, Self.json(rows.filter { id == nil || $0["id"] as? String == id.map(String.init) }))
+            case "/rest/v1/workout_health_metadata":
+                return (200, Self.json([["workout_id": "run", "activity_type": "Running"], ["workout_id": "renamed", "activity_type": "Hiking"],
+                                        ["workout_id": "sets", "activity_type": "Running"], ["workout_id": "gym", "activity_type": "Strength Training"]]))
+            case "/rest/v1/sets" where items.contains { $0.value?.contains("sets") == true && $0.name == "workout_id" }:
+                return (200, Self.json([["workout_id": "sets"]]))
+            case "/rest/v1/workout_exercise_blocks" where items.contains { $0.value?.contains("block") == true && $0.name == "workout_id" }:
+                return (200, Self.json([["workout_id": "block"]]))
+            default: return (200, Data("[]".utf8))
+            }
+        }
+
+        let workouts = try await client.fetchWorkouts(session: session)
+        XCTAssertEqual(Set(workouts.map(\.id)), ["sets", "block", "gym", "doubt", "manual"])
+        let run = try await client.fetchWorkout(id: "run", session: session), manual = try await client.fetchWorkout(id: "manual", session: session)
+        XCTAssertNil(run)
+        XCTAssertNotNil(manual)
+    }
+
     func testDetailKeepsRepeatedAndEmptyExerciseBlocksWithServerOrder() async throws {
         WorkoutURLProtocol.handler = { request in
             switch request.url!.path {

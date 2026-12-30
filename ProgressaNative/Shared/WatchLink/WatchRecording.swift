@@ -8,9 +8,8 @@ struct WatchRecordingRequest: Codable, Equatable {
     var isIndoor = false
     let startedAt: Date
     let title: String
-    /// Started on the watch and unknown to the phone until it is finished.
+    /// Only from version 2.9.0: a run or ride that was started on the watch.
     var isOwnOutdoor = false
-    var target: String?
     /// Set when it has to stop: a restart in between then still finishes it at the right time.
     var end: Date?
     /// Stop without saving.
@@ -36,7 +35,6 @@ protocol WatchRecording: AnyObject {
     func start(_ request: WatchRecordingRequest) async throws
     /// After a restart of the app. False when watchOS has no running recording for it any more.
     func recover(_ request: WatchRecordingRequest) async -> Bool
-    func setPaused(_ paused: Bool)
     /// Saves one workout in Apple Health and reports it. A saved recording has a `healthUUID`.
     func finish(_ request: WatchRecordingRequest, at end: Date, details: WatchRecordingDetails) async -> WatchRecordingResult
     func discard() async

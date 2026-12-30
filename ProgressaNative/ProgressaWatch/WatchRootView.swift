@@ -6,9 +6,7 @@ struct WatchRootView: View {
 
     var body: some View {
         Group {
-            if let recording = model.recording, recording.isOwnOutdoor {
-                WatchOutdoorView(model: model, title: recording.title, activity: recording.activity, isIndoor: recording.isIndoor, target: recording.target)
-            } else if let workout = model.workout {
+            if let workout = model.workout {
                 workoutView(workout).userActivity(WatchHandoff.activity) { $0.isEligibleForHandoff = true; $0.title = workout.title }
             } else {
                 WatchHomeView(model: model)
@@ -22,8 +20,7 @@ struct WatchRootView: View {
 
     @ViewBuilder private func workoutView(_ workout: WatchActiveWorkout) -> some View {
         if !model.hasControls { WatchPassiveView(model: model, rest: rest, workout: workout) }
-        else if workout.activity == .strength { WatchStrengthView(model: model, rest: rest, workout: workout) }
-        else { WatchOutdoorView(model: model, title: workout.title, activity: workout.activity, isIndoor: false, target: workout.target) }
+        else { WatchStrengthView(model: model, rest: rest, workout: workout) }
     }
 }
 
@@ -41,11 +38,6 @@ struct WatchHomeView: View {
                 }
                 Section("Start") {
                     start("Strength", "dumbbell.fill") { await model.startStrength() }
-                    ForEach([WatchActivity.run, .ride, .walk, .hike]) { activity in
-                        start(activity.title, activity.systemImage) { await model.startOutdoor(activity) }
-                    }
-                    start("Indoor run", "figure.run.treadmill") { await model.startOutdoor(.run, isIndoor: true) }
-                    start("Indoor ride", "figure.indoor.cycle") { await model.startOutdoor(.ride, isIndoor: true) }
                 }
                 Section {
                     NavigationLink { WatchSettingsView(model: model) } label: { row("Settings", "gearshape.fill", WatchColor.muted) }
@@ -53,10 +45,12 @@ struct WatchHomeView: View {
                 }
             }
             .navigationTitle("Progressa")
-            .disabled(model.isStarting)
-            .overlay { if model.isStarting { ProgressView() } }
+            .disabled(isBusy)
+            .overlay { if isBusy { ProgressView() } }
         }
     }
+
+    private var isBusy: Bool { model.isStarting || model.isAskingPhone }
 
     private func start(_ title: String, _ image: String, _ action: @escaping () async -> Void) -> some View {
         Button { Task { await action() } } label: { row(title, image, WatchColor.accent) }.disabled(!model.isSignedIn)
@@ -72,7 +66,7 @@ struct WatchHomeView: View {
     private func planned(_ session: WatchPlannedSession) -> some View {
         Button { Task { await model.start(session) } } label: {
             HStack(spacing: 10) {
-                Image(systemName: session.activity.systemImage).foregroundStyle(WatchColor.accent).frame(width: 26).accessibilityHidden(true)
+                Image(systemName: "dumbbell.fill").foregroundStyle(WatchColor.accent).frame(width: 26).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.title).font(.headline).lineLimit(2)
                     Text(detail(session)).font(.caption2).foregroundStyle(WatchColor.muted).lineLimit(2)
@@ -84,8 +78,7 @@ struct WatchHomeView: View {
 
     private func detail(_ session: WatchPlannedSession) -> String {
         if session.needsPhone { return "Start this one on your iPhone" }
-        if session.activity == .strength { return "\(session.exercises.count) exercise\(session.exercises.count == 1 ? "" : "s")" }
-        return session.target ?? session.subtitle
+        return "\(session.exercises.count) exercise\(session.exercises.count == 1 ? "" : "s")"
     }
 }
 
@@ -106,17 +99,11 @@ struct WatchSummaryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Label(summary.title, systemImage: summary.activity.systemImage).font(.headline).foregroundStyle(WatchColor.accent)
-                Text(OutdoorTrack.timeText(summary.seconds)).font(.display(34, relativeTo: .largeTitle))
-                if summary.activity == .strength {
-                    let rules = SetFieldRules(usesPounds: usesPounds)
-                    WatchMetric(value: "\(summary.setCount)", unit: summary.setCount == 1 ? "set" : "sets")
-                    if summary.volumeKg > 0 { WatchMetric(value: rules.display(kg: summary.volumeKg).formatted(.number.precision(.fractionLength(0))), unit: "\(rules.weightUnit) volume") }
-                } else if let meters = summary.result?.distanceMeters {
-                    let speed = WatchText.speed(summary.activity, meters: meters, seconds: summary.seconds)
-                    WatchMetric(value: WatchText.distance(meters), unit: "km")
-                    WatchMetric(value: speed.value, unit: speed.unit)
-                }
+                Label(summary.title, systemImage: "dumbbell.fill").font(.headline).foregroundStyle(WatchColor.accent)
+                Text(WorkoutTime.text(summary.seconds)).font(.display(34, relativeTo: .largeTitle))
+                let rules = SetFieldRules(usesPounds: usesPounds)
+                WatchMetric(value: "\(summary.setCount)", unit: summary.setCount == 1 ? "set" : "sets")
+                if summary.volumeKg > 0 { WatchMetric(value: rules.display(kg: summary.volumeKg).formatted(.number.precision(.fractionLength(0))), unit: "\(rules.weightUnit) volume") }
                 if let average = summary.result?.averageHeartRate {
                     WatchMetric(value: "\(Int(average.rounded()))", unit: "avg bpm", systemImage: "heart.fill", color: WatchColor.heart)
                 }

@@ -6,7 +6,11 @@ import Foundation
 final class PlansModel: ObservableObject {
     enum SyncState: Equatable { case idle, syncing, synced, offline, failed(String) }
 
-    @Published private(set) var stored = StoredPlans()
+    /// Everything, as the server has it: also the runs and rides Progressa does not show. Edits
+    /// change this copy, so those stay in it.
+    @Published private(set) var stored = StoredPlans() { didSet { library = stored.current.strengthOnly } }
+    /// What the screens show.
+    private(set) var library = TrainingPlanLibrary()
     @Published private(set) var syncState: SyncState = .idle
     /// Something the user has to know; shown by the app's one alert.
     private(set) var message: String? { didSet { if let message { onMessage(message) } } }
@@ -26,7 +30,9 @@ final class PlansModel: ObservableObject {
         self.store = store
     }
 
-    var library: TrainingPlanLibrary { stored.current }
+    /// The whole plan, with the days that are not shown. Only to schedule it.
+    func wholePlan(_ id: String) -> TrainingPlan? { stored.current.plan(id) }
+    func hiddenChanges(in proposal: PlanChangeProposal) -> Set<Int> { stored.current.hiddenChanges(in: proposal) }
     var hasUnsyncedChanges: Bool { stored.hasUnsyncedChanges }
 
     // MARK: Whose plans
@@ -177,14 +183,20 @@ final class PlansModel: ObservableObject {
         Task { await sync() }
     }
 
-    func save(_ plan: TrainingPlan) {
+    func add(_ plan: TrainingPlan) { edit { $0.plans.append(plan) } }
+
+    func save(_ day: PlanDay, planId: String, laterWeeks: Bool) { update(planId) { $0 = $0.saving(day, laterWeeks: laterWeeks) } }
+
+    func remove(_ day: PlanDay, planId: String, laterWeeks: Bool) { update(planId) { $0 = $0.removing(day, laterWeeks: laterWeeks) } }
+
+    /// Changes the whole plan. A day that is no longer in it cannot stay on the calendar.
+    func update(_ planId: String, _ change: (inout TrainingPlan) -> Void) {
         edit { library in
-            if let index = library.plans.firstIndex(where: { $0.id == plan.id }) { library.plans[index] = plan }
-            else { library.plans.append(plan) }
-            // A day that is no longer in the plan cannot stay on the calendar.
+            Self.set(planId, in: &library, change)
+            guard let plan = library.plan(planId) else { return }
             let dayIds = Set(plan.days.map(\.id))
             library.sessions.removeAll { session in
-                guard case let .plan(planId, dayId) = session.source, planId == plan.id else { return false }
+                guard case let .plan(id, dayId) = session.source, id == planId else { return false }
                 return !dayIds.contains(dayId)
             }
         }
@@ -247,7 +259,7 @@ final class PlansModel: ObservableObject {
     func saveTemplate(_ training: PlannedTraining, name: String) {
         edit { library in
             library.templates.append(TrainingPlanTemplate(
-                id: UUID().uuidString, name: name, sourceLabel: training.subtitle, kind: training.kind, runTarget: training.runTarget,
+                id: UUID().uuidString, name: name, sourceLabel: training.subtitle, kind: .strength, runTarget: nil,
                 exercises: training.exercises.map { $0.copy() }, createdAt: Self.now
             ))
         }
@@ -267,10 +279,6 @@ final class PlansModel: ObservableObject {
                 }
             }
         }
-    }
-
-    private func update(_ planId: String, _ change: (inout TrainingPlan) -> Void) {
-        edit { Self.set(planId, in: &$0, change) }
     }
 
     private static func set(_ planId: String, in library: inout TrainingPlanLibrary, _ change: (inout TrainingPlan) -> Void) {

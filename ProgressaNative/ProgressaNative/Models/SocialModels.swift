@@ -23,11 +23,6 @@ struct SocialPost: Identifiable, Hashable, Codable {
     var commentsCount: Int
 }
 
-struct RouteCoordinate: Hashable, Codable {
-    var latitude: Double
-    var longitude: Double
-}
-
 struct WorkoutShareSnapshot: Hashable, Codable {
     var workoutId: String
     var workoutTitle: String
@@ -40,7 +35,6 @@ struct WorkoutShareSnapshot: Hashable, Codable {
     var maxHeartRate: Double?
     var location: String?
     var distanceMeters: Double?
-    var routePoints: [RouteCoordinate] = []
 
     var totalSets: Int { groups.reduce(0) { $0 + $1.sets.count } }
     var isCardio: Bool {

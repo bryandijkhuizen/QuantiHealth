@@ -7,21 +7,16 @@ import HealthKit
 // user does on the watch is a `WatchEvent` with its own id: the watch keeps it until the phone lists
 // that id as handled, and the phone handles an id once. So a set can arrive late, but never twice.
 
-enum WatchActivity: String, Codable, CaseIterable, Identifiable {
-    case strength, run, ride, walk, hike
+// The other device can still run version 2.9.0, which also recorded runs and rides. So what it needs to
+// read a message stays in here, and what it saved or sent about an outdoor workout can still be read.
 
-    var id: String { rawValue }
-    var isOutdoorSport: Bool { self != .strength }
+/// Only `strength` can be started. The others are for what version 2.9.0 left behind.
+enum WatchActivity: String, Codable {
+    case strength, run, ride, walk, hike
 
     var title: String {
         switch self {
         case .strength: "Strength"; case .run: "Run"; case .ride: "Ride"; case .walk: "Walk"; case .hike: "Hike"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .strength: "dumbbell.fill"; case .run: "figure.run"; case .ride: "bicycle"; case .walk: "figure.walk"; case .hike: "figure.hiking"
         }
     }
 
@@ -30,12 +25,6 @@ enum WatchActivity: String, Codable, CaseIterable, Identifiable {
         case .strength: .traditionalStrengthTraining; case .run: .running; case .ride: .cycling; case .walk: .walking; case .hike: .hiking
         }
     }
-
-    init(_ type: HKWorkoutActivityType) {
-        self = Self.allCases.first { $0.hkType == type } ?? .strength
-    }
-
-    init(_ activity: RecordingActivity) { self.init(activity.hkType) }
 }
 
 struct WatchSettings: Codable, Equatable {
@@ -117,7 +106,7 @@ struct WatchExercise: Codable, Equatable, Identifiable {
 
 enum WatchLinkID { static func new() -> String { UUID().uuidString.lowercased() } }
 
-/// The workout that is going on: a strength workout, or an outdoor recording made on the phone.
+/// The workout that is going on.
 struct WatchActiveWorkout: Codable, Equatable, Identifiable {
     let id: String
     var activity: WatchActivity
@@ -126,8 +115,8 @@ struct WatchActiveWorkout: Codable, Equatable, Identifiable {
     var exercises: [WatchExercise] = []
     /// Sets typed on the phone that were never logged.
     var unloggedSets = 0
+    /// Always false; version 2.9.0 cannot read a workout without it.
     var isPaused = false
-    var target: String?
 
     var setCount: Int { exercises.reduce(0) { $0 + $1.sets.count } }
     var volumeKg: Double {
@@ -142,8 +131,8 @@ struct WatchPlannedSession: Codable, Equatable, Identifiable {
     var title: String
     var subtitle: String
     var activity: WatchActivity
+    /// Always false; version 2.9.0 cannot read a session without it.
     var isIndoor = false
-    var target: String?
     var exercises: [WatchExercise] = []
     /// An exercise in the plan is not in the library: it has to be chosen on the phone first.
     var needsPhone = false
@@ -172,7 +161,7 @@ struct PhoneState: Codable, Equatable {
     var planned: [WatchPlannedSession] = []
     var recentExercises: [WatchExercise] = []
     var ended: [EndedWorkout] = []
-    /// Recordings the watch saved for a workout the phone had already saved itself.
+    /// Left by version 2.9.0: recordings of the watch for a workout the phone had saved itself.
     var recordingsToDelete: [UUID] = []
     var handled: [UUID] = []
 
@@ -194,7 +183,6 @@ struct WatchRecordingResult: Codable, Equatable {
     /// Without pauses.
     var activeSeconds: TimeInterval
     var energyKcal: Double?
-    var distanceMeters: Double?
     var averageHeartRate: Double?
     var maxHeartRate: Double?
 }
@@ -206,6 +194,7 @@ struct WatchEvent: Codable, Equatable, Identifiable {
         case logSet(blockId: String, setId: String, values: SetValues)
         case editSet(blockId: String, setId: String, values: SetValues)
         case deleteSet(blockId: String, setId: String)
+        /// Only from version 2.9.0, for an outdoor workout. Nothing happens with it.
         case pause(Bool)
         /// `isRecorded`: the watch recorded it, and its result follows.
         case finish(end: Date, isRecorded: Bool)
@@ -229,10 +218,10 @@ struct WatchLive: Codable, Equatable {
     var activity: WatchActivity
     var date: Date
     var activeSeconds: TimeInterval
-    var isPaused: Bool
+    /// Always false; version 2.9.0 cannot read a measurement without it.
+    var isPaused = false
     var heartRate: Double?
     var heartRateDate: Date?
-    var distanceMeters: Double?
     var energyKcal: Double?
 
     func isCurrent(at now: Date) -> Bool { now.timeIntervalSince(date) < Self.lifetime }

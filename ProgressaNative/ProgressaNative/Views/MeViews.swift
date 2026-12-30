@@ -182,7 +182,7 @@ private struct ProgressaProfileSettingsView: View {
         .confirmationDialog("Delete your account permanently?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) { Task { if await app.deleteAccount() { dismiss() } } }
         } message: {
-            Text("Your profile, workouts, measurements and posts are deleted for good.")
+            Text("Progressa and Quantivita share this account. Everything in both apps is deleted for good: workouts, plans, measurements, health data and posts. Data in Apple Health stays.")
         }
     }
 }

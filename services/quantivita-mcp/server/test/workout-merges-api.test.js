@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { availablePort } from './fixtures/available-port.js';
 
 test('merge API is account-scoped, idempotent, reversible and keeps raw sources after reimport', async t => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-merges-'));
@@ -58,16 +58,6 @@ test('merge API is account-scoped, idempotent, reversible and keeps raw sources 
   assert.equal((await call(`workout-merges/${mergeId}/undo`,{})).status,200);
   assert.equal((await (await call('health')).json()).workouts.length,2);
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { availablePort } from './fixtures/available-port.js';
 
 test('registration is idempotent and rejects token replacement', async (t) => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-registration-'));
@@ -89,16 +89,6 @@ test('registration is idempotent and rejects token replacement', async (t) => {
   });
   assert.equal(replacementLogin.status, 401);
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

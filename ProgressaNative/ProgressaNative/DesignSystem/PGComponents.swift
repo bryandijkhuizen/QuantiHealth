@@ -393,7 +393,7 @@ struct PGTabBar: View {
 
 // MARK: Logo
 
-/// The Progressa mark: ring, dumbbell line and dot.
+/// The Progressa mark: ring, rising barbell and dot. Vectors in `ProgressaNative/Design/merk`.
 struct PGLogoMark: View {
     var size: CGFloat = 56
     @Environment(\.colorScheme) private var scheme
@@ -407,18 +407,17 @@ struct PGLogoMark: View {
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * scale, y: y * scale) }
             let ring = Path(ellipseIn: CGRect(x: 7 * scale, y: 7 * scale, width: 50 * scale, height: 50 * scale))
             context.stroke(ring, with: .color(scheme == .dark ? accent : ink), lineWidth: 6.5 * scale)
-            var gap = Path(); gap.move(to: p(20, 32)); gap.addLine(to: p(57, 32))
-            context.stroke(gap, with: .color(ground), style: StrokeStyle(lineWidth: 14 * scale, lineCap: .round))
-            var bell = Path()
-            bell.move(to: p(20, 22)); bell.addLine(to: p(20, 42))
-            bell.move(to: p(40, 22)); bell.addLine(to: p(40, 42))
-            bell.move(to: p(20, 32)); bell.addLine(to: p(57, 32))
-            context.stroke(bell, with: .color(ink), style: StrokeStyle(lineWidth: 6.5 * scale, lineCap: .round, lineJoin: .round))
-            let dot = Path(ellipseIn: CGRect(x: 49.5 * scale, y: 24.5 * scale, width: 15 * scale, height: 15 * scale))
+            var bar = Path()
+            bar.move(to: p(15, 49)); bar.addLine(to: p(49.7, 14.3))
+            bar.move(to: p(16.8, 33.1)); bar.addLine(to: p(30.9, 47.2))
+            bar.move(to: p(29.9, 20)); bar.addLine(to: p(44, 34.1))
+            context.stroke(bar, with: .color(ground), style: StrokeStyle(lineWidth: 13 * scale, lineCap: .round, lineJoin: .round))
+            context.stroke(bar, with: .color(ink), style: StrokeStyle(lineWidth: 6.5 * scale, lineCap: .round, lineJoin: .round))
+            let dot = Path(ellipseIn: CGRect(x: 42.2 * scale, y: 6.8 * scale, width: 15 * scale, height: 15 * scale))
             context.fill(dot, with: .color(accent))
             context.stroke(dot, with: .color(ground), lineWidth: 4 * scale)
         }
-        .frame(width: size * 68 / 64, height: size)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

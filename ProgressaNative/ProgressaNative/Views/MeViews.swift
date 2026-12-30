@@ -75,6 +75,15 @@ struct ProgressaMoreView: View {
             } header: { Text("Account").pgHeader() }
             .pgRow()
             Section {
+                Link(destination: ProgressaLegal.privacy) {
+                    PGNavRow(title: "Privacy Policy", subtitle: "What we store and why", systemImage: "hand.raised")
+                }
+                Link(destination: ProgressaLegal.terms) {
+                    PGNavRow(title: "Terms of Service", subtitle: "What we expect from each other", systemImage: "doc.text")
+                }
+            } header: { Text("Legal").pgHeader() }
+            .pgRow()
+            Section {
                 Button("Sign out", role: .destructive) { app.signOut() }
                     .buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
             }
@@ -182,7 +191,7 @@ private struct ProgressaProfileSettingsView: View {
         .confirmationDialog("Delete your account permanently?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) { Task { if await app.deleteAccount() { dismiss() } } }
         } message: {
-            Text("Your profile, workouts, measurements and posts are deleted for good.")
+            Text("Progressa and Quantivita share this account. Everything in both apps is deleted for good: workouts, plans, measurements, health data and posts. Data in Apple Health stays.")
         }
     }
 }

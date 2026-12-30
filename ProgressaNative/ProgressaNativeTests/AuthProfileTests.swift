@@ -216,6 +216,31 @@ final class AuthProfileTests: XCTestCase {
         XCTAssertEqual(model.message, "Connection failed: Service unavailable")
     }
 
+    @MainActor
+    func testDeletingTheAccountAsksTheQuantivitaServerAndSignsOut() async {
+        var requests: [URLRequest] = []
+        ProfileURLProtocol.handler = { request in requests.append(request); return (200, Data(#"{"deleted":true}"#.utf8)) }
+        let model = ProgressaModel(client: client, sessions: InMemorySessionStore(value: session))
+        model.session = session
+        let isDeleted = await model.deleteAccount()
+        XCTAssertTrue(isDeleted)
+        let request = requests.first { $0.httpMethod == "DELETE" }
+        XCTAssertEqual(request?.url?.absoluteString, "https://server.test/api/progressa/account")
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "authorization"), "Bearer access")
+        XCTAssertNil(model.session)
+    }
+
+    @MainActor
+    func testAFailedDeletionKeepsTheUserSignedIn() async {
+        ProfileURLProtocol.handler = { _ in (500, Data(#"{"error":"Your account could not be deleted. Try again later."}"#.utf8)) }
+        let model = ProgressaModel(client: client, sessions: InMemorySessionStore(value: session))
+        model.session = session
+        let isDeleted = await model.deleteAccount()
+        XCTAssertFalse(isDeleted)
+        XCTAssertNotNil(model.session)
+        XCTAssertNotNil(model.message)
+    }
+
     private var connectURL: URL {
         URL(string: "progressa://quantivita-connect?redirect_uri=quantivita%3A%2F%2Fquantivita.app%2Fprogressa-auth&state=connection-state&scope=workouts%3Aread")!
     }
@@ -231,6 +256,7 @@ final class AuthProfileTests: XCTestCase {
         ProgressaClient(
             supabaseURL: URL(string: "https://supabase.test")!,
             connectURL: URL(string: "https://api.test")!,
+            serverURL: URL(string: "https://server.test")!,
             urlSession: urlSession, anonKey: "anon"
         )
     }
@@ -280,4 +306,19 @@ private final class InMemorySessionStore: ProgressaSessionStoring {
     func load() -> ProgressaSession? { value }
     func save(_ session: ProgressaSession) throws { value = session }
     func clear() { value = nil }
+}
+
+final class LegalConsentStoreTests: XCTestCase {
+    func testConsentIsKeptPerAccount() {
+        let suite = "LegalConsentStoreTests"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = LegalConsentStore(defaults: defaults)
+
+        XCTAssertFalse(store.isGiven(by: "a"))
+        store.give(by: "a")
+        XCTAssertTrue(store.isGiven(by: "a"))
+        XCTAssertFalse(store.isGiven(by: "b"))
+    }
 }

@@ -1,9 +1,9 @@
 import Foundation
 
 /// Drives one active Mindfulness session end-to-end: starting the Watch (or a local-only
-/// timer), pause/resume, minimize-with-resume-bar (same UserDefaults-snapshot pattern as
-/// ActiveWorkoutSession), ending/discarding, and handing the finished MindSession to the
-/// summary screen. A singleton (like PhoneWorkoutMirroringService) rather than a
+/// timer), pause/resume, minimize-with-resume-bar (a UserDefaults snapshot
+/// survives a relaunch), ending/discarding, and handing the finished MindSession to the
+/// summary screen. A singleton rather than a
 /// screen-owned @StateObject, because it must keep running after the session screen is
 /// minimized — i.e. popped off the nav stack while the session itself is still live.
 @MainActor
@@ -43,8 +43,7 @@ final class MindSessionController: ObservableObject {
         return max(0, total - elapsedSeconds)
     }
 
-    /// Whether a session left running survives even a cold app relaunch, mirroring
-    /// ActiveWorkoutSession.hasPersistedSession() — minimizing itself never needs this (the
+    /// Whether a session left running survives even a cold app relaunch — minimizing itself never needs this (the
     /// singleton stays alive for that), but a kill-and-relaunch mid-session otherwise loses
     /// the resume bar entirely.
     static func hasPersistedSession() -> Bool {
@@ -98,7 +97,7 @@ final class MindSessionController: ObservableObject {
         do {
             try await MindKitService.shared.requestAuthorizationIfNeeded()
         } catch {
-            // Mirrors PhoneWorkoutMirroringService: never blocks the session on a permission
+            // Never blocks the session on a permission
             // failure — the user still gets their timer/breathing exercise even if nothing
             // can be saved to Health afterwards.
         }
@@ -153,8 +152,7 @@ final class MindSessionController: ObservableObject {
 
         if isRecordingOnWatch {
             await PhoneMindMirroringService.shared.finish()
-            // Best-effort wait for the Watch's own WatchMindSessionSavedEvent relay (same race
-            // as PhoneWorkoutMirroringService's summaryMetadata handoff) — the sample itself is
+            // Best-effort wait for the Watch's own WatchMindSessionSavedEvent relay: the sample itself is
             // already saved on the Watch regardless of whether this arrives in time.
             let stats = await waitForWatchStats(timeout: 2.5)
             session.heartRateStartBpm = stats?.heartRateStartBpm

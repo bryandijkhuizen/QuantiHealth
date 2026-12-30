@@ -3,34 +3,30 @@ import WatchKit
 import HealthKit
 
 /// Handles the watch being launched remotely by the iPhone's
-/// HKHealthStore.startWatchApp(with:) call: watchOS delivers the workout configuration
-/// here instead of a normal scene launch, so this is where the real session starts.
+/// HKHealthStore.startWatchApp(with:) call, which only a mindful session uses: watchOS delivers
+/// the workout configuration here instead of a normal scene launch.
 final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
-    static let manager = WatchWorkoutManager()
+    static let home = WatchHomeModel()
+    static let leftover = WatchLeftoverWorkout()
     static let mindManager = WatchMindManager()
 
+    /// watchOS relaunched the app while a session was running.
+    func handleActiveWorkoutRecovery() {
+        Task { @MainActor in Self.leftover.recoverIfNeeded() }
+    }
+
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        guard workoutConfiguration.activityType == .mindAndBody else { return }
         Task { @MainActor in
             // The iPhone sends this over WorkoutLinkMessenger around the same time it calls
             // startWatchApp(with:) — HKWorkoutConfiguration itself carries no app metadata.
             // If it hasn't arrived yet, fall back to a fresh id so the session still saves;
             // this is the one race this feature needs verifying on real hardware.
             let externalId = WorkoutLinkMessenger.shared.lastKnownContext["externalId"] as? String ?? UUID().uuidString
-            if workoutConfiguration.activityType == .mindAndBody {
-                guard !Self.mindManager.isActive else { return }
-                let typeRaw = WorkoutLinkMessenger.shared.lastKnownContext["mindType"] as? String
-                let type = typeRaw.flatMap { MindSessionType(rawValue: $0) } ?? .meditate
-                Self.mindManager.start(type: type, externalId: externalId)
-            } else {
-                guard !Self.manager.isActive else { return }
-                // Started from the iPhone: silent (no watch controls) unless the user turned
-                // "Control from Apple Watch" on there. A missing flag also means silent.
-                let controls = WorkoutLinkMessenger.shared.lastKnownContext["watchControls"] as? Bool ?? false
-                Self.manager.start(
-                    activityType: workoutConfiguration.activityType, externalId: externalId,
-                    locationType: workoutConfiguration.locationType, silent: !controls
-                )
-            }
+            guard !Self.mindManager.isActive else { return }
+            let typeRaw = WorkoutLinkMessenger.shared.lastKnownContext["mindType"] as? String
+            let type = typeRaw.flatMap { MindSessionType(rawValue: $0) } ?? .meditate
+            Self.mindManager.start(type: type, externalId: externalId)
         }
     }
 }
@@ -38,7 +34,6 @@ final class QuantivitaWatchDelegate: NSObject, WKApplicationDelegate {
 @main
 struct QuantivitaWatchApp: App {
     @WKApplicationDelegateAdaptor(QuantivitaWatchDelegate.self) private var appDelegate
-    @StateObject private var settingsStore = WatchAppSettingsStore()
 
     init() {
         // Same reasoning as the iPhone side: activate WCSession as early as possible so
@@ -49,10 +44,10 @@ struct QuantivitaWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchWorkoutView()
-                .environmentObject(QuantivitaWatchDelegate.manager)
+            WatchRootView()
+                .environmentObject(QuantivitaWatchDelegate.home)
+                .environmentObject(QuantivitaWatchDelegate.leftover)
                 .environmentObject(QuantivitaWatchDelegate.mindManager)
-                .environmentObject(settingsStore)
         }
     }
 }

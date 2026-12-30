@@ -50,6 +50,7 @@ import {
 import { registerProgressaPlanRoutes } from './progressa-plans.js';
 import { createProgressaSession } from './progressa-session.js';
 import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
+import { registerProgressaAccountRoutes } from './progressa-account.js';
 import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
@@ -501,13 +502,8 @@ for (const [action, apply] of [['accept', acceptNutritionProposal], ['dismiss', 
   });
 }
 
-app.delete('/api/users/:accountId', async (request, response) => {
-  const { accountId } = request.params;
-  const accounts = await readAccounts();
-  const boundUserId = accounts[safeAccountId(accountId)]?.userId;
-  if (storageMode === 'postgres' && boundUserId) await postgresStore().deleteQuantivitaData(boundUserId);
-  delete accounts[safeAccountId(accountId)];
-  await writeAccounts(accounts);
+/** Everything the server keeps in files about one account. */
+async function removeAccountFiles(accountId) {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.merges.json`), { force: true });
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.plans.json`), { force: true });
@@ -516,6 +512,16 @@ app.delete('/api/users/:accountId', async (request, response) => {
   await rm(path.join(dataDir, `${safeAccountId(accountId)}.strava-uploads.json`), { force: true });
   await rm(enrichmentCacheFile(dataDir, safeAccountId(accountId)), { force: true });
   for (const dir of vitaDirs(dataDir, safeAccountId(accountId), Object.keys(vitaApps))) await rm(dir, { recursive: true, force: true });
+}
+
+app.delete('/api/users/:accountId', async (request, response) => {
+  const { accountId } = request.params;
+  const accounts = await readAccounts();
+  const boundUserId = accounts[safeAccountId(accountId)]?.userId;
+  if (storageMode === 'postgres' && boundUserId) await postgresStore().deleteQuantivitaData(boundUserId);
+  delete accounts[safeAccountId(accountId)];
+  await writeAccounts(accounts);
+  await removeAccountFiles(accountId);
   response.status(204).end();
 });
 
@@ -834,6 +840,12 @@ registerProgressaPlanRoutes(app, {
   mergeProgressaChanges, proposalActions: { accept: acceptProposal, dismiss: dismissProposal, undo: undoProposal },
   withPlanLock,
   onChange: (accountId) => macLive.notify(accountId, 'plan'),
+});
+registerProgressaAccountRoutes(app, {
+  progressaSession, client: identityClient, readAccounts, writeAccounts, removeAccountFiles, withPlanLock,
+  onFailure: (error) => observability.log('error', 'progressa_account_delete_failed', 'A Progressa account could not be deleted', {
+    error_code: 'PROG-ACCOUNT-001', metadata: { cause: error?.message },
+  }),
 });
 registerProgressaAnalysisRoutes(app, {
   progressaSession, readUserData, mergeState, readEnrichment, stravaAthlete, matchStravaWorkouts,

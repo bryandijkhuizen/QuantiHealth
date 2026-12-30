@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Training > Index > Performance (Insights phase 3). Runs: fastest times over 1, 5, 10 and
+/// Trends > Performance (Insights phase 3). Runs: fastest times over 1, 5, 10 and
 /// 21 km from GPS splits. Rides: best power from 5 seconds to an hour (Strava power data).
 /// Both: aerobic efficiency per steady workout, so fitness shows up even without a race.
 struct RDPerformanceScreen: View {
@@ -70,7 +70,7 @@ struct RDPerformanceScreen: View {
                     HStack {
                         Text("\(best.kilometers) km").font(RDFont.body()).foregroundStyle(RDColor.ink).frame(width: 56, alignment: .leading)
                         Text(PerformanceMath.formatTime(best.seconds)).font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                        Text(OutdoorActivityMetrics.formatPace(secondsPerKm: best.paceSecondsPerKm) + " /km").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                        Text(OutdoorActivityMetrics.formatPace(secondsPerKm: best.paceSecondsPerKm)).font(RDFont.caption()).foregroundStyle(RDColor.muted)
                         Spacer()
                         Text((best.isEstimate ? "whole run · " : "") + best.date.formatted(date: .abbreviated, time: .omitted))
                             .font(RDFont.caption()).foregroundStyle(RDColor.muted)

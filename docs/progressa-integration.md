@@ -1180,3 +1180,32 @@ other user already has plans; nothing else depends on it. Not applied to product
 **Order.** Server first, then Progressa, then the removal of training from Quantivita.
 
 **Open.** Deleting the Quantivita account also deletes this shared library.
+
+### 10.14 Training statistics and weekly goals in Progressa (built 2026-12-30)
+
+Strength progress, Progress Index and Performance are under Stats; the weekly goals are on the
+Workouts tab. The numbers are the ones Quantivita shows for the same data.
+
+**One calculation each.** The Progress Index (`progress_index`) and the weekly goals
+(`week-progress.js`) stay on the server and are shared. Strength progress and Performance are
+calculated in the app: `StrengthProgressMath.swift` and `PerformanceMath.swift` moved from
+Quantivita with their tests, and the Quantivita copies go when training leaves that app. Until
+then a change to a formula has to be made in both.
+
+**Sign-in.** As in 10.13: only the Progressa access token says whose data it is
+(`src/progressa-session.js`, shared with the plans; routes in `src/progressa-analysis.js`).
+
+| Route | Gives |
+| --- | --- |
+| `GET /api/progressa/strength-history?from=` | Strength logs, at most 200 |
+| `GET /api/progressa/progress-index?from=&to=` | Index per exercise and the logged days |
+| `GET /api/progressa/training-progress` | Weekly goals calendar |
+| `GET /api/progressa/performance` | FTP, power per workout from Strava, combined workouts |
+| `POST /api/progressa/performance/strava` | Looks up at most 10 workouts on Strava |
+
+**Runs and rides** come from Apple Health on the phone. iOS asks for access when the user taps
+Connect Apple Health on Performance, not before. Routes and heart rate stay on the phone; of a
+workout that Strava wrote, the id, start time and length are sent to find its power data. Someone
+without a linked Quantivita account, or without Strava there, sees no power curve bests or FTP.
+
+**Order.** Server first, then Progressa. No migration.

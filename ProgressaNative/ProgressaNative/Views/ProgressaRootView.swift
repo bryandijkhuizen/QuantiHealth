@@ -295,6 +295,7 @@ private struct ProgressaTabs: View {
         .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
         .onAppear { if model.workoutRoute != nil { selection = 1 } }
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
+        .modifier(AskedForPro())
     }
 }
 

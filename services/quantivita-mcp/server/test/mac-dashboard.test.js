@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -10,6 +9,7 @@ import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
 import { dashboardNutrition, dashboardDays, dashboardPlan, dashboardSources, dashboardWorkouts, withSkating, workoutDetail, nextLive, macTokenMayAccess, muscleGroupFor } from '../src/mac-dashboard.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const MAC_BUNDLE = 'com.example.quantivita.mac';
 // One heart rate sample every 30 seconds.
@@ -356,16 +356,6 @@ test('the Mac signs in with Apple, reads the dashboard, hears about new data and
   assert.equal((await call('GET', `${base}/mac/dashboard`, mac)).status, 401);
   assert.equal((await call('GET', `${base}/mac/dashboard`, phone)).status, 200);
 });
-
-async function availablePort() {
-  const probe = net.createServer();
-  probe.listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address();
-  probe.close();
-  await once(probe, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   for (let attempt = 0; attempt < 100; attempt += 1) {

@@ -48,6 +48,8 @@ import {
   bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
 } from './identity.js';
 import { registerProgressaPlanRoutes } from './progressa-plans.js';
+import { createProgressaSession } from './progressa-session.js';
+import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
 import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
@@ -821,14 +823,24 @@ for (const [action, apply] of [['accept', acceptProposal], ['dismiss', dismissPr
   });
 }
 
-registerProgressaPlanRoutes(app, {
-  client: identityClient, bearerToken, sendPlanError, libraryForApp, normalizeLibrary, emptyLibrary,
-  mergeProgressaChanges, proposalActions: { accept: acceptProposal, dismiss: dismissProposal, undo: undoProposal },
-  readAccounts, writeAccounts, withPlanLock,
+const progressaSession = createProgressaSession({
+  client: identityClient, bearerToken, readAccounts, writeAccounts,
   store: () => (storageMode === 'postgres' ? postgresStore() : null),
   // First use of a bound account copies its files into the shared database.
   importAccount: postgresUserFor,
+});
+registerProgressaPlanRoutes(app, {
+  progressaSession, sendPlanError, libraryForApp, normalizeLibrary, emptyLibrary,
+  mergeProgressaChanges, proposalActions: { accept: acceptProposal, dismiss: dismissProposal, undo: undoProposal },
+  withPlanLock,
   onChange: (accountId) => macLive.notify(accountId, 'plan'),
+});
+registerProgressaAnalysisRoutes(app, {
+  progressaSession, readUserData, mergeState, readEnrichment, stravaAthlete, matchStravaWorkouts,
+  validStravaAccessToken, fetchStravaDetailsOnce, goalsFromQuery, normalizeLibrary, emptyLibrary,
+  onFailure: (error) => observability.log('warn', 'progressa_analysis_failed', 'Training statistics for Progressa could not be read', {
+    error_code: 'PROG-ANALYSIS-001', metadata: { cause: error?.message },
+  }),
 });
 
 app.get('/api/users/:accountId/health', async (request, response) => {
@@ -1330,7 +1342,16 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
     return;
   }
   const items = Array.isArray(request.body?.workouts) ? request.body.workouts : [];
-  const key = safeAccountId(accountId);
+  const { results, updates } = await matchStravaWorkouts(accountId, accessToken, items);
+  response.json({ results });
+  // New links: fetch their details server-side too, so MCP has them even if the app never asks.
+  if (Object.values(updates).some((link) => link.status === 'matched')) {
+    scheduleStravaSync(accountId, { force: true });
+  }
+});
+
+/** Links HealthKit workouts to their Strava activity; known links are answered from the cache. */
+async function matchStravaWorkouts(accountId, accessToken, items) {
   const cache = await readEnrichment(accountId);
   const results = [];
   const updates = {};
@@ -1375,12 +1396,8 @@ app.post('/api/users/:accountId/integrations/strava/enrich', async (request, res
       if (latest.links[id]?.status !== 'matched') latest.links[id] = link;
     }
   });
-  response.json({ results });
-  // New links: fetch their details server-side too, so MCP has them even if the app never asks.
-  if (Object.values(updates).some((link) => link.status === 'matched')) {
-    scheduleStravaSync(accountId, { force: true });
-  }
-});
+  return { results, updates };
+}
 
 app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', async (request, response) => {
   const accountId = request.params.accountId;
@@ -1415,30 +1432,10 @@ app.get('/api/users/:accountId/integrations/strava/enrichment/:healthKitId', asy
 
 app.get('/api/users/:accountId/integrations/strava/athlete', async (request, response) => {
   const accountId = request.params.accountId;
-  const key = safeAccountId(accountId);
-  const cache = await readEnrichment(accountId);
-  if (cache.athlete && Date.now() - Date.parse(cache.athlete.fetchedAt) < ATHLETE_CACHE_TTL_MS) {
-    response.json(cache.athlete);
-    return;
-  }
-  const accessToken = await validStravaAccessToken(accountId);
-  if (!accessToken) {
-    response.status(409).json({ error: 'Strava is not connected' });
-    return;
-  }
   try {
-    const authHeaders = { headers: { authorization: `Bearer ${accessToken}` } };
-    const athlete = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete', stravaApiBaseUrl), authHeaders);
-    const zones = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete/zones', stravaApiBaseUrl), authHeaders).catch(() => null);
-    const result = {
-      ftp: athlete?.ftp ?? null,
-      weightKg: athlete?.weight ?? null,
-      heartRateZones: zones?.heart_rate?.zones ?? null,
-      powerZones: zones?.power?.zones ?? null,
-      fetchedAt: new Date().toISOString(),
-    };
-    await mutateEnrichmentCache(accountId, (latest) => { latest.athlete = result; });
-    response.json(result);
+    const athlete = await stravaAthlete(accountId);
+    if (athlete) response.json(athlete);
+    else response.status(409).json({ error: 'Strava is not connected' });
   } catch (error) {
     observability.log('warn', 'strava_athlete_fetch_failed', 'Fetching Strava athlete profile failed', {
       error_code: 'STRAVA-ENRICH-003', user_id_hash: userHash(accountId), metadata: { cause: error.message },
@@ -1446,6 +1443,26 @@ app.get('/api/users/:accountId/integrations/strava/athlete', async (request, res
     response.status(502).json({ error: error.message });
   }
 });
+
+/** FTP, weight and zones from Strava, cached for six hours; null when Strava is not connected. */
+async function stravaAthlete(accountId) {
+  const cache = await readEnrichment(accountId);
+  if (cache.athlete && Date.now() - Date.parse(cache.athlete.fetchedAt) < ATHLETE_CACHE_TTL_MS) return cache.athlete;
+  const accessToken = await validStravaAccessToken(accountId);
+  if (!accessToken) return null;
+  const authHeaders = { headers: { authorization: `Bearer ${accessToken}` } };
+  const athlete = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete', stravaApiBaseUrl), authHeaders);
+  const zones = await fetchStravaJson(stravaRateLimiter, fetch, new URL('/api/v3/athlete/zones', stravaApiBaseUrl), authHeaders).catch(() => null);
+  const result = {
+    ftp: athlete?.ftp ?? null,
+    weightKg: athlete?.weight ?? null,
+    heartRateZones: zones?.heart_rate?.zones ?? null,
+    powerZones: zones?.power?.zones ?? null,
+    fetchedAt: new Date().toISOString(),
+  };
+  await mutateEnrichmentCache(accountId, (latest) => { latest.athlete = result; });
+  return result;
+}
 
 app.get('/api/users/:accountId/settings/heart-rate', async (request, response) => {
   const data = await readUserData(request.params.accountId);

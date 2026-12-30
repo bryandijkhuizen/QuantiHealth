@@ -18,6 +18,62 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.9.0", items: [
+            WhatsNewItem(
+                symbol: "applewatch",
+                title: "Progressa on your Apple Watch",
+                detail: "Start a strength workout, run, ride, walk or hike on your wrist, or today's session from your plan."
+            ),
+            WhatsNewItem(
+                symbol: "dumbbell",
+                title: "Log sets from your wrist",
+                detail: "Log weight, reps and reps in reserve next to last time's sets. The rest timer taps you when it's time, and your iPhone stays in sync."
+            ),
+            WhatsNewItem(
+                symbol: "heart",
+                title: "Live heart rate from your watch",
+                detail: "See it on your iPhone during a workout. Out of reach of your phone, your watch keeps recording and syncs later."
+            ),
+        ]),
+        WhatsNewRelease(version: "2.8.0", items: [
+            WhatsNewItem(
+                symbol: "timer",
+                title: "Rest timer and faster sets",
+                detail: "See last time's sets next to today's, log reps in reserve and use the rest timer. A set that can't be saved stays on your phone until it is."
+            ),
+            WhatsNewItem(
+                symbol: "figure.run",
+                title: "Outdoor recording with the screen off",
+                detail: "Runs and rides keep recording in your pocket, with live heart rate, GPS strength and time per kilometer."
+            ),
+            WhatsNewItem(
+                symbol: "chart.line.uptrend.xyaxis",
+                title: "Progress, performance and weekly goals",
+                detail: "Stats now shows your estimated 1RM, sets per muscle group, fastest times and Progress Index. Your weekly goals are under Workouts."
+            ),
+            WhatsNewItem(
+                symbol: "heart",
+                title: "Strength workouts in Apple Health",
+                detail: "Finished strength workouts are saved to Apple Health once, or linked to the recording from your watch."
+            ),
+        ]),
+        WhatsNewRelease(version: "2.7.0", items: [
+            WhatsNewItem(
+                symbol: "calendar",
+                title: "Your training plans are here",
+                detail: "Create, edit and schedule plans under Workouts, and start a planned session from there. Plans you already had in Quantivita appear by themselves."
+            ),
+            WhatsNewItem(
+                symbol: "sparkles",
+                title: "Review AI suggestions",
+                detail: "When your AI assistant proposes a change to a plan, you accept or dismiss it here."
+            ),
+            WhatsNewItem(
+                symbol: "app.badge",
+                title: "New logo",
+                detail: "Progressa has a new icon: a rising barbell."
+            ),
+        ]),
         WhatsNewRelease(version: "2.6.0", items: [
             WhatsNewItem(
                 symbol: "heart.text.square",

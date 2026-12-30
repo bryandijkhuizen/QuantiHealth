@@ -1183,9 +1183,41 @@ other user already has plans; nothing else depends on it. Not applied to product
 
 **Open.** Deleting the Quantivita account also deletes this shared library.
 
+### 10.14 Training statistics and weekly goals in Progressa (built 2026-12-30)
+
+Strength progress, Progress Index and Performance are under Stats; the weekly goals are on the
+Workouts tab. The numbers are the ones Quantivita shows for the same data.
+
+**One calculation each.** The Progress Index (`progress_index`) and the weekly goals
+(`week-progress.js`) stay on the server and are shared. Strength progress and Performance are
+calculated in the app: `StrengthProgressMath.swift` and `PerformanceMath.swift` moved from
+Quantivita with their tests, and the Quantivita copies go when training leaves that app. Until
+then a change to a formula has to be made in both. (Superseded by §11: Performance stays in
+Quantivita.)
+
+**Sign-in.** As in 10.13: only the Progressa access token says whose data it is
+(`src/progressa-session.js`, shared with the plans; routes in `src/progressa-analysis.js`).
+
+| Route | Gives |
+| --- | --- |
+| `GET /api/progressa/strength-history?from=` | Strength logs, at most 200 |
+| `GET /api/progressa/progress-index?from=&to=` | Index per exercise and the logged days |
+| `GET /api/progressa/training-progress` | Weekly goals calendar |
+| `GET /api/progressa/performance` | FTP, power per workout from Strava, combined workouts |
+| `POST /api/progressa/performance/strava` | Looks up at most 10 workouts on Strava |
+
+**Runs and rides** come from Apple Health on the phone. iOS asks for access when the user taps
+Connect Apple Health on Performance, not before. Routes and heart rate stay on the phone; of a
+workout that Strava wrote, the id, start time and length are sent to find its power data. Someone
+without a linked Quantivita account, or without Strava there, sees no power curve bests or FTP.
+
+**Order.** Server first, then Progressa. No migration.
+
 ## 11. Training lives in Progressa, health in Quantivita (2026-12-30)
 
-The user decided that training belongs in Progressa and health in Quantivita. Both apps keep
+The user decided that training belongs in Progressa and health in Quantivita. Progressa is for
+strength only, and Quantivita records no workouts at all: runs and rides come in through Apple
+Health and Strava and keep counting. Both apps keep
 sharing one account and one database, so no data moves: plans and workouts already live on
 the server.
 
@@ -1194,12 +1226,13 @@ version without Training.
 
 **Removed from Quantivita on the iPhone:** the Health/Training switch, plans, calendar and
 proposals, logging strength workouts, live outdoor recording on the iPhone with its Live
-Activity, strength progress, performance and Progress Index, and linking a workout to
+Activity, strength progress and Progress Index, and linking a workout to
 Apple Health by hand.
 
 **Kept:** the log and workout details, including strength workouts from Progressa with their
 exercises and sets (read-only; name and times can be corrected), training load, merging,
-Strava, HealthKit sync, Mind and the vitals widgets. A Progressa workout without a matching
+Strava, HealthKit sync, Mind and the vitals widgets. Performance (fastest times, power curve and
+efficiency of runs and rides) moved from Training to Trends. A Progressa workout without a matching
 Health activity gets its own row in the log (`AppModel.logWorkouts`) and stays out of the
 scores. You → Progressa opens the app.
 
@@ -1207,16 +1240,22 @@ scores. You → Progressa opens the app.
 of a workout. It reads them from the shared account and changes nothing: plans are made and
 workouts are logged in Progressa.
 
-**Apple Watch:** still records a run or a strength workout by itself and saves it to Apple
-Health. Exercises and sets are not shown there any more; `ProgressaWorkoutLinker` pairs the
-recording with the workout logged in Progressa by start time.
+**Apple Watch:** records no workouts any more. It keeps Body Battery, recovery and sleep, the
+Body Battery widget and mindful sessions. Those measure heart rate through a workout session, so
+the `workout-processing` background mode stays; the location permission is gone.
+`ProgressaWorkoutLinker` still pairs any Health recording with a Progressa workout by time.
 
-**Updating with something unfinished** (both can go once every install is past this version):
+**Live workout on the Mac:** the iPhone forwarded what the watch was recording. Nothing sends
+that any more, so the Mac's live card stays empty. The card and the server route are still there.
+
+**Updating with something unfinished** (all can go once every install is past this version):
 - `PlanHandoff` uploads the plan library an older version left on the device, then deletes
   that file. The file stays while the server can't be reached. Sessions and templates the
   server already knows are never overwritten.
 - `TrainingHandoff` keeps a strength workout that was still running. A bar above the tab bar
   opens it, to save typed sets, continue in Progressa or finish it.
+- `WatchLeftoverWorkout` picks up a workout the watch was still recording: it keeps running until
+  the user taps End and save, or Discard. Its GPS route is lost, as after any restart before.
 
 **Server:** `/training/*` and `/training-plans` stay. Older Quantivita versions and the
 handoff use them. The Mac reads plans and strength workouts through `/mac/*`.

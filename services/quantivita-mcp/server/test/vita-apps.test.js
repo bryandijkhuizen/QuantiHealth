@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -10,6 +9,7 @@ import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { accountIdForAppleSubject } from '../src/identity.js';
 import { appTokenMayAccess, mergeSharedProfile, parseAppBundles, withAppToken } from '../src/vita-apps.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const BUNDLE = 'com.example.vitaskate';
 const PLATE = 'com.example.vitaplate';
@@ -252,16 +252,6 @@ test('Vitaskate signs in with Apple, syncs, and cannot reach Quantivita data', a
   const again = await call('POST', '/api/auth/apple/app-session', null, { app: 'vitaskate', identityToken: await identityToken(BUNDLE, 'apple-subject-3') });
   assert.deepEqual((await call('GET', `${loneBase}/vita/profile`, again.body.token)).body.fields, {});
 });
-
-async function availablePort() {
-  const server = net.createServer();
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address();
-  server.close();
-  await once(server, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   for (let attempt = 0; attempt < 200; attempt += 1) {

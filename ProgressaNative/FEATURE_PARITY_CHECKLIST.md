@@ -63,7 +63,7 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 - [x] Link/unlink an existing workout to Health data. `T`
 - [x] Heart rate, calories, duration, distance and GPS route map in imported/linked workout detail.
 - [ ] Apple Watch workout draft transfer and pending-import flow.
-- [ ] WatchConnectivity companion target and workout recording.
+- [x] WatchConnectivity companion target and workout recording (`ProgressaWatch`).
 - [~] Route visualization: imported-workout and shared-post route maps render from HealthKit/snapshot GPS; foreground GPS workout recording (saves an HKWorkout + route to Apple Health, then imports) exists; background tracking remains. `T`
 
 ## 6. Social feed and posts

@@ -1,4 +1,5 @@
 import AuthenticationServices
+import Combine
 import CryptoKit
 import Security
 import SwiftUI
@@ -238,6 +239,12 @@ private struct ProgressaTabs: View {
     @EnvironmentObject private var model: ProgressaModel
     @State private var selection = 0
     @State private var keyboardVisible = false
+    @State private var isRecording = false
+    @State private var showingRecorder = false
+    @State private var isOnWatch = false
+
+    /// A workout in progress stays one tap away. The Workouts tab has its own card for a strength workout.
+    private var showsResumeBar: Bool { isRecording || (model.activeWorkout != nil && selection != 1) }
 
     private let items = [
         PGTabItem(title: "Feed", systemImage: "bubble.left.and.bubble.right"),
@@ -257,10 +264,16 @@ private struct ProgressaTabs: View {
         }
         // The pill floats over the tabs; screens reserve its height through `pgTabBarInset`
         // so list ends and bottom bars (such as Finish workout) stay above it.
-        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset)
+        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset + (showsResumeBar || isOnWatch ? LiveResumeBar.height : 0))
         .overlay(alignment: .bottom) {
             if !keyboardVisible {
-                PGTabBar(items: items, selection: $selection).padding(.bottom, 4)
+                VStack(spacing: 8) {
+                    if !showsResumeBar, let watch = model.live.watch { WatchLiveBar(watch: watch) }
+                    if showsResumeBar {
+                        LiveResumeBar(outdoor: model.live.outdoor, rest: model.live.rest, workout: model.activeWorkout) { model.workoutRoute = model.activeWorkout?.id }
+                    }
+                    PGTabBar(items: items, selection: $selection)
+                }.padding(.bottom, 4)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardVisible = true }
@@ -268,16 +281,25 @@ private struct ProgressaTabs: View {
         .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
         .onAppear { if model.workoutRoute != nil { selection = 1 } }
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
+        .onReceive(model.live.outdoor.$phase) { isRecording = $0 != .idle }
+        .onReceive(model.live.watch?.objectWillChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) {
+            DispatchQueue.main.async { isOnWatch = model.live.watch?.outdoorOnWatch != nil }
+        }
+        .onReceive(model.live.outdoor.$isPresented) { showingRecorder = $0 }
+        .fullScreenCover(isPresented: $showingRecorder, onDismiss: { model.live.outdoor.isPresented = false }) {
+            OutdoorRecordingView(outdoor: model.live.outdoor, heartRate: model.live.heartRate)
+        }
     }
 }
 
-private struct ProgressaWorkoutsView: View {
+struct ProgressaWorkoutsView: View {
     @EnvironmentObject private var model: ProgressaModel
     @State private var showingCreate = false
     @State private var createdWorkoutID: String?
     @State private var showingHealthImport = false
-    @State private var showingRecorder = false
     @State private var importAround: Date = .now
+    @State private var finishing: FinishTarget?
+    @State private var confirmingDiscard = false
     @State private var isStartingWorkout = false
     @Environment(\.pgAccent) private var accent
 
@@ -315,6 +337,11 @@ private struct ProgressaWorkoutsView: View {
                         }
                         .padding(.vertical, PGSpacing.sm)
                     }
+                    HStack(spacing: PGSpacing.sm) {
+                        Button("Finish now") { finishing = FinishTarget(workoutId: active.id) }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                        Button("Discard") { confirmingDiscard = true }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
+                    }
+                    .disabled(model.isChangingWorkout)
                 }
                 .listRowBackground(accent.tint)
             } else {
@@ -327,6 +354,7 @@ private struct ProgressaWorkoutsView: View {
                 .pgPlainRow()
             }
             PlansEntrySection()
+            WeeklyGoalsEntrySection()
             if case let .cached(savedAt) = model.workoutSyncState {
                 Label(
                     savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy",
@@ -353,6 +381,7 @@ private struct ProgressaWorkoutsView: View {
         .navigationTitle("Workouts")
         .navigationDestination(for: String.self) { ProgressaWorkoutDetail(workoutId: $0) }
         .planDestinations()
+        .analysisDestinations()
         .navigationDestination(isPresented: Binding(
             get: { createdWorkoutID != nil }, set: { if !$0 { createdWorkoutID = nil } }
         )) {
@@ -371,7 +400,9 @@ private struct ProgressaWorkoutsView: View {
                     // Primary path: the workout exists immediately, no creation form to fill in first.
                     Button { Task { await startWorkout() } } label: { Label(model.activeWorkout == nil ? "Start Workout" : "Continue Workout", systemImage: "play.fill") }
                     Button { showingCreate = true } label: { Label("New workout from routine…", systemImage: "list.bullet.rectangle") }.disabled(model.activeWorkout != nil)
-                    Button { showingRecorder = true } label: { Label("Record outdoor workout", systemImage: "location.fill") }
+                    Button { Task { await repeatLast() } } label: { Label("Repeat last workout", systemImage: "arrow.counterclockwise") }
+                        .disabled(model.activeWorkout != nil || model.lastStrengthWorkout == nil)
+                    Button { model.live.outdoor.open() } label: { Label("Record outdoor workout", systemImage: "location.fill") }
                     Button { importAround = .now; showingHealthImport = true } label: { Label("Import from Apple Health", systemImage: "heart") }
                 } label: { Image(systemName: "plus") }
             }
@@ -385,16 +416,12 @@ private struct ProgressaWorkoutsView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingRecorder) {
-            WorkoutRecordingView { recordedStart in
-                // Offer to import the just-recorded Apple Health workout (with its route) as a Progressa workout.
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(800))
-                    importAround = recordedStart
-                    showingHealthImport = true
-                }
+        .sheet(item: $finishing) { WorkoutFinishSheet(target: $0, sets: model.live.sets, health: model.live.health) }
+        .confirmationDialog("Discard this workout?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard workout", role: .destructive) {
+                Task { if let id = model.activeWorkout?.id { await model.deleteWorkout(id: id) } }
             }
-        }
+        } message: { Text("The workout and its sets are deleted.") }
         .sheet(isPresented: $showingHealthImport) {
             ProgressaHealthSessionPicker(around: importAround, title: "Import from Health") { session in
                 if let id = await model.importHealthSession(session) { createdWorkoutID = id; return true }
@@ -405,6 +432,12 @@ private struct ProgressaWorkoutsView: View {
 
     /// Creates a blank workout immediately and opens it — no separate "save workout" step
     /// before the user can start adding exercises.
+    private func repeatLast() async {
+        isStartingWorkout = true
+        defer { isStartingWorkout = false }
+        if let id = await model.repeatLastWorkout() { createdWorkoutID = id }
+    }
+
     private func startWorkout() async {
         isStartingWorkout = true
         defer { isStartingWorkout = false }
@@ -456,6 +489,10 @@ struct ProgressaWorkoutDetail: View {
     @State private var showingSequence = false
     @State private var showingTimes = false
     @State private var editMode: EditMode = .inactive
+    @State private var finishing: FinishTarget?
+    @State private var showingSettings = false
+    @StateObject private var editor = SetFieldEditor()
+    @FocusState private var focus: SetFieldEditor.Field?
 
     private var workout: ProgressaWorkout? { model.workouts.first { $0.id == workoutId } }
 
@@ -497,24 +534,19 @@ struct ProgressaWorkoutDetail: View {
                 }
                 ForEach(workout.exercises) { exercise in
                     Section {
-                        ForEach(Array(exercise.sets.enumerated()), id: \.element.id) { index, set in
-                            InlineSetRow(
-                                workoutId: workoutId, blockId: exercise.id, set: set, index: index,
-                                onDelete: { Task { await model.deleteSet(workoutId: workoutId, blockId: exercise.id, setId: set.id) } }
-                            )
-                        }
-                        .onDelete { offsets in
-                            for index in offsets { Task { await model.deleteSet(workoutId: workoutId, blockId: exercise.id, setId: exercise.sets[index].id) } }
+                        WorkoutSetTable(sets: model.live.sets, editor: editor, exercise: exercise, workoutId: workoutId, focus: $focus) {
+                            setTarget = SetEditTarget(workoutId: workoutId, block: exercise, workoutSet: $0)
                         }
                         HStack(spacing: PGSpacing.sm) {
-                            Button { setTarget = SetEditTarget(workoutId: workoutId, block: exercise, workoutSet: nil) } label: {
+                            Button { model.live.sets.addSet(to: exercise, in: workoutId) } label: {
                                 Label("Add set", systemImage: "plus")
                             }
                             .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
-                            if !exercise.sets.isEmpty {
-                                Button { editingBase = exercise } label: { Label("Base weight", systemImage: "scalemass") }
-                                    .buttonStyle(PGSecondaryButtonStyle())
-                            }
+                            Menu {
+                                Button("For New Sets", systemImage: "plus") { setTarget = SetEditTarget(workoutId: workoutId, block: exercise, workoutSet: nil) }
+                                if !exercise.sets.isEmpty { Button("For Logged Sets", systemImage: "pencil") { editingBase = exercise } }
+                            } label: { Label("Base weight", systemImage: "scalemass") }
+                                .buttonStyle(PGSecondaryButtonStyle())
                         }
                         .buttonStyle(.borderless)
                         .padding(.vertical, 4)
@@ -555,20 +587,35 @@ struct ProgressaWorkoutDetail: View {
         // The Finish bar carries the tab-bar room itself, so the list does not add it twice.
         .environment(\.pgTabBarInset, workout?.isInProgress == true && workout?.startedAt != nil ? 0 : tabBarInset)
         .safeAreaInset(edge: .bottom) {
-            if let workout, workout.isInProgress, let start = workout.startedAt {
-                Button {
-                    Task { _ = await model.saveWorkoutTiming(id: workoutId, startedAt: start, endedAt: .now) }
-                } label: {
-                    HStack { if model.isChangingWorkout { ProgressView().tint(PGColor.onAccent) }; Label("Finish workout", systemImage: "checkmark") }
-                }
-                .buttonStyle(.pgPrimary).disabled(model.isChangingWorkout)
+            if focus != nil, let workout {
+                SetKeyboardBar(workout: workout, sets: model.live.sets, editor: editor, focus: $focus)
+                    .padding(.bottom, tabBarInset) // zero while the keyboard is up; a hardware keyboard shows none
+            } else if let workout, workout.isInProgress {
+                WorkoutBottomBar(rest: model.live.rest) { finishing = FinishTarget(workoutId: workoutId) }
                 .padding(.horizontal, PGSpacing.lg).padding(.top, PGSpacing.sm)
                 .padding(.bottom, PGSpacing.sm + tabBarInset)
-                .background(PGColor.background.opacity(0.94))
+                .background(PGColor.background)
             }
         }
         .navigationTitle(workout?.title ?? "Workout")
-        .task { await model.refreshWorkout(id: workoutId); await model.loadHealthMetadata(workoutId: workoutId) }
+        .task {
+            editor.rules.usesPounds = model.measurementUnitSystem == .imperial
+            guard !ProgressaRootView.isWorkoutPreview else { return }
+            await model.refreshWorkout(id: workoutId); await model.loadHealthMetadata(workoutId: workoutId)
+            guard let workout else { return }
+            await model.live.sets.resumeAfterLaunch(in: workout)
+            if workout.isInProgress { await model.live.health.requestAccess(); model.live.restartHeartRate() }
+        }
+        .task(id: workout?.exercises.map(\.exerciseId)) { if let workout { await model.live.sets.loadPrevious(for: workout) } }
+        .modifier(SetEntrySaving(workoutId: workoutId, sets: model.live.sets, editor: editor, focus: $focus))
+        .sheet(item: $finishing) { WorkoutFinishSheet(target: $0, sets: model.live.sets, health: model.live.health) }
+        .sheet(isPresented: $showingSettings) {
+            NavigationStack {
+                WorkoutSettingsView(rest: model.live.rest, health: model.live.health)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSettings = false } } }
+            }
+            .environment(\.pgTabBarInset, 0)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Menu {
@@ -581,6 +628,7 @@ struct ProgressaWorkoutDetail: View {
                     Button(editMode.isEditing ? "Done Reordering" : "Reorder Exercises", systemImage: "arrow.up.arrow.down") {
                         editMode = editMode.isEditing ? .inactive : .active
                     }
+                    Button("Workout Settings", systemImage: "gearshape") { showingSettings = true }
                     Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 } label: { Image(systemName: "ellipsis").accessibilityLabel("Workout options") }.disabled(workout == nil)
             }
@@ -789,101 +837,6 @@ private struct SetEditTarget: Identifiable {
     let block: ProgressaExercise
     let workoutSet: ProgressaWorkoutSet?
     var id: String { workoutSet?.id ?? "new-\(block.id)" }
-}
-
-/// One set within the workout overview: weight and reps are editable directly in the row and
-/// autosave (debounced) instead of requiring a modal, per the workout-flow requirement that
-/// weight/reps live and are edited at the set level, not just the exercise level.
-private struct InlineSetRow: View {
-    @EnvironmentObject private var model: ProgressaModel
-    let workoutId: String
-    let blockId: String
-    let set: ProgressaWorkoutSet
-    let index: Int
-    let onDelete: () -> Void
-
-    @State private var weightText = ""
-    @State private var repsText = ""
-    @State private var isSaving = false
-
-    /// Whether the fields differ from the saved set — drives the manual save button, offered
-    /// alongside autosave so the user can confirm a change was captured instead of just
-    /// trusting the debounce timer.
-    private var displayedAddedWeight: String {
-        self.set.addedWeightKg.map { formattedNumber(model.workoutWeightForDisplay($0)) } ?? ""
-    }
-
-    private var isDirty: Bool {
-        weightText != displayedAddedWeight || parsedInt(repsText) != set.reps
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(set.isWarmup ? "W" : "\(index + 1)")
-                .font(PGFont.display(16))
-                .foregroundStyle(set.isWarmup ? PGColor.warning : PGColor.ink)
-                .frame(width: 32, height: 32)
-                .background(PGColor.surfaceRaised, in: Circle())
-                .accessibilityLabel(set.isWarmup ? "Warm-up set" : "Set \(index + 1)")
-            HStack(spacing: 4) {
-                TextField(model.workoutWeightUnit, text: $weightText)
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                    .font(PGFont.display(18))
-                    .accessibilityLabel("Weight, set \(index + 1)")
-                Text(model.workoutWeightUnit).font(PGFont.micro()).foregroundStyle(PGColor.muted)
-            }
-            .padding(.horizontal, 10).frame(width: 96, height: 40)
-            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
-            Text("×").foregroundStyle(PGColor.muted)
-            HStack(spacing: 4) {
-                TextField("Reps", text: $repsText)
-                    .keyboardType(.numberPad).multilineTextAlignment(.trailing)
-                    .font(PGFont.display(18))
-                    .accessibilityLabel("Reps, set \(index + 1)")
-                Text("reps").font(PGFont.micro()).foregroundStyle(PGColor.muted)
-            }
-            .padding(.horizontal, 10).frame(width: 84, height: 40)
-            .background(PGColor.surfaceRaised, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
-            Spacer(minLength: 0)
-            if isSaving {
-                ProgressView().controlSize(.mini).frame(width: 20)
-            } else if isDirty {
-                Button { Task { await commitIfChanged() } } label: { Image(systemName: "checkmark.circle.fill") }
-                    .buttonStyle(.borderless).foregroundStyle(PGColor.success)
-            }
-            Button(action: onDelete) { Image(systemName: "minus.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(PGColor.danger)
-        }
-        .safeAreaInset(edge: .bottom, alignment: .leading, spacing: 0) {
-            if let base = set.baseWeightKg, base > 0, let total = set.weightKg {
-                Text("Base \(model.workoutWeightText(base)) + added \(model.workoutWeightText(set.addedWeightKg ?? 0)) = \(model.workoutWeightText(total))")
-                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
-            }
-        }
-        .onChange(of: displayedAddedWeight) { weightText = $0 }
-        .onAppear {
-            weightText = displayedAddedWeight
-            repsText = set.reps.map(String.init) ?? ""
-        }
-        .task(id: "\(weightText)|\(repsText)") {
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            await commitIfChanged()
-        }
-    }
-
-    private func commitIfChanged() async {
-        guard isDirty else { return }
-        guard weightText.isEmpty || (parsedDouble(weightText).map { $0.isFinite && $0 >= 0 } ?? false) else { return }
-        let newWeightKg = weightText == displayedAddedWeight ? set.addedWeightKg : parsedDouble(weightText).map(model.workoutWeightForStorage)
-        let newReps = parsedInt(repsText)
-        guard let newReps, newReps > 0 else { return }
-        let input = ProgressaSetInput(weightKg: (set.baseWeightKg ?? 0) > 0 ? (newWeightKg ?? 0) + (set.baseWeightKg ?? 0) : newWeightKg, reps: newReps, rir: set.rir, side: set.side, isWarmup: set.isWarmup)
-        guard input.isValidForEntry else { return }
-        isSaving = true
-        _ = await model.updateSet(input, workoutId: workoutId, blockId: blockId, setId: set.id)
-        isSaving = false
-    }
 }
 
 private func formattedNumber(_ value: Double) -> String {
@@ -1109,6 +1062,7 @@ private struct ExerciseBaseSection: View {
 }
 
 private struct ExerciseSetupStep: View {
+    @Environment(\.pgAccent) private var accent
     @EnvironmentObject private var model: ProgressaModel
     let exercise: ProgressaExerciseLibraryItem
     let onSave: (ProgressaExerciseInput) -> Void
@@ -1141,6 +1095,12 @@ private struct ExerciseSetupStep: View {
                             : "Last used: \(model.workoutWeightText(lastUsedWeightKg))",
                         systemImage: "clock.arrow.circlepath"
                     ).font(PGFont.caption()).foregroundStyle(PGColor.muted)
+                    if loadedPreviousStructure {
+                        HStack(spacing: PGSpacing.sm) {
+                            Button("Same as last time") { fillFromLastTime(extraReps: 0) }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                            Button("+1 rep") { fillFromLastTime(extraReps: 1) }.buttonStyle(PGSecondaryButtonStyle())
+                        }
+                    }
                 } else {
                     Text("No previous data available yet.").foregroundStyle(PGColor.muted)
                 }
@@ -1170,6 +1130,13 @@ private struct ExerciseSetupStep: View {
             }
             Section("Advanced (applies to all sets above)") {
                 TextField("RIR (optional)", text: $rir).keyboardType(.decimalPad)
+                HStack(spacing: PGSpacing.sm) {
+                    ForEach(0..<5) { value in
+                        Button(value == 4 ? "4+" : "\(value)") { rir = rir == "\(value)" ? "" : "\(value)" }
+                            .buttonStyle(PGSecondaryButtonStyle(tint: rir == "\(value)" ? accent.text : nil, fullWidth: true))
+                            .accessibilityLabel("\(value) reps in reserve")
+                    }
+                }
                 Picker("Side", selection: $side) {
                     Text("Both").tag(""); Text("Left").tag("L"); Text("Right").tag("R")
                 }
@@ -1206,6 +1173,13 @@ private struct ExerciseSetupStep: View {
                     onSave(ProgressaExerciseInput(exercise: exercise, sets: setInputs))
                 }.disabled(!isValid)
             }
+        }
+    }
+
+    private func fillFromLastTime(extraReps: Int) {
+        for index in rows.indices {
+            rows[index].weightText = rows[index].suggestedWeightText
+            rows[index].repsText = parsedInt(rows[index].suggestedRepsText).map { String($0 + extraReps) } ?? ""
         }
     }
 

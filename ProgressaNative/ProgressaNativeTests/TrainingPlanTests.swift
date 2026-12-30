@@ -1,0 +1,447 @@
+import XCTest
+@testable import ProgressaNative
+
+@MainActor
+final class TrainingPlanTests: XCTestCase {
+    private let session = ProgressaSession(accessToken: "access-a", refreshToken: "refresh", userId: "user-a", expiresAt: .distantFuture)
+    private let otherSession = ProgressaSession(accessToken: "access-b", refreshToken: "refresh", userId: "user-b", expiresAt: .distantFuture)
+    private let today = Calendar.current.startOfDay(for: .now)
+
+    // MARK: Whose plans
+
+    func testRequestsCarryOnlyTheSignInAndNoAccountId() async throws {
+        PlanURLProtocol.requests = []
+        PlanURLProtocol.response = (200, #"{"plans":[],"sessions":[],"templates":[],"proposals":[],"assistantMaySchedule":true}"#)
+        let service = TrainingPlanService(baseURL: URL(string: "https://plans.test")!, urlSession: PlanURLProtocol.session())
+
+        let library = try await service.fetch(session: session).library
+        _ = try await service.respond(to: "p 1", action: .accept, changeIndexes: [0], session: session)
+
+        XCTAssertTrue(library.assistantMaySchedule)
+        XCTAssertEqual(PlanURLProtocol.requests.map { $0.value(forHTTPHeaderField: "authorization") }, ["Bearer access-a", "Bearer access-a"])
+        XCTAssertEqual(PlanURLProtocol.requests.map { $0.url?.absoluteString }, [
+            "https://plans.test/api/progressa/training-plans", "https://plans.test/api/progressa/training-plans/proposals/p%201/accept",
+        ])
+    }
+
+    func testAnotherUserNeverSeesThePreviousUsersPlans() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        XCTAssertEqual(plans.library.plans.map(\.id), ["A"])
+
+        plans.open(userId: "user-b")
+        XCTAssertTrue(plans.library.plans.isEmpty)
+        // The sign-in still belongs to user A, so nothing may be fetched for B.
+        await plans.sync()
+        XCTAssertTrue(plans.library.plans.isEmpty)
+        XCTAssertEqual(service.fetches, 1)
+
+        plans.open(userId: "user-a")
+        XCTAssertTrue(plans.library.plans.isEmpty, "Signing out removes a copy that was fully sent")
+    }
+
+    func testAnswerForThePreviousUserIsDropped() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        service.beforeAnswer = { plans.open(userId: "user-b") }
+        await plans.sync()
+        XCTAssertTrue(plans.library.plans.isEmpty)
+    }
+
+    func testExpiredTokenIsRenewedOnce() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        service.errors = [ProgressaClientError.server(401, "invalid_session")]
+        let plans = makePlans(service)
+        var renewals: [Bool] = []
+        plans.session = { [session] refresh in renewals.append(refresh); return session }
+        plans.open(userId: "user-a")
+        await plans.sync()
+        XCTAssertEqual(renewals, [false, true])
+        XCTAssertEqual(plans.library.plans.map(\.id), ["A"])
+    }
+
+    // MARK: Sync
+
+    func testPlansStayReadableOfflineAndEditsAreSentLater() async {
+        let directory = temporaryDirectory()
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let first = makePlans(service, directory: directory)
+        first.open(userId: "user-a")
+        await first.sync()
+
+        service.errors = Array(repeating: URLError(.notConnectedToInternet), count: 10)
+        let second = makePlans(service, directory: directory)
+        second.open(userId: "user-a")
+        await second.sync()
+        XCTAssertEqual(second.syncState, .offline)
+        XCTAssertEqual(second.library.plans.map(\.id), ["A"])
+
+        second.save(renamed(second.library.plans[0], "Mine"))
+        await second.sync()
+        XCTAssertTrue(second.hasUnsyncedChanges)
+
+        // The app was closed in between.
+        service.errors = []
+        let third = makePlans(service, directory: directory)
+        third.open(userId: "user-a")
+        XCTAssertEqual(third.library.plans[0].name, "Mine")
+        await third.sync()
+        XCTAssertFalse(third.hasUnsyncedChanges)
+        XCTAssertEqual(service.library.plans[0].name, "Mine")
+    }
+
+    func testOnlyChangesAreUploaded() async throws {
+        let service = FakePlanService(library(plans: [plan("A"), plan("B")], sessions: [planned("S", "A", in: 1)]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        plans.save(renamed(plans.library.plans[0], "Mine"))
+        await plans.sync()
+        let upload = try XCTUnwrap(service.uploads.last)
+        XCTAssertEqual(upload.plans.map(\.id), ["A"])
+        XCTAssertEqual(upload.sessions, PlanChanges.Sessions())
+        XCTAssertNil(upload.assistantMaySchedule)
+    }
+
+    func testNewerServerPlanWinsAndTheUserIsTold() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+
+        service.change("A") { $0.name = "Changed elsewhere" }
+        plans.save(renamed(plans.library.plans[0], "Mine"))
+        await plans.sync()
+
+        XCTAssertEqual(plans.library.plans[0].name, "Changed elsewhere")
+        XCTAssertEqual(service.library.plans[0].name, "Changed elsewhere")
+        XCTAssertFalse(plans.hasUnsyncedChanges)
+        XCTAssertTrue(plans.message?.contains("Changed elsewhere") == true)
+    }
+
+    func testLostAnswerIsNotAConflictForALaterEdit() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+
+        service.loseNextAnswer = true
+        plans.save(renamed(plans.library.plans[0], "First"))
+        await plans.sync()
+        XCTAssertEqual(service.library.plans[0].name, "First")
+        XCTAssertTrue(plans.hasUnsyncedChanges)
+
+        plans.save(renamed(plans.library.plans[0], "Second"))
+        await plans.sync()
+        XCTAssertEqual(service.library.plans[0].name, "Second")
+        XCTAssertEqual(plans.library.plans[0].name, "Second")
+        XCTAssertNil(plans.message)
+    }
+
+    func testEditDuringARequestIsKeptAndSentAfterwards() async {
+        let service = FakePlanService(library(plans: [plan("A")]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        plans.save(renamed(plans.library.plans[0], "First"))
+        service.beforeAnswer = { plans.save(self.renamed(plans.library.plans[0], "Second")) }
+        await plans.sync()
+        await plans.sync()
+        XCTAssertEqual(plans.library.plans[0].name, "Second")
+        XCTAssertEqual(service.library.plans[0].name, "Second")
+        XCTAssertNil(plans.message)
+    }
+
+    func testPlanDeletedElsewhereDoesNotComeBack() async {
+        let service = FakePlanService(library(plans: [plan("A")], sessions: [planned("S", "A", in: 1)]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        service.library = library()
+        plans.save(renamed(plans.library.plans[0], "Mine"))
+        await plans.sync()
+        XCTAssertTrue(plans.library.plans.isEmpty)
+        XCTAssertTrue(plans.library.sessions.isEmpty)
+        XCTAssertNotNil(plans.message)
+    }
+
+    func testAcceptingAProposalShowsTheServersPlan() async {
+        var start = library(plans: [plan("A")])
+        start.proposals = [PlanChangeProposal(id: "P", planId: "A", baseRevision: 1, descriptions: ["Rename"], createdAt: today, status: "open")]
+        let service = FakePlanService(start)
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        XCTAssertNotNil(plans.library.openProposal(forPlan: "A"))
+        let accepted = await plans.respond(to: "P", action: .accept)
+        XCTAssertTrue(accepted)
+        XCTAssertEqual(plans.library.plans[0].name, "Accepted")
+        XCTAssertNil(plans.library.openProposal(forPlan: "A"))
+
+        service.errors = Array(repeating: URLError(.notConnectedToInternet), count: 5)
+        let undone = await plans.respond(to: "P", action: .undo)
+        XCTAssertFalse(undone)
+        XCTAssertEqual(plans.library.plans[0].name, "Accepted")
+    }
+
+    // MARK: Data
+
+    func testClearedFieldsAreSentAsNull() throws {
+        var changes = PlanChanges()
+        changes.plans = [plan("A")]
+        let body = try JSONSerialization.jsonObject(with: TrainingPlanService.encoder.encode(changes)) as? [String: Any]
+        let sent = try XCTUnwrap((body?["plans"] as? [[String: Any]])?.first)
+        XCTAssertTrue(sent["progressionNote"] is NSNull)
+        let day = try XCTUnwrap((sent["days"] as? [[String: Any]])?.first)
+        for key in ["runTarget", "notes", "weekday"] { XCTAssertTrue(day[key] is NSNull, key) }
+        XCTAssertNil(body?["assistantMaySchedule"], "A setting the user did not touch is not sent")
+    }
+
+    func testWarningsAreShownWithoutTechnicalPrefix() {
+        let proposal = PlanChangeProposal(id: "P", planId: "A", baseRevision: 1, descriptions: [], createdAt: today, status: "open",
+                                          warnings: ["changes[0] (update_exercise): skipped 2 day(s) that already happened.", "Short week."])
+        XCTAssertEqual(proposal.readableWarnings, ["Skipped 2 day(s) that already happened.", "Short week."])
+    }
+
+    func testReadsAPlanWithStructureAndSessionSourcesFromTheServer() throws {
+        let json = #"""
+        {"plans":[{"id":"R","name":"10K","type":"running","weeksCount":1,"sessionsPerWeek":1,"status":"scheduled","source":"mcp","sourceClient":"Claude","createdAt":"2026-12-01T00:00:00Z","revision":3,"startDate":"2027-01-04",
+        "days":[{"id":"d","week":1,"index":1,"name":"Intervals","kind":"running","exercises":[],"weekday":"tue","runTarget":{"style":"Intervals","structure":[{"kind":"warmup","durationMin":10},{"kind":"repeat","repeat":4,"segments":[{"kind":"work","distanceKm":1,"paceMin":"4:50"},{"kind":"recovery","durationMin":2}]}]}}]}],
+        "sessions":[{"id":"1","date":"2027-01-05T00:00:00Z","weekNumber":1,"source":{"plan":{"planId":"R","dayId":"d"}}},{"id":"2","date":"2027-01-06T00:00:00Z","weekNumber":1,"source":{"adHocRun":{"name":"Easy","target":{"distanceKm":5,"style":"Zone 2"}}}},{"id":"3","date":"2027-01-07T00:00:00Z","weekNumber":1,"source":{"template":{"templateId":"T"}}}],
+        "templates":[],"proposals":[],"conflicts":["R"]}
+        """#
+        let response = try TrainingPlanService.decoder.decode(PlanSyncResponse.self, from: Data(json.utf8))
+        let library = response.library
+        XCTAssertTrue(library.plans[0].needsReview)
+        XCTAssertEqual(PlanSegment.flattened(library.plans[0].days[0].runTarget?.structure ?? []).count, 9)
+        XCTAssertEqual(library.training(for: library.sessions[0]).title, "Intervals")
+        XCTAssertEqual(library.training(for: library.sessions[1]).runTarget?.shortSummary, "5 km · Zone 2")
+        XCTAssertEqual(library.sessions[2].source, .template(templateId: "T"))
+        XCTAssertEqual(try TrainingPlanService.decoder.decode(TrainingPlanLibrary.self, from: TrainingPlanService.encoder.encode(library)), library)
+    }
+
+    // MARK: Calendar
+
+    func testScheduleSpreadsDaysAndSkipsBusyDays() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let monday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 1, day: 4)))
+        var value = plan("A", days: 2, weeks: 2)
+        let wednesday = calendar.date(byAdding: .day, value: 2, to: monday)!
+        let dates = PlanScheduler.sessions(for: value, start: monday, weekdays: [0, 2], busy: { $0 == wednesday }, calendar: calendar).map { calendar.component(.day, from: $0.date) }
+        XCTAssertEqual(dates, [4, 11, 13, 18])
+
+        for index in value.days.indices { value.days[index].weekday = value.days[index].index == 1 ? "mon" : "thu" }
+        let start = calendar.date(byAdding: .day, value: 1, to: monday)!
+        let fixed = PlanScheduler.sessions(for: value, start: start, weekdays: [], calendar: calendar).map { calendar.component(.day, from: $0.date) }
+        XCTAssertEqual(fixed, [7, 11, 14], "Monday of the first week is before the start date")
+    }
+
+    func testArchiveAndUnscheduleKeepPassedSessions() async {
+        let service = FakePlanService(library(plans: [plan("A")], sessions: [planned("past", "A", in: -2), planned("next", "A", in: 2)]))
+        let plans = makePlans(service)
+        plans.open(userId: "user-a")
+        await plans.sync()
+        plans.archive(planId: "A")
+        await plans.sync()
+        XCTAssertEqual(service.library.sessions.map(\.id), ["past"])
+        XCTAssertEqual(service.library.plans[0].status, .archived)
+    }
+
+    func testEditingADayForLaterWeeksKeepsTheirIdsAndCalendar() {
+        let value = plan("A", days: 2, weeks: 3)
+        var day = value.days(inWeek: 2)[0]
+        day.name = "Heavy"
+        let edited = value.saving(day, laterWeeks: true)
+        XCTAssertEqual(edited.days.filter { $0.index == 1 }.map(\.name), ["Day 1", "Heavy", "Heavy"])
+        XCTAssertEqual(edited.days.map(\.id), value.days.map(\.id))
+        XCTAssertEqual(edited.resized(toWeeks: 1).days.count, 2)
+        XCTAssertEqual(Set(edited.resized(toWeeks: 5).days.map(\.id)).count, 10)
+    }
+
+    func testTargetFieldsKeepTheStepsOfASession() {
+        let target = RunTarget(distanceKm: 10, style: "Tempo", platform: "zwift", structure: [PlanSegment(kind: "work", distanceKm: 10)])
+        var draft = TargetDraft(target)
+        XCTAssertEqual(draft.value, target)
+        draft.distance = "8,5"; draft.paceMin = "5:3"
+        XCTAssertFalse(draft.isValid)
+        draft.paceMin = "5:30"
+        XCTAssertTrue(draft.isValid)
+        XCTAssertEqual(draft.value?.distanceKm, 8.5)
+        XCTAssertEqual(draft.value?.structure, target.structure)
+        XCTAssertNil(TargetDraft(nil).value)
+    }
+
+    // MARK: Starting a planned session
+
+    func testStartingAPlannedSessionCreatesANormalWorkout() async {
+        let service = FakeWorkoutService()
+        service.exercises = [exercise("incline", "Incline Bench Press"), exercise("bench", "bench press")]
+        service.previousSets["bench"] = [ProgressaSetInput(weightKg: 40, reps: 10, isWarmup: true), ProgressaSetInput(weightKg: 80, reps: 6), ProgressaSetInput(weightKg: 82.5, reps: 5)]
+        let (model, plans) = await makeModel(service, library(plans: [plan("A")], sessions: [planned("S", "A", in: 0)]))
+        let before = plans.library
+        let training = plans.library.training(for: plans.library.sessions[0])
+
+        let matches = try? await model.matchExercises(training.exercises.map(\.exerciseName))
+        XCTAssertEqual(matches?["Bench Press"]?.id, "bench", "Only the same name counts, not one that contains it")
+        let id = await model.startPlannedWorkout(training, exercises: matches ?? [:])
+
+        XCTAssertEqual(id, "new")
+        XCTAssertEqual(model.activeWorkout?.title, "Day 1")
+        XCTAssertEqual(service.addedExerciseIds, ["bench"])
+        XCTAssertEqual(service.addedSetInputs.map(\.weightKg), [80, 82.5, 82.5])
+        XCTAssertEqual(service.addedSetInputs.map(\.reps), [6, 6, 6])
+        XCTAssertEqual(service.addedSetInputs.map(\.rir), [2, 2, 2])
+        XCTAssertEqual(plans.library, before, "Starting never changes the plan")
+    }
+
+    func testStartingNeedsKnownExercisesAndNoRunningWorkout() async {
+        let service = FakeWorkoutService()
+        let (model, plans) = await makeModel(service, library(plans: [plan("A")], sessions: [planned("S", "A", in: 0)]))
+        let training = plans.library.training(for: plans.library.sessions[0])
+        let unknown = await model.startPlannedWorkout(training, exercises: [:])
+        XCTAssertNil(unknown)
+        model.workouts = [ProgressaWorkout(id: "busy", title: "Busy", createdAt: .now, exercises: [], startedAt: .now)]
+        let second = await model.startPlannedWorkout(training, exercises: ["Bench Press": exercise("bench", "Bench Press")])
+        XCTAssertNil(second)
+        XCTAssertTrue(service.addedExerciseIds.isEmpty)
+        XCTAssertNotNil(model.message)
+    }
+
+    func testPlanLinkOpensThePlan() async {
+        let (model, _) = await makeModel(FakeWorkoutService(), library())
+        model.handle(url: URL(string: "progressa://plans/abc")!)
+        XCTAssertEqual(model.linkedPlan?.id, "abc")
+    }
+
+    // MARK: Helpers
+
+    private func makePlans(_ service: FakePlanService, directory: URL? = nil) -> PlansModel {
+        let plans = PlansModel(service: service, store: TrainingPlanStore(directory: directory ?? temporaryDirectory()))
+        plans.session = { [session] _ in session }
+        return plans
+    }
+
+    private func makeModel(_ service: FakeWorkoutService, _ library: TrainingPlanLibrary) async -> (ProgressaModel, PlansModel) {
+        let plans = PlansModel(service: FakePlanService(library), store: TrainingPlanStore(directory: temporaryDirectory()))
+        let model = ProgressaModel(workoutService: service, workoutCache: WorkoutCache(directory: temporaryDirectory()), plans: plans)
+        model.session = session
+        await plans.sync()
+        return (model, plans)
+    }
+
+    private func library(plans: [TrainingPlan] = [], sessions: [ScheduledSession] = []) -> TrainingPlanLibrary {
+        TrainingPlanLibrary(plans: plans, sessions: sessions)
+    }
+
+    private func plan(_ id: String, days: Int = 1, weeks: Int = 1) -> TrainingPlan {
+        TrainingPlan(
+            id: id, name: "Plan \(id)", type: .strength, weeksCount: weeks, sessionsPerWeek: days, status: .draft, source: .app, createdAt: today,
+            days: (1...weeks).flatMap { week in (1...days).map { index in
+                PlanDay(id: "\(id)-\(week)-\(index)", week: week, index: index, name: "Day \(index)", kind: .strength, runTarget: nil, notes: nil, exercises: [
+                    PlannedExercise(id: "\(id)-\(week)-\(index)-e", order: 0, exerciseName: "Bench Press", targetSets: 3, repRangeLow: 6, repRangeHigh: 8, targetRIR: 2),
+                ])
+            } }, revision: 1
+        )
+    }
+
+    private func renamed(_ plan: TrainingPlan, _ name: String) -> TrainingPlan { var plan = plan; plan.name = name; return plan }
+
+    private func planned(_ id: String, _ planId: String, in days: Int) -> ScheduledSession {
+        ScheduledSession(id: id, date: Calendar.current.date(byAdding: .day, value: days, to: today)!, weekNumber: 1, source: .plan(planId: planId, dayId: "\(planId)-1-1"))
+    }
+
+    private func exercise(_ id: String, _ name: String) -> ProgressaExerciseLibraryItem {
+        ProgressaExerciseLibraryItem(id: id, name: name, muscleGroup: nil, weightType: .standard, isBuiltin: true)
+    }
+
+    private func temporaryDirectory() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    }
+}
+
+/// Applies uploads by the server's rules: a plan only when its revision is the current one.
+@MainActor
+private final class FakePlanService: TrainingPlanServing {
+    var library: TrainingPlanLibrary
+    var errors: [Error] = []
+    var uploads: [PlanChanges] = []
+    var fetches = 0
+    var loseNextAnswer = false
+    var beforeAnswer: (() -> Void)?
+
+    init(_ library: TrainingPlanLibrary) { self.library = library }
+
+    func change(_ id: String, _ edit: (inout TrainingPlan) -> Void) {
+        guard let index = library.plans.firstIndex(where: { $0.id == id }) else { return }
+        edit(&library.plans[index])
+        library.plans[index].revision = (library.plans[index].revision ?? 0) + 1
+    }
+
+    func fetch(session: ProgressaSession) async throws -> PlanSyncResponse {
+        fetches += 1
+        return try answer([])
+    }
+
+    func upload(_ changes: PlanChanges, session: ProgressaSession) async throws -> PlanSyncResponse {
+        uploads.append(changes)
+        if !errors.isEmpty { throw errors.removeFirst() }
+        var conflicts: [String] = []
+        for plan in changes.plans {
+            guard let current = library.plan(plan.id) else {
+                if plan.revision == nil { library.plans.append(plan); change(plan.id) { _ in } }
+                continue
+            }
+            if current.revision == plan.revision { change(plan.id) { $0 = plan } }
+            else if !current.hasSameContent(as: plan) { conflicts.append(plan.id) }
+        }
+        library.plans.removeAll { changes.deletedPlanIds.contains($0.id) }
+        library.sessions.removeAll { session in
+            changes.sessions.removedIds.contains(session.id) && !(session.planId.map(conflicts.contains) ?? false)
+        }
+        library.sessions += changes.sessions.added
+        return try answer(conflicts)
+    }
+
+    func respond(to proposalId: String, action: PlanProposalAction, changeIndexes: [Int]?, session: ProgressaSession) async throws -> PlanSyncResponse {
+        if !errors.isEmpty { throw errors.removeFirst() }
+        if let index = library.proposals.firstIndex(where: { $0.id == proposalId }) {
+            library.proposals[index].status = "accepted"
+            library.proposals[index].undoAvailable = true
+            change(library.proposals[index].planId) { $0.name = "Accepted" }
+        }
+        return try answer([])
+    }
+
+    private func answer(_ conflicts: [String]) throws -> PlanSyncResponse {
+        if !errors.isEmpty { throw errors.removeFirst() }
+        let result = PlanSyncResponse(plans: library.plans, sessions: library.sessions, templates: library.templates, proposals: library.proposals,
+                                      conflicts: conflicts, assistantMaySchedule: library.assistantMaySchedule)
+        if loseNextAnswer { loseNextAnswer = false; throw URLError(.networkConnectionLost) }
+        if let beforeAnswer { self.beforeAnswer = nil; beforeAnswer() }
+        return result
+    }
+}
+
+private final class PlanURLProtocol: URLProtocol {
+    static var requests: [URLRequest] = []
+    static var response = (200, "{}")
+
+    static func session() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PlanURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.requests.append(request)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: Self.response.0, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(Self.response.1.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}

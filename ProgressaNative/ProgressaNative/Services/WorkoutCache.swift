@@ -27,12 +27,23 @@ final class WorkoutCache {
         try data.write(to: fileURL(userId: userId), options: [.atomic, .completeFileProtection])
     }
 
-    func clear(userId: String) {
-        try? FileManager.default.removeItem(at: fileURL(userId: userId))
+    /// The profile as last loaded, so the app also opens without a connection.
+    func loadProfile(userId: String) -> ProgressaProfile? {
+        (try? Data(contentsOf: fileURL("profile", userId: userId))).flatMap { try? JSONDecoder().decode(ProgressaProfile.self, from: $0) }
     }
 
-    private func fileURL(userId: String) -> URL {
+    func saveProfile(_ profile: ProgressaProfile) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(profile).write(to: fileURL("profile", userId: profile.userId), options: [.atomic, .completeFileProtection])
+    }
+
+    func clear(userId: String) {
+        try? FileManager.default.removeItem(at: fileURL(userId: userId))
+        try? FileManager.default.removeItem(at: fileURL("profile", userId: userId))
+    }
+
+    private func fileURL(_ kind: String = "workouts", userId: String) -> URL {
         let safeId = userId.replacingOccurrences(of: "[^a-zA-Z0-9_-]", with: "_", options: .regularExpression)
-        return directory.appendingPathComponent("workouts-\(safeId).json")
+        return directory.appendingPathComponent("\(kind)-\(safeId).json")
     }
 }

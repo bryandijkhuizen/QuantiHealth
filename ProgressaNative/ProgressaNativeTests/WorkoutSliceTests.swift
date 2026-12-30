@@ -192,10 +192,12 @@ final class WorkoutSliceTests: XCTestCase {
     }
 }
 
-private final class FakeWorkoutService: ProgressaWorkoutServing {
+final class FakeWorkoutService: ProgressaWorkoutServing {
     var workouts: [ProgressaWorkout] = []
     var detail: ProgressaWorkout?
     var error: Error?
+    var exercises: [ProgressaExerciseLibraryItem] = []
+    var previousSets: [String: [ProgressaSetInput]] = [:]
     var addedExerciseIds: [String] = []
     var addedSetInputs: [ProgressaSetInput] = []
     var fetchedDetailIds: [String] = []
@@ -244,7 +246,11 @@ private final class FakeWorkoutService: ProgressaWorkoutServing {
 
     func fetchExercises(query: String, session: ProgressaSession) async throws -> [ProgressaExerciseLibraryItem] {
         if let error { throw error }
-        return []
+        return exercises.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    func previousSetStructure(_ exerciseId: String, session: ProgressaSession) async throws -> [ProgressaSetInput] {
+        previousSets[exerciseId] ?? []
     }
 
     func addExercise(

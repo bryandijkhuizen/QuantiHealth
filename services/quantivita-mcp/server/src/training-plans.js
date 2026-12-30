@@ -967,7 +967,12 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
     if (deleted.has(raw.id)) continue;
     const current = byId.get(raw.id);
     byId.delete(raw.id);
-    if (!current) { plans.push({ ...raw, revision: Math.max(1, raw.revision ?? 1), updatedBy: 'app' }); continue; }
+    if (!current) {
+      // Progressa sends cleared fields as null; a new plan stores no empty ones.
+      const days = raw.days.map((day) => compact({ ...day, runTarget: day.runTarget ? compact(day.runTarget) : null }));
+      plans.push(compact({ ...raw, days, revision: Math.max(1, raw.revision ?? 1), updatedBy: 'app' }));
+      continue;
+    }
     const plan = hydrateFromServer(raw, current);
     if ((plan.revision ?? 0) < (current.revision ?? 0)) { conflicts.push(plan.id); plans.push(current); continue; }
     const contentChanged = planContent(plan) !== planContent(current);

@@ -267,6 +267,7 @@ private struct ProgressaTabs: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardVisible = false }
         .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
         .onAppear { if model.workoutRoute != nil { selection = 1 } }
+        .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
     }
 }
 
@@ -325,6 +326,7 @@ private struct ProgressaWorkoutsView: View {
                 }
                 .pgPlainRow()
             }
+            PlansEntrySection()
             if case let .cached(savedAt) = model.workoutSyncState {
                 Label(
                     savedAt.map { "Offline copy from \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Offline copy",
@@ -350,6 +352,7 @@ private struct ProgressaWorkoutsView: View {
         }
         .navigationTitle("Workouts")
         .navigationDestination(for: String.self) { ProgressaWorkoutDetail(workoutId: $0) }
+        .planDestinations()
         .navigationDestination(isPresented: Binding(
             get: { createdWorkoutID != nil }, set: { if !$0 { createdWorkoutID = nil } }
         )) {
@@ -439,7 +442,7 @@ private struct WorkoutListRow: View {
     private var isCardio: Bool { workout.exercises.isEmpty && model.healthMetadata[workout.id] != nil }
 }
 
-private struct ProgressaWorkoutDetail: View {
+struct ProgressaWorkoutDetail: View {
     @Environment(\.pgTabBarInset) private var tabBarInset
     @EnvironmentObject private var model: ProgressaModel
     @Environment(\.dismiss) private var dismiss
@@ -889,7 +892,7 @@ private func formattedNumber(_ value: Double) -> String {
 
 /// Step 1 of the add-exercise wizard: search-first selection. Per design, the user is never
 /// shown the full unfiltered catalogue — results only appear once they type a query.
-private struct ProgressaExercisePicker: View {
+struct ProgressaExercisePicker: View {
     @EnvironmentObject private var model: ProgressaModel
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""

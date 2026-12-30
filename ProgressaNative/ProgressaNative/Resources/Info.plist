@@ -12,6 +12,7 @@
 <key>ProgressaSupabaseAnonKey</key><string>$(SUPABASE_ANON_KEY)</string>
 <key>ProgressaSupabaseURL</key><string>$(PROGRESSA_SUPABASE_URL)</string>
 <key>ProgressaConnectURL</key><string>$(PROGRESSA_CONNECT_URL)</string>
+<key>ProgressaPlansURL</key><string>$(PROGRESSA_PLANS_URL)</string>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSCameraUsageDescription</key><string>Progressa uses the camera to scan barcodes for food tracking.</string>
 <key>NSHealthShareUsageDescription</key><string>Progressa reads workout, heart-rate, energy and route data you choose to share.</string>

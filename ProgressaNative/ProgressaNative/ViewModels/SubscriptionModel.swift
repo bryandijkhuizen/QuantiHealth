@@ -48,6 +48,8 @@ final class SubscriptionModel: ObservableObject {
     deinit { listeners.forEach { $0.cancel() } }
 
     var isPro: Bool { access == .pro }
+    /// The server said so. Someone we could not check may have Pro, and sees no ads.
+    var isKnownFree: Bool { access == .free && isConfirmed }
     /// Apple can change or stop this subscription.
     var canManage: Bool { isPro && (subscription?.isPro != true || subscription?.isFromApple == true) }
 

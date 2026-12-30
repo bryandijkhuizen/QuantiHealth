@@ -6,9 +6,11 @@ struct ProgressaCustomExercisesView: View {
     @State private var showingCreate = false
     @State private var editing: ProgressaExerciseLibraryItem?
     @State private var isLoading = false
+    @StateObject private var ad = AdSlot(.exercises)
 
     var body: some View {
         PGList {
+            AdSection(slot: ad)
             if exercises.isEmpty && !isLoading {
                 VStack(spacing: 8) {
                     Image(systemName: "figure.strengthtraining.traditional").font(.largeTitle).foregroundStyle(PGColor.muted)
@@ -38,6 +40,7 @@ struct ProgressaCustomExercisesView: View {
             }
         }
         .navigationTitle("My exercises")
+        .loadsAd(ad)
         .toolbar { Button { showingCreate = true } label: { Label("New exercise", systemImage: "plus") } }
         .overlay { if isLoading { ProgressView() } }
         .task { await load() }

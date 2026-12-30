@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The Pro screen with made-up data and no sign-in, App Store or server:
-/// `--pro-preview <free|yearly|ending|manual|waiting|other|offline|noprices|me|locked>`.
+/// `--pro-preview <free|yearly|ending|manual|waiting|other|offline|noprices|me|mefree|locked>`.
 struct ProPreview: View {
     private static let kind = UserDefaults.standard.string(forKey: "-pro-preview") ?? "free"
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains("--pro-preview") }
@@ -27,8 +27,8 @@ struct ProPreview: View {
     var body: some View {
         NavigationStack {
             switch Self.kind {
-            case "me": List { ProSection() }.pgScreen().navigationTitle("Me")
-            case "locked": AnalysisPage(title: "Strength progress") { ForEach(ProFeature.allCases) { ProGate(feature: $0) { EmptyView() } } }
+            case "me", "mefree": List { ProSection(); Section { AdChoicesRow() }.pgRow() }.pgScreen().checksAdChoices().navigationTitle("Me")
+            case "locked": AnalysisPage(title: "Strength progress") { ForEach(ProFeature.allCases.filter { $0 != .noAds }) { ProGate(feature: $0) { EmptyView() } } }
             default: ProView()
             }
         }

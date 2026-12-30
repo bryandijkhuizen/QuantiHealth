@@ -2,10 +2,10 @@ import SwiftUI
 
 /// Watch-side Mindfulness screens (docs/design/mind/PROMPT.md §6) — a self-contained flow
 /// (Home's "Mindfulness" entry → quick-start → breathing/timer → End) driven by
-/// WatchMindManager, parallel to WatchWorkoutView's workout flow. A session started here
+/// WatchMindManager. A session started here
 /// runs fully locally (no round-trip through the iPhone needed to begin) and still mirrors
-/// back to PhoneMindMirroringService via `startMirroringToCompanionDevice()`, the same
-/// "sync with the iPhone" mechanism workouts already use — see WatchMindManager.start().
+/// back to PhoneMindMirroringService via `startMirroringToCompanionDevice()`, see
+/// WatchMindManager.start().
 enum WatchMindScreen: Equatable {
     case home, active, summary
 }
@@ -23,7 +23,7 @@ struct WatchMindView: View {
             case .summary: WatchMindSummaryScreen(screen: $screen, isPresented: $isPresented)
             }
         }
-        .onChange(of: manager.isActive) { _, isActive in
+        .onChange(of: manager.isActive, initial: true) { _, isActive in
             if isActive, screen == .home { screen = .active }
         }
         .onChange(of: manager.justFinished) { _, justFinished in

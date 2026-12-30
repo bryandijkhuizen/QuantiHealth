@@ -27,8 +27,7 @@ struct RawStateOfMindSample: Equatable {
 /// across all sources returns, so a session that has already round-tripped through Health
 /// never appears twice (once from our own local record, once from the Health sample it
 /// produced) — "Geen dubbelingen" in docs/design/mind/PROMPT.md §2. Matching key is the same
-/// externalId tag the live-workout feature already uses for its own dedup
-/// (PhoneWorkoutMirroringService.quantivitaMetadata).
+/// externalId both sides carry.
 enum MindMomentDeduplicator {
     static let quantivitaBundleId = "com.quantivita.QuantivitaNative"
 

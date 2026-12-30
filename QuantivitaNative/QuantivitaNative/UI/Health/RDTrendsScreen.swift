@@ -82,6 +82,10 @@ struct RDTrendsScreen: View {
                     RDInsightLinkCard(title: "Training load", subtitle: "Fitness, fatigue and form from your workouts", systemImage: "chart.line.uptrend.xyaxis")
                 }
                 .buttonStyle(.plain)
+                NavigationLink(value: RDHealthRoute.performance) {
+                    RDInsightLinkCard(title: "Performance", subtitle: "Fastest times, power curve and efficiency for runs and rides", systemImage: "speedometer")
+                }
+                .buttonStyle(.plain)
                 NavigationLink(value: RDHealthRoute.report) {
                     RDInsightLinkCard(title: "Weekly and monthly report", subtitle: "Compare with the period before and share it", systemImage: "doc.text.magnifyingglass")
                 }

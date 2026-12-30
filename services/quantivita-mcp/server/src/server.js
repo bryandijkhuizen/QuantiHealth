@@ -51,6 +51,8 @@ import { registerProgressaPlanRoutes } from './progressa-plans.js';
 import { createProgressaSession } from './progressa-session.js';
 import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
 import { registerProgressaAccountRoutes } from './progressa-account.js';
+import { createAppleVerifier } from './apple-signed-data.js';
+import { registerProgressaSubscriptionRoutes } from './progressa-subscription.js';
 import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
@@ -845,6 +847,12 @@ registerProgressaAccountRoutes(app, {
   progressaSession, client: identityClient, readAccounts, writeAccounts, removeAccountFiles, withPlanLock,
   onFailure: (error) => observability.log('error', 'progressa_account_delete_failed', 'A Progressa account could not be deleted', {
     error_code: 'PROG-ACCOUNT-001', metadata: { cause: error?.message },
+  }),
+});
+registerProgressaSubscriptionRoutes(app, {
+  progressaSession, client: identityClient, verifier: createAppleVerifier(),
+  onFailure: (error) => observability.log('error', 'progressa_subscription_failed', 'A Progressa subscription could not be read or stored', {
+    error_code: 'PROG-SUBSCRIPTION-001', metadata: { cause: error?.message },
   }),
 });
 registerProgressaAnalysisRoutes(app, {

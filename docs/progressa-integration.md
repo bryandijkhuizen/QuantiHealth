@@ -1209,3 +1209,29 @@ workout that Strava wrote, the id, start time and length are sent to find its po
 without a linked Quantivita account, or without Strava there, sees no power curve bests or FTP.
 
 **Order.** Server first, then Progressa. No migration.
+
+### 10.15 Progressa Pro (built 2026-12-30)
+
+Progressa sells Pro through the App Store (`progressa_pro_monthly_billing`,
+`progressa_pro_annual_billing`). The server checks what Apple signed (`src/apple-signed-data.js`,
+Apple's own library and root certificate); the database decides what it means
+(`20270101_progressa_pro_subscriptions.sql`, see `ProgressaNative/Database/README.md`).
+
+| Route | Does |
+| --- | --- |
+| `GET /api/progressa/subscription` | The subscription of the signed-in user |
+| `POST /api/progressa/subscription` | Takes `{ signedTransaction }` from StoreKit 2 after a purchase or restore |
+| `POST /api/apple/app-store-notifications` | App Store Server Notifications V2: renewal, expiry, grace period, refund |
+
+**Whose purchase.** A purchase belongs to the first user who presents it. The app sends the user id
+as `appAccountToken`; a purchase with another user's id is refused. Purchases from app version 1.6.2
+have none.
+
+**Manual grants** and Apple run side by side; access lasts until the later of the two.
+
+**Sandbox** purchases (TestFlight, App Review) give Pro too, but never hide a running real one.
+
+**Apple's servers.** The certificates are checked for revocation at `ocsp.apple.com`, so the server
+needs to reach that address. If it cannot, it answers 503 and the purchase can be sent again.
+
+**Order.** Migration, server, the notification URL in App Store Connect, then the app.

@@ -10,6 +10,23 @@ const progressaResponses = {
   503: { description: 'Not available on this server, or the sign-in could not be checked', content: json },
 };
 
+const subscription = {
+  type: 'object', required: ['isPro', 'tier', 'provider', 'billingPeriod', 'currentPeriodEnd', 'willRenew'],
+  properties: {
+    isPro: { type: 'boolean' },
+    tier: { type: 'string', enum: ['free', 'pro'] },
+    provider: { type: ['string', 'null'], enum: ['apple', 'manual', null] },
+    billingPeriod: { type: ['string', 'null'], enum: ['monthly', 'yearly', null] },
+    currentPeriodEnd: { type: ['string', 'null'], format: 'date-time', description: 'The next payment when it renews, otherwise the end of access.' },
+    willRenew: { type: ['boolean', 'null'], description: 'null: Apple has not told the server yet.' },
+  },
+};
+const subscriptionResponses = {
+  ...progressaResponses,
+  200: { description: 'The subscription of the signed-in user', content: { 'application/json': { schema: subscription } } },
+  500: { description: 'The subscription could not be loaded or stored', content: json },
+};
+
 const operation = (summary, { auth = true, parameters = [], requestBody, responses } = {}) => ({
   summary,
   ...(auth ? { security: [{ bearerAuth: [] }] } : {}),
@@ -29,7 +46,7 @@ export function openapiDocument(baseUrl) {
     servers: [{ url: baseUrl }],
     tags: [
       { name: 'System' }, { name: 'Accounts' }, { name: 'Health' },
-      { name: 'Workouts' }, { name: 'Progressa' }, { name: 'Strava' }, { name: 'MCP' },
+      { name: 'Workouts' }, { name: 'Progressa' }, { name: 'Subscriptions' }, { name: 'Strava' }, { name: 'MCP' },
     ],
     paths: {
       '/healthz': { get: { ...operation('Health check', { auth: false }), tags: ['System'] } },
@@ -66,6 +83,37 @@ export function openapiDocument(baseUrl) {
         delete: {
           ...operation('Delete the signed-in Progressa user with all data in Progressa and Quantivita (bearer: Supabase access token)', { responses: progressaResponses }),
           tags: ['Account'],
+        },
+      },
+      '/api/progressa/subscription': {
+        get: { ...operation('Get the Progressa Pro subscription of the signed-in user (bearer: Supabase access token)', { responses: subscriptionResponses }), tags: ['Subscriptions'] },
+        post: {
+          ...operation('Present an App Store purchase of Progressa Pro (StoreKit 2 signed transaction)', {
+            requestBody: { type: 'object', required: ['signedTransaction'], properties: { signedTransaction: { type: 'string', description: 'Transaction.jwsRepresentation' } } },
+            responses: {
+              ...subscriptionResponses,
+              400: { description: 'invalid_transaction or unsupported_product', content: json },
+              409: { description: 'transaction_other_user, transaction_expired or transaction_revoked', content: json },
+              429: { description: 'too_many_requests', content: json },
+            },
+          }),
+          tags: ['Subscriptions'],
+        },
+      },
+      '/api/apple/app-store-notifications': {
+        post: {
+          ...operation('Receive App Store Server Notifications V2; only accepted when signed by Apple', {
+            auth: false,
+            requestBody: { type: 'object', required: ['signedPayload'], properties: { signedPayload: { type: 'string' } } },
+            responses: {
+              200: { description: 'Received, also when there is nothing to do', content: json },
+              400: { description: 'Not signed by Apple for this app', content: json },
+              429: { description: 'too_many_requests', content: json },
+              500: { description: 'Could not be stored; Apple sends it again', content: json },
+              503: { description: 'Could not be checked or not available on this server; Apple sends it again', content: json },
+            },
+          }),
+          tags: ['Subscriptions'],
         },
       },
       '/api/progressa/training-plans': {

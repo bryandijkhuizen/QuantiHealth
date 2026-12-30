@@ -20,7 +20,11 @@ final class SocialCache {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         try encoder.encode(CachedFeed(posts: posts, savedAt: date))
-            .write(to: fileURL(userId: userId, mode: mode), options: .atomic)
+            .write(to: fileURL(userId: userId, mode: mode), options: [.atomic, .completeFileProtection])
+    }
+
+    func clear(userId: String) {
+        for mode in FeedMode.allCases { try? FileManager.default.removeItem(at: fileURL(userId: userId, mode: mode)) }
     }
 
     private func fileURL(userId: String, mode: FeedMode) -> URL {

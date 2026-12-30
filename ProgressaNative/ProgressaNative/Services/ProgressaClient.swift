@@ -216,7 +216,8 @@ final class ProgressaClient: ProgressaWorkoutServing {
         body["height_cm"] = profile.heightCm.map { $0 as Any } ?? NSNull()
         body["unit_system"] = profile.unitSystem ?? "metric"
         body["sex"] = profile.sex ?? NSNull()
-        body["profile_visibility"] = profile.profileVisibility == "private" ? "private" : "public"
+        // Left out for a new account: the database makes those private.
+        if let visibility = profile.profileVisibility { body["profile_visibility"] = visibility == "public" ? "public" : "private" }
         body["handle"] = profile.handle?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? NSNull()
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await urlSession.data(for: request)

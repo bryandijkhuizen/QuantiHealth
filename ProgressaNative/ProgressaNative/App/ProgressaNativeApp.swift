@@ -5,6 +5,7 @@ struct ProgressaNativeApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @UIApplicationDelegateAdaptor private var delegate: ProgressaAppDelegate
     @StateObject private var model = ProgressaNativeApp.sharedModel
+    @StateObject private var ads = ProgressaNativeApp.makeAds()
     @AppStorage("progressa.theme") private var theme = ProgressaThemeMode.system.rawValue
     @AppStorage("progressa.accent") private var accent = ProgressaAccent.presets[0].id
 
@@ -16,6 +17,14 @@ struct ProgressaNativeApp: App {
         if LiveWorkoutPreview.isActive { return LiveWorkoutPreview.makeModel() }
         #endif
         return ProgressaModel(live: LiveWorkoutModel(watch: PhoneWatchLink(transport: WatchConnectivityTransport.shared)))
+    }
+
+    private static func makeAds() -> AdModel {
+        #if DEBUG
+        return AdModel(service: AdPreview.service)
+        #else
+        return AdModel()
+        #endif
     }
 
     init() {
@@ -32,6 +41,7 @@ struct ProgressaNativeApp: App {
                 .environmentObject(model.notifications)
                 .task(id: model.session?.userId) { await PushNotifications.shared.refresh(); await model.notifications.start() }
                 .environmentObject(model.subscription)
+                .environmentObject(ads)
                 .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProgressaAppearanceView: View {
+    @StateObject private var ad = AdSlot(.appearance)
     @AppStorage("progressa.theme") private var theme = ProgressaThemeMode.system.rawValue
     @AppStorage("progressa.accent") private var accent = ProgressaAccent.presets[0].id
 
@@ -14,6 +15,7 @@ struct ProgressaAppearanceView: View {
                     ) { theme = option.rawValue }
                 }
             } header: { Text("Theme").pgHeader() }
+            AdSection(slot: ad)
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: PGSpacing.md)], spacing: PGSpacing.lg) {
                     ForEach(ProgressaAccent.presets) { option in
@@ -43,6 +45,7 @@ struct ProgressaAppearanceView: View {
             }
         }
         .navigationTitle("Appearance")
+        .loadsAd(ad)
         .onChange(of: accent) { PGAppearance.apply(accent: ProgressaAccent.preset(for: $0)) }
     }
 }

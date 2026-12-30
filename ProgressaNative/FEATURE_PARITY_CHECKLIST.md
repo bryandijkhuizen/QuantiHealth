@@ -150,7 +150,7 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 - [ ] StoreKit purchase/restore and entitlement synchronization.
 - [ ] Upgrade page and Pro feature gates.
 - [ ] Referral code, share link and invite rewards.
-- [ ] AdMob placements and consent behavior for free tier.
+- [~] AdMob banners and consent for people without Pro, on four of the five Flutter placements (there is no separate Units screen). `T`; needs a consent message in AdMob, and a real ad still has to be seen on a physical iPhone. See `docs/progressa-ads.md`.
 
 ## 15. Reliability, privacy and release
 

@@ -1156,3 +1156,27 @@ environment or a new app target.
 
 Phase H (clean-up) needs separate approval.
 
+### 10.13 Training plans in Progressa (built 2026-12-30)
+
+Training belongs in Progressa, health in Quantivita. Both apps, and AI assistants, use the same
+stored library (`quantivita_plan_libraries`); nothing is copied or converted.
+
+**Sign-in.** Progressa sends its Supabase access token to the Quantivita server
+(`/api/progressa/training-plans`, `src/progressa-plans.js`). The server asks Supabase whose token
+it is and uses only that user id; no account id is sent, so there is none to guess. Without a
+Quantivita account, or without Sign in with Apple, a user simply gets a library of their own. A
+user whose Apple identity matches a Quantivita account that is not linked yet is linked on first
+use, so older plans appear. In `json` storage mode the routes answer 503.
+
+**Sync.** Progressa keeps a protected copy per user and uploads only what changed since the last
+answer. A plan is saved only when its `revision` is the current one; otherwise the server's plan
+stays and the app says so. An offline phone or an old library can therefore not overwrite newer
+plans. The Quantivita routes keep working on the same library.
+
+**Linking an Apple sign-in later.** `20261230_progressa_plan_merge.sql` lets
+`quantivita_merge_apple_user` join two plan libraries. Without it, linking is refused when the
+other user already has plans; nothing else depends on it. Not applied to production.
+
+**Order.** Server first, then Progressa, then the removal of training from Quantivita.
+
+**Open.** Deleting the Quantivita account also deletes this shared library.

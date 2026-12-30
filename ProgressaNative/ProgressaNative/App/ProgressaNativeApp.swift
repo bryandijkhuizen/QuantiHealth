@@ -15,6 +15,7 @@ struct ProgressaNativeApp: App {
         WindowGroup {
             ProgressaRootView()
                 .environmentObject(model)
+                .environmentObject(model.plans)
                 .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
@@ -35,7 +36,7 @@ struct ProgressaNativeApp: App {
                 }
                 .onOpenURL { model.handle(url: $0) }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { model.syncLiveActivity(); Task { await model.refreshWorkouts() } }
+                    if phase == .active { model.syncLiveActivity(); Task { await model.refreshWorkouts(); await model.plans.sync() } }
                 }
         }
     }

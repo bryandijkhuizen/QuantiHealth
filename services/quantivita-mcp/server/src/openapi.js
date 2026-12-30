@@ -5,7 +5,7 @@ const accountParameter = {
 };
 
 const progressaResponses = {
-  200: { description: 'The plan library', content: json },
+  200: { description: "The signed-in user's own data", content: json },
   401: { description: 'Not signed in', content: json },
   503: { description: 'Not available on this server, or the sign-in could not be checked', content: json },
 };
@@ -102,6 +102,40 @@ export function openapiDocument(baseUrl) {
           tags: ['Training plans'],
         },
       }])),
+      '/api/progressa/strength-history': {
+        get: {
+          ...operation('Get the strength workouts of the signed-in Progressa user, newest first (at most 200)', {
+            parameters: [{ name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } }], responses: progressaResponses,
+          }),
+          tags: ['Training statistics'],
+        },
+      },
+      '/api/progressa/progress-index': {
+        get: {
+          ...operation('Get the Progress Index of the signed-in Progressa user', {
+            parameters: ['from', 'to'].map((name) => ({ name, in: 'query', schema: { type: 'string', format: 'date' } })), responses: progressaResponses,
+          }),
+          tags: ['Training statistics'],
+        },
+      },
+      '/api/progressa/training-progress': {
+        get: { ...operation('Get the weekly goals calendar of the signed-in Progressa user', { responses: progressaResponses }), tags: ['Training statistics'] },
+      },
+      '/api/progressa/performance': {
+        get: { ...operation('Get power bests, FTP and combined workouts of the signed-in Progressa user', { responses: progressaResponses }), tags: ['Training statistics'] },
+      },
+      '/api/progressa/performance/strava': {
+        post: {
+          ...operation('Match up to 10 Apple Health workouts of the signed-in Progressa user with their Strava activity', {
+            requestBody: {
+              type: 'object',
+              properties: { workouts: { type: 'array', maxItems: 10, items: { type: 'object', properties: { healthKitId: { type: 'string' }, startTime: { type: 'string' }, elapsedSeconds: { type: 'number' } } } } },
+            },
+            responses: progressaResponses,
+          }),
+          tags: ['Training statistics'],
+        },
+      },
       '/api/me/session': { get: { ...operation('Get the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/logout': { post: { ...operation('Clear the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/accounts/register': {

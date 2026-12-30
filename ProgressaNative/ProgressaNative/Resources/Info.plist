@@ -15,7 +15,7 @@
 <key>ProgressaPlansURL</key><string>$(PROGRESSA_PLANS_URL)</string>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSCameraUsageDescription</key><string>Progressa uses the camera to scan barcodes for food tracking.</string>
-<key>NSHealthShareUsageDescription</key><string>Progressa reads workout, heart-rate, energy and route data you choose to share.</string>
+<key>NSHealthShareUsageDescription</key><string>Progressa reads the workout, distance, route, heart-rate, cycling power and energy data you choose to share, to show and compare your workouts.</string>
 <key>NSHealthUpdateUsageDescription</key><string>Progressa writes workouts you record and body measurements you log to Apple Health, after you allow it.</string>
 <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Progressa may use your location to record an active workout when the app is not visible.</string>
 <key>NSLocationWhenInUseUsageDescription</key><string>Progressa uses your location to record and visualise workout routes.</string>

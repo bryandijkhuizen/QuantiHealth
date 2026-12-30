@@ -16,7 +16,7 @@ struct ProgressaOnboardingView: View {
 
     private var canContinue: Bool {
         let nameValid = model.session?.isAppleUser == true || !fullName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return nameValid && country.count == 2 && birthdate != nil
+        return nameValid && country.count == 2 && birthdate.map { ProgressaLegal.isOldEnough($0) } == true
     }
 
     var body: some View {
@@ -40,7 +40,7 @@ struct ProgressaOnboardingView: View {
                         }
                     }
                     Button {
-                        candidateBirthdate = birthdate ?? Calendar.current.date(byAdding: .year, value: -25, to: .now)!
+                        candidateBirthdate = birthdate.map { min($0, ProgressaLegal.latestBirthdate()) } ?? Calendar.current.date(byAdding: .year, value: -25, to: .now)!
                         showingBirthdate = true
                     } label: {
                         LabeledContent("Birthdate", value: birthdate?.formatted(date: .numeric, time: .omitted) ?? "Select")
@@ -78,7 +78,7 @@ struct ProgressaOnboardingView: View {
                 NavigationStack {
                     DatePicker(
                         "Birthdate", selection: $candidateBirthdate,
-                        in: Calendar.current.date(from: DateComponents(year: 1900, month: 1, day: 1))!...Calendar.current.date(byAdding: .year, value: -10, to: .now)!,
+                        in: Calendar.current.date(from: DateComponents(year: 1900, month: 1, day: 1))!...ProgressaLegal.latestBirthdate(),
                         displayedComponents: .date
                     )
                     .datePickerStyle(.graphical)

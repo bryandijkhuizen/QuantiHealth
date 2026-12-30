@@ -25,6 +25,24 @@ final class AuthProfileTests: XCTestCase {
         XCTAssertFalse(ProgressaProfile(userId: "u", fullName: "Bryan", country: nil, birthdate: date).isComplete(appleUser: true))
     }
 
+    func testMinimumAgeIsSixteenOnTheDayItself() {
+        let calendar = Calendar.current
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 9))!
+        let birthday = calendar.date(from: DateComponents(year: 2010, month: 12, day: 30, hour: 18))!
+        XCTAssertTrue(ProgressaLegal.isOldEnough(birthday, now: now))
+        XCTAssertFalse(ProgressaLegal.isOldEnough(calendar.date(byAdding: .day, value: 1, to: birthday)!, now: now))
+    }
+
+    func testAnEarlierYesDoesNotCountForTheTextAboutAds() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defer { defaults.removePersistentDomain(forName: #function) }
+        defaults.set(1, forKey: "progressa.legal.consent.u")
+        let store = LegalConsentStore(defaults: defaults)
+        XCTAssertFalse(store.isGiven(by: "u"))
+        store.give(by: "u")
+        XCTAssertTrue(store.isGiven(by: "u"))
+    }
+
     func testStoredSessionWithoutNewMetadataStillDecodes() throws {
         let json = #"{"accessToken":"a","refreshToken":"r","userId":"u","expiresAt":0}"#.data(using: .utf8)!
         let session = try JSONDecoder().decode(ProgressaSession.self, from: json)

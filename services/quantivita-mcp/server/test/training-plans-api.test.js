@@ -49,11 +49,12 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
     'validate_plan', 'get_plan_schema', 'replace_plan', 'get_plan_events', 'get_week_progress']) assert.ok(tools.includes(name), name);
 
   const schema = (await tool('get_plan_schema', {})).data;
-  assert.ok(schema.allowed.styles.includes('endurance'));
+  assert.deepEqual(schema.allowed.kinds, ['strength']);
+  assert.deepEqual(schema.schema.properties.type.enum, ['strength']);
   const preview = await tool('validate_plan', schema.example);
   assert.equal(preview.isError, undefined, JSON.stringify(preview.data));
   assert.equal(preview.data.saved, false);
-  assert.equal(preview.data.weeksOverview.length, 2);
+  assert.equal(preview.data.weeksOverview.length, 4);
   assert.equal((await tool('list_plans', {})).data.plans.length, 0, 'validate_plan saves nothing');
   const badPreview = await tool('validate_plan', { ...schema.example, pattern: [{ weekday: 'xyz', template: 'push' }] });
   assert.equal(badPreview.isError, true);
@@ -82,10 +83,23 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   assert.equal(invalid.isError, true);
   assert.match(invalid.content[0].text, /validation_failed/);
 
-  // delete_plan: only works on this assistant's own unreviewed draft, and 'cycling' is a valid plan/day type.
+  // Strength only, with a reason the assistant can pass on. Real clients open a session first, and
+  // then the MCP SDK checks the input before our own code does.
+  const ride = { name: 'Ride', type: 'cycling', weeks: 1, days: [{ week: 1, name: 'Ride', kind: 'cycling', runTarget: { durationMin: 60, style: 'endurance' } }] };
+  const inSession = await openSession(base);
+  for (const name of ['create_plan', 'validate_plan', 'replace_plan']) {
+    for (const call of [tool, inSession]) {
+      for (const args of [ride, { ...ride, type: 'strength' }]) {
+        const result = await call(name, { ...args, replacesPlanIds: name === 'replace_plan' ? [planId] : undefined });
+        assert.equal(result.isError, true, name);
+        assert.match(result.content[0].text, /strength only/, name);
+      }
+    }
+  }
+
+  // delete_plan: only works on this assistant's own unreviewed draft.
   const toDelete = await tool('create_plan', {
-    name: 'Scratch ride', type: 'cycling', weeks: 1, sessionsPerWeek: 1,
-    days: [{ week: 1, name: 'Ride', kind: 'cycling', runTarget: { distanceKm: 20, style: 'Zone 2' } }],
+    name: 'Scratch', type: 'strength', weeks: 1, sessionsPerWeek: 1, days: [{ week: 1, name: 'Upper' }],
   });
   assert.equal(toDelete.isError, undefined);
   const deleted = await tool('delete_plan', { planId: toDelete.data.planId, baseRevision: 1 });
@@ -184,6 +198,28 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   assert.equal(afterUnschedule.plans.find((p) => p.id === planId).status, 'draft');
   assert.ok(!afterUnschedule.sessions.some((s) => s.source?.plan?.planId === planId), 'future sessions removed');
 });
+
+/** A tools/call function inside an initialized MCP session. */
+async function openSession(base) {
+  const post = (body, sessionId) => fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer plans-mcp-token', 'content-type': 'application/json', accept: 'application/json, text/event-stream',
+      ...(sessionId ? { 'mcp-session-id': sessionId } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', ...body }),
+  });
+  const opened = await post({ id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'claude-ai', version: '1' } } });
+  const sessionId = opened.headers.get('mcp-session-id');
+  assert.ok(sessionId);
+  await opened.text();
+  await post({ method: 'notifications/initialized' }, sessionId);
+  return async (name, args) => {
+    const text = await (await post({ id: 2, method: 'tools/call', params: { name, arguments: args } }, sessionId)).text();
+    const { result, error } = JSON.parse(text.split('\n').find((line) => line.startsWith('data: ')).slice(6));
+    return result ?? { isError: true, content: [{ text: error.message }] };
+  };
+}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

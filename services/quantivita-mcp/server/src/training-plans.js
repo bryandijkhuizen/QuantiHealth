@@ -11,7 +11,18 @@ export const LIMITS = Object.freeze({
   weeks: 24, sessionsPerWeek: 7, exercisesPerDay: 15, sets: 10, reps: 50, rir: 5,
   name: 60, notes: 500, openMcpDrafts: 20, changesPerCall: 50,
 });
-const PLAN_TYPES = ['strength', 'running', 'hybrid', 'cycling'];
+/**
+ * Plans contain strength training only (decided 2026-12-30). This holds for what MCP clients send.
+ * Stored plans can still have running, cycling and hybrid days: those are read, saved by the apps,
+ * scheduled, moved and shown as before, so nothing here may assume every day is a strength day.
+ */
+const STRENGTH_ONLY = 'training plans are strength only, so runs, rides and hybrid plans or days are not accepted';
+export const NOT_STRENGTH = `must be "strength": ${STRENGTH_ONLY}`;
+const KIND_ALIASES = { kracht: 'strength' };
+const ENDURANCE_FIELDS = [
+  'runTarget', 'distanceKm', 'durationMin', 'pace', 'paceMin', 'paceMax', 'hrMax', 'powerW', 'powerWMin', 'powerWMax',
+  'style', 'indoor', 'platform', 'structure',
+];
 const UNDO_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export class PlanError extends Error {
@@ -110,94 +121,17 @@ function boundedInt(value, field, min, max, errors, { required = false } = {}) {
   return number;
 }
 
-// Run/ride styles accepted from MCP input. The app keeps any string it already has.
-export const TARGET_STYLES = ['easy', 'long', 'tempo', 'intervals', 'threshold', 'recovery', 'endurance', 'race', 'shakeout'];
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-export const SEGMENT_KINDS = ['warmup', 'work', 'recovery', 'cooldown', 'repeat'];
-const STYLE_ALIASES = {
-  z2: 'endurance', 'zone 2': 'endurance', zone2: 'endurance', 'zone two': 'endurance', duurloop: 'long',
-  rustig: 'easy', interval: 'intervals', 'long run': 'long', 'easy run': 'easy',
-};
-const PACE = /^\d{1,2}:[0-5]\d$/;
 
-function boundedNumber(value, field, min, max, errors, unit = '') {
-  if (value === undefined || value === null || value === '') return null;
-  const number = Number(value);
-  if (!Number.isFinite(number) || number < min || number > max) {
-    errors.push({ field, message: `must be a number from ${min} to ${max}${unit}`, received: value });
-    return null;
+/** Reports every part of an MCP day, template or patch that is not strength training. */
+export function refuseEndurance(value, field, errors) {
+  if (!value || typeof value !== 'object') return;
+  if (value.kind !== undefined && value.kind !== null && (KIND_ALIASES[value.kind] ?? value.kind) !== 'strength') {
+    errors.push({ field: `${field}.kind`, message: NOT_STRENGTH, received: value.kind });
   }
-  return Math.round(number * 100) / 100;
-}
-
-function paceText(value, field, errors) {
-  if (value === undefined || value === null || value === '') return null;
-  const result = text(value);
-  if (!PACE.test(result)) {
-    errors.push({ field, message: 'must be a pace per km like "6:20"', received: value });
-    return null;
+  for (const key of ENDURANCE_FIELDS) {
+    if (value[key] !== undefined && value[key] !== null) errors.push({ field: `${field}.${key}`, message: `is not allowed: ${STRENGTH_ONLY}` });
   }
-  return result;
-}
-
-/** Targets shared by a whole session and by each segment of its structure. */
-function parseTargets(value, field, errors) {
-  const powerWMin = boundedInt(value.powerWMin ?? value.powerW?.min, `${field}.powerWMin`, 1, 2000, errors);
-  const powerWMax = boundedInt(value.powerWMax ?? value.powerW?.max, `${field}.powerWMax`, 1, 2000, errors);
-  if (powerWMin !== null && powerWMax !== null && powerWMax < powerWMin) {
-    errors.push({ field: `${field}.powerWMax`, message: 'must be at least powerWMin' });
-  }
-  return {
-    durationMin: boundedNumber(value.durationMin, `${field}.durationMin`, 0.1, 600, errors, ' minutes'),
-    paceMin: paceText(value.paceMin ?? value.pace?.min, `${field}.paceMin`, errors),
-    paceMax: paceText(value.paceMax ?? value.pace?.max, `${field}.paceMax`, errors),
-    hrMax: boundedInt(value.hrMax, `${field}.hrMax`, 60, 230, errors),
-    powerWMin, powerWMax,
-  };
-}
-
-function parseSegment(input, field, errors, depth = 0) {
-  const value = input && typeof input === 'object' ? input : {};
-  const kind = SEGMENT_KINDS.includes(value.kind) ? value.kind : null;
-  if (!kind) errors.push({ field: `${field}.kind`, message: `must be one of ${SEGMENT_KINDS.join(', ')}`, received: value.kind });
-  if (kind === 'repeat') {
-    if (depth > 0) errors.push({ field, message: 'a repeat cannot contain another repeat' });
-    const repeat = boundedInt(value.repeat, `${field}.repeat`, 1, 50, errors, { required: true });
-    const inner = Array.isArray(value.segments) ? value.segments : [];
-    if (!inner.length) errors.push({ field: `${field}.segments`, message: 'must contain at least one segment' });
-    return compact({ kind, repeat, segments: inner.slice(0, 10).map((s, i) => parseSegment(s, `${field}.segments[${i}]`, errors, depth + 1)) });
-  }
-  return compact({
-    kind,
-    distanceKm: boundedNumber(value.distanceKm, `${field}.distanceKm`, 0.01, 100, errors, ' km'),
-    ...parseTargets(value, field, errors),
-    notes: boundedText(value.notes, `${field}.notes`, 120, errors),
-  });
-}
-
-function parseRunTarget(value, field, errors) {
-  if (value === undefined || value === null) return null;
-  if (typeof value !== 'object') {
-    errors.push({ field, message: 'must be an object with style and optional distanceKm, durationMin, targets and structure' });
-    return null;
-  }
-  const rawStyle = boundedText(value.style, `${field}.style`, LIMITS.name, errors, { required: true });
-  const style = rawStyle ? (STYLE_ALIASES[norm(rawStyle)] ?? norm(rawStyle)) : rawStyle;
-  if (style && !TARGET_STYLES.includes(style)) {
-    errors.push({ field: `${field}.style`, message: `must be one of ${TARGET_STYLES.join(', ')}`, received: value.style });
-  }
-  const structureInput = Array.isArray(value.structure) ? value.structure : [];
-  if (structureInput.length > 20) errors.push({ field: `${field}.structure`, message: 'at most 20 segments' });
-  const structure = structureInput.slice(0, 20).map((s, i) => parseSegment(s, `${field}.structure[${i}]`, errors));
-  return compact({
-    distanceKm: boundedNumber(value.distanceKm, `${field}.distanceKm`, 0.01, 300, errors, ' km'),
-    style,
-    ...parseTargets(value, field, errors),
-    description: boundedText(value.description, `${field}.description`, LIMITS.notes, errors),
-    indoor: typeof value.indoor === 'boolean' ? value.indoor : null,
-    platform: boundedText(value.platform, `${field}.platform`, 30, errors),
-    structure: structure.length ? structure : null,
-  });
 }
 
 export function parseExercise(input, field, order, errors) {
@@ -217,15 +151,10 @@ export function parseExercise(input, field, order, errors) {
 
 function parseDay(input, field, defaults, errors) {
   const value = input && typeof input === 'object' ? input : {};
-  const kindInput = KIND_ALIASES[value.kind] ?? value.kind;
-  const kind = PLAN_TYPES.includes(kindInput) ? kindInput : defaults.kind;
-  if (value.kind !== undefined && !PLAN_TYPES.includes(kindInput)) {
-    errors.push({ field: `${field}.kind`, message: `must be one of ${PLAN_TYPES.join(', ')}`, received: value.kind });
-  }
+  refuseEndurance(value, field, errors);
   const week = boundedInt(value.week ?? defaults.week, `${field}.week`, 1, LIMITS.weeks, errors, { required: true });
   const name = boundedText(value.name, `${field}.name`, LIMITS.name, errors, { required: true });
   const notes = boundedText(value.notes, `${field}.notes`, LIMITS.notes, errors);
-  const runTarget = parseRunTarget(value.runTarget, `${field}.runTarget`, errors);
   let weekday = null;
   if (value.weekday !== undefined && value.weekday !== null) {
     weekday = WEEKDAYS.includes(norm(value.weekday).slice(0, 3)) ? norm(value.weekday).slice(0, 3) : null;
@@ -237,9 +166,8 @@ function parseDay(input, field, defaults, errors) {
   }
   const exercises = exercisesInput.slice(0, LIMITS.exercisesPerDay)
     .map((exercise, index) => parseExercise(exercise, `${field}.exercises[${index}]`, index, errors));
-  return compact({ id: id(), week, index: defaults.index, weekday, name, kind, runTarget, notes, exercises });
+  return compact({ id: id(), week, index: defaults.index, weekday, name, kind: 'strength', notes, exercises });
 }
-const KIND_ALIASES = { run: 'running', ride: 'cycling', bike: 'cycling', fiets: 'cycling', kracht: 'strength' };
 
 function compact(object) {
   return Object.fromEntries(Object.entries(object).filter(([, value]) => value !== null && value !== undefined));
@@ -254,13 +182,10 @@ function throwIfErrors(errors) {
   }
 }
 
-export function incompleteDayWarnings(plan) {
-  const isTargetKind = (kind) => kind === 'running' || kind === 'cycling';
+function incompleteDayWarnings(plan) {
   return plan.days
-    .filter((day) => (isTargetKind(day.kind) ? !day.runTarget
-      : day.kind === 'hybrid' ? !(day.exercises || []).length && !day.runTarget
-        : !(day.exercises || []).length))
-    .map((day) => `Week ${day.week} · ${day.name} has no ${isTargetKind(day.kind) ? 'target' : 'exercises'} yet.`);
+    .filter((day) => !day.exercises.length)
+    .map((day) => `Week ${day.week} · ${day.name} has no exercises yet.`);
 }
 
 /** Builds a new MCP draft from create_plan input. Throws PlanError with per-field details. */
@@ -271,8 +196,8 @@ export function buildPlanFromInput(input, { sourceClient = null, now } = {}) {
   const value = expanded ? { ...raw, days: expanded.days, weeks: expanded.weeks } : raw;
   const errors = [];
   const name = boundedText(value.name, 'name', LIMITS.name, errors, { required: true });
-  const type = PLAN_TYPES.includes(value.type) ? value.type : null;
-  if (!type) errors.push({ field: 'type', message: `must be one of ${PLAN_TYPES.join(', ')}`, received: value.type });
+  const { type } = value;
+  if (type !== 'strength') errors.push({ field: 'type', message: NOT_STRENGTH, received: type });
   const weeksCount = boundedInt(value.weeks ?? value.weeksCount, 'weeks', 1, LIMITS.weeks, errors, { required: true });
   const givenPerWeek = boundedInt(value.sessionsPerWeek, 'sessionsPerWeek', 1, LIMITS.sessionsPerWeek, errors);
   const progressionNote = boundedText(value.progressionNote, 'progressionNote', LIMITS.notes, errors);
@@ -290,7 +215,7 @@ export function buildPlanFromInput(input, { sourceClient = null, now } = {}) {
   const parsed = daysInput.map((day, index) => {
     const week = Number(day?.week ?? 1);
     perWeek.set(week, (perWeek.get(week) ?? 0) + 1);
-    return parseDay(day, `days[${index}]`, { kind: type === 'hybrid' ? 'strength' : type, week, index: 0 }, errors);
+    return parseDay(day, `days[${index}]`, { week, index: 0 }, errors);
   });
   for (const day of parsed) {
     if (day.week > weeksCount) errors.push({ field: `days (week ${day.week})`, message: `is after the last week (${weeksCount})` });
@@ -574,21 +499,25 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
         break;
       }
       case 'update_day': {
+        // Only new endurance content is refused: a stored run or ride can be renamed, moved to
+        // another weekday, removed, or turned into a strength day.
+        refuseEndurance(change, label, errors);
+        throwIfErrors(errors);
         for (const day of editableDays(selectDays(next, change, label), label)) {
           if (change.name !== undefined) day.name = boundedText(change.name, `${label}.name`, LIMITS.name, errors, { required: true });
           if (change.notes !== undefined) day.notes = boundedText(change.notes, `${label}.notes`, LIMITS.notes, errors) ?? undefined;
-          if (change.runTarget !== undefined) day.runTarget = parseRunTarget(change.runTarget, `${label}.runTarget`, errors) ?? undefined;
+          if (change.runTarget === null) delete day.runTarget;
           if (change.weekday !== undefined) {
             const weekday = norm(change.weekday).slice(0, 3);
             if (WEEKDAYS.includes(weekday)) day.weekday = weekday;
             else errors.push({ field: `${label}.weekday`, message: `must be one of ${WEEKDAYS.join(', ')}`, received: change.weekday });
           }
-          if (change.kind !== undefined) {
-            const kind = KIND_ALIASES[change.kind] ?? change.kind;
-            if (PLAN_TYPES.includes(kind)) day.kind = kind;
-            else errors.push({ field: `${label}.kind`, message: `must be one of ${PLAN_TYPES.join(', ')}`, received: change.kind });
+          const becomesStrength = Boolean(change.kind) && day.kind !== 'strength';
+          if (becomesStrength) {
+            day.kind = 'strength';
+            delete day.runTarget;
           }
-          descriptions.push(`Week ${day.week} · ${day.name}: update day`);
+          descriptions.push(`Week ${day.week} · ${day.name}: ${becomesStrength ? 'make it a strength day' : 'update day'}`);
         }
         throwIfErrors(errors);
         break;
@@ -601,7 +530,7 @@ export function applyChanges(plan, sessions, changes, { now } = {}) {
           }
           const inWeek = next.days.filter((d) => d.week === week);
           if (inWeek.length >= LIMITS.sessionsPerWeek) throw new PlanError(`${label}: week ${week} already has ${LIMITS.sessionsPerWeek} days`, { code: 'validation_failed' });
-          const day = parseDay({ ...change.day, week }, `${label}.day`, { kind: next.type === 'hybrid' ? 'strength' : next.type, week, index: inWeek.length }, errors);
+          const day = parseDay({ ...change.day, week }, `${label}.day`, { week, index: inWeek.length }, errors);
           throwIfErrors(errors);
           next.days.push(day);
           descriptions.push(`Week ${week}: add day "${day.name}"`);

@@ -28,14 +28,18 @@ final class ProgressaHealthKitService {
             }
             store.execute(query)
         }
-        return workouts.map {
-            ProgressaHealthSession(
-                workoutUUID: $0.uuid, start: $0.startDate, end: $0.endDate,
-                activityType: Self.activityName($0.workoutActivityType),
-                calories: $0.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
-                distanceMeters: $0.totalDistance?.doubleValue(for: .meter())
-            )
-        }
+        // A strength workout Progressa wrote itself is already in Progressa.
+        return workouts.filter { !StrengthHealthStore.isWrittenByProgressa($0) }.map(Self.session)
+    }
+
+    static func session(_ workout: HKWorkout) -> ProgressaHealthSession {
+        ProgressaHealthSession(
+            workoutUUID: workout.uuid, start: workout.startDate, end: workout.endDate,
+            activityType: activityName(workout.workoutActivityType),
+            calories: workout.totalEnergyBurned?.doubleValue(for: .kilocalorie()),
+            distanceMeters: workout.totalDistance?.doubleValue(for: .meter()),
+            activeSeconds: workout.duration > 0 ? Int(workout.duration) : nil
+        )
     }
 
     func heartRate(start: Date, end: Date) async throws -> (average: Double?, maximum: Double?) {
@@ -62,13 +66,19 @@ final class ProgressaHealthKitService {
         }
         var read: Set<HKObjectType> = [HKObjectType.workoutType()]
         if let route = HKSeriesType.workoutRoute() as HKObjectType? { read.insert(route) }
+        for identifier in [HKQuantityTypeIdentifier.heartRate, .activeEnergyBurned] {
+            if let type = HKQuantityType.quantityType(forIdentifier: identifier) { read.insert(type) }
+        }
         try await store.requestAuthorization(toShare: share, read: read)
     }
 
-    /// Saves a recorded outdoor workout with its GPS route to Apple Health.
-    func saveRecordedWorkout(activity: RecordingActivity, start: Date, end: Date, distanceMeters: Double, locations: [CLLocation]) async throws {
+    /// Saves a recorded outdoor workout with its pauses and GPS route to Apple Health.
+    func saveRecordedWorkout(_ recording: OutdoorRecording) async throws -> ProgressaHealthSession {
+        let activity = recording.activity, start = recording.track.startedAt, end = recording.end
+        let distanceMeters = recording.track.distanceMeters, locations = recording.track.locations
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = activity.hkType
+        configuration.locationType = .outdoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
         try await builder.beginCollection(at: start)
         if distanceMeters > 0, let type = Self.distanceType(for: activity.hkType) {
@@ -76,12 +86,26 @@ final class ProgressaHealthKitService {
                 type: type, quantity: HKQuantity(unit: .meter(), doubleValue: distanceMeters), start: start, end: end
             )])
         }
+        // Pauses, so Apple Health shows the same active time as Progressa.
+        let events = recording.track.pauses.filter { $0.start < end }.flatMap { pause in
+            [HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: pause.start, duration: 0), metadata: nil)]
+                + (pause.end.map { [HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: min($0, end), duration: 0), metadata: nil)] } ?? [])
+        }
+        if !events.isEmpty { try await builder.addWorkoutEvents(events) }
         try await builder.endCollection(at: end)
         guard let workout = try await builder.finishWorkout() else { throw ProgressaClientError.invalidResponse }
-        guard locations.count > 1 else { return }
-        let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
-        try await routeBuilder.insertRouteData(locations)
-        try await routeBuilder.finishRoute(with: workout, metadata: nil)
+        if locations.count > 1 {
+            // The workout is saved. A refused route must not make the user save it a second time.
+            let routeBuilder = HKWorkoutRouteBuilder(healthStore: store, device: nil)
+            do {
+                try await routeBuilder.insertRouteData(locations)
+                try await routeBuilder.finishRoute(with: workout, metadata: nil)
+            } catch {}
+        }
+        return ProgressaHealthSession(
+            workoutUUID: workout.uuid, start: start, end: end, activityType: Self.activityName(activity.hkType),
+            calories: nil, distanceMeters: distanceMeters > 0 ? distanceMeters : nil, activeSeconds: Int(recording.activeSeconds)
+        )
     }
 
     private static func distanceType(for activity: HKWorkoutActivityType) -> HKQuantityType? {

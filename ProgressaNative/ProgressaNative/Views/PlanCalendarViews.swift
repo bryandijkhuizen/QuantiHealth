@@ -180,8 +180,6 @@ struct PlannedSessionView: View {
     @State private var starting = false
     @State private var choosing: ExerciseChoice?
     @State private var workoutId: String?
-    @State private var recording = false
-    @State private var importAround: Date?
     @State private var moving = false
     @State private var confirmingRemove = false
     @State private var savedTemplate = false
@@ -205,14 +203,6 @@ struct PlannedSessionView: View {
             MatchExercisesView(choice: choice) { matches in Task { await start(choice.training, matches) } }
         }
         .sheet(isPresented: $moving) { if let session { MoveSessionView(session: session) { sessionId = $0 } } }
-        .sheet(isPresented: $recording) { if let session { recorder(plans.library.training(for: session)) } }
-        .sheet(isPresented: Binding(get: { importAround != nil }, set: { if !$0 { importAround = nil } })) {
-            ProgressaHealthSessionPicker(around: importAround ?? .now, title: "Import from Health") { health in
-                guard let id = await model.importHealthSession(health) else { return false }
-                workoutId = id
-                return true
-            }
-        }
         .confirmationDialog("Remove this session from your calendar?", isPresented: $confirmingRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { plans.remove(sessionId: sessionId); dismiss() }
         } message: { Text("The plan itself does not change.") }
@@ -282,9 +272,9 @@ struct PlannedSessionView: View {
                 Text("Record this indoor session with your watch or trainer, then import it from Apple Health in Workouts.")
                     .font(PGFont.caption()).foregroundStyle(PGColor.muted)
             } else if training.kind == .hybrid {
-                Button { recording = true } label: { Label(label, systemImage: "location.fill") }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                Button { record(training) } label: { Label(label, systemImage: "location.fill") }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
             } else {
-                Button { recording = true } label: { Label(label, systemImage: "location.fill") }.buttonStyle(.pgPrimary)
+                Button { record(training) } label: { Label(label, systemImage: "location.fill") }.buttonStyle(.pgPrimary)
             }
             if #available(iOS 17.0, *), !ProcessInfo.processInfo.isiOSAppOnMac {
                 Button { Task { watchStatus = await PlanWatchWorkout.schedule(training, on: session.date) } } label: { Label("Send to Apple Watch", systemImage: "applewatch") }
@@ -292,20 +282,13 @@ struct PlannedSessionView: View {
                 if let watchStatus { Text(watchStatus).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
             }
         } else if training.kind.isEndurance {
-            Button { recording = true } label: { Label("Record", systemImage: "location.fill") }.buttonStyle(.pgPrimary)
+            Button { record(training) } label: { Label("Record", systemImage: "location.fill") }.buttonStyle(.pgPrimary)
         }
     }
 
-    private func recorder(_ training: PlannedTraining) -> some View {
-        WorkoutRecordingView(
-            activity: training.kind == .cycling ? .cycle : .run,
-            target: training.runTarget.map { ([$0.shortSummary] + $0.targetLabels).filter { !$0.isEmpty }.joined(separator: " · ") }
-        ) { start in
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(800))
-                importAround = start
-            }
-        }
+    private func record(_ training: PlannedTraining) {
+        let target = training.runTarget.map { ([$0.shortSummary] + $0.targetLabels).filter { !$0.isEmpty }.joined(separator: " · ") }
+        Task { await model.openRecorder(training.kind == .cycling ? .cycle : .run, target: target) }
     }
 
     private func prepare(_ training: PlannedTraining) async {

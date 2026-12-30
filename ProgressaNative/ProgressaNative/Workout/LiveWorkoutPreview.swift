@@ -1,0 +1,148 @@
+#if DEBUG
+import CoreLocation
+import Foundation
+
+/// Made-up data behind `--live-preview`, to look at the workout screens without an account or a server.
+@MainActor
+enum LiveWorkoutPreview {
+    static let isActive = ProcessInfo.processInfo.arguments.contains("--live-preview")
+
+    static func makeModel() -> ProgressaModel {
+        // Other tabs have services of their own; nothing in a preview may reach a server.
+        URLProtocol.registerClass(NoNetwork.self)
+        let defaults = UserDefaults(suiteName: "progressa.live-preview")!
+        defaults.removePersistentDomain(forName: "progressa.live-preview")
+        let cache = WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent("live-preview"))
+        let live = LiveWorkoutModel(
+            defaults: defaults, heartRateSource: PreviewHeartRate(), healthStore: PreviewHealthStore(), outdoor: OutdoorSession(usesGPS: false)
+        )
+        return ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live)
+    }
+
+    static func start(_ model: ProgressaModel) async {
+        model.session = ProgressaSession(accessToken: "preview", refreshToken: "preview", userId: "preview", expiresAt: .distantFuture)
+        model.profile = ProgressaProfile(userId: "preview", fullName: "Sam Example", country: "NL", birthdate: Date(timeIntervalSince1970: 0))
+        model.profileState = .complete
+        await model.refreshWorkouts()
+        model.statsSets = [ProgressaSetStat(
+            id: "old", workoutId: "last", exerciseId: "bench", exerciseName: "Bench Press", weightType: .standard, weightKg: 80, reps: 8,
+            createdAt: .now.addingTimeInterval(-600_000), workoutCreatedAt: nil
+        )]
+        guard ProcessInfo.processInfo.arguments.contains("--outdoor") else { model.workoutRoute = "now"; return }
+        try? await Task.sleep(for: .seconds(2)) // the first screen has to be there before another can open
+        model.live.outdoor.open(.run, target: "8 km · Zone 2")
+        model.live.outdoor.start()
+        // Far too fast for a runner, so the times per kilometre show up within a minute.
+        let begin = Date.now
+        for step in 0... {
+            let meters = 2_600 + Double(step) * 60, angle = meters / 600
+            let center = CLLocationCoordinate2D(latitude: 52.3580 + 0.0054 * sin(angle), longitude: 4.8686 + 0.0088 * cos(angle))
+            model.live.outdoor.receive([CLLocation(
+                coordinate: center, altitude: 0, horizontalAccuracy: 6, verticalAccuracy: 5, timestamp: begin.addingTimeInterval(Double(step) + 0.1)
+            )])
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+}
+
+private final class NoNetwork: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+    override func stopLoading() {}
+}
+
+private final class PreviewWorkoutService: ProgressaWorkoutServing {
+    private var workouts: [ProgressaWorkout] = {
+        let bench = ProgressaExercise(id: "bench-block", exerciseId: "bench", name: "Bench Press", sets: [
+            ProgressaWorkoutSet(id: "a", baseWeightKg: 20, weightKg: 60, reps: 10, isWarmup: true),
+            ProgressaWorkoutSet(id: "b", baseWeightKg: 20, weightKg: 82.5, reps: 8, rir: 2, isWarmup: false),
+        ])
+        let dips = ProgressaExercise(id: "dips-block", exerciseId: "dips", name: "Dips", weightType: .bodyweight, sortOrder: 1, sets: [
+            ProgressaWorkoutSet(id: "c", weightKg: 10, reps: 9, rir: 1.5, isWarmup: false),
+        ])
+        let running = ProgressaWorkout(id: "now", title: "Push Day", createdAt: .now.addingTimeInterval(-1_260), exercises: [bench, dips], startedAt: .now.addingTimeInterval(-1_260))
+        let last = ProgressaWorkout(id: "last", title: "Push Day", createdAt: .now.addingTimeInterval(-600_000), exercises: [bench], startedAt: .now.addingTimeInterval(-600_000), endedAt: .now.addingTimeInterval(-596_000))
+        return [running, last]
+    }()
+
+    /// Turn the connection off with `--offline` to see how unsaved sets look.
+    private func connect() throws { if ProcessInfo.processInfo.arguments.contains("--offline") { throw URLError(.notConnectedToInternet) } }
+
+    func fetchWorkouts(session: ProgressaSession) async throws -> [ProgressaWorkout] { workouts }
+    func fetchWorkout(id: String, session: ProgressaSession) async throws -> ProgressaWorkout? { workouts.first { $0.id == id } }
+
+    func createWorkout(title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
+        let workout = ProgressaWorkout(id: UUID().uuidString, title: title, createdAt: createdAt, exercises: [], startedAt: createdAt)
+        workouts.append(workout)
+        return workout
+    }
+
+    func updateWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout { throw ProgressaClientError.configuration }
+
+    func updateWorkoutTiming(id: String, startedAt: Date, endedAt: Date?, session: ProgressaSession) async throws -> ProgressaWorkout {
+        try connect()
+        guard let index = workouts.firstIndex(where: { $0.id == id }) else { throw ProgressaClientError.invalidResponse }
+        workouts[index].startedAt = startedAt
+        workouts[index].endedAt = endedAt
+        return workouts[index]
+    }
+
+    func deleteWorkout(id: String, session: ProgressaSession) async throws { workouts.removeAll { $0.id == id } }
+
+    func previousSets(_ exerciseId: String, before workout: ProgressaWorkout, session: ProgressaSession) async throws -> [ProgressaSetInput] {
+        [ProgressaSetInput(weightKg: 40, reps: 10, isWarmup: true), ProgressaSetInput(weightKg: 60, reps: 8, rir: 2), ProgressaSetInput(weightKg: 62.5, reps: 7, rir: 1)]
+    }
+
+    func addSet(_ input: ProgressaSetInput, workoutId: String, block: ProgressaExercise, session: ProgressaSession) async throws -> ProgressaWorkoutSet {
+        try connect()
+        let base: Double? = block.exerciseId == "bench" ? 20 : nil
+        let set = ProgressaWorkoutSet(
+            id: input.id ?? UUID().uuidString, baseWeightKg: base, weightKg: base.map { $0 + (input.weightKg ?? 0) } ?? input.weightKg,
+            reps: input.reps, rir: input.rir, side: input.side, isWarmup: input.isWarmup
+        )
+        change(block.id) { $0.append(set) }
+        return set
+    }
+
+    func updateSet(_ input: ProgressaSetInput, setId: String, session: ProgressaSession) async throws -> ProgressaWorkoutSet {
+        try connect()
+        let old = workouts.flatMap(\.exercises).flatMap(\.sets).first { $0.id == setId }
+        let set = ProgressaWorkoutSet(id: setId, baseWeightKg: old?.baseWeightKg, weightKg: input.weightKg, reps: input.reps, rir: input.rir, side: input.side, isWarmup: input.isWarmup)
+        for block in Set(workouts.flatMap(\.exercises).map(\.id)) { change(block) { sets in sets.indices.filter { sets[$0].id == setId }.forEach { sets[$0] = set } } }
+        return set
+    }
+
+    func deleteSet(id: String, session: ProgressaSession) async throws {
+        for block in Set(workouts.flatMap(\.exercises).map(\.id)) { change(block) { $0.removeAll { $0.id == id } } }
+    }
+
+    private func change(_ block: String, _ edit: (inout [ProgressaWorkoutSet]) -> Void) {
+        guard let index = workouts.firstIndex(where: \.isInProgress), let exercise = workouts[index].exercises.firstIndex(where: { $0.id == block }) else { return }
+        edit(&workouts[index].exercises[exercise].sets)
+    }
+}
+
+@MainActor
+private final class PreviewHeartRate: HeartRateSource {
+    private var task: Task<Void, Never>?
+    func start(since: Date, onReading: @escaping @MainActor (Double, Date) -> Void) {
+        task = Task {
+            while !Task.isCancelled {
+                onReading(Double.random(in: 126...134), .now)
+                try? await Task.sleep(for: .seconds(4))
+            }
+        }
+    }
+    func stop() { task?.cancel() }
+}
+
+@MainActor
+private final class PreviewHealthStore: StrengthHealthStoring {
+    let canWrite = true
+    func requestAccess() async {}
+    func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession? { nil }
+    func sync(_ workout: ProgressaWorkout) async throws -> ProgressaHealthSession? { nil }
+    func removeOwn(workoutId: String) async {}
+}
+#endif

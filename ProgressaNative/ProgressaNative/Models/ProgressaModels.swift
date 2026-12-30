@@ -251,6 +251,8 @@ struct ProgressaSetInput: Equatable {
     var rir: Double?
     var side: String?
     var isWarmup = false
+    /// Made on the phone for a set logged during a workout, so sending it again cannot log it twice.
+    var id: String? = nil
 
     var isValidForEntry: Bool {
         guard let reps, reps > 0 else { return false }

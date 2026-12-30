@@ -3,9 +3,16 @@ import SwiftUI
 @main
 struct ProgressaNativeApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var model = ProgressaModel()
+    @StateObject private var model = Self.makeModel()
     @AppStorage("progressa.theme") private var theme = ProgressaThemeMode.system.rawValue
     @AppStorage("progressa.accent") private var accent = ProgressaAccent.presets[0].id
+
+    private static func makeModel() -> ProgressaModel {
+        #if DEBUG
+        if LiveWorkoutPreview.isActive { return LiveWorkoutPreview.makeModel() }
+        #endif
+        return ProgressaModel()
+    }
 
     init() {
         PGAppearance.apply(accent: ProgressaAccent.preset(for: UserDefaults.standard.string(forKey: "progressa.accent") ?? ""))
@@ -20,6 +27,9 @@ struct ProgressaNativeApp: App {
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
                 .task {
+                    #if DEBUG
+                    if LiveWorkoutPreview.isActive { return await LiveWorkoutPreview.start(model) }
+                    #endif
                     if ProgressaRootView.isWorkoutPreview {
                         #if DEBUG
                         let workout = ProgressaWorkout(
@@ -36,7 +46,7 @@ struct ProgressaNativeApp: App {
                 }
                 .onOpenURL { model.handle(url: $0) }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { model.syncLiveActivity(); Task { await model.refreshWorkouts(); await model.plans.sync() } }
+                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() } }
                 }
         }
     }

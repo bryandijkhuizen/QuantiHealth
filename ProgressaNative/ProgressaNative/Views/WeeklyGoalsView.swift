@@ -98,7 +98,7 @@ struct WeeklyGoalsView: View {
         .background(week.current ? PGColor.surfaceRaised : .clear, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
         .padding(.horizontal, week.current ? -PGSpacing.sm : 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Week of \(Self.weekLabel(week.start)). \(week.days.filter { $0.state == .done }.count) training days. "
+        .accessibilityLabel("Week of \(Self.weekLabel(week.start)). \(week.days.filter { plans.status(of: $0) == .done }.count) training days. "
             + "Strength goal \(outcome(week.strengthOk, week.current)).")
     }
 
@@ -132,10 +132,16 @@ struct WeeklyGoalsView: View {
 }
 
 extension PlansModel {
-    /// The server also counts planned runs and rides. A day with only those is a rest day here.
-    func status(of day: TrainingProgress.Day) -> TrainingProgress.Day.Status {
-        guard day.state == .planned || day.state == .missed, let date = WeeklyGoalsView.date(day.date),
-              stored.current.hidesEverything(on: date, shown: library) else { return day.state }
+    /// The server also counts runs and rides, done or planned. A day with only those is a rest day
+    /// here, unless strength was planned as well.
+    func status(of day: TrainingProgress.Day, now: Date = .now) -> TrainingProgress.Day.Status {
+        let date = WeeklyGoalsView.date(day.date)
+        var state = day.state
+        if state == .done, day.strengthDone == false {
+            guard day.planned != nil, let date else { return .rest }
+            state = date < Calendar.current.startOfDay(for: now) ? .missed : .planned
+        }
+        guard state == .planned || state == .missed, let date, stored.current.hidesEverything(on: date, shown: library) else { return state }
         return .rest
     }
 }

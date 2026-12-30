@@ -86,9 +86,10 @@ final class TrainingAnalysisTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "authorization"), "Bearer access-a")
         XCTAssertFalse(request.url?.absoluteString.contains("user-a") ?? true, "The sign-in alone says whose data it is")
 
-        AnalysisURLProtocol.response = (200, #"{"goals":{"trackingStart":"2026-11-09","timeZone":"Europe/Amsterdam","minStrengthSessions":2,"strengthMinMinutes":20,"longRunKm":10,"shortRunKm":5,"shortRunsNeeded":2},"weeks":[{"week":1,"start":"2026-12-28","current":true,"days":[{"weekday":"ma","date":"2026-12-28","status":"done","planned":null}],"strengthSessions":1,"runs":[10.02],"rideCount":0,"rideMinutes":0,"strengthOk":false,"runOk":true,"weekOk":false}],"strengthStreak":3,"weeksOk":2,"weeksCompleted":7}"#)
+        AnalysisURLProtocol.response = (200, #"{"goals":{"trackingStart":"2026-11-09","timeZone":"Europe/Amsterdam","minStrengthSessions":2,"strengthMinMinutes":20,"longRunKm":10,"shortRunKm":5,"shortRunsNeeded":2},"weeks":[{"week":1,"start":"2026-12-28","current":true,"days":[{"weekday":"ma","date":"2026-12-28","status":"done","planned":null},{"weekday":"di","date":"2026-12-29","status":"done","planned":null,"strengthDone":false}],"strengthSessions":1,"runs":[10.02],"rideCount":0,"rideMinutes":0,"strengthOk":false,"runOk":true,"weekOk":false}],"strengthStreak":3,"weeksOk":2,"weeksCompleted":7}"#)
         let progress = try await service.trainingProgress(session: session)
         XCTAssertEqual(progress.currentWeek?.days.first?.state, .done)
+        XCTAssertEqual(progress.currentWeek?.days.map(\.strengthDone), [nil, false])
 
         AnalysisURLProtocol.response = (502, #"{"error":"Your training data could not be read. Try again later."}"#)
         do { _ = try await service.progressIndex(from: "2026-11-01", to: nil, session: session); XCTFail("Expected an error") }

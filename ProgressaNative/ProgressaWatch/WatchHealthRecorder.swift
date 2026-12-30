@@ -1,4 +1,3 @@
-import CoreLocation
 import Foundation
 import HealthKit
 
@@ -13,23 +12,10 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
     private var request: WatchRecordingRequest?
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
-    private var route: HKWorkoutRouteBuilder?
-    private var routePoints = 0
-    private var lastRouteSave: Task<Void, Never>?
     private var clock: Task<Void, Never>?
-    private lazy var location: CLLocationManager = {
-        let manager = CLLocationManager()
-        manager.delegate = self
-        manager.activityType = .fitness
-        manager.desiredAccuracy = kCLLocationAccuracyBest
-        manager.distanceFilter = 5
-        return manager
-    }()
 
     private static let bpm = HKUnit.count().unitDivided(by: .minute())
-    private static let measured: Set<HKQuantityType> = [
-        HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
-    ]
+    private static let measured: Set = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
 
     // MARK: Starting
 
@@ -54,13 +40,12 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
             forget()
             throw WatchRecordingError(message: "The watch could not start measuring. \(error.localizedDescription)")
         }
-        startRoute()
         measure()
     }
 
     private func askAccess() async throws {
         guard HKHealthStore.isHealthDataAvailable() else { throw WatchRecordingError(message: "Apple Health is not available on this watch.") }
-        try? await store.requestAuthorization(toShare: Set<HKSampleType>(Self.measured).union([.workoutType(), HKSeriesType.workoutRoute()]),
+        try? await store.requestAuthorization(toShare: Set<HKSampleType>(Self.measured).union([.workoutType()]),
                                               read: Set<HKObjectType>(Self.measured).union([.workoutType()]))
         guard store.authorizationStatus(for: .workoutType()) == .sharingAuthorized else {
             throw WatchRecordingError(message: "Progressa may not save workouts in Apple Health. Allow it on your watch in Settings › Health › Apps.")
@@ -88,7 +73,6 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
         if let id = builder.metadata[HKMetadataKeyExternalUUID] as? String, id != request.workoutId { return false }
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
         use(session, builder, for: request)
-        startRoute()
         measure()
         return true
     }
@@ -100,50 +84,26 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
 
     // MARK: Measuring
 
-    func setPaused(_ paused: Bool) {
-        if paused { session?.pause() } else { session?.resume() }
-    }
-
-    private func distanceType(_ activity: WatchActivity) -> HKQuantityType? {
-        switch activity {
-        case .strength: nil
-        case .ride: HKQuantityType(.distanceCycling)
-        case .run, .walk, .hike: HKQuantityType(.distanceWalkingRunning)
-        }
-    }
-
     private func measure() {
-        guard let request, let session, let builder else { return }
+        guard let request, let builder else { return }
         let heartRate = builder.statistics(for: HKQuantityType(.heartRate))
         live = WatchLive(
             workoutId: request.workoutId, activity: request.activity, date: .now, activeSeconds: builder.elapsedTime(at: .now),
-            isPaused: session.state == .paused,
             heartRate: heartRate?.mostRecentQuantity()?.doubleValue(for: Self.bpm), heartRateDate: heartRate?.mostRecentQuantityDateInterval()?.end,
-            distanceMeters: distanceType(request.activity).flatMap { builder.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) },
             energyKcal: builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
         )
         onLive()
-    }
-
-    private func startRoute() {
-        guard let request, request.activity != .strength, !request.isIndoor else { return }
-        route = HKWorkoutRouteBuilder(healthStore: store, device: nil)
-        routePoints = 0
-        if location.authorizationStatus == .notDetermined { location.requestWhenInUseAuthorization() }
-        location.startUpdatingLocation()
     }
 
     // MARK: Finishing
 
     func finish(_ request: WatchRecordingRequest, at end: Date, details: WatchRecordingDetails) async -> WatchRecordingResult {
         guard let session, let builder else { return nothing(request, at: end) }
-        let route = route
         // From here on the end of the session is ours and not one to report.
         self.session = nil; self.builder = nil
-        location.stopUpdatingLocation()
         var end = max(end, request.startedAt.addingTimeInterval(1))
         if session.state == .paused {
-            // Ending while paused would count the pause as active time.
+            // Only a run or ride of version 2.9.0. Ending while paused would count the pause as active time.
             session.resume()
             try? await Task.sleep(for: .milliseconds(300))
             end = max(end, .now)
@@ -165,12 +125,9 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
             }
             try await builder.addMetadata(extra)
             guard let workout = try await builder.finishWorkout() else { return nothing(request, at: end) }
-            await lastRouteSave?.value
-            if routePoints > 0 { _ = try? await route?.finishRoute(with: workout, metadata: nil) } else { route?.discard() }
             return result(workout, request)
         } catch {
             builder.discardWorkout()
-            route?.discard()
             return nothing(request, at: end)
         }
     }
@@ -190,7 +147,6 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
             workoutId: request.workoutId, healthUUID: workout.uuid, activity: request.activity, start: workout.startDate, end: workout.endDate,
             activeSeconds: workout.duration,
             energyKcal: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
-            distanceMeters: distanceType(request.activity).flatMap { workout.statistics(for: $0)?.sumQuantity()?.doubleValue(for: .meter()) },
             averageHeartRate: heartRate?.averageQuantity()?.doubleValue(for: Self.bpm), maxHeartRate: heartRate?.maximumQuantity()?.doubleValue(for: Self.bpm)
         )
     }
@@ -198,7 +154,7 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
     /// Not in Apple Health, but with what was measured.
     private func nothing(_ request: WatchRecordingRequest, at end: Date) -> WatchRecordingResult {
         WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt, end: end,
-                             activeSeconds: live?.activeSeconds ?? end.timeIntervalSince(request.startedAt), energyKcal: live?.energyKcal, distanceMeters: live?.distanceMeters)
+                             activeSeconds: live?.activeSeconds ?? end.timeIntervalSince(request.startedAt), energyKcal: live?.energyKcal)
     }
 
     func discard() async {
@@ -206,14 +162,12 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
         self.session = nil; self.builder = nil
         session?.end()
         builder?.discardWorkout()
-        route?.discard()
-        location.stopUpdatingLocation()
         forget()
     }
 
     private func forget() {
         clock?.cancel(); clock = nil
-        session = nil; builder = nil; route = nil; request = nil; live = nil; lastRouteSave = nil
+        session = nil; builder = nil; request = nil; live = nil
     }
 
     func delete(_ recordings: [UUID]) async {
@@ -226,11 +180,8 @@ final class WatchHealthRecorder: NSObject, WatchRecording {
     /// watchOS allows one workout at a time: another app took over, or the system stopped it.
     private func endedByItself(at date: Date) async {
         guard let request, session != nil else { return }
-        guard request.activity != .strength else {
-            await discard()
-            return onEnded(WatchRecordingResult(workoutId: request.workoutId, activity: .strength, start: request.startedAt, end: date, activeSeconds: 0))
-        }
-        onEnded(await finish(request, at: date, details: .init(title: request.title)))
+        await discard()
+        onEnded(WatchRecordingResult(workoutId: request.workoutId, activity: request.activity, start: request.startedAt, end: date, activeSeconds: 0))
     }
 }
 
@@ -250,23 +201,4 @@ extension WatchHealthRecorder: HKWorkoutSessionDelegate {
 extension WatchHealthRecorder: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilderDidCollectEvent(_ builder: HKLiveWorkoutBuilder) {}
     nonisolated func workoutBuilder(_ builder: HKLiveWorkoutBuilder, didCollectDataOf types: Set<HKSampleType>) { Task { @MainActor in self.measure() } }
-}
-
-extension WatchHealthRecorder: CLLocationManagerDelegate {
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let usable = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 }
-        guard !usable.isEmpty else { return }
-        Task { @MainActor in
-            guard let route = self.route, self.session?.state == .running else { return }
-            self.routePoints += usable.count
-            let earlier = self.lastRouteSave
-            self.lastRouteSave = Task { await earlier?.value; try? await route.insertRouteData(usable) }
-        }
-    }
-
-    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        Task { @MainActor in if self.route != nil { self.location.startUpdatingLocation() } }
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }

@@ -3,6 +3,7 @@ import SwiftUI
 /// This week's goals and the streak, on the Workouts tab.
 struct WeeklyGoalsEntrySection: View {
     @EnvironmentObject private var analysis: AnalysisModel
+    @EnvironmentObject private var plans: PlansModel
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -29,7 +30,7 @@ struct WeeklyGoalsEntrySection: View {
                 ForEach(Array(week.days.enumerated()), id: \.offset) { index, day in
                     VStack(spacing: PGSpacing.xs) {
                         Text(WeeklyGoalsView.letters[index % 7]).font(PGFont.text(12)).foregroundStyle(PGColor.muted)
-                        GoalDot(status: day.state)
+                        GoalDot(status: plans.status(of: day))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -41,13 +42,13 @@ struct WeeklyGoalsEntrySection: View {
     }
 }
 
-/// The weekly goals calendar: a dot per day, a mark for the strength goal and one for the whole
-/// week. Read-only; the server decides what counts.
+/// The weekly goals calendar: a dot per day and a mark for the strength goal. Read-only; the server decides what counts.
 struct WeeklyGoalsView: View {
     static let letters = ["M", "T", "W", "T", "F", "S", "S"]
     private static let shownWeeks = 8
 
     @EnvironmentObject private var analysis: AnalysisModel
+    @EnvironmentObject private var plans: PlansModel
 
     var body: some View {
         AnalysisPage(title: "Weekly goals") {
@@ -67,7 +68,7 @@ struct WeeklyGoalsView: View {
         PGCard {
             HStack(alignment: .top) {
                 PGStat(label: "Strength streak", value: "\(progress.strengthStreak)", unit: progress.strengthStreak == 1 ? "week" : "weeks", size: 32)
-                PGStat(label: "Weeks on target", value: "\(progress.weeksOk)", unit: "of \(progress.weeksCompleted)", size: 32)
+                PGStat(label: "Weeks on target", value: "\(progress.completedWeeks.filter(\.strengthOk).count)", unit: "of \(progress.completedWeeks.count)", size: 32)
             }
         }
         PGCard {
@@ -77,7 +78,6 @@ struct WeeklyGoalsView: View {
                     Color.clear.frame(width: 60, height: 1)
                     ForEach(Self.letters.indices, id: \.self) { Text(Self.letters[$0]).frame(maxWidth: .infinity) }
                     Image(systemName: "dumbbell.fill").frame(width: 32)
-                    Image(systemName: "target").frame(width: 32)
                 }
                 .font(PGFont.text(12)).foregroundStyle(PGColor.muted).accessibilityHidden(true)
                 ForEach(progress.weeks.suffix(Self.shownWeeks)) { row($0) }
@@ -90,17 +90,16 @@ struct WeeklyGoalsView: View {
         HStack(spacing: 0) {
             Text(Self.weekLabel(week.start)).font(week.current ? PGFont.text(13, .semibold) : PGFont.text(13)).foregroundStyle(PGColor.ink)
                 .lineLimit(1).minimumScaleFactor(0.8).frame(width: 60, alignment: .leading)
-            ForEach(Array(week.days.enumerated()), id: \.offset) { _, day in GoalDot(status: day.state).frame(maxWidth: .infinity) }
+            ForEach(Array(week.days.enumerated()), id: \.offset) { _, day in GoalDot(status: plans.status(of: day)).frame(maxWidth: .infinity) }
             mark(week.strengthOk, pending: week.current).frame(width: 32)
-            mark(week.weekOk, pending: week.current).frame(width: 32)
         }
         .frame(minHeight: 32)
         .padding(.horizontal, week.current ? PGSpacing.sm : 0)
         .background(week.current ? PGColor.surfaceRaised : .clear, in: RoundedRectangle(cornerRadius: PGRadius.chip, style: .continuous))
         .padding(.horizontal, week.current ? -PGSpacing.sm : 0)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Week of \(Self.weekLabel(week.start)). \(week.days.filter { $0.state == .done }.count) training days. "
-            + "Strength goal \(outcome(week.strengthOk, week.current)). Whole week \(outcome(week.weekOk, week.current)).")
+        .accessibilityLabel("Week of \(Self.weekLabel(week.start)). \(week.days.filter { plans.status(of: $0) == .done }.count) training days. "
+            + "Strength goal \(outcome(week.strengthOk, week.current)).")
     }
 
     private func outcome(_ ok: Bool, _ pending: Bool) -> String { ok ? "reached" : pending ? "not reached yet" : "missed" }
@@ -119,17 +118,31 @@ struct WeeklyGoalsView: View {
                 }
             }
             AnalysisLegend(text: "Strength at least \(goals.minStrengthSessions) times") { Image(systemName: "dumbbell.fill").font(.system(size: 11)).foregroundStyle(PGColor.muted).frame(width: 16) }
-            AnalysisLegend(text: "Strength, plus 1 run of \(goals.longRunKm.formatted()) km or \(goals.shortRunsNeeded) of \(goals.shortRunKm.formatted()) km") {
-                Image(systemName: "target").font(.system(size: 11)).foregroundStyle(PGColor.muted).frame(width: 16)
-            }
         }
     }
 
     /// The Monday of the week, given as YYYY-MM-DD.
-    static func weekLabel(_ day: String) -> String {
+    static func weekLabel(_ day: String) -> String { date(day)?.formatted(.dateTime.day().month(.abbreviated)) ?? day }
+
+    static func date(_ day: String) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return day }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+        guard parts.count == 3 else { return nil }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+}
+
+extension PlansModel {
+    /// The server also counts runs and rides, done or planned. A day with only those is a rest day
+    /// here, unless strength was planned as well.
+    func status(of day: TrainingProgress.Day, now: Date = .now) -> TrainingProgress.Day.Status {
+        let date = WeeklyGoalsView.date(day.date)
+        var state = day.state
+        if state == .done, day.strengthDone == false {
+            guard day.planned != nil, let date else { return .rest }
+            state = date < Calendar.current.startOfDay(for: now) ? .missed : .planned
+        }
+        guard state == .planned || state == .missed, let date, stored.current.hidesEverything(on: date, shown: library) else { return state }
+        return .rest
     }
 }
 

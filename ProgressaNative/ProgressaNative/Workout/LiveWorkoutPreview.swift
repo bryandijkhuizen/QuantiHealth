@@ -1,5 +1,4 @@
 #if DEBUG
-import CoreLocation
 import Foundation
 
 /// Made-up data behind `--live-preview`, to look at the workout screens without an account or a server.
@@ -18,7 +17,7 @@ enum LiveWorkoutPreview {
         defaults.removePersistentDomain(forName: "progressa.live-preview")
         let cache = WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent("live-preview"))
         let live = LiveWorkoutModel(
-            defaults: defaults, heartRateSource: usesWatch ? nil : PreviewHeartRate(), healthStore: usesWatch ? StrengthHealthStore() : PreviewHealthStore(), outdoor: OutdoorSession(usesGPS: false),
+            defaults: defaults, heartRateSource: usesWatch ? nil : PreviewHeartRate(), healthStore: usesWatch ? StrengthHealthStore() : PreviewHealthStore(),
             watch: usesWatch ? PhoneWatchLink(transport: WatchConnectivityTransport.shared, defaults: defaults) : nil
         )
         let model = ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live)
@@ -35,20 +34,7 @@ enum LiveWorkoutPreview {
             id: "old", workoutId: "last", exerciseId: "bench", exerciseName: "Bench Press", weightType: .standard, weightKg: 80, reps: 8,
             createdAt: .now.addingTimeInterval(-600_000), workoutCreatedAt: nil
         )]
-        guard ProcessInfo.processInfo.arguments.contains("--outdoor") else { model.workoutRoute = "now"; return }
-        try? await Task.sleep(for: .seconds(2)) // the first screen has to be there before another can open
-        model.live.outdoor.open(.run, target: "8 km · Zone 2")
-        model.live.outdoor.start()
-        // Far too fast for a runner, so the times per kilometre show up within a minute.
-        let begin = Date.now
-        for step in 0... {
-            let meters = 2_600 + Double(step) * 60, angle = meters / 600
-            let center = CLLocationCoordinate2D(latitude: 52.3580 + 0.0054 * sin(angle), longitude: 4.8686 + 0.0088 * cos(angle))
-            model.live.outdoor.receive([CLLocation(
-                coordinate: center, altitude: 0, horizontalAccuracy: 6, verticalAccuracy: 5, timestamp: begin.addingTimeInterval(Double(step) + 0.1)
-            )])
-            try? await Task.sleep(for: .seconds(1))
-        }
+        model.workoutRoute = "now"
     }
 }
 

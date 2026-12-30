@@ -1,4 +1,3 @@
-import CoreLocation
 import XCTest
 @testable import ProgressaNative
 
@@ -49,91 +48,6 @@ final class TrainingAnalysisTests: XCTestCase {
         XCTAssertEqual(volume.change ?? 0, 0.25, accuracy: 0.001)
     }
 
-    // MARK: Performance
-
-    func testFastestSplitWindowSkipsPartialSplits() {
-        let splits = [(1000.0, 300.0), (1000, 290), (1000, 280), (1000, 310), (400, 100)].map { KilometerSplit(distanceMeters: $0.0, durationSeconds: $0.1) }
-        XCTAssertEqual(PerformanceMath.fastestSplitWindow(splits, kilometers: 2), 570)
-        XCTAssertNil(PerformanceMath.fastestSplitWindow(splits, kilometers: 5))
-    }
-
-    func testPaceBestsFallBackToWholeRunAverage() throws {
-        let bests = PerformanceMath.paceBests([AnalysisWorkout(id: "run", title: "Run", startTime: now, durationMinutes: 50, distanceMeters: 10_000, typeCode: 1)])
-        let tenK = try XCTUnwrap(bests.first { $0.kilometers == 10 })
-        XCTAssertEqual(tenK.seconds, 3000, accuracy: 0.01)
-        XCTAssertTrue(tenK.isEstimate)
-        XCTAssertNil(bests.first { $0.kilometers == 21 })
-    }
-
-    func testPowerCurveTakesBestRidePerWindow() {
-        func ride(_ id: String, _ fiveMinutes: Double) -> AnalysisWorkout {
-            AnalysisWorkout(id: id, title: "Ride", startTime: now, durationMinutes: 60, typeCode: 3,
-                            stravaPower: StravaPower(status: "matched", bestPowerWatts: ["300": fiveMinutes, "3600": nil]))
-        }
-        let curve = PerformanceMath.powerCurve([ride("a", 250), ride("b", 280)])
-        XCTAssertEqual(curve.map(\.seconds), [300])
-        XCTAssertEqual(curve.first?.watts, 280)
-    }
-
-    func testEfficiencyTrendRisesWhenSpeedPerBeatImproves() {
-        let runs = (0..<5).map { index in
-            AnalysisWorkout(id: "r\(index)", title: "Run", startTime: calendar.date(byAdding: .day, value: index * 7, to: now)!,
-                            durationMinutes: 50, distanceMeters: 10_000 + Double(index) * 200, averageHeartRate: 150, typeCode: 1)
-        }
-        let points = PerformanceMath.efficiency(runs, rides: false)
-        XCTAssertEqual(points.count, 5)
-        XCTAssertEqual(points[0].value, 200.0 / 150, accuracy: 0.0001)
-        XCTAssertGreaterThan(PerformanceMath.trendPercent(points)!, 5)
-    }
-
-    func testRideEfficiencyPrefersStravaPowerAndHeartRateFromAppleHealth() {
-        var ride = AnalysisWorkout(id: "a", title: "Ride", startTime: now, durationMinutes: 60, averageHeartRate: 140, typeCode: 3, avgPowerWatts: 150, normalizedPowerWatts: 170,
-                                   stravaPower: StravaPower(status: "matched", normalizedPowerWatts: 210, averageHeartRate: 100))
-        XCTAssertEqual(PerformanceMath.efficiency([ride], rides: true).first?.value, 1.5)
-        ride.stravaPower = nil
-        XCTAssertEqual(PerformanceMath.efficiency([ride], rides: true).first?.value ?? 0, 170.0 / 140, accuracy: 0.0001)
-    }
-
-    func testSplitsComeFromTheRouteAndNeverBridgeAGap() {
-        // 3 m/s: 1 km in 333.3 s.
-        func route(_ seconds: [Int]) -> [CLLocation] {
-            seconds.map { CLLocation(coordinate: .init(latitude: 52 + Double($0) * 3 / 111_194.93, longitude: 5), altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: now.addingTimeInterval(Double($0))) }
-        }
-        let splits = ActivityReadings.splits(route(Array(stride(from: 0, through: 700, by: 5))), events: [])
-        XCTAssertEqual(splits.count, 2)
-        XCTAssertEqual(splits[0].durationSeconds, 333.3, accuracy: 3)
-        XCTAssertTrue(ActivityReadings.splits(route([0, 5, 60, 65]), events: []).isEmpty)
-        let doubled = route([0, 5, 5, 10])
-        XCTAssertEqual(ActivityReadings.withoutDuplicates(doubled).count, 3)
-    }
-
-    func testNormalizedPowerNeedsEverySecond() {
-        func samples(_ count: Int) -> [ActivityReadings.PowerSample] {
-            (0..<count).map { .init(start: now.addingTimeInterval(Double($0)), end: now.addingTimeInterval(Double($0 + 1)), watts: 200) }
-        }
-        XCTAssertEqual(ActivityReadings.normalizedPower(samples(60), start: now, end: now.addingTimeInterval(60)) ?? 0, 200, accuracy: 0.001)
-        XCTAssertEqual(ActivityReadings.normalizedPower(samples(30), start: now, end: now.addingTimeInterval(30)) ?? 0, 200, accuracy: 0.001)
-        XCTAssertNil(ActivityReadings.normalizedPower(samples(60), start: now, end: now.addingTimeInterval(120)))
-        var gap = samples(60); gap.remove(at: 20)
-        XCTAssertNil(ActivityReadings.normalizedPower(gap, start: now, end: now.addingTimeInterval(59)))
-    }
-
-    func testCombinedWorkoutsReplaceTheirParts() {
-        func run(_ id: String, strava: Bool = false) -> AnalysisWorkout {
-            var run = AnalysisWorkout(id: id, title: "Run", startTime: now, durationMinutes: 30, distanceMeters: 5000, typeCode: 1)
-            run.isFromStrava = strava
-            return run
-        }
-        let data = PerformanceData(stravaConnected: true, power: ["A": StravaPower(status: "matched", normalizedPowerWatts: 200), "B": StravaPower(status: "unmatched")],
-                                   merged: [run("M")], hiddenWorkoutIds: ["P1", "P2"])
-        let health = [run("A", strava: true), run("B", strava: true), run("C", strava: true), run("D"), run("P1", strava: true), run("P2")]
-        let workouts = data.workouts(with: health)
-        XCTAssertEqual(Set(workouts.map(\.id)), ["A", "B", "C", "D", "M"])
-        XCTAssertEqual(workouts.first { $0.id == "A" }?.stravaPower?.normalizedPowerWatts, 200)
-        XCTAssertNil(workouts.first { $0.id == "B" }?.stravaPower)
-        XCTAssertEqual(data.neverMatched(in: health).map(\.id), ["C"])
-    }
-
     // MARK: Progress Index
 
     func testIndexSummaryAveragesTheChosenExercisesPerMuscleGroup() {
@@ -172,14 +86,10 @@ final class TrainingAnalysisTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "authorization"), "Bearer access-a")
         XCTAssertFalse(request.url?.absoluteString.contains("user-a") ?? true, "The sign-in alone says whose data it is")
 
-        AnalysisURLProtocol.response = (200, #"{"stravaConnected":true,"ftpWatts":null,"power":{"R":{"status":"matched","bestPowerWatts":{"300":280,"3600":null},"normalizedPowerWatts":230,"averageHeartRate":null},"X":{"status":"unmatched"}},"merged":[],"hiddenWorkoutIds":["P"]}"#)
-        let performance = try await service.performance(session: session)
-        XCTAssertEqual(performance.power["R"]?.bestPowerWatts?["300"], 280)
-        XCTAssertNil(performance.ftpWatts)
-
-        AnalysisURLProtocol.response = (200, #"{"goals":{"trackingStart":"2026-11-09","timeZone":"Europe/Amsterdam","minStrengthSessions":2,"strengthMinMinutes":20,"longRunKm":10,"shortRunKm":5,"shortRunsNeeded":2},"weeks":[{"week":1,"start":"2026-12-28","current":true,"days":[{"weekday":"ma","date":"2026-12-28","status":"done","planned":null}],"strengthSessions":1,"runs":[10.02],"rideCount":0,"rideMinutes":0,"strengthOk":false,"runOk":true,"weekOk":false}],"strengthStreak":3,"weeksOk":2,"weeksCompleted":7}"#)
+        AnalysisURLProtocol.response = (200, #"{"goals":{"trackingStart":"2026-11-09","timeZone":"Europe/Amsterdam","minStrengthSessions":2,"strengthMinMinutes":20,"longRunKm":10,"shortRunKm":5,"shortRunsNeeded":2},"weeks":[{"week":1,"start":"2026-12-28","current":true,"days":[{"weekday":"ma","date":"2026-12-28","status":"done","planned":null},{"weekday":"di","date":"2026-12-29","status":"done","planned":null,"strengthDone":false}],"strengthSessions":1,"runs":[10.02],"rideCount":0,"rideMinutes":0,"strengthOk":false,"runOk":true,"weekOk":false}],"strengthStreak":3,"weeksOk":2,"weeksCompleted":7}"#)
         let progress = try await service.trainingProgress(session: session)
         XCTAssertEqual(progress.currentWeek?.days.first?.state, .done)
+        XCTAssertEqual(progress.currentWeek?.days.map(\.strengthDone), [nil, false])
 
         AnalysisURLProtocol.response = (502, #"{"error":"Your training data could not be read. Try again later."}"#)
         do { _ = try await service.progressIndex(from: "2026-11-01", to: nil, session: session); XCTFail("Expected an error") }
@@ -192,7 +102,7 @@ final class TrainingAnalysisTests: XCTestCase {
     func testAnotherUserNeverSeesTheNumbersOfThePrevious() async {
         let service = FakeAnalysisService(), analysis = makeAnalysis(service)
         analysis.open(userId: "user-a")
-        await analysis.loadStrength(); await analysis.loadProgress(); await analysis.loadPerformance(days: 90)
+        await analysis.loadStrength(); await analysis.loadProgress()
         XCTAssertEqual(analysis.strength.count, 1)
         XCTAssertNotNil(analysis.progress)
 
@@ -201,7 +111,6 @@ final class TrainingAnalysisTests: XCTestCase {
         await analysis.loadStrength()
         XCTAssertTrue(analysis.strength.isEmpty)
         XCTAssertNil(analysis.progress)
-        XCTAssertTrue(analysis.health.isEmpty)
         XCTAssertEqual(analysis.strengthState, .idle)
     }
 
@@ -224,45 +133,15 @@ final class TrainingAnalysisTests: XCTestCase {
         XCTAssertEqual(analysis.progressState, .failed("No connection. Your statistics need the internet."))
     }
 
-    func testStravaIsAskedInSmallGroupsAndOnlyOnce() async {
-        let service = FakeAnalysisService(), health = FakeHealthService()
-        health.workouts = (0..<23).map { index in
-            var ride = AnalysisWorkout(id: "R\(index)", title: "Ride", startTime: .now, durationMinutes: 60, typeCode: 3)
-            ride.isFromStrava = true
-            return ride
-        }
-        service.performanceData = PerformanceData(stravaConnected: true)
-        let analysis = makeAnalysis(service, health)
-        analysis.open(userId: "user-a")
-        await analysis.loadPerformance(days: 90)
-        XCTAssertEqual(service.matched.map(\.count), [10, 10, 3])
-        XCTAssertEqual(PerformanceMath.powerCurve(analysis.performanceWorkouts).first?.watts, 250)
-        await analysis.loadPerformance(days: 30)
-        XCTAssertEqual(service.matched.count, 3)
-    }
-
-    func testAppleHealthIsOnlyReadAfterItWasAskedFor() async {
-        let health = FakeHealthService(), analysis = makeAnalysis(FakeAnalysisService(), health)
-        health.asks = true
-        health.workouts = [AnalysisWorkout(id: "R", title: "Run", startTime: .now, durationMinutes: 30, distanceMeters: 5000, typeCode: 1)]
-        analysis.open(userId: "user-a")
-        await analysis.loadPerformance(days: 90)
-        XCTAssertTrue(analysis.needsHealthPermission)
-        XCTAssertTrue(analysis.health.isEmpty)
-        await analysis.allowHealth(days: 90)
-        XCTAssertFalse(analysis.needsHealthPermission)
-        XCTAssertEqual(analysis.health.map(\.id), ["R"])
-    }
-
     // MARK: Helpers
 
     private func strength(daysAgo: Int, _ sets: [(Double, Int, Bool)]) -> AnalysisWorkout {
-        AnalysisWorkout(id: "w\(daysAgo)", title: "Strength", startTime: calendar.date(byAdding: .day, value: -daysAgo, to: now)!, durationMinutes: 45, typeCode: 5,
+        AnalysisWorkout(id: "w\(daysAgo)", title: "Strength", startTime: calendar.date(byAdding: .day, value: -daysAgo, to: now)!, durationMinutes: 45,
                         details: .init(exercises: [StrengthExercise(name: "Bench press", muscleGroup: "chest", sets: sets.map { StrengthSet(weightKg: $0.0, reps: $0.1, isWarmup: $0.2) })]))
     }
 
-    private func makeAnalysis(_ service: FakeAnalysisService, _ health: FakeHealthService? = nil) -> AnalysisModel {
-        let analysis = AnalysisModel(service: service, healthService: health ?? FakeHealthService())
+    private func makeAnalysis(_ service: FakeAnalysisService) -> AnalysisModel {
+        let analysis = AnalysisModel(service: service)
         analysis.session = { [session] _ in session }
         return analysis
     }
@@ -272,8 +151,6 @@ final class TrainingAnalysisTests: XCTestCase {
 private final class FakeAnalysisService: TrainingAnalysisServing {
     var errors: [Error] = []
     var beforeAnswer: (() -> Void)?
-    var performanceData = PerformanceData()
-    var matched: [[String]] = []
 
     private func check() throws {
         if !errors.isEmpty { throw errors.removeFirst() }
@@ -282,28 +159,13 @@ private final class FakeAnalysisService: TrainingAnalysisServing {
 
     func strengthHistory(since: Date, session: ProgressaSession) async throws -> [AnalysisWorkout] {
         try check()
-        return [AnalysisWorkout(id: "1", title: "Strength", startTime: .now, durationMinutes: 40, typeCode: 5, details: .init(exercises: []))]
+        return [AnalysisWorkout(id: "1", title: "Strength", startTime: .now, durationMinutes: 40, details: .init(exercises: []))]
     }
     func progressIndex(from: String?, to: String?, session: ProgressaSession) async throws -> StrengthIndex { try check(); return StrengthIndex(loggedDates: [], exercises: []) }
     func trainingProgress(session: ProgressaSession) async throws -> TrainingProgress {
         try check()
-        return TrainingProgress(goals: .init(minStrengthSessions: 2, longRunKm: 10, shortRunKm: 5, shortRunsNeeded: 2), weeks: [], strengthStreak: 0, weeksOk: 0, weeksCompleted: 0)
+        return TrainingProgress(goals: .init(minStrengthSessions: 2), weeks: [], strengthStreak: 0)
     }
-    func performance(session: ProgressaSession) async throws -> PerformanceData { try check(); return performanceData }
-    func matchStrava(_ workouts: [AnalysisWorkout], session: ProgressaSession) async throws -> [String: StravaPower] {
-        try check()
-        matched.append(workouts.map(\.id))
-        return Dictionary(uniqueKeysWithValues: workouts.map { ($0.id, StravaPower(status: "matched", bestPowerWatts: ["300": 250])) })
-    }
-}
-
-@MainActor
-private final class FakeHealthService: AnalysisHealthServing {
-    var asks = false
-    var workouts: [AnalysisWorkout] = []
-    func needsPermission() async -> Bool { asks }
-    func requestPermission() async throws { asks = false }
-    func activities(since: Date) async -> [AnalysisWorkout] { workouts }
 }
 
 private final class AnalysisURLProtocol: URLProtocol {

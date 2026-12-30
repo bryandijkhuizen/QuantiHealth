@@ -81,17 +81,14 @@ struct PlanCalendarView: View {
     private static func startOfMonth(_ date: Date) -> Date { Calendar.current.dateInterval(of: .month, for: date)?.start ?? date }
 }
 
-/// One session on a date: a day of a plan, a saved template or a run.
+/// One session on a date: a day of a plan or a saved template.
 private struct AddPlannedSessionView: View {
-    private enum Source: String, CaseIterable, Identifiable { case plan = "Plan", template = "Template", run = "Run"; var id: String { rawValue } }
+    private enum Source: String, CaseIterable, Identifiable { case plan = "Plan", template = "Template"; var id: String { rawValue } }
 
     @EnvironmentObject private var plans: PlansModel
     @Environment(\.dismiss) private var dismiss
     let date: Date
     @State private var source: Source = .plan
-    @State private var runName = "Easy run"
-    @State private var distance = "5"
-    @State private var style = "Zone 2"
 
     var body: some View {
         NavigationStack {
@@ -100,7 +97,6 @@ private struct AddPlannedSessionView: View {
                 switch source {
                 case .plan: planDays
                 case .template: templates
-                case .run: run
                 }
             }
             .navigationTitle(planDateText(date)).navigationBarTitleDisplayMode(.inline)
@@ -131,24 +127,11 @@ private struct AddPlannedSessionView: View {
         Section {
             if plans.library.templates.isEmpty { Text("Save a planned session as a template to use it again here.").foregroundStyle(PGColor.muted) }
             ForEach(plans.library.templates) { template in
-                row(template.name, template.kind.isEndurance ? template.runTarget?.shortSummary ?? "" : "\(template.exercises.count) exercise\(template.exercises.count == 1 ? "" : "s")") {
+                row(template.name, "\(template.exercises.count) exercise\(template.exercises.count == 1 ? "" : "s")") {
                     add(.template(templateId: template.id), week: 1)
                 }
             }
             .onDelete { offsets in for id in offsets.map({ plans.library.templates[$0].id }) { plans.deleteTemplate(id: id) } }
-        }
-    }
-
-    private var run: some View {
-        Section {
-            TextField("Name", text: $runName)
-            LabeledContent("Distance (km)") { TextField("None", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-            LabeledContent("Style") { TextField("Zone 2", text: $style).multilineTextAlignment(.trailing) }
-            Button("Add run") {
-                add(.adHocRun(name: runName.trimmingCharacters(in: .whitespacesAndNewlines),
-                              target: RunTarget(distanceKm: Double(distance.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 ? $0 : nil }, style: style)), week: 1)
-            }
-            .disabled(runName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
@@ -228,13 +211,10 @@ struct PlannedSessionView: View {
             }
         }
         .pgPlainRow()
-        Section { actions(session, training) } footer: {
+        Section { actions(training) } footer: {
             Text("This is a plan. It is logged only when you start it.").foregroundStyle(PGColor.muted)
         }
         .pgPlainRow()
-        if let target = training.runTarget {
-            Section { RunTargetView(target: target).padding(.vertical, PGSpacing.sm) } header: { Text("Target").pgHeader() }
-        }
         if !training.exercises.isEmpty {
             Section {
                 ForEach(training.exercises) { exercise in
@@ -254,41 +234,16 @@ struct PlannedSessionView: View {
         }
     }
 
-    @ViewBuilder private func actions(_ session: ScheduledSession, _ training: PlannedTraining) -> some View {
-        if !training.kind.isEndurance {
-            if let active = model.activeWorkout {
-                Button("Continue \(active.title)") { workoutId = active.id }.buttonStyle(.pgPrimary)
-                Text("Finish this workout before you start a planned one.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
-            } else {
-                Button { Task { await prepare(training) } } label: {
-                    HStack { if starting { ProgressView().tint(PGColor.onAccent) }; Label("Start workout", systemImage: "play.fill") }
-                }
-                .buttonStyle(.pgPrimary).disabled(starting || model.isChangingWorkout)
+    @ViewBuilder private func actions(_ training: PlannedTraining) -> some View {
+        if let active = model.activeWorkout {
+            Button("Continue \(active.title)") { workoutId = active.id }.buttonStyle(.pgPrimary)
+            Text("Finish this workout before you start a planned one.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
+        } else {
+            Button { Task { await prepare(training) } } label: {
+                HStack { if starting { ProgressView().tint(PGColor.onAccent) }; Label("Start workout", systemImage: "play.fill") }
             }
+            .buttonStyle(.pgPrimary).disabled(starting || model.isChangingWorkout)
         }
-        if let target = training.runTarget, training.kind != .strength {
-            let label = training.kind == .cycling ? "Record ride" : "Record run"
-            if target.indoor == true {
-                Text("Record this indoor session with your watch or trainer, then import it from Apple Health in Workouts.")
-                    .font(PGFont.caption()).foregroundStyle(PGColor.muted)
-            } else if training.kind == .hybrid {
-                Button { record(training) } label: { Label(label, systemImage: "location.fill") }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
-            } else {
-                Button { record(training) } label: { Label(label, systemImage: "location.fill") }.buttonStyle(.pgPrimary)
-            }
-            if #available(iOS 17.0, *), !ProcessInfo.processInfo.isiOSAppOnMac {
-                Button { Task { watchStatus = await PlanWatchWorkout.schedule(training, on: session.date) } } label: { Label("Send to Apple Watch", systemImage: "applewatch") }
-                    .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
-                if let watchStatus { Text(watchStatus).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-            }
-        } else if training.kind.isEndurance {
-            Button { record(training) } label: { Label("Record", systemImage: "location.fill") }.buttonStyle(.pgPrimary)
-        }
-    }
-
-    private func record(_ training: PlannedTraining) {
-        let target = training.runTarget.map { ([$0.shortSummary] + $0.targetLabels).filter { !$0.isEmpty }.joined(separator: " · ") }
-        Task { await model.openRecorder(training.kind == .cycling ? .cycle : .run, target: target) }
     }
 
     private func prepare(_ training: PlannedTraining) async {

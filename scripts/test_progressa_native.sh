@@ -20,8 +20,10 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/TrainingPlanTests \
   -only-testing:ProgressaNativeTests/RestTimerTests \
   -only-testing:ProgressaNativeTests/SetEntryTests \
-  -only-testing:ProgressaNativeTests/OutdoorSessionTests \
   -only-testing:ProgressaNativeTests/LiveWorkoutTests \
   -only-testing:ProgressaNativeTests/TrainingAnalysisTests \
+  -only-testing:ProgressaNativeTests/StrengthPlateauTests \
+  -only-testing:ProgressaNativeTests/SubscriptionTests \
+  -only-testing:ProgressaNativeTests/ProStoreTests \
   -only-testing:ProgressaNativeTests/WatchLinkTests \
   CODE_SIGNING_ALLOWED=NO

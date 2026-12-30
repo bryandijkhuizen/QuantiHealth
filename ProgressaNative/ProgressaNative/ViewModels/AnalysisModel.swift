@@ -1,7 +1,7 @@
 import Foundation
 
 /// Training statistics and weekly goals of the signed-in user. Nothing is stored on the phone: the
-/// numbers come from the server and Apple Health each time.
+/// numbers come from the server each time.
 @MainActor
 final class AnalysisModel: ObservableObject {
     enum LoadState: Equatable { case idle, loading, loaded, failed(String) }
@@ -14,11 +14,6 @@ final class AnalysisModel: ObservableObject {
     @Published private(set) var indexState: LoadState = .idle
     /// Tells the muscle group of an exercise.
     @Published private(set) var library: [ProgressaExerciseLibraryItem] = []
-    @Published private(set) var performance = PerformanceData()
-    @Published private(set) var performanceState: LoadState = .idle
-    @Published private(set) var health: [AnalysisWorkout] = []
-    @Published private(set) var isReadingHealth = false
-    @Published private(set) var needsHealthPermission = false
 
     /// A usable sign-in; `true` asks for a new token after the server refused the current one.
     var session: (Bool) async -> ProgressaSession? = { _ in nil }
@@ -27,15 +22,10 @@ final class AnalysisModel: ObservableObject {
 
     private(set) var userId: String?
     private let service: any TrainingAnalysisServing
-    private let healthService: any AnalysisHealthServing
     private var indexRequest = 0
-    private var healthRequest = 0
-    /// Looked up on Strava since the app started; a failed one is tried again next launch.
-    private var askedStrava: Set<String> = []
 
-    init(service: any TrainingAnalysisServing = TrainingAnalysisService(), healthService: any AnalysisHealthServing = AnalysisHealthKitService()) {
+    init(service: any TrainingAnalysisServing = TrainingAnalysisService()) {
         self.service = service
-        self.healthService = healthService
     }
 
     /// Called on every change of user: nobody sees numbers of the previous one.
@@ -46,16 +36,14 @@ final class AnalysisModel: ObservableObject {
         progress = nil; progressState = .idle
         index = nil; indexState = .idle; indexRequest += 1
         library = []
-        performance = PerformanceData(); performanceState = .idle
-        health = []; isReadingHealth = false; healthRequest += 1
-        askedStrava = []
     }
 
     // MARK: Loading
 
-    /// Always a year back, so another period needs no new request.
-    func loadStrength() async {
-        let since = Calendar.current.date(byAdding: .weekOfYear, value: -52, to: .now) ?? .distantPast
+    /// The free months, or with Pro everything, so another period needs no new request.
+    func loadStrength(everything: Bool = false) async {
+        let free = Calendar.current.date(byAdding: .weekOfYear, value: -ProFeature.freeWeeks, to: .now)
+        let since = everything ? Date(timeIntervalSince1970: 0) : free ?? .distantPast
         await load(\.strengthState) { try await self.service.strengthHistory(since: since, session: $0) } store: { self.strength = $0.filter { $0.details != nil } }
     }
 
@@ -76,50 +64,6 @@ final class AnalysisModel: ObservableObject {
         guard library.isEmpty, let userId else { return }
         let found = await exerciseLibrary()
         if self.userId == userId { library = found }
-    }
-
-    /// Performance of the last `days` days: Apple Health on this phone plus what the server adds.
-    func loadPerformance(days: Int) async {
-        async let server: Void = loadServerPerformance()
-        await readHealth(days: days)
-        await server
-        await matchStrava()
-    }
-
-    private func loadServerPerformance() async {
-        await load(\.performanceState) { try await self.service.performance(session: $0) } store: { self.performance = $0 }
-    }
-
-    func allowHealth(days: Int) async {
-        try? await healthService.requestPermission()
-        await readHealth(days: days)
-        await matchStrava()
-    }
-
-    var performanceWorkouts: [AnalysisWorkout] { performance.workouts(with: health) }
-
-    private func readHealth(days: Int) async {
-        healthRequest += 1
-        let request = healthRequest
-        needsHealthPermission = await healthService.needsPermission()
-        guard !needsHealthPermission, healthRequest == request else { return }
-        isReadingHealth = true
-        let since = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .distantPast
-        let found = await healthService.activities(since: since)
-        guard healthRequest == request else { return }
-        isReadingHealth = false
-        if !Task.isCancelled { health = found }
-    }
-
-    private func matchStrava() async {
-        guard let userId, performanceState == .loaded else { return }
-        while !Task.isCancelled {
-            let batch = Array(performance.neverMatched(in: health).filter { !askedStrava.contains($0.id) }.prefix(TrainingAnalysisService.maxStravaMatches))
-            guard !batch.isEmpty else { return }
-            askedStrava.formUnion(batch.map(\.id))
-            guard let found = try? await withSession(userId, { try await self.service.matchStrava(batch, session: $0) }), self.userId == userId else { return }
-            performance.power.merge(found) { _, new in new }
-        }
     }
 
     private func load<T>(_ state: ReferenceWritableKeyPath<AnalysisModel, LoadState>, isCurrent: () -> Bool = { true },

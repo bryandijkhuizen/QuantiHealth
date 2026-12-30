@@ -6,15 +6,14 @@ struct NewPlanView: View {
     @EnvironmentObject private var plans: PlansModel
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var type: TrainingPlanType = .strength
     @State private var weeks = 4
-    @State private var days = (1...3).map { NewPlanView.emptyDay($0, .strength) }
+    @State private var days = (1...3).map { NewPlanView.emptyDay($0) }
     @State private var note = ""
     @State private var editing: EditedPlanDay?
     @State private var schedulingPlan: TrainingPlan?
 
-    private static func emptyDay(_ index: Int, _ kind: TrainingPlanType) -> PlanDay {
-        PlanDay(id: UUID().uuidString, week: 1, index: index, name: "Day \(index)", kind: kind, runTarget: nil, notes: nil, exercises: [])
+    private static func emptyDay(_ index: Int) -> PlanDay {
+        PlanDay(id: UUID().uuidString, week: 1, index: index, name: "Day \(index)", kind: .strength, runTarget: nil, notes: nil, exercises: [])
     }
 
     var body: some View {
@@ -22,12 +21,11 @@ struct NewPlanView: View {
             PGForm {
                 Section {
                     TextField("Name, such as Push / Pull / Legs", text: $name)
-                    Picker("Type", selection: $type) { ForEach(TrainingPlanType.allCases) { Text($0.title).tag($0) } }
                     Stepper("\(weeks) week\(weeks == 1 ? "" : "s")", value: $weeks, in: 1...16)
                     Stepper("\(days.count) session\(days.count == 1 ? "" : "s") a week", value: Binding(
                         get: { days.count },
                         set: { count in
-                            while days.count < count { days.append(Self.emptyDay(days.count + 1, type)) }
+                            while days.count < count { days.append(Self.emptyDay(days.count + 1)) }
                             if days.count > count { days.removeLast(days.count - count) }
                         }
                     ), in: 1...7)
@@ -38,7 +36,7 @@ struct NewPlanView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(day.name).font(PGFont.headline()).foregroundStyle(PGColor.ink)
-                                    Text(day.isIncomplete ? (day.kind.isEndurance ? "Set a target" : "Add exercises") : day.summary)
+                                    Text(day.exercises.isEmpty ? "Add exercises" : day.summary)
                                         .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                                 }
                                 Spacer()
@@ -62,7 +60,6 @@ struct NewPlanView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() }.disabled(cleanName.isEmpty) }
             }
-            .onChange(of: type) { type in for index in days.indices { days[index].kind = type } }
             .sheet(item: $editing) { edited in
                 PlanDayEditor(planId: nil, edited: edited) { day in
                     if let index = days.firstIndex(where: { $0.id == day.id }) { days[index] = day }
@@ -80,12 +77,12 @@ struct NewPlanView: View {
     private func save() -> TrainingPlan {
         let cleanNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let plan = TrainingPlan(
-            id: UUID().uuidString, name: cleanName, type: type, weeksCount: weeks, sessionsPerWeek: days.count,
+            id: UUID().uuidString, name: cleanName, type: .strength, weeksCount: weeks, sessionsPerWeek: days.count,
             progressionNote: cleanNote.isEmpty ? nil : cleanNote, status: .draft, source: .app, sourceClient: nil,
             createdAt: PlansModel.now, reviewedAt: PlansModel.now,
             days: (1...weeks).flatMap { week in days.map { $0.copy(week: week) } }
         )
-        plans.save(plan)
+        plans.add(plan)
         return plan
     }
 }
@@ -97,14 +94,12 @@ struct EditPlanView: View {
     @Environment(\.dismiss) private var dismiss
     let plan: TrainingPlan
     @State private var name: String
-    @State private var type: TrainingPlanType
     @State private var weeks: Int
     @State private var note: String
 
     init(plan: TrainingPlan) {
         self.plan = plan
         _name = State(initialValue: plan.name)
-        _type = State(initialValue: plan.type)
         _weeks = State(initialValue: plan.weeksCount)
         _note = State(initialValue: plan.progressionNote ?? "")
     }
@@ -114,11 +109,11 @@ struct EditPlanView: View {
             PGForm {
                 Section {
                     TextField("Name", text: $name)
-                    Picker("Type", selection: $type) { ForEach(TrainingPlanType.allCases) { Text($0.title).tag($0) } }
                     Stepper("\(weeks) week\(weeks == 1 ? "" : "s")", value: $weeks, in: 1...max(16, plan.weeksCount))
                 } footer: {
                     if weeks > plan.weeksCount { Text("New weeks start as a copy of week \(plan.weeksCount). Reschedule the plan to put them on your calendar.").foregroundStyle(PGColor.muted) }
-                    if weeks < plan.weeksCount { Text("The last \(plan.weeksCount - weeks) week(s) and their planned sessions are removed.").foregroundStyle(PGColor.danger) }
+                    if weeks < plan.weeksCount { Text("The last \(plan.weeksCount - weeks) week(s) and their planned sessions are removed."
+                        + (plans.wholePlan(plan.id)?.hasHiddenTraining(afterWeek: weeks) == true ? " This also counts for runs and rides, which Progressa does not show." : "")).foregroundStyle(PGColor.danger) }
                 }
                 Section { TextField("Progression", text: $note, axis: .vertical).lineLimit(2...6) } header: { Text("Progression").pgHeader() }
             }
@@ -134,22 +129,24 @@ struct EditPlanView: View {
     }
 
     private func save() {
-        // The plan as it is now: a sync may have changed it while this screen was open.
-        guard let current = plans.library.plan(plan.id) else { return }
         let cleanNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        var next = current.resized(toWeeks: weeks)
-        next.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        next.type = type
-        next.progressionNote = cleanNote.isEmpty ? nil : cleanNote
-        plans.save(next)
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Changes the plan as it is now: a sync may have changed it while this screen was open.
+        plans.update(plan.id) { plan in
+            if weeks != plan.weeksCount { plan = plan.resized(toWeeks: weeks) }
+            plan.name = cleanName
+            plan.progressionNote = cleanNote.isEmpty ? nil : cleanNote
+        }
     }
 }
 
+/// Changes to the whole plan. Days without strength are not on screen, so these leave them alone.
 extension TrainingPlan {
+    /// New weeks copy the strength days of the last week.
     func resized(toWeeks weeks: Int) -> TrainingPlan {
         var plan = self
         plan.days.removeAll { $0.week > weeks }
-        let last = days(inWeek: weeksCount)
+        let last = days(inWeek: weeksCount).filter(\.hasStrength)
         if weeks > weeksCount { for week in (weeksCount + 1)...weeks { plan.days += last.map { $0.copy(week: week) } } }
         plan.weeksCount = weeks
         plan.updateSessionsPerWeek()
@@ -159,30 +156,51 @@ extension TrainingPlan {
     /// Saves a day; with `laterWeeks` the same day of every following week gets the same training.
     func saving(_ day: PlanDay, laterWeeks: Bool) -> TrainingPlan {
         var plan = self
-        if let index = plan.days.firstIndex(where: { $0.id == day.id }) { plan.days[index] = day } else { plan.days.append(day) }
+        if let index = plan.days.firstIndex(where: { $0.id == day.id }) { plan.days[index].take(day, exercises: day.exercises) }
+        else {
+            var new = day
+            new.index = plan.freeIndex(day.index, week: day.week)
+            plan.days.append(new)
+        }
         if laterWeeks, day.week < weeksCount {
             for week in (day.week + 1)...weeksCount {
-                if let index = plan.days.firstIndex(where: { $0.week == week && $0.index == day.index }) {
-                    // The day keeps its id, so its place on the calendar stays.
-                    let known = plan.days[index]
-                    plan.days[index] = PlanDay(id: known.id, week: week, index: known.index, name: day.name, kind: day.kind, runTarget: day.runTarget,
-                                               notes: day.notes, exercises: day.exercises.map { $0.copy() }, weekday: day.weekday)
-                } else { plan.days.append(day.copy(week: week)) }
+                // A known day keeps its id, so its place on the calendar stays.
+                if let index = plan.days.firstIndex(where: { $0.week == week && $0.index == day.index && $0.hasStrength }) {
+                    plan.days[index].take(day, exercises: day.exercises.map { $0.copy() })
+                } else if plan.days(inWeek: week).count < 7 { plan.days.append(day.copy(week: week, index: plan.freeIndex(day.index, week: week))) }
             }
         }
         plan.updateSessionsPerWeek()
         return plan
     }
 
+    /// Of a day with a run after the exercises only the exercises go.
     func removing(_ day: PlanDay, laterWeeks: Bool) -> TrainingPlan {
         var plan = self
-        plan.days.removeAll { $0.id == day.id || (laterWeeks && $0.week > day.week && $0.index == day.index) }
+        func matches(_ other: PlanDay) -> Bool {
+            other.id == day.id || (laterWeeks && other.week > day.week && other.index == day.index && other.hasStrength)
+        }
+        plan.days.removeAll { matches($0) && ($0.runTarget == nil || $0.kind == .strength) }
+        for index in plan.days.indices where matches(plan.days[index]) { plan.days[index].exercises = [] }
         plan.updateSessionsPerWeek()
         return plan
     }
 
-    private mutating func updateSessionsPerWeek() {
+    private func freeIndex(_ wanted: Int, week: Int) -> Int {
+        let taken = days(inWeek: week).map(\.index)
+        return taken.contains(wanted) ? (taken.max() ?? 0) + 1 : wanted
+    }
+
+    mutating func updateSessionsPerWeek() {
         sessionsPerWeek = max(1, Dictionary(grouping: days, by: \.week).values.map(\.count).max() ?? sessionsPerWeek)
+    }
+}
+
+private extension PlanDay {
+    /// What the day editor changes; the kind and a run after the exercises stay.
+    mutating func take(_ edited: PlanDay, exercises: [PlannedExercise]) {
+        name = edited.name; notes = edited.notes; weekday = edited.weekday
+        self.exercises = exercises
     }
 }
 
@@ -202,7 +220,6 @@ struct PlanDayEditor: View {
     let isNew: Bool
     var onSave: ((PlanDay) -> Void)?
     @State private var day: PlanDay
-    @State private var target: TargetDraft
     @State private var laterWeeks = false
     @State private var pickingExercise = false
     @State private var copyingWorkout = false
@@ -215,7 +232,6 @@ struct PlanDayEditor: View {
         var day = edited.day
         day.exercises.sort { $0.order < $1.order }
         _day = State(initialValue: day)
-        _target = State(initialValue: TargetDraft(day.runTarget))
     }
 
     private var hasLaterWeeks: Bool { planId.flatMap { plans.library.plan($0) }.map { day.week < $0.weeksCount } ?? false }
@@ -225,14 +241,12 @@ struct PlanDayEditor: View {
             PGForm {
                 Section {
                     TextField("Name, such as Legs", text: $day.name)
-                    Picker("Type", selection: $day.kind) { ForEach(TrainingPlanType.allCases) { Text($0.title).tag($0) } }
                     Picker("Weekday", selection: $day.weekday) {
                         Text("Any day").tag(nil as String?)
                         ForEach(Array(PlanDay.weekdayKeys.enumerated()), id: \.element) { index, key in Text(Calendar.planWeekdays[index]).tag(Optional(key)) }
                     }
                 }
-                if day.kind != .strength { TargetFields(target: $target, isRide: day.kind == .cycling) }
-                if !day.kind.isEndurance { exercises }
+                exercises
                 Section { TextField("Notes", text: Binding(get: { day.notes ?? "" }, set: { day.notes = $0.isEmpty ? nil : $0 }), axis: .vertical).lineLimit(2...6) } header: { Text("Notes").pgHeader() }
                 if hasLaterWeeks {
                     Section { Toggle("Also use this in later weeks", isOn: $laterWeeks) } footer: {
@@ -247,7 +261,7 @@ struct PlanDayEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save(); dismiss() }.disabled(day.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !target.isValid)
+                    Button("Save") { save(); dismiss() }.disabled(day.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .sheet(isPresented: $pickingExercise) {
@@ -260,7 +274,7 @@ struct PlanDayEditor: View {
             .sheet(isPresented: $copyingWorkout) { CopyWorkoutSheet { day.exercises = $0 } }
             .confirmationDialog("Remove this day?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button(laterWeeks ? "Remove from this and later weeks" : "Remove day", role: .destructive) {
-                    if let planId, let plan = plans.library.plan(planId) { plans.save(plan.removing(day, laterWeeks: laterWeeks)) }
+                    if let planId { plans.remove(day, planId: planId, laterWeeks: laterWeeks) }
                     dismiss()
                 }
             } message: { Text("Its planned sessions are removed too.") }
@@ -283,10 +297,8 @@ struct PlanDayEditor: View {
     private func save() {
         for index in day.exercises.indices { day.exercises[index].order = index }
         day.name = day.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        day.runTarget = day.kind == .strength ? nil : target.value
         if let onSave { onSave(day); return }
-        guard let planId, let plan = plans.library.plan(planId) else { return }
-        plans.save(plan.saving(day, laterWeeks: laterWeeks))
+        if let planId { plans.save(day, planId: planId, laterWeeks: laterWeeks) }
     }
 }
 
@@ -314,73 +326,6 @@ private struct PlannedExerciseEditor: View {
                 Text(exercise.targetLabel).font(PGFont.caption()).foregroundStyle(PGColor.muted)
             }
         }
-    }
-}
-
-/// The target of a run or ride as text fields. Steps from an assistant stay as they are.
-struct TargetDraft: Equatable {
-    var distance = "", minutes = "", style = "", paceMin = "", paceMax = "", hrMax = "", powerMin = "", powerMax = "", about = ""
-    var indoor = false
-    private(set) var original: RunTarget?
-
-    init(_ target: RunTarget?) {
-        original = target
-        guard let target else { return }
-        func text(_ value: Double?) -> String { value.map { String(format: "%g", $0) } ?? "" }
-        distance = text(target.distanceKm); minutes = text(target.durationMin); style = target.style
-        paceMin = target.paceMin ?? ""; paceMax = target.paceMax ?? ""
-        hrMax = target.hrMax.map(String.init) ?? ""; powerMin = target.powerWMin.map(String.init) ?? ""; powerMax = target.powerWMax.map(String.init) ?? ""
-        about = target.description ?? ""; indoor = target.indoor ?? false
-    }
-
-    var isValid: Bool {
-        [distance, minutes].allSatisfy { Self.blank($0) || (Self.number($0) ?? 0) > 0 }
-            && [hrMax, powerMin, powerMax].allSatisfy { Self.blank($0) || (Int($0.trimmingCharacters(in: .whitespaces)) ?? 0) > 0 }
-            && [paceMin, paceMax].allSatisfy { Self.blank($0) || $0.trimmingCharacters(in: .whitespaces).range(of: #"^\d{1,2}:[0-5]\d$"#, options: .regularExpression) != nil }
-    }
-
-    /// Nil when nothing was filled in.
-    var value: RunTarget? {
-        func optional(_ text: String) -> String? { Self.blank(text) ? nil : text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        guard original?.structure != nil || indoor || [distance, minutes, style, paceMin, paceMax, hrMax, powerMin, powerMax, about].contains(where: { !Self.blank($0) }) else { return nil }
-        return RunTarget(
-            distanceKm: Self.number(distance), style: optional(style) ?? "", durationMin: Self.number(minutes), paceMin: optional(paceMin), paceMax: optional(paceMax),
-            hrMax: optional(hrMax).flatMap(Int.init), powerWMin: optional(powerMin).flatMap(Int.init), powerWMax: optional(powerMax).flatMap(Int.init),
-            description: optional(about), indoor: indoor ? true : original?.indoor.map { _ in false }, platform: original?.platform, structure: original?.structure
-        )
-    }
-
-    private static func blank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private static func number(_ text: String) -> Double? { Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")) }
-}
-
-private struct TargetFields: View {
-    @Binding var target: TargetDraft
-    let isRide: Bool
-
-    var body: some View {
-        Section {
-            field("Distance (km)", $target.distance, .decimalPad)
-            field("Time (min)", $target.minutes, .decimalPad)
-            field("Style", $target.style, .default, prompt: "Zone 2")
-            if isRide {
-                field("Power from (W)", $target.powerMin, .numberPad)
-                field("Power to (W)", $target.powerMax, .numberPad)
-            } else {
-                field("Fastest pace (/km)", $target.paceMin, .numbersAndPunctuation, prompt: "5:30")
-                field("Slowest pace (/km)", $target.paceMax, .numbersAndPunctuation, prompt: "6:00")
-            }
-            field("Max heart rate", $target.hrMax, .numberPad)
-            Toggle("Indoor", isOn: $target.indoor)
-            TextField("Description", text: $target.about, axis: .vertical).lineLimit(1...5)
-        } header: { Text("Target").pgHeader() } footer: {
-            if !target.isValid { Text("Use numbers, and a pace such as 5:30.").foregroundStyle(PGColor.danger) }
-            else if target.original?.structure != nil { Text("The steps of this session stay as they are.").foregroundStyle(PGColor.muted) }
-        }
-    }
-
-    private func field(_ title: String, _ text: Binding<String>, _ keyboard: UIKeyboardType, prompt: String = "None") -> some View {
-        LabeledContent(title) { TextField(prompt, text: text).keyboardType(keyboard).multilineTextAlignment(.trailing) }
     }
 }
 
@@ -437,6 +382,7 @@ private struct CopyWorkoutSheet: View {
 
 // MARK: Schedule
 
+/// Schedules the whole plan, so runs and rides in it get their dates too, and shows the strength part.
 struct SchedulePlanView: View {
     @EnvironmentObject private var plans: PlansModel
     @Environment(\.dismiss) private var dismiss
@@ -469,6 +415,8 @@ struct SchedulePlanView: View {
 
     var body: some View {
         let sessions = sessions
+        let strengthDays = plan.days.filter(\.hasStrength)
+        let shown = sessions.filter { session in strengthDays.contains { session.source == .plan(planId: plan.id, dayId: $0.id) } }
         NavigationStack {
             PGForm {
                 Section {
@@ -482,20 +430,22 @@ struct SchedulePlanView: View {
                         Toggle("Skip days that already have a session", isOn: $skipBusyDays)
                     }
                 } footer: {
-                    if isFixed { Text("This plan sets its own weekdays. Days before the start date are left out.").foregroundStyle(PGColor.muted) }
+                    let notes = [isFixed ? "This plan sets its own weekdays. Days before the start date are left out." : nil,
+                                 plan.hasHiddenTraining() ? "Runs and rides in this plan get a date too. Progressa does not show them." : nil].compactMap { $0 }
+                    if !notes.isEmpty { Text(notes.joined(separator: " ")).foregroundStyle(PGColor.muted) }
                 }
                 Section {
-                    ForEach(sessions.prefix(6)) { session in
+                    ForEach(shown.prefix(6)) { session in
                         LabeledContent(planDateText(session.date), value: plan.days.first { session.source == .plan(planId: plan.id, dayId: $0.id) }?.name ?? "")
                     }
-                    if sessions.count > 6 { Text("and \(sessions.count - 6) more, until \(planDateText(sessions.last?.date ?? start))").foregroundStyle(PGColor.muted) }
+                    if shown.count > 6 { Text("and \(shown.count - 6) more, until \(planDateText(shown.last?.date ?? start))").foregroundStyle(PGColor.muted) }
                 } header: { Text("Preview").pgHeader() }
                 Section {
-                    Button("Add \(sessions.count) session\(sessions.count == 1 ? "" : "s") to calendar") {
+                    Button("Add \(shown.count) session\(shown.count == 1 ? "" : "s") to calendar") {
                         plans.schedule(planId: plan.id, sessions: sessions)
                         dismiss()
                     }
-                    .buttonStyle(.pgPrimary).disabled(sessions.isEmpty)
+                    .buttonStyle(.pgPrimary).disabled(shown.isEmpty)
                 } footer: {
                     Text("This only plans. Nothing is logged until you start a workout. Upcoming sessions of this plan are replaced.").foregroundStyle(PGColor.muted)
                 }

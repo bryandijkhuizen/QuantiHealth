@@ -56,14 +56,6 @@ struct WatchMetric: View {
 enum WatchText {
     static func heartRate(_ live: WatchLive?) -> String { live?.heartRate.map { "\(Int($0.rounded()))" } ?? "––" }
     static func energy(_ kcal: Double?) -> String { kcal.map { "\(Int($0.rounded()))" } ?? "––" }
-    static func distance(_ meters: Double?) -> String { String(format: "%.2f", (meters ?? 0) / 1_000) }
-
-    /// Minutes per kilometre on foot, km/h on the bike.
-    static func speed(_ activity: WatchActivity, meters: Double?, seconds: TimeInterval) -> (value: String, unit: String) {
-        guard let meters, meters >= 50, seconds > 0 else { return ("––", activity == .ride ? "km/h" : "/km") }
-        if activity == .ride { return (String(format: "%.1f", meters / seconds * 3.6), "km/h") }
-        return (OutdoorTrack.timeText(seconds / (meters / 1_000)), "/km")
-    }
 
     static func set(_ values: SetValues, _ rules: SetFieldRules) -> String {
         let reps = values.reps.map(String.init) ?? "–"

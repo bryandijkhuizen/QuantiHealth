@@ -16,13 +16,11 @@
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSUserActivityTypes</key><array><string>com.progressa.activeWorkout</string></array>
 <key>NSCameraUsageDescription</key><string>Progressa uses the camera to scan barcodes for food tracking.</string>
-<key>NSHealthShareUsageDescription</key><string>Progressa reads the workout, distance, route, heart-rate, cycling power and energy data you choose to share, to show and compare your workouts.</string>
-<key>NSHealthUpdateUsageDescription</key><string>Progressa writes workouts you record and body measurements you log to Apple Health, after you allow it.</string>
-<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Progressa may use your location to record an active workout when the app is not visible.</string>
-<key>NSLocationWhenInUseUsageDescription</key><string>Progressa uses your location to record and visualise workout routes.</string>
+<key>NSHealthShareUsageDescription</key><string>Progressa reads the workout, heart-rate and energy data you choose to share, to show it with your strength workouts.</string>
+<key>NSHealthUpdateUsageDescription</key><string>Progressa writes strength workouts you log and body measurements you log to Apple Health, after you allow it.</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>Progressa needs permission to save workout exports to your photo library.</string>
 <key>NSPhotoLibraryUsageDescription</key><string>Progressa lets you select profile and post images from your photo library.</string>
-<key>UIBackgroundModes</key><array><string>location</string><string>remote-notification</string></array>
+<key>UIBackgroundModes</key><array><string>remote-notification</string></array>
 <key>UILaunchScreen</key><dict/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

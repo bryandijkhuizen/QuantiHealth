@@ -61,10 +61,10 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 - [~] Apple Health permission flow exists; dedicated settings/status screen remains.
 - [x] Import HealthKit workout sessions and persist health metadata. `T`
 - [x] Link/unlink an existing workout to Health data. `T`
-- [x] Heart rate, calories, duration, distance and GPS route map in imported/linked workout detail.
+- [x] Heart rate, calories and duration in imported/linked workout detail. Distance and route maps were removed on purpose: Progressa is strength only.
 - [ ] Apple Watch workout draft transfer and pending-import flow.
 - [x] WatchConnectivity companion target and workout recording (`ProgressaWatch`).
-- [~] Route visualization: imported-workout and shared-post route maps render from HealthKit/snapshot GPS; foreground GPS workout recording (saves an HKWorkout + route to Apple Health, then imports) exists; background tracking remains. `T`
+- [x] Route maps and GPS recording: removed on purpose, Progressa is strength only.
 
 ## 6. Social feed and posts
 
@@ -95,7 +95,7 @@ Gates: `T` automated tests, `L` verified against live backend, `D` verified on a
 ## 8. Statistics and plateaus
 
 - [x] Strength overview and personal records. `T`
-- [x] Cardio session overview. `T`
+- [x] Cardio session overview: removed on purpose, Progressa is strength only.
 - [~] Progress charts/date ranges and detailed exercise progression remain.
 - [~] Split analytics remains less detailed than Flutter.
 - [ ] Plateau detection pages, preferences and deep links.

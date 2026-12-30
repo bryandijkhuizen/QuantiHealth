@@ -2,44 +2,55 @@ import Charts
 import SwiftUI
 
 /// Estimated 1RM per exercise (best set per workout), hard sets per muscle group per week, and
-/// volume against the 4 weeks before.
+/// volume against the 4 weeks before. The last 3 months of the first are free, the rest is Pro.
 struct StrengthProgressView: View {
     @EnvironmentObject private var model: ProgressaModel
     @EnvironmentObject private var analysis: AnalysisModel
     @Environment(\.pgAccent) private var accent
-    @State private var weeks = 12
+    @EnvironmentObject private var pro: SubscriptionModel
+    /// 0 is everything.
+    @State private var weeks = ProFeature.freeWeeks
     @State private var exerciseKey: String?
     @State private var selection: Date?
 
     private var visible: [AnalysisWorkout] {
+        guard weeks > 0 else { return analysis.strength }
         let since = Calendar.current.date(byAdding: .weekOfYear, value: -weeks, to: .now) ?? .distantPast
         return analysis.strength.filter { $0.startTime >= since }
     }
+
+    private var isLocked: Bool { !pro.isPro && (weeks == 0 || weeks > ProFeature.freeWeeks) }
 
     var body: some View {
         let workouts = visible
         let options = StrengthProgressMath.exerciseOptions(workouts)
         AnalysisPage(title: "Strength progress") {
             Picker("Period", selection: $weeks) {
-                Text("4W").tag(4); Text("12W").tag(12); Text("6M").tag(26); Text("1Y").tag(52)
+                Text("4W").tag(4); Text("3M").tag(ProFeature.freeWeeks); Text("6M").tag(26); Text("1Y").tag(52); Text("All").tag(0)
             }
             .pickerStyle(.segmented)
-            if case let .failed(text) = analysis.strengthState, analysis.strength.isEmpty {
-                AnalysisNotice(kind: .failed(text) { Task { await analysis.loadStrength() } })
+            if isLocked {
+                ProGate(feature: .fullHistory) { EmptyView() }
+            } else if case let .failed(text) = analysis.strengthState, analysis.strength.isEmpty {
+                AnalysisNotice(kind: .failed(text) { Task { await load() } })
             } else if analysis.strengthState != .loaded, analysis.strength.isEmpty {
                 AnalysisNotice(kind: .loading("Loading your workouts…"))
             } else if let option = options.first(where: { $0.key == exerciseKey }) ?? options.first {
                 strengthCard(option, options, workouts)
-                muscleCard(workouts)
-                volumeCard
             } else {
                 AnalysisNotice(kind: .empty("No weighted working sets in this period."))
             }
+            if !pro.isPro || !analysis.strength.isEmpty {
+                ProGate(feature: .plateaus) { PlateauCard(workouts: analysis.strength) }
+                ProGate(feature: .muscleGroups) { muscleCard(workouts); volumeCard }
+            }
         }
         .onChange(of: weeks) { _ in selection = nil }
-        .refreshable { await analysis.loadStrength() }
-        .task { await analysis.loadStrength() }
+        .refreshable { await load() }
+        .task(id: pro.isPro) { await load() }
     }
+
+    private func load() async { await analysis.loadStrength(everything: pro.isPro) }
 
     // MARK: Estimated 1RM
 
@@ -66,7 +77,7 @@ struct StrengthProgressView: View {
                 PGStat(label: "Estimated 1RM", value: best ?? "–", unit: unit, size: 32)
                 if let first = reliable.first, let last = reliable.last, reliable.count > 1 {
                     let change = last.e1rm - first.e1rm
-                    Text("\(change >= 0 ? "↑" : "↓") \(number(abs(change))) \(unit) in \(weeks) weeks")
+                    Text("\(change >= 0 ? "↑" : "↓") \(number(abs(change))) \(unit) \(period)")
                         .font(PGFont.captionBold()).foregroundStyle(change >= 0 ? PGColor.success : PGColor.warning)
                 }
             }
@@ -120,7 +131,7 @@ struct StrengthProgressView: View {
             }
         }
         .chartYScale(domain: domain(points))
-        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine().foregroundStyle(PGColor.line); AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisGridLine().foregroundStyle(PGColor.line); AxisValueLabel(format: isLong(points) ? .dateTime.month(.abbreviated).year(.twoDigits) : .dateTime.day().month(.abbreviated)) } }
         .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine().foregroundStyle(PGColor.line); AxisValueLabel() } }
         // chartXSelection needs iOS 17; a tap also leaves scrolling alone.
         .chartOverlay { proxy in
@@ -134,6 +145,11 @@ struct StrengthProgressView: View {
             }
         }
         .frame(height: 180)
+    }
+
+    private func isLong(_ points: [StrengthProgressMath.SessionPoint]) -> Bool {
+        guard let first = points.first, let last = points.last else { return false }
+        return last.date.timeIntervalSince(first.date) > 300 * 86_400
     }
 
     private func nearest(_ points: [StrengthProgressMath.SessionPoint], to date: Date) -> StrengthProgressMath.SessionPoint? {
@@ -154,7 +170,7 @@ struct StrengthProgressView: View {
     // MARK: Sets per muscle group
 
     private func muscleCard(_ workouts: [AnalysisWorkout]) -> some View {
-        let groups = StrengthProgressMath.setsPerMuscleGroup(workouts, weeks: min(weeks, 12))
+        let groups = StrengthProgressMath.setsPerMuscleGroup(workouts, weeks: weeks == 0 ? 12 : min(weeks, 12))
         let behind = groups.filter { $0.average >= 3 && Double($0.thisWeek) <= $0.average - 2 }
             .max { $0.average - Double($0.thisWeek) < $1.average - Double($1.thisWeek) }
         return PGCard {
@@ -222,9 +238,29 @@ struct StrengthProgressView: View {
                         .font(PGFont.caption()).foregroundStyle(PGColor.muted)
                 }
             }
+            ForEach(StrengthProgressMath.volumePerMuscleGroup(analysis.strength).prefix(8)) { group in
+                HStack(spacing: PGSpacing.sm) {
+                    Text(group.name).font(PGFont.captionBold()).foregroundStyle(PGColor.ink).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text("\(whole(group.currentKg)) \(unit)").font(PGFont.captionBold()).foregroundStyle(PGColor.ink)
+                    Text(group.change.map { "\($0 >= 0 ? "+" : "−")\(Int((abs($0) * 100).rounded()))%" } ?? "new")
+                        .font(PGFont.caption()).foregroundStyle(PGColor.muted).frame(width: 56, alignment: .trailing)
+                }
+                .frame(minHeight: 28)
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 
+    private var period: String {
+        switch weeks {
+        case 0: "since your first workout"
+        case 52: "in 1 year"
+        case 26: "in 6 months"
+        case ProFeature.freeWeeks: "in 3 months"
+        default: "in \(weeks) weeks"
+        }
+    }
     private var unit: String { model.workoutWeightUnit }
     private func shown(_ kg: Double) -> Double { model.workoutWeightForDisplay(kg) }
     private func number(_ kg: Double) -> String { shown(kg).formatted(.number.precision(.fractionLength(0...1))) }

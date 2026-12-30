@@ -37,7 +37,7 @@ final class LiveWorkoutTests: XCTestCase {
 
         await sync.finished(done)
         XCTAssertEqual(store.synced, ["w"])
-        store.other = ProgressaHealthSession(workoutUUID: UUID(), start: start, end: now, activityType: "Strength Training", calories: nil, distanceMeters: nil)
+        store.other = ProgressaHealthSession(workoutUUID: UUID(), start: start, end: now, activityType: "Strength Training", calories: nil)
         await sync.recheck([done]); await sync.recheck([done])
         XCTAssertEqual(links, ["w"])
 
@@ -60,7 +60,7 @@ final class LiveWorkoutTests: XCTestCase {
 
     func testFinishingKeepsOneRealDurationAndStopsTheRest() async throws {
         let store = FakeHealthStore(), alerts = FakeAlerts()
-        let live = LiveWorkoutModel(defaults: defaults, alerts: alerts, heartRateSource: FakeHeartRate(), healthStore: store, outdoor: OutdoorSession(usesGPS: false))
+        let live = LiveWorkoutModel(defaults: defaults, alerts: alerts, heartRateSource: FakeHeartRate(), healthStore: store)
         let service = FakeWorkoutService()
         let model = ProgressaModel(workoutService: service, workoutCache: WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)), live: live)
         model.session = ProgressaSession(accessToken: "a", refreshToken: "r", userId: "u", expiresAt: .distantFuture)
@@ -87,7 +87,7 @@ final class LiveWorkoutTests: XCTestCase {
     }
 
     func testTheRestStartsAfterASetOnlyWhenAsked() async {
-        let live = LiveWorkoutModel(defaults: defaults, alerts: FakeAlerts(), heartRateSource: FakeHeartRate(), healthStore: FakeHealthStore(), outdoor: OutdoorSession(usesGPS: false))
+        let live = LiveWorkoutModel(defaults: defaults, alerts: FakeAlerts(), heartRateSource: FakeHeartRate(), healthStore: FakeHealthStore())
         live.sets.onSetLogged()
         XCTAssertNil(live.rest.countdown)
         live.rest.settings.startsAfterSet = true
@@ -109,18 +109,6 @@ final class LiveWorkoutTests: XCTestCase {
     }
 
     // MARK: Live Activity
-
-    func testThePausedLiveActivityStandsStillAndContinuesWhereItWas() {
-        var track = OutdoorTrack(startedAt: start)
-        track.pause(at: start.addingTimeInterval(100))
-        let now = start.addingTimeInterval(400)
-        let paused = LiveActivityItem.outdoor(id: "o", activity: .run, track: track, isPaused: true, heartRate: nil, now: now)
-        XCTAssertEqual(paused.pausedElapsed, 100)
-        track.resume(at: now)
-        let resumed = LiveActivityItem.outdoor(id: "o", activity: .run, track: track, isPaused: false, heartRate: nil, now: now)
-        XCTAssertNil(resumed.pausedElapsed)
-        XCTAssertEqual(now.timeIntervalSince(resumed.timerStart), 100)
-    }
 
     func testHeartRateIsDroppedWhenOldAndMeasurementsDoNotFloodTheActivity() throws {
         let reading = HeartRateReading(bpm: 128, date: start)

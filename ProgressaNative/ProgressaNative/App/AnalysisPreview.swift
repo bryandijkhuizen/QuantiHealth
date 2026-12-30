@@ -2,9 +2,8 @@
 import SwiftUI
 
 /// The statistics screens with made-up data and no sign-in or server:
-/// `--analysis-preview <strength|index|performance|goals|stats|workouts>`, with `--analysis-empty`
-/// for a new user, `--analysis-offline` for no connection and `--analysis-permission` before Apple
-/// Health was asked for.
+/// `--analysis-preview <strength|index|goals|stats|workouts>`, with `--analysis-empty` for a new user
+/// and `--analysis-offline` for no connection, and `--pro` for someone with Pro.
 struct AnalysisPreview: View {
     private static let arguments = ProcessInfo.processInfo.arguments
     static var isActive: Bool { arguments.contains("--analysis-preview") }
@@ -14,12 +13,12 @@ struct AnalysisPreview: View {
     init() {
         _model = StateObject(wrappedValue: {
             let data = PreviewAnalysisData(
-                isEmpty: Self.arguments.contains("--analysis-empty"), isOffline: Self.arguments.contains("--analysis-offline"),
-                asksPermission: Self.arguments.contains("--analysis-permission")
+                isEmpty: Self.arguments.contains("--analysis-empty"), isOffline: Self.arguments.contains("--analysis-offline")
             )
-            let analysis = AnalysisModel(service: data, healthService: data)
-            let model = ProgressaModel(analysis: analysis)
+            let analysis = AnalysisModel(service: data)
+            let model = ProgressaModel(analysis: analysis, subscription: ProPreview.makeModel(Self.arguments.contains("--pro") ? "yearly" : "free"))
             analysis.session = { _ in ProgressaSession(accessToken: "", refreshToken: "", userId: "preview", expiresAt: .distantFuture) }
+            model.subscription.session = { _ in ProPreview.session }
             analysis.exerciseLibrary = { PreviewAnalysisData.library }
             analysis.open(userId: "preview")
             return model
@@ -30,21 +29,20 @@ struct AnalysisPreview: View {
         NavigationStack {
             switch UserDefaults.standard.string(forKey: "-analysis-preview") ?? "stats" {
             case "strength": StrengthProgressView()
-            case "index": ProgressIndexView()
-            case "performance": PerformanceView()
+            case "index": ProgressIndexPage()
             case "goals": WeeklyGoalsView()
             case "workouts": ProgressaWorkoutsView()
             default: ProgressaStatsView()
             }
         }
-        .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis)
+        .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis).environmentObject(model.subscription)
+        .task { await model.subscription.refresh() }
     }
 }
 
-private struct PreviewAnalysisData: TrainingAnalysisServing, AnalysisHealthServing {
+private struct PreviewAnalysisData: TrainingAnalysisServing {
     var isEmpty = false
     var isOffline = false
-    var asksPermission = false
 
     static let lifts: [(id: String, name: String, muscle: String, start: Double, gain: Double)] = [
         ("bench", "Bench Press", "chest", 70, 0.7), ("squat", "Back Squat", "legs", 95, 1.3), ("row", "Barbell Row", "back", 60, 0.5),
@@ -68,7 +66,7 @@ private struct PreviewAnalysisData: TrainingAnalysisServing, AnalysisHealthServi
                 let reps = index % 11 == 4 ? 14 : 5 + index % 4
                 return StrengthExercise(name: lift.name, muscleGroup: lift.muscle, sets: (0..<(3 + (index + offset) % 2)).map { _ in StrengthSet(weightKg: weight, reps: reps) })
             }
-            return AnalysisWorkout(id: "log\(index)", title: "Strength", startTime: day(ago), durationMinutes: 55, typeCode: 5, details: .init(exercises: exercises))
+            return AnalysisWorkout(id: "log\(index)", title: "Strength", startTime: day(ago), durationMinutes: 55, details: .init(exercises: exercises))
         }
     }
 
@@ -97,38 +95,10 @@ private struct PreviewAnalysisData: TrainingAnalysisServing, AnalysisHealthServi
             }
             let strengthOk = !isEmpty && index != 2 && ago > 0
             return .init(week: index + 1, start: text(start), current: ago == 0, days: days, strengthSessions: isEmpty ? 0 : strengthOk ? 2 : 1,
-                         runs: [], strengthOk: strengthOk, runOk: index % 3 != 1, weekOk: strengthOk && index % 3 != 1)
+                         strengthOk: strengthOk)
         }
-        return TrainingProgress(goals: .init(minStrengthSessions: 2, longRunKm: 10, shortRunKm: 5, shortRunsNeeded: 2), weeks: weeks,
-                                strengthStreak: isEmpty ? 0 : 4, weeksOk: isEmpty ? 0 : 4, weeksCompleted: isEmpty ? 0 : 7)
-    }
-
-    func performance(session: ProgressaSession) async throws -> PerformanceData {
-        try check()
-        guard !isEmpty else { return PerformanceData() }
-        let power = (0..<12).map { index -> (String, StravaPower) in
-            let less = Double(index)
-            let best: [String: Double?] = ["5": 690 + Double(index * 9 % 40), "60": 410 - less, "300": 305 - less, "1200": 262, "3600": index == 3 ? 238 : nil]
-            return ("ride\(index)", StravaPower(status: "matched", bestPowerWatts: best, normalizedPowerWatts: 205 - less * 1.5, averageHeartRate: 141))
-        }
-        return PerformanceData(stravaConnected: true, ftpWatts: 250, power: Dictionary(uniqueKeysWithValues: power))
-    }
-
-    func matchStrava(_ workouts: [AnalysisWorkout], session: ProgressaSession) async throws -> [String: StravaPower] { [:] }
-
-    func needsPermission() async -> Bool { asksPermission }
-    func requestPermission() async throws {}
-    func activities(since: Date) async -> [AnalysisWorkout] {
-        guard !isEmpty else { return [] }
-        let runs = (0..<14).map { index -> AnalysisWorkout in
-            let kilometres = index == 6 ? 22 : 6 + index % 5 * 2
-            let pace = 318 + Double(index) * 2, distance = Double(kilometres) * 1000
-            let splits = (0..<kilometres).map { KilometerSplit(distanceMeters: 1000, durationSeconds: pace + Double($0 % 4) * 3) }
-            return AnalysisWorkout(id: "run\(index)", title: "Running", startTime: day(index * 6 + 2), durationMinutes: distance / 1000 * pace / 60,
-                                   distanceMeters: distance, averageHeartRate: 148, typeCode: 1, kilometerSplits: splits)
-        }
-        let rides = (0..<12).map { AnalysisWorkout(id: "ride\($0)", title: "Cycling", startTime: day($0 * 7 + 3), durationMinutes: 75, distanceMeters: 34_000, averageHeartRate: 142, typeCode: 3) }
-        return (runs + rides).filter { $0.startTime >= since }
+        return TrainingProgress(goals: .init(minStrengthSessions: 2), weeks: weeks,
+                                strengthStreak: isEmpty ? 0 : 4)
     }
 }
 #endif

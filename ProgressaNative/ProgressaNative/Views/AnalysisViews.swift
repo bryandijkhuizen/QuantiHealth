@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AnalysisRoute: Hashable { case strengthProgress, performance, progressIndex, weeklyGoals }
+enum AnalysisRoute: Hashable { case strengthProgress, progressIndex, weeklyGoals }
 
 extension View {
     /// The statistics screens, for every tab that links to them.
@@ -8,8 +8,7 @@ extension View {
         navigationDestination(for: AnalysisRoute.self) { route in
             switch route {
             case .strengthProgress: StrengthProgressView()
-            case .performance: PerformanceView()
-            case .progressIndex: ProgressIndexView()
+            case .progressIndex: ProgressIndexPage()
             case .weeklyGoals: WeeklyGoalsView()
             }
         }
@@ -18,16 +17,22 @@ extension View {
 
 /// The way from Stats to the detailed statistics.
 struct AnalysisEntrySection: View {
+    @EnvironmentObject private var pro: SubscriptionModel
+
     var body: some View {
         Section {
             row(.strengthProgress, "Strength progress", "Estimated 1RM, sets per muscle group and volume", "chart.line.uptrend.xyaxis")
-            row(.progressIndex, "Progress Index", "Every exercise against where you started", "chart.bar.fill")
-            row(.performance, "Performance", "Fastest times, power curve and efficiency", "speedometer")
+            row(.progressIndex, "Progress Index", "Every exercise against where you started", "chart.bar.fill", needsPro: true)
         } header: { Text("Progress").pgHeader() }
     }
 
-    private func row(_ route: AnalysisRoute, _ title: String, _ subtitle: String, _ systemImage: String) -> some View {
-        NavigationLink(value: route) { PGNavRow(title: title, subtitle: subtitle, systemImage: systemImage) }
+    private func row(_ route: AnalysisRoute, _ title: String, _ subtitle: String, _ systemImage: String, needsPro: Bool = false) -> some View {
+        NavigationLink(value: route) {
+            HStack {
+                PGNavRow(title: title, subtitle: subtitle, systemImage: systemImage)
+                if needsPro, pro.access == .free { Spacer(minLength: 0); PGTag("Pro", accent: true) }
+            }
+        }
     }
 }
 

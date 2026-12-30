@@ -1,5 +1,4 @@
 import AuthenticationServices
-import CoreLocation
 import Foundation
 import UIKit
 
@@ -7,7 +6,7 @@ import UIKit
 final class ProgressaModel: ObservableObject {
     enum ProfileState: Equatable { case loading, required, complete, failed }
 
-    @Published var session: ProgressaSession? { didSet { if session != nil { isBootstrapped = true }; plans.open(userId: session?.userId); analysis.open(userId: session?.userId) } }
+    @Published var session: ProgressaSession? { didSet { if session != nil { isBootstrapped = true }; plans.open(userId: session?.userId); analysis.open(userId: session?.userId); subscription.open(userId: session?.userId) } }
     /// True when this launch restored a session saved by an earlier run (not a fresh install).
     @Published private(set) var launchedWithSavedSession = false
     @Published var profile: ProgressaProfile? {
@@ -17,13 +16,15 @@ final class ProgressaModel: ObservableObject {
     let plans: PlansModel
     /// Training statistics and weekly goals.
     let analysis: AnalysisModel
+    /// Progressa Pro.
+    let subscription: SubscriptionModel
     /// A plan opened from a progressa://plans/<id> link.
     @Published var linkedPlan: LinkedPlan?
     @Published var profileState: ProfileState = .loading
     @Published var workouts: [ProgressaWorkout] = [] { didSet { live.workoutsChanged() } }
     @Published var workoutRoute: String?
     @Published private(set) var isChangingWorkout = false
-    /// Everything that runs during a workout: rest timer, unsaved sets, outdoor recording, Live Activity.
+    /// Everything that runs during a workout: rest timer, unsaved sets, Live Activity.
     let live: LiveWorkoutModel
     var activeWorkout: ProgressaWorkout? { workouts.first(where: \.isInProgress) }
     @Published var routines: [ProgressaRoutine] = []
@@ -35,7 +36,6 @@ final class ProgressaModel: ObservableObject {
     @Published var isLoading = false
     @Published var workoutSyncState: WorkoutSyncState = .idle
     @Published var statsSets: [ProgressaSetStat] = []
-    @Published var cardioSessions: [ProgressaCardioSession] = []
     @Published var measurements: [ProgressaMeasurement] = []
     @Published var isLoadingStats = false
     @Published var isLoadingMeasurements = false
@@ -66,6 +66,7 @@ final class ProgressaModel: ObservableObject {
         plans: PlansModel? = nil,
         live: LiveWorkoutModel? = nil,
         analysis: AnalysisModel? = nil,
+        subscription: SubscriptionModel? = nil,
         openURL: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
         self.openURL = openURL
@@ -80,9 +81,11 @@ final class ProgressaModel: ObservableObject {
         self.plans = plans ?? PlansModel()
         self.live = live ?? LiveWorkoutModel()
         self.analysis = analysis ?? AnalysisModel()
+        self.subscription = subscription ?? SubscriptionModel()
         self.live.attach(to: self)
         self.plans.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
+        self.subscription.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.exerciseLibrary = { [weak self] in await self?.searchExercises("") ?? [] }
         self.plans.onMessage = { [weak self] in self?.message = $0 }
     }
@@ -302,7 +305,7 @@ final class ProgressaModel: ObservableObject {
     func deleteAccount() async -> Bool {
         isLoading = true; defer { isLoading = false }
         guard let session = await validWorkoutSession() else { return false }
-        do { try await client.deleteAccount(session: session); plans.forget(); signOut(); return true }
+        do { try await client.deleteAccount(session: session); plans.forget(); subscription.forget(); signOut(); return true }
         catch { message = "Account deletion failed. \(friendly(error))"; return false }
     }
 
@@ -321,7 +324,6 @@ final class ProgressaModel: ObservableObject {
         healthSessions = []
         healthMetadata = [:]
         statsSets = []
-        cardioSessions = []
         measurements = []
         Task { await ProgressaAvatarService.shared.clearCache() }
     }
@@ -354,11 +356,6 @@ final class ProgressaModel: ObservableObject {
             statsSets = try await statsMeasurementsService.fetchAllSets(session: session)
         } catch {
             message = "Strength statistics could not be loaded. \(friendly(error))"
-        }
-        do {
-            cardioSessions = try await statsMeasurementsService.fetchCardio(session: session)
-        } catch {
-            if statsSets.isEmpty { message = "Cardio statistics could not be loaded. \(friendly(error))" }
         }
     }
 
@@ -454,35 +451,6 @@ final class ProgressaModel: ObservableObject {
         } catch { message = "Apple Health details could not be loaded." }
     }
 
-    /// Local Apple Health GPS route for a linked/imported workout, matched on its time window.
-    func healthRoute(for metadata: ProgressaHealthMetadata) async -> [CLLocationCoordinate2D] {
-        await healthKitService.routeCoordinates(matching: metadata.start, end: metadata.end)
-    }
-
-    func prepareRecordingAuthorization() async {
-        try? await healthKitService.requestRecordingAuthorization()
-    }
-
-    /// Saves a recorded workout in Apple Health and Progressa and opens it. Returns what went wrong
-    /// when it is saved nowhere, so the recording can be kept.
-    func saveRecording(_ recording: OutdoorRecording, inHealth: Bool) async -> String? {
-        let health: ProgressaHealthSession
-        if inHealth {
-            do { health = try await healthKitService.saveRecordedWorkout(recording) }
-            catch { return "Apple Health did not accept this workout. Allow Progressa to write workouts in the Health app, or save it in Progressa only." }
-        } else {
-            health = ProgressaHealthSession(
-                workoutUUID: UUID(), start: recording.track.startedAt, end: recording.end,
-                activityType: ProgressaHealthKitService.activityName(recording.activity.hkType), calories: nil,
-                distanceMeters: recording.track.distanceMeters, activeSeconds: Int(recording.activeSeconds)
-            )
-        }
-        if let id = await importHealthSession(health) { workoutRoute = id; return nil }
-        guard inHealth else { message = nil; return "The workout could not be saved. Check your connection and try again." }
-        message = "Your workout is saved in Apple Health, but could not be added to Progressa. Import it later with + in Workouts."
-        return nil
-    }
-
     /// Links a workout found in Apple Health without the user asking. A link they made themselves stays.
     func linkFoundHealthSession(_ health: ProgressaHealthSession, workoutId: String, replacing: Bool) async -> Bool {
         guard let session = await validWorkoutSession() else { return false }
@@ -528,17 +496,16 @@ final class ProgressaModel: ObservableObject {
         catch { message = "The Apple Health link could not be removed." }
     }
 
-    /// `id` is the workout id made on the Apple Watch, so importing again cannot add it twice.
-    func importHealthSession(_ health: ProgressaHealthSession, id: String? = nil, quietly: Bool = false) async -> String? {
+    func importHealthSession(_ health: ProgressaHealthSession) async -> String? {
         guard let session = await validWorkoutSession() else { return nil }
         isLoadingHealth = true; defer { isLoadingHealth = false }
         do {
-            let workout = try await healthMetadataService.importWorkout(health: health, id: id, heartRate: heartRate(of: health), session: session)
+            let workout = try await healthMetadataService.importWorkout(health: health, heartRate: heartRate(of: health), session: session)
             replace(workout)
             try? workoutCache.save(workouts, userId: session.userId)
             await loadHealthMetadata(workoutId: workout.id)
             return workout.id
-        } catch { if !quietly { message = "The Apple Health workout could not be imported. \(friendly(error))" }; return nil }
+        } catch { message = "The Apple Health workout could not be imported. \(friendly(error))"; return nil }
     }
 
     func loadRoutine(id: String) async -> ProgressaRoutineDetail? {
@@ -660,7 +627,15 @@ final class ProgressaModel: ObservableObject {
         }
     }
 
+    /// One workout at a time, also with the Apple Watch: one that was started there comes first.
+    private func canStartNextToWatch() async -> Bool {
+        guard activeWorkout == nil, let problem = await live.watch?.settleWatchStart() else { return true }
+        message = problem
+        return false
+    }
+
     func createWorkout(title: String, createdAt: Date, exercises: [ProgressaExerciseInput]) async -> String? {
+        guard await canStartNextToWatch() else { return nil }
         if let activeWorkout {
             guard exercises.isEmpty else { message = "Finish your current workout before starting a routine."; return nil }
             return activeWorkout.id
@@ -768,6 +743,7 @@ final class ProgressaModel: ObservableObject {
 
     /// Starts a normal workout with the planned exercises and sets. The plan itself stays as it is.
     func startPlannedWorkout(_ training: PlannedTraining, exercises: [String: ProgressaExerciseLibraryItem]) async -> String? {
+        guard await canStartNextToWatch() else { return nil }
         guard activeWorkout == nil else { message = "Finish your current workout before starting a planned one."; return nil }
         guard let session = await validWorkoutSession() else {
             if self.session != nil { message = "Starting a planned workout needs a connection." }
@@ -1008,11 +984,6 @@ final class ProgressaModel: ObservableObject {
     func handle(url: URL) {
         if url.scheme == "progressa", url.host == "workout", let id = url.pathComponents.dropFirst().first {
             workoutRoute = id
-            return
-        }
-        // The outdoor Live Activity: back to the recording.
-        if url.scheme == "progressa", url.host == "record" {
-            if live.outdoor.isActive { live.outdoor.isPresented = true }
             return
         }
         if url.scheme == "progressa", url.host == "plans", let id = url.pathComponents.dropFirst().first {

@@ -16,11 +16,8 @@ final class PhoneWatchLink: ObservableObject {
         var planned: [WatchPlannedSession] = []
         /// Workouts the watch is recording and has not reported yet.
         var onWatch: [String] = []
-        /// What the watch recorded along with an outdoor workout of the phone.
-        var results: [WatchRecordingResult] = []
-        /// Outdoor workouts recorded on the phone, and those it saved in Apple Health itself.
+        /// Runs and rides version 2.9.0 recorded on the phone. What the watch still says about them is ignored.
         var phoneOutdoors: [String] = []
-        var savedByPhone: [String] = []
         /// Started on the watch, or the watch was woken for it already.
         var knownToWatch: [String] = []
         var lastWorkout: WatchActiveWorkout?
@@ -36,7 +33,6 @@ final class PhoneWatchLink: ObservableObject {
     private let storage: WatchLinkStorage
     private let now: () -> Date
     private let wakeWatch: (WatchActivity) -> Void
-    private let recordingWait: TimeInterval
     private weak var model: ProgressaModel?
     private weak var workouts: LiveWorkoutModel?
     private var saved: Saved
@@ -51,13 +47,13 @@ final class PhoneWatchLink: ObservableObject {
 
     static let storageKey = "progressa.watch.link"
     static let startWindow: TimeInterval = 120
+    static let waitingStartWindow: TimeInterval = 12 * 3_600
 
-    init(transport: any WatchTransport, defaults: UserDefaults = .standard, recordingWait: TimeInterval = 20,
+    init(transport: any WatchTransport, defaults: UserDefaults = .standard,
          now: @escaping () -> Date = { Date() }, wakeWatch: @escaping (WatchActivity) -> Void = PhoneWatchLink.startWatchApp) {
         self.transport = transport
         self.now = now
         self.wakeWatch = wakeWatch
-        self.recordingWait = recordingWait
         storage = WatchLinkStorage(defaults: defaults)
         saved = storage.read(Self.storageKey) ?? Saved()
     }
@@ -65,7 +61,7 @@ final class PhoneWatchLink: ObservableObject {
     nonisolated static func startWatchApp(_ activity: WatchActivity) {
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = activity.hkType
-        configuration.locationType = activity == .strength ? .indoor : .outdoor
+        configuration.locationType = .indoor
         HKHealthStore().startWatchApp(with: configuration) { _, _ in }
     }
 
@@ -87,7 +83,7 @@ final class PhoneWatchLink: ObservableObject {
         transport.onChange = { [weak self] in self?.connectionChanged() }
         let changes: [AnyPublisher<Void, Never>] = [
             workouts.rest.$settings.map { _ in }.eraseToAnyPublisher(), workouts.sets.objectWillChange.map { _ in }.eraseToAnyPublisher(),
-            workouts.outdoor.$phase.map { _ in }.eraseToAnyPublisher(), workouts.health.$isEnabled.map { _ in }.eraseToAnyPublisher(),
+            workouts.health.$isEnabled.map { _ in }.eraseToAnyPublisher(),
             model.$session.map { _ in }.eraseToAnyPublisher(), model.$profile.map { _ in }.eraseToAnyPublisher(),
             model.$workoutSyncState.map { _ in }.eraseToAnyPublisher(), model.plans.$stored.map { _ in }.eraseToAnyPublisher(),
         ]
@@ -111,12 +107,9 @@ final class PhoneWatchLink: ObservableObject {
     }
 
     /// The watch measures this moment and taps the wrist itself, so the phone does not have to.
-    var watchAlertsRest: Bool { live?.isCurrent(at: now()) == true }
+    var watchAlertsRest: Bool { live?.activity == .strength && live?.isCurrent(at: now()) == true }
 
     var usesPoundsOnWatch: Bool { settings.weightUnit == .profile ? model?.measurementUnitSystem == .imperial : settings.weightUnit == .lb }
-
-    /// An outdoor workout started on the watch, which the phone does not record itself.
-    var outdoorOnWatch: WatchLive? { live.flatMap { $0.activity != .strength && $0.workoutId != workouts?.outdoor.id ? $0 : nil } }
 
     // MARK: Telling the watch
 
@@ -183,12 +176,6 @@ final class PhoneWatchLink: ObservableObject {
 
     private func currentWorkout() -> WatchActiveWorkout? {
         guard let model, let workouts, model.session != nil else { return nil }
-        let outdoor = workouts.outdoor
-        if let track = outdoor.track, outdoor.phase == .recording || outdoor.phase == .paused {
-            remember(outdoor.id, in: \.phoneOutdoors)
-            return WatchActiveWorkout(id: outdoor.id, activity: WatchActivity(outdoor.activity), title: outdoor.activity.rawValue,
-                                      startedAt: track.startedAt, isPaused: outdoor.phase == .paused, target: outdoor.target)
-        }
         guard let workout = model.activeWorkout else {
             // The workouts could not be read yet, for example because the phone is locked.
             var isKnown = !model.workouts.isEmpty
@@ -219,13 +206,9 @@ final class PhoneWatchLink: ObservableObject {
     }
 
     private func end(_ workout: WatchActiveWorkout) {
-        // Not finished or thrown away by anyone: this app was stopped during the workout and lost its
-        // recording. The watch still has one and carries on alone.
-        if workout.activity != .strength, workouts?.outdoor.id != workout.id, !saved.ended.contains(where: { $0.id == workout.id }), !saved.savedByPhone.contains(workout.id) {
-            return saved.phoneOutdoors.removeAll { $0 == workout.id }
-        }
-        let end = workout.activity == .strength ? model?.workout(id: workout.id)?.endedAt : nil
-        ended(workout.id, at: end)
+        // A run or ride from version 2.9.0. The watch may still be recording it, and saves it by itself.
+        guard workout.activity == .strength else { return }
+        ended(workout.id, at: model?.workout(id: workout.id)?.endedAt)
     }
 
     private func ended(_ id: String, at end: Date?) {
@@ -278,14 +261,7 @@ final class PhoneWatchLink: ObservableObject {
     }
 
     private func planned(_ session: ScheduledSession, _ training: PlannedTraining) async -> WatchPlannedSession {
-        let isStrength = !training.kind.isEndurance && (training.kind == .strength || !training.exercises.isEmpty)
-        var result = WatchPlannedSession(id: session.id, date: session.date, title: training.title, subtitle: training.subtitle,
-                                         activity: isStrength ? .strength : training.kind == .cycling ? .ride : .run)
-        guard isStrength else {
-            result.isIndoor = training.runTarget?.indoor == true
-            result.target = training.runTarget.map { ([$0.shortSummary] + $0.targetLabels).filter { !$0.isEmpty }.joined(separator: " · ") }
-            return result
-        }
+        var result = WatchPlannedSession(id: session.id, date: session.date, title: training.title, subtitle: training.subtitle, activity: .strength)
         guard let model, let matches = try? await model.matchExercises(training.exercises.map(\.exerciseName)) else {
             // No connection: what was found earlier for this session still counts.
             plansReadAt = .distantPast
@@ -328,6 +304,8 @@ final class PhoneWatchLink: ObservableObject {
         case .hello:
             process()
             changed()
+            if let reply { Task { await answer(reply) } }
+            return
         case .state: break
         }
         guard let reply else { return }
@@ -335,10 +313,21 @@ final class PhoneWatchLink: ObservableObject {
         persist()
     }
 
+    /// The watch asks before it starts a workout: a start on the phone that is not done yet counts too.
+    private func answer(_ reply: (WatchPacket) -> Void) async {
+        if let model {
+            if !model.isBootstrapped { await model.prepareForWatch() }
+            for _ in 0..<15 where model.isChangingWorkout { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        reply(makeState().map { .state($0) } ?? .hello)
+        persist()
+    }
+
     private func receive(_ live: WatchLive) {
-        let isOver = saved.ended.contains { $0.id == live.workoutId } || saved.results.contains { $0.workoutId == live.workoutId }
+        let isOver = saved.ended.contains { $0.id == live.workoutId }
         guard !isOver else { published = nil; return changed() } // it missed that
         self.live = live
+        guard live.activity == .strength else { return } // recorded by version 2.9.0
         remember(live.workoutId, in: \.onWatch)
         if let bpm = live.heartRate, let date = live.heartRateDate { heartRate.receive(bpm, at: date) }
     }
@@ -359,14 +348,47 @@ final class PhoneWatchLink: ObservableObject {
             } while processesAgain
             processing = nil
             changed()
-            // The answer has to leave before iOS suspends the app again.
-            try? await Task.sleep(for: .milliseconds(500))
-            UIApplication.shared.endBackgroundTask(background)
+            Task {
+                // The answer has to leave before iOS suspends the app again.
+                try? await Task.sleep(for: .milliseconds(500))
+                UIApplication.shared.endBackgroundTask(background)
+            }
         }
     }
 
-    /// Tests wait for this.
     func settle() async { while let processing { await processing.value } }
+
+    // MARK: One workout at a time
+
+    /// Asked before the phone starts a workout. A start from the watch that is still waiting is carried
+    /// out first, so it becomes the current workout. Returns why nothing can be started, if so.
+    func settleWatchStart() async -> String? {
+        if hasWaitingStart {
+            process()
+            await settle()
+            if hasWaitingStart, model?.activeWorkout == nil {
+                return "Your Apple Watch started a workout, but it could not be loaded. Check your connection and try again."
+            }
+        }
+        if let live, live.isCurrent(at: now()), model?.workout(id: live.workoutId) == nil, !hasFinish(live.workoutId) {
+            return "A workout is going on on your Apple Watch. Finish it there first."
+        }
+        return nil
+    }
+
+    /// Started on the watch and not finished there, as far as the phone knows. After half a day it no
+    /// longer stands in the way.
+    private var hasWaitingStart: Bool {
+        saved.inbox.contains { event in
+            guard case .start = event.action, event.userId == model?.session?.userId,
+                  now().timeIntervalSince(event.date) < Self.waitingStartWindow else { return false }
+            return !hasFinish(event.workoutId)
+        }
+    }
+
+    private func hasFinish(_ id: String) -> Bool {
+        saved.inbox.contains { if case .finish = $0.action { return $0.workoutId == id } else { return false } }
+    }
 
     private func round() async {
         var waiting: Set<String> = []
@@ -386,6 +408,8 @@ final class PhoneWatchLink: ObservableObject {
     private func carryOut(_ event: WatchEvent) async -> Bool {
         guard let model, let workouts else { return false }
         let id = event.workoutId
+        // About a run or ride of version 2.9.0. Progressa keeps strength workouts only.
+        if saved.phoneOutdoors.contains(id) { return true }
         switch event.action {
         case .settings(let new):
             guard new.changedAt > saved.settings.changedAt else { return true }
@@ -418,23 +442,21 @@ final class PhoneWatchLink: ObservableObject {
             workouts.sets.drop(setId)
             return true
 
-        case .pause(let isPaused):
-            if workouts.outdoor.id == id { if isPaused { workouts.outdoor.pause() } else { workouts.outdoor.resume() } }
-            return true
+        case .pause: return true // only for a run or ride
 
         case .finish(let end, let isRecorded):
-            if isRecorded, !saved.results.contains(where: { $0.workoutId == id }), !hasResult(id) { remember(id, in: \.onWatch) }
-            if saved.phoneOutdoors.contains(id) {
-                guard workouts.outdoor.id == id, workouts.outdoor.isActive else { return true }
-                await workouts.finishOutdoor(at: end)
-                return true // a problem is shown on the phone, which still has the recording
-            }
+            if isRecorded, !hasResult(id) { remember(id, in: \.onWatch) }
             guard let found = await find(id) else { return false }
             guard let workout = found, workout.isInProgress else { return true }
             guard !workouts.sets.hasWatchSets(in: id) else { return false }
             return await workouts.finish(id, at: max(workout.startedAt ?? end, min(end, now()))) == nil
 
-        case .recorded(let result): return await take(result)
+        case .recorded(let result):
+            if live?.workoutId == id { live = nil }
+            saved.onWatch.removeAll { $0 == id }
+            // A run or ride of version 2.9.0 is in Apple Health, and stays out of Progressa.
+            if result.activity == .strength { await workouts.health.watchRecorded(result, for: model.workout(id: id)) }
+            return true
         }
     }
 
@@ -451,74 +473,6 @@ final class PhoneWatchLink: ObservableObject {
         return .some(model.workout(id: id))
     }
 
-    private func take(_ result: WatchRecordingResult) async -> Bool {
-        guard let model, let workouts else { return false }
-        let id = result.workoutId
-        if live?.workoutId == id { live = nil }
-        if result.activity == .strength {
-            saved.onWatch.removeAll { $0 == id }
-            await workouts.health.watchRecorded(result, for: model.workout(id: id))
-            return true
-        }
-        if saved.phoneOutdoors.contains(id) {
-            saved.onWatch.removeAll { $0 == id }
-            if let uuid = result.healthUUID, saved.savedByPhone.contains(id) { remove(uuid) } else { saved.results = saved.results.suffix(9) + [result] }
-            return true
-        }
-        // Recorded on the watch alone. The workout id stands in when Apple Health did not take it.
-        guard let health = ProgressaHealthSession(result) ?? ProgressaHealthSession(result, uuid: UUID(uuidString: id)) else { return true }
-        if model.workout(id: id) == nil {
-            guard await model.importHealthSession(health, id: id, quietly: true) != nil else { return false }
-        }
-        saved.onWatch.removeAll { $0 == id }
-        return true
-    }
-
-    private func remove(_ recording: UUID) {
-        saved.recordingsToDelete = saved.recordingsToDelete.filter { $0 != recording }.suffix(19) + [recording]
-    }
-
-    // MARK: An outdoor workout of the phone with the watch along
-
-    /// The watch's recording when it covers the workout: it has the heart rate, and then the phone
-    /// writes nothing. nil when the phone has to save its own.
-    func recordingOnWatch(of recording: OutdoorRecording, id: String) async -> ProgressaHealthSession? {
-        guard saved.onWatch.contains(id) || saved.results.contains(where: { $0.workoutId == id }) else { return nil }
-        ended(id, at: recording.end)
-        update()
-        let deadline = Date().addingTimeInterval(recordingWait)
-        while !saved.results.contains(where: { $0.workoutId == id }), transport.isReachable, Date() < deadline {
-            takeWaitingResult(id)
-            try? await Task.sleep(for: .milliseconds(100))
-        }
-        takeWaitingResult(id)
-        guard let result = saved.results.first(where: { $0.workoutId == id }), result.activeSeconds >= recording.activeSeconds * 0.9 else { return nil }
-        var health = ProgressaHealthSession(result)
-        if health?.distanceMeters == nil { health?.distanceMeters = recording.track.distanceMeters }
-        return health
-    }
-
-    /// The finish itself can come from the inbox. The result after it would then wait for its turn.
-    private func takeWaitingResult(_ id: String) {
-        for event in saved.inbox where event.workoutId == id {
-            if case .recorded(let result) = event.action, !saved.results.contains(where: { $0.workoutId == id }) { saved.results.append(result) }
-        }
-    }
-
-    /// The phone saved the workout in Apple Health itself, so a recording of the watch has to go.
-    func savedByPhone(_ id: String) {
-        remember(id, in: \.savedByPhone)
-        saved.results.filter { $0.workoutId == id }.compactMap(\.healthUUID).forEach(remove)
-        changed()
-    }
-
-    /// Thrown away on the phone, also after the watch had saved its part.
-    func discarded(_ id: String) {
-        guard saved.phoneOutdoors.contains(id) else { return }
-        ended(id, at: nil)
-        savedByPhone(id)
-    }
-
     // MARK: What the phone reports
 
     func strengthEnded(_ id: String, at end: Date?) {
@@ -530,7 +484,7 @@ final class PhoneWatchLink: ObservableObject {
     func strengthReopened(_ id: String) { saved.ended.removeAll { $0.id == id } }
 
     func signedOut() {
-        saved.planned = []; saved.lastWorkout = nil; saved.onWatch = []; saved.results = []
+        saved.planned = []; saved.lastWorkout = nil; saved.onWatch = []
         plansKey = nil; live = nil
         changed()
     }
@@ -541,12 +495,10 @@ extension ProgressaSetInput {
 }
 
 extension ProgressaHealthSession {
-    init?(_ result: WatchRecordingResult) { self.init(result, uuid: result.healthUUID) }
-
-    init?(_ result: WatchRecordingResult, uuid: UUID?) {
-        guard let uuid else { return nil }
+    init?(_ result: WatchRecordingResult) {
+        guard let uuid = result.healthUUID else { return nil }
         self.init(workoutUUID: uuid, start: result.start, end: result.end, activityType: ProgressaHealthKitService.activityName(result.activity.hkType),
-                  calories: result.energyKcal, distanceMeters: result.distanceMeters, activeSeconds: Int(result.activeSeconds),
+                  calories: result.energyKcal, activeSeconds: Int(result.activeSeconds),
                   averageHeartRate: result.averageHeartRate, maxHeartRate: result.maxHeartRate)
     }
 }

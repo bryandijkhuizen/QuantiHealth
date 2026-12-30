@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 
 struct ProgressaFeedView: View {
     @EnvironmentObject private var app: ProgressaModel
@@ -172,12 +171,6 @@ private struct WorkoutShareCard: View {
                     Label("Avg \(Int(heartRate)) bpm" + (snapshot.maxHeartRate.map { " · Max \(Int($0))" } ?? ""), systemImage: "heart.fill")
                         .font(PGFont.captionBold()).foregroundStyle(PGColor.heart)
                 }
-            }
-            if !snapshot.routePoints.isEmpty {
-                RouteMapView(
-                    coordinates: snapshot.routePoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) },
-                    height: 140
-                )
             }
             if let location = snapshot.location {
                 Label(location, systemImage: "location.fill").font(PGFont.caption()).foregroundStyle(PGColor.muted).lineLimit(1)

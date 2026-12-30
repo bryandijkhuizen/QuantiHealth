@@ -172,6 +172,20 @@ final class APIClient {
         return try decoder.decode(BodyMeasurements.self, from: await data(for: request))
     }
 
+    /// What Vitaskate and Vitaplate add, from the route Quantivita for Mac reads. Nil when nothing
+    /// changed since `revision`. An older server ignores `only` and sends the whole dashboard.
+    func vitaApps(account: QuantivitaAccount, revision: String?) async throws -> VitaAppsData? {
+        var components = URLComponents(
+            url: baseURL.appendingPathComponent("api/users/\(account.accountId)/mac/dashboard"),
+            resolvingAgainstBaseURL: false
+        )!
+        components.queryItems = [URLQueryItem(name: "only", value: "vita"), revision.map { URLQueryItem(name: "revision", value: $0) }].compactMap { $0 }
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
+        do { return try decoder.decode(VitaAppsData.self, from: await data(for: request)) }
+        catch let error as APIError where error.statusCode == 304 { return nil }
+    }
+
     func fetchProgressaWorkouts(account: QuantivitaAccount, from: Date?, to: Date) async throws -> [Workout] {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/workouts"),

@@ -119,7 +119,7 @@ enum StrengthProgressMath {
             guard let start = calendar.dateInterval(of: .weekOfYear, for: workout.startTime)?.start,
                   let index = weekStarts.firstIndex(of: start) else { continue }
             for exercise in workout.details?.exercises ?? [] {
-                let name = (exercise.muscleGroup?.isEmpty == false ? exercise.muscleGroup! : "Other").capitalized
+                let name = groupName(exercise)
                 let hard = exercise.sets.filter(isHardSet).count
                 guard hard > 0 else { continue }
                 counts[name, default: Array(repeating: 0, count: weekStarts.count)][index] += hard
@@ -145,5 +145,35 @@ enum StrengthProgressMath {
         let current = strength.filter { $0.startTime >= start && $0.startTime <= now }
         let previous = strength.filter { $0.startTime >= previousStart && $0.startTime < start }
         return VolumeComparison(currentKg: total(current), previousKg: total(previous), currentWorkouts: current.count, previousWorkouts: previous.count)
+    }
+
+    struct MuscleVolume: Identifiable, Equatable {
+        let name: String
+        let currentKg: Double
+        let previousKg: Double
+        var change: Double? { previousKg > 0 ? currentKg / previousKg - 1 : nil }
+        var id: String { name }
+    }
+
+    /// `volume` per muscle group, the most lifted first.
+    static func volumePerMuscleGroup(_ workouts: [AnalysisWorkout], days: Int = 28, now: Date = .now, calendar: Calendar = .current) -> [MuscleVolume] {
+        var byGroup: [String: [AnalysisWorkout]] = [:]
+        for workout in workouts {
+            for (name, exercises) in Dictionary(grouping: workout.details?.exercises ?? [], by: groupName) {
+                var part = workout
+                part.details = .init(exercises: exercises)
+                byGroup[name, default: []].append(part)
+            }
+        }
+        return byGroup.map { name, parts in
+            let total = volume(parts, days: days, now: now, calendar: calendar)
+            return MuscleVolume(name: name, currentKg: total.currentKg, previousKg: total.previousKg)
+        }
+        .filter { $0.currentKg > 0 || $0.previousKg > 0 }
+        .sorted { $0.currentKg != $1.currentKg ? $0.currentKg > $1.currentKg : $0.name < $1.name }
+    }
+
+    private static func groupName(_ exercise: StrengthExercise) -> String {
+        (exercise.muscleGroup?.isEmpty == false ? exercise.muscleGroup! : "Other").capitalized
     }
 }

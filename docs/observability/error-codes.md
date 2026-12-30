@@ -39,6 +39,7 @@ Common meanings used in dashboards:
 | `PROG-PERF-001` | frontend | warn | Slow startup/load/query | Large local state or slow Supabase | Inspect duration and affected flow | `workout_load_slow` |
 | `PROG-PERF-002` | frontend | warn | Slow tab switch | Expensive rebuild or refetch | Inspect tab and duration metadata | `tab_switch_slow` |
 | `PROG-API-001` | api | error | API request failed with 5xx | Unhandled API/backend error | Inspect request route and server logs | `api_request_failed` |
+| `PROG-SUBSCRIPTION-001` | api | error | Progressa Pro could not be read or stored | Migration 20270101 missing, database down | Check the database code in `metadata.cause` | `progressa_subscription_failed` |
 
 ## Quantivita
 

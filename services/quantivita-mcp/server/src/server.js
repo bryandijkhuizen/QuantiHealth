@@ -53,6 +53,7 @@ import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
 import { registerProgressaAccountRoutes } from './progressa-account.js';
 import { apnsConfig, createApnsSender } from './apns.js';
 import { startPushDelivery } from './progressa-push.js';
+import { registerProgressaInviteRoute } from './progressa-invite.js';
 import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
@@ -843,6 +844,7 @@ registerProgressaPlanRoutes(app, {
   withPlanLock,
   onChange: (accountId) => macLive.notify(accountId, 'plan'),
 });
+registerProgressaInviteRoute(app);
 registerProgressaAccountRoutes(app, {
   progressaSession, client: identityClient, readAccounts, writeAccounts, removeAccountFiles, withPlanLock,
   onFailure: (error) => observability.log('error', 'progressa_account_delete_failed', 'A Progressa account could not be deleted', {

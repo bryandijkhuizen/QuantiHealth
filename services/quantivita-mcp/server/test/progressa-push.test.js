@@ -75,7 +75,8 @@ test('the message says who did what, and opens the right place', () => {
   assert.deepEqual(payload.aps, { alert: { title: 'Alex commented on your post', body: 'Strong!' }, badge: 3, sound: 'default', 'thread-id': 'p' });
   assert.deepEqual([payload.post_id, payload.comment_id, payload.actor_id], ['p', 'c', 'u']);
   assert.equal(pushPayload({ type: 'follow_request', actor_name: ' ' }).aps.alert.body, 'Someone wants to follow you');
-  assert.equal(pushPayload({ type: 'something_else' }), null);
+  assert.equal(pushPayload({ type: 'moderation_report' }).aps.alert.body, 'New report to review');
+  assert.equal(pushPayload({ type: 'health_import' }), null);
 });
 
 test('dead phones are removed, a passing problem is tried again', async () => {

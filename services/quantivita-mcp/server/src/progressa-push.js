@@ -8,21 +8,28 @@ const ACTIONS = {
   comment_reply: 'replied to your comment',
   mention: 'mentioned you',
   follow_request: 'wants to follow you',
-  new_follower: 'started following you',
-  follow_accepted: 'accepted your follow request',
+  follow_accepted: 'started following you', // of a public account; the old app reads it this way too
+  follow_approved: 'accepted your follow request',
 };
 
-export function pushPayload(row) {
+function alertFor(row) {
+  if (row.type === 'moderation_report') return { body: 'New report to review' };
   const action = ACTIONS[row.type];
   if (!action) return null;
-  const actor = (row.actor_name || '').trim() || 'Someone';
+  const line = `${(row.actor_name || '').trim() || 'Someone'} ${action}`;
   const preview = (row.preview || '').trim();
+  return preview ? { title: line, body: preview } : { body: line };
+}
+
+export function pushPayload(row) {
+  const alert = alertFor(row);
+  if (!alert) return null;
   return {
     aps: {
-      alert: preview ? { title: `${actor} ${action}`, body: preview } : { body: `${actor} ${action}` },
+      alert,
       badge: Math.max(0, Number(row.unread) || 0),
       sound: 'default',
-      'thread-id': row.post_id || 'followers',
+      'thread-id': row.post_id || row.type,
     },
     notification_id: row.notification_id,
     type: row.type,

@@ -29,6 +29,8 @@ services:
       PROGRESSA_APNS_KEY: ${PROGRESSA_APNS_KEY:-}
       PROGRESSA_APNS_KEY_ID: ${PROGRESSA_APNS_KEY_ID:-}
       PROGRESSA_APNS_TEAM_ID: ${PROGRESSA_APNS_TEAM_ID:-}
+      # Where "Get Progressa" on an invite page (/invite/<handle>) goes. Empty = a search in the App Store.
+      PROGRESSA_APP_STORE_URL: ${PROGRESSA_APP_STORE_URL:-}
       STRAVA_CLIENT_ID: ${STRAVA_CLIENT_ID:-}
       STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
       STRAVA_REDIRECT_URI: ${STRAVA_REDIRECT_URI:-quantivita://quantivita.app/strava-auth}

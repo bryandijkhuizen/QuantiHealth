@@ -14,6 +14,7 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/WorkoutSliceTests \
   -only-testing:ProgressaNativeTests/HealthMetadataTests \
   -only-testing:ProgressaNativeTests/AuthProfileTests \
+  -only-testing:ProgressaNativeTests/LegalConsentStoreTests \
   -only-testing:ProgressaNativeTests/QuantivitaConnectTests \
   -only-testing:ProgressaNativeTests/WhatsNewStoreTests \
   -only-testing:ProgressaNativeTests/TrainingPlanTests \

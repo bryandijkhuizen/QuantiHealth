@@ -6,6 +6,16 @@ import SwiftUI
 
 struct ProgressaRootView: View {
     @EnvironmentObject private var model: ProgressaModel
+    /// Who agreed while this screen was open; earlier answers are in the store.
+    @State private var agreedUserId: String?
+
+    private var needsConsent: Bool {
+        guard let userId = model.session?.userId, agreedUserId != userId else { return false }
+        #if DEBUG
+        if LiveWorkoutPreview.isActive { return ProcessInfo.processInfo.arguments.contains("--consent") }
+        #endif
+        return !LegalConsentStore().isGiven(by: userId)
+    }
 
     static var isWorkoutPreview: Bool {
         #if DEBUG
@@ -21,7 +31,13 @@ struct ProgressaRootView: View {
                 NavigationStack { ProgressaWorkoutsView() }
             } else if model.isRecoveringPassword { ProgressaResetPasswordView() }
             else if model.session == nil { ProgressaLoginView() }
-            else {
+            else if needsConsent {
+                ProgressaConsentView {
+                    guard let userId = model.session?.userId else { return }
+                    LegalConsentStore().give(by: userId)
+                    agreedUserId = userId
+                } onSignOut: { model.signOut() }
+            } else {
                 switch model.profileState {
                 case .loading:
                     VStack(spacing: PGSpacing.lg) {
@@ -50,7 +66,7 @@ struct ProgressaRootView: View {
                 }
             }
         }
-        .whatsNewSheet(appName: "Progressa", isEligible: model.session != nil && model.profileState == .complete && !Self.isWorkoutPreview, isReturningUser: model.launchedWithSavedSession)
+        .whatsNewSheet(appName: "Progressa", isEligible: model.session != nil && model.profileState == .complete && !needsConsent && !Self.isWorkoutPreview, isReturningUser: model.launchedWithSavedSession)
         .sheet(item: $model.pendingConnect) { _ in QuantivitaConsentView() }
         .alert("Progressa", isPresented: Binding(
             get: { model.message != nil && model.pendingConnect == nil }, set: { if !$0 { model.message = nil } }
@@ -121,6 +137,7 @@ private struct ProgressaLoginView: View {
                         .clipShape(RoundedRectangle(cornerRadius: PGRadius.control, style: .continuous))
                         Button("Create an account") { showingRegistration = true }
                             .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                        ProgressaLegalNote()
                     }
                 }
                 .padding(.horizontal, PGSpacing.xl)
@@ -190,6 +207,7 @@ private struct ProgressaRegistrationView: View {
                 .buttonStyle(.pgPrimary).disabled(model.isLoading)
             Button("I already have an account") { dismiss() }
                 .buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+            ProgressaLegalNote()
         }
     }
 }

@@ -127,6 +127,16 @@ final class SetEntryTests: XCTestCase {
         XCTAssertEqual(bench.sets[0].reps, 10)
     }
 
+    func testPreviousSetsStayVisibleAfterFinishing() async {
+        writer.previous = [ProgressaSetInput(weightKg: 55, reps: 10)]
+        let store = makeStore()
+        await store.loadPrevious(for: writer.workout)
+        store.forget(workoutId: "w")
+        XCTAssertEqual(store.previousSets(for: bench, in: "w").count, 1)
+        store.forgetEverything()
+        XCTAssertTrue(store.previousSets(for: bench, in: "w").isEmpty)
+    }
+
     func testTheFirstSetOfAnExerciseStartsFromLastTime() async {
         writer.workout.exercises[0].sets = []
         writer.previous = [ProgressaSetInput(weightKg: 55, reps: 10)]

@@ -206,10 +206,9 @@ final class SetEntryStore: ObservableObject {
         }
     }
 
-    /// The workout is over or gone.
+    /// The workout is over or gone. Its previous sets stay: its screen may still be open.
     func forget(workoutId: String) {
         entries = entries.filter { $0.value.workoutId != workoutId }
-        previous = previous.filter { !$0.key.hasPrefix("\(workoutId)|") }
     }
 
     func forgetEverything() {

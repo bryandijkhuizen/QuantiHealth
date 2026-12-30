@@ -41,6 +41,9 @@ struct ProgressaMoreView: View {
             }
             .pgRow()
             Section {
+                NavigationLink(value: PlanRoute.plans) {
+                    PGNavRow(title: "Training plans", subtitle: "Weeks planned ahead, on your calendar", systemImage: "calendar")
+                }
                 NavigationLink { ProgressaRoutinesView() } label: {
                     PGNavRow(title: "My routines", subtitle: "Templates to start a workout from", systemImage: "list.bullet.rectangle")
                 }
@@ -78,6 +81,7 @@ struct ProgressaMoreView: View {
         }
         .pgScreen()
         .navigationTitle("Me")
+        .planDestinations()
         .task(id: app.session?.userId) { if let session = app.session { await model.configure(session: session) } }
         .onChange(of: selectedPhoto) { item in
             Task {

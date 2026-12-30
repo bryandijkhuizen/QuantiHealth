@@ -8,6 +8,7 @@ import path from 'node:path';
 import { readEnrichmentCache } from './strava-enrichment.js';
 import { mergeByDate, mergeById } from './workout-docs.js';
 import { dayTotals } from './nutrition.js';
+import { addLegacyLibrary } from './training-plans.js';
 
 export function legacyFileKey(accountId) {
   return String(accountId).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -56,7 +57,11 @@ export async function importLegacyJson({ dataDir, accountId, userId, store }) {
     await store.writeMerges(userId, [...current, ...merges.filter((merge) => !known.has(merge.id))]);
   }
   if (settings) await store.writeUserSettings(userId, { ...settings, ...(await store.readUserSettings(userId)) });
-  if (plans && !(await store.readPlanLibrary(userId))) await store.writePlanLibrary(userId, plans);
+  if (plans) {
+    // The user may already have plans of their own from Progressa: both stay.
+    const current = await store.readPlanLibrary(userId);
+    await store.writePlanLibrary(userId, current ? addLegacyLibrary(current, plans) : plans);
+  }
   // Vitaplate: only into an account that has no nutrition in Postgres yet.
   if (nutrition && !(await store.readNutritionDoc(userId)) && !(await store.readFoodDays(userId)).length) {
     if (nutrition.doc) await store.writeNutritionDoc(userId, nutrition.doc);

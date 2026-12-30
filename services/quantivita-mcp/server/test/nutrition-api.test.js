@@ -3,13 +3,13 @@ import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { startFakeSupabase } from './fixtures/fake-postgrest.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const AUDIENCE = 'com.bryandijkh.vitaplate';
 const SUBJECT = 'apple-sub-vitaplate';
@@ -313,16 +313,6 @@ async function startServer(t, env) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error(`Server did not become healthy:\n${output}`);
-}
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
 }
 
 function signIn(base, identityToken) {

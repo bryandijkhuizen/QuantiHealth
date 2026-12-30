@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { availablePort } from './fixtures/available-port.js';
 
 test('account deletion removes the account record and user data, and requires authorization', async (t) => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-deletion-'));
@@ -58,16 +58,6 @@ test('account deletion removes the account record and user data, and requires au
   const loginAfterDelete = await postJson(`${endpoint}/api/accounts/login`, { accountId, syncToken });
   assert.equal(loginAfterDelete.status, 401);
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

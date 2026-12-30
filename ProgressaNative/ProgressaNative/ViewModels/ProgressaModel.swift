@@ -300,8 +300,8 @@ final class ProgressaModel: ObservableObject {
     }
 
     func deleteAccount() async -> Bool {
-        guard let session else { return false }
         isLoading = true; defer { isLoading = false }
+        guard let session = await validWorkoutSession() else { return false }
         do { try await client.deleteAccount(session: session); plans.forget(); signOut(); return true }
         catch { message = "Account deletion failed. \(friendly(error))"; return false }
     }

@@ -113,7 +113,8 @@ platform :ios do
       extension_capabilities = JSON.parse(ENV.fetch("IOS_EXTENSION_CAPABILITIES", "{}")) || {}
       identifiers.drop(1).each do |identifier|
         name = identifier.end_with?(".watchkitapp") ? "Watch" : "Live Activity"
-        extension_id = Spaceship::ConnectAPI::BundleId.find(identifier) ||
+        existing_id = Spaceship::ConnectAPI::BundleId.find(identifier)
+        extension_id = existing_id ||
                        Spaceship::ConnectAPI::BundleId.create(identifier: identifier, name: "#{app_scheme} #{name}", platform: "IOS")
         # Only what the manifest names for this extension, such as Apple Health for a watch app.
         wanted = extension_capabilities.fetch(identifier, [])
@@ -121,7 +122,8 @@ platform :ios do
         present = extension_id.get_capabilities
         wanted.reject { |capability| present.any? { |existing| existing.is_type?(capability) } }.each do |capability|
           extension_id.create_capability(capability)
-          capabilities_changed = true
+          # A new App ID has no profile yet, so there is nothing to renew.
+          capabilities_changed = true if existing_id
         end
       end
     end
@@ -137,6 +139,7 @@ platform :ios do
     # The Mac App Store takes a signed installer, which needs its own certificate.
     match_options.merge!(platform: "macos", additional_cert_types: ["mac_installer_distribution"]) if mac_app?
     match(**match_options)
+    next UI.success("Signing assets are in place; nothing was built or uploaded.") if ENV["QUANTI_SIGNING_ONLY"] == "true"
 
     Dir.chdir(app_path) do
       if app_platform == "native-ios"

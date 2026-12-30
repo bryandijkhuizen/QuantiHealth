@@ -19,6 +19,11 @@ on:
         default: "false"
         required: true
         type: boolean
+      signing_only:
+        description: "Stop after signing assets are in place: no build, no upload"
+        default: "false"
+        required: false
+        type: boolean
 
 jobs:
   matrix:
@@ -86,6 +91,7 @@ jobs:
       MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
       MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
       BOOTSTRAP_SIGNING: ${{ github.event.inputs.bootstrap_signing || 'false' }}
+      QUANTI_SIGNING_ONLY: ${{ github.event.inputs.signing_only || 'false' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -103,7 +109,7 @@ jobs:
       # connect to simulator" on a cold runner (same flake ci.yml retries around); retry
       # rather than fail the whole release on what a second attempt usually resolves.
       - name: Ensure watchOS simulator platform is installed
-        if: matrix.app.id == 'quantivita-native' || matrix.app.id == 'progressa-native'
+        if: github.event.inputs.signing_only != 'true' && (matrix.app.id == 'quantivita-native' || matrix.app.id == 'progressa-native')
         timeout-minutes: 15
         run: |
           for attempt in 1 2 3; do
@@ -116,22 +122,22 @@ jobs:
       - name: Test Quantivita before distribution
         # Cold simulator startup and installation can exceed ten minutes on hosted Macs.
         timeout-minutes: 20
-        if: matrix.app.id == 'quantivita-native'
+        if: github.event.inputs.signing_only != 'true' && matrix.app.id == 'quantivita-native'
         run: bash scripts/test_quantivita_native.sh
 
       - name: Test Quantivita for Mac before distribution
-        if: matrix.app.id == 'quantivita-mac'
+        if: github.event.inputs.signing_only != 'true' && matrix.app.id == 'quantivita-mac'
         run: bash scripts/test_quantivita_mac.sh
       - name: Test Progressa before distribution
-        if: matrix.app.id == 'progressa-native'
+        if: github.event.inputs.signing_only != 'true' && matrix.app.id == 'progressa-native'
         run: bash scripts/test_progressa_native.sh
 
       - name: Test Vitaplate before distribution
-        if: matrix.app.id == 'vitaplate-native'
+        if: github.event.inputs.signing_only != 'true' && matrix.app.id == 'vitaplate-native'
         run: bash scripts/test_vitaplate_native.sh
 
       - name: Test Vitaskate before distribution
-        if: matrix.app.id == 'vitaskate-native'
+        if: github.event.inputs.signing_only != 'true' && matrix.app.id == 'vitaskate-native'
         run: bash scripts/test_vitaskate_native.sh
 
       - name: Check required secrets

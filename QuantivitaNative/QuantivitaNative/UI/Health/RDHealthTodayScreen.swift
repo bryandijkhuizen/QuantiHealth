@@ -29,7 +29,7 @@ struct RDHealthTodayScreen: View {
                 }
                 lastNightCard
                 activityCard
-                nutritionCard
+                if let plan = model.vitaApps?.foodPlan { foodPlanCard(plan) } else { nutritionCard }
                 if let latest = model.displayWorkouts.first { latestWorkoutCard(latest) }
             }
             .padding(.horizontal, RDSpacing.lg)
@@ -39,6 +39,7 @@ struct RDHealthTodayScreen: View {
         }
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
+        .task { await model.loadVitaApps() }
     }
 
     private var shareText: String {
@@ -285,6 +286,20 @@ struct RDHealthTodayScreen: View {
 
     private var hasNutritionData: Bool {
         model.summary.dietaryEnergyKcal > 0 || model.summary.dietaryWaterMl > 0
+    }
+
+    /// With a plan from Vitaplate: what was eaten next to it, instead of the plain card.
+    private func foodPlanCard(_ plan: FoodPlan) -> some View {
+        NavigationLink(value: RDHealthRoute.nutrition) { RDCard {
+            Text("Nutrition & hydration").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
+            RDFoodTargets(plan: plan, food: model.foodToday)
+            if model.summary.dietaryWaterMl > 0 {
+                Text("Water \(Int(model.summary.dietaryWaterMl)) ml").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+            RDRowDivider()
+            RDDetailHint(text: "Your days next to the plan")
+        } }
+        .buttonStyle(.plain)
     }
 
     private var nutritionCard: some View {

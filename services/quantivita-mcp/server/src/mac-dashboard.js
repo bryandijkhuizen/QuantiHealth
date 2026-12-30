@@ -230,7 +230,8 @@ export function withSkating(rows, sessions, { timeZone = ACCOUNT_TIME_ZONE } = {
     if (!session?.id || !Number.isFinite(startMs) || !(seconds > 0) || session.source === 'simulation') continue;
     const laps = Array.isArray(session.laps) ? session.laps : [];
     const track = Math.abs(Number(session.lapLength) - 400) <= 20;
-    const clean = laps.filter((lap) => !lap.hasPause && !lap.startIsUncertain && Number(lap.duration) > 0).map((lap) => Number(lap.duration));
+    const counts = (lap) => !lap.hasPause && !lap.startIsUncertain && Number(lap.duration) > 0;
+    const clean = laps.filter(counts).map((lap) => Number(lap.duration));
     const copyIndex = out.findIndex((row) => (row.sport === 'skating' || row.sport === 'other') && !row.vitaskate
       && Math.abs(Date.parse(row.startTime) - startMs) <= SAME_SESSION_MS);
     const copy = copyIndex >= 0 ? out.splice(copyIndex, 1)[0] : null;
@@ -258,6 +259,8 @@ export function withSkating(rows, sessions, { timeZone = ACCOUNT_TIME_ZONE } = {
       onIce: session.sport === 'ice',
       lapMeters: laps.length && Number(session.lapLength) > 0 ? Number(session.lapLength) : null,
       lapSeconds: track && laps.length ? laps.map((lap) => round(Number(lap.duration), 1)) : null,
+      // Per lap, whether it can be the best one.
+      lapCounts: track && laps.length ? laps.map(counts) : null,
       bestLapSeconds: track && clean.length ? round(Math.min(...clean), 1) : null,
       sources: [...new Set(['Vitaskate', ...(copy?.sources || [])])],
       strava: Boolean(copy?.strava),
@@ -484,8 +487,10 @@ export function registerMacRoutes(app, { safeAccountId, readDashboard, readWorko
 
   // The whole dashboard, with a revision. A Mac that already holds that revision gets 304, so
   // catching up after a lost connection costs one small request and can never duplicate a row.
+  // The iPhone has the rest from Apple Health and asks with `only=vita` for what the Vita apps
+  // add: the skating sessions with their laps, and nutrition. An older server sends everything.
   app.get('/api/users/:accountId/mac/dashboard', async (request, response) => {
-    const body = await readDashboard(request.params.accountId);
+    const body = await readDashboard(request.params.accountId, { onlyVita: request.query.only === 'vita' });
     const revision = crypto.createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 24);
     response.setHeader('Cache-Control', 'no-store');
     if (request.query.revision === revision) {

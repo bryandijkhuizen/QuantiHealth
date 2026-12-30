@@ -13,39 +13,13 @@ struct FoodDay: Equatable, Identifiable {
     var id: Day { day }
 }
 
-/// The plan from Vitaplate: a maximum per day, higher on training days, and protein and fat in grams.
-struct FoodPlan: Equatable {
-    var restDayMaximum: Double
-    var trainingExtra: Double
-    /// 1 is Monday, 7 is Sunday.
-    var trainingWeekdays: [Int]
-    var proteinGrams: Double?
-    var fatGrams: Double?
-
-    func maximum(on day: Day) -> Double {
-        restDayMaximum + (trainingWeekdays.contains(DayMath.weekdayIndex(day) + 1) ? trainingExtra : 0)
-    }
-
-    /// What is left of the maximum for carbohydrates, at 4 kcal a gram for protein and carbs and 9 for fat.
-    func carbGrams(on day: Day) -> Double? {
-        guard let proteinGrams, let fatGrams else { return nil }
-        let left = maximum(on: day) - proteinGrams * 4 - fatGrams * 9
-        return left > 0 ? (left / 4).rounded() : nil
-    }
+extension FoodPlan {
+    func maximum(on day: Day) -> Double { maximum(weekday: DayMath.weekdayIndex(day) + 1) }
+    func carbGrams(on day: Day) -> Double? { carbGrams(weekday: DayMath.weekdayIndex(day) + 1) }
 }
 
 enum NutritionStats {
-    /// How a day's energy compares with the plan's maximum.
-    enum Status: String {
-        case low = "Low", onTrack = "On track", over = "Over"
-        /// Under this share of the maximum a day counts as low: likely not everything was logged.
-        static let lowShare = 0.6, margin = 1.05
-
-        static func of(kcal: Double, maximum: Double) -> Status {
-            if kcal > maximum * margin { return .over }
-            return kcal < maximum * lowShare ? .low : .onTrack
-        }
-    }
+    typealias Status = FoodStatus
 
     struct Summary: Equatable {
         var days: [FoodDay]

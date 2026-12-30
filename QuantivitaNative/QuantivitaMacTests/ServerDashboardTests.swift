@@ -60,11 +60,6 @@ final class ServerDashboardTests: XCTestCase {
         XCTAssertNil(gym.distanceKm)
         XCTAssertNil(gym.heartRate)
         XCTAssertEqual(gym.volumeKg, 8250)
-        XCTAssertEqual(gym.estimatedMax(of: "Bench press"), 84)
-        // Push-ups have no weight: their sets count for the muscle group, but there is no 1RM.
-        XCTAssertEqual(gym.exercises?.filter { $0.muscle == "Chest" }.reduce(0) { $0 + $1.sets }, 6)
-        XCTAssertNil(gym.estimatedMax(of: "Pushups"))
-        XCTAssertEqual(StrengthStats.lifts([gym]).map(\.bodyweight), [false, true])
 
         XCTAssertEqual(dashboard.today.steps, 6412)
         XCTAssertEqual(dashboard.today.energyKcal, 486)
@@ -80,22 +75,11 @@ final class ServerDashboardTests: XCTestCase {
         XCTAssertNil(dashboard.health.first { $0.label == "Sleep" })
     }
 
-    func testThisWeekComesFromThePlan() throws {
-        let server = try ServerDashboard.decode(Data(json.utf8))
-        let dashboard = server.dashboard(now: date("2026-12-24T12:00:00Z"), calendar: calendar)
-        let week = try XCTUnwrap(dashboard.plan.first { $0.monday == DayMath.day(2026, 12, 21) })
-        let days = WeekPlan.days(week, data: dashboard.data)
-        XCTAssertEqual(days.map(\.status), [.done, .missed, .planned])
-        XCTAssertEqual(WeekPlan.summary(days), "1 done · 1 missed · 1 to go, 1 h 30")
-    }
-
-    func testDaysAfterTheLastPhoneSyncAreUnknownNotMissed() throws {
+    func testDaysAfterTheLastPhoneSyncAreUnknown() throws {
         var server = try ServerDashboard.decode(Data(json.utf8))
         server.sources.iphone.lastReceivedAt = "2026-12-22T20:00:00.000Z"
         let dashboard = server.dashboard(now: date("2026-12-24T12:00:00Z"), calendar: calendar)
         XCTAssertEqual(dashboard.data.asOf, DayMath.day(2026, 12, 22))
-        let week = try XCTUnwrap(dashboard.plan.first)
-        XCTAssertEqual(WeekPlan.days(week, data: dashboard.data).map(\.status), [.done, .noData, .planned])
     }
 
     func testNormalRangeNeedsTwoWeeks() {

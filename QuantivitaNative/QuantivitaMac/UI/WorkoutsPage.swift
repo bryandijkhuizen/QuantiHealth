@@ -24,7 +24,7 @@ struct WorkoutsPage: View {
                     CardHeader(title: Fmt.plural(workouts.count, "workout")) {
                         Text("\(Fmt.hm(Stats.seconds(workouts))) in total").font(QVFont.text()).foregroundStyle(QV.muted)
                     }
-                    WorkoutTable(columns: Self.columns(data.fmt), workouts: workouts, limit: 20) { state.open($0) }
+                    WorkoutTable(columns: Self.columns(data.fmt), workouts: workouts, limit: 20, opens: { $0.sport.hasPage }) { state.open($0) }
                 }
                 .card()
                 .id("list")

@@ -42,8 +42,7 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
 
     var isActive: Bool { isRecordingOnWatch }
 
-    /// Mirrors PhoneWorkoutMirroringService.start(workoutId:activityType:) but never falls
-    /// back to a local HKWorkoutBuilder — MindSessionController's own timer is the no-watch
+    /// Starts the watch, without a local HKWorkoutBuilder as fallback — MindSessionController's own timer is the no-watch
     /// fallback for Mind, since there's no "workout" to create locally for a mindful moment.
     /// Returns whether the watch actually picked it up.
     @discardableResult
@@ -55,8 +54,7 @@ final class PhoneMindMirroringService: NSObject, ObservableObject {
               WCSession.isSupported(), WCSession.default.isPaired, WCSession.default.isWatchAppInstalled
         else { return false }
 
-        // Relayed ahead of startWatchApp, same pattern as PhoneWorkoutMirroringService's own
-        // externalId send — HKWorkoutConfiguration itself carries no room for app metadata,
+        // Relayed ahead of startWatchApp — HKWorkoutConfiguration itself carries no room for app metadata,
         // so QuantivitaWatchDelegate.handle(_:) reads the type back out of this context.
         WorkoutLinkMessenger.shared.send(["externalId": externalId, "mindType": type.rawValue])
 

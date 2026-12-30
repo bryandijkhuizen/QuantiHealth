@@ -134,22 +134,6 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(BestEfforts.halfMarathon(run(2, daysAgo: 2, km: 21.14, seconds: 6870)), Fmt.round(6870 * 21.0975 / 21.14))
     }
 
-    func testWeekPlanReportsMissedAndNoData() {
-        let monday = DayMath.weekStart(today)
-        let session = PlanSession(sport: .running, title: "Easy run", seconds: 2400, km: 7)
-        let week = PlanWeek(monday: monday, phase: "Base", days: [session, session, session, session, nil, session, session])
-        var d = data([run(1, daysAgo: 3, km: 7, seconds: 2400)])
-        var days = WeekPlan.days(week, data: d)
-        XCTAssertEqual(days.map(\.status), [.done, .missed, .missed, .today, .planned, .planned])
-        XCTAssertEqual(WeekPlan.summary(days), "1 done · 2 missed · 3 to go, 2 h 00")
-
-        // The iPhone has sent nothing since Monday: Tuesday and Wednesday are unknown, not missed.
-        d.asOf = monday
-        days = WeekPlan.days(week, data: d)
-        XCTAssertEqual(days.map(\.status), [.done, .noData, .noData, .today, .planned, .planned])
-        XCTAssertEqual(days[0].what, "Easy run 7 km")
-    }
-
     func testOverviewShowsAtMostThreeInsightsOneSportFirst() {
         let d = data([])
         XCTAssertTrue(Insights.forOverview(d, Period.make(.days90, data: d)).isEmpty)

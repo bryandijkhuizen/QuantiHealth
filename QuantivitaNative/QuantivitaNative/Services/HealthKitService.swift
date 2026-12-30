@@ -366,32 +366,6 @@ final class HealthKitService {
         }
     }
 
-    /// Finds the Quantivita-owned HKWorkout already saved for a live-recorded workout's
-    /// externalId, if any. Feeds LiveWorkoutLink's create-vs-update decision, and lets
-    /// deleting a workout in Quantivita (deleteTrainingWorkout) remove the matching
-    /// HKWorkout too — never an arbitrary one, only a workout carrying Quantivita's own
-    /// HKMetadataKeyWorkoutBrandName.
-    func existingLiveWorkout(externalId: String) async -> HKWorkout? {
-        await withCheckedContinuation { continuation in
-            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
-            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
-                guard let workout = samples?.first as? HKWorkout,
-                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: workout)
-            }
-            store.execute(query)
-        }
-    }
-
-    /// Deletes an HKWorkout. Callers must confirm it's one of ours first (e.g. via
-    /// existingLiveWorkout) — this never touches a workout from another source.
-    func deleteLiveWorkout(_ workout: HKWorkout) async throws {
-        try await store.delete(workout)
-    }
-
     // MARK: - Day rows for the server
 
     /// Everything the day rows are built from, read from `start` on. Throws when Apple
@@ -1242,36 +1216,6 @@ final class HealthKitService {
         case .swimming: return HKQuantityType.quantityType(forIdentifier: .distanceSwimming)
         default: return HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)
         }
-    }
-
-    /// Saves a just-recorded outdoor activity (ActiveOutdoorSession) as a real HKWorkout
-    /// with its GPS route attached — same HKWorkoutBuilder + HKWorkoutRouteBuilder pattern
-    /// as exportMergedWorkout above, for a single live-recorded session instead of merging
-    /// existing ones. No energy/heart-rate samples: this iPhone-only recording path has no
-    /// sensor for either (dec11 handoff part 4's known scope cuts).
-    func saveOutdoorWorkout(activityType: HKWorkoutActivityType, start: Date, end: Date, locations: [CLLocation], distanceMeters: Double) async throws -> HKWorkout {
-        let configuration = HKWorkoutConfiguration()
-        configuration.activityType = activityType
-        configuration.locationType = .outdoor
-        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
-        try await builder.beginCollection(at: start)
-        if distanceMeters > 0, let type = distanceType(for: activityType) {
-            let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .meter(), doubleValue: distanceMeters), start: start, end: end)
-            try await builder.addSamples([sample])
-        }
-        try await builder.endCollection(at: end)
-        guard let workout = try await builder.finishWorkout() else { throw HealthKitError.unavailable }
-        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
-        return workout
-    }
-
-    /// For an outdoor activity the Apple Watch saved (silent recording from the iPhone):
-    /// returns it once it has synced to this iPhone's Health store, attaching the iPhone's
-    /// own GPS route when the watch couldn't record one. Nil while it hasn't synced yet.
-    func adoptWatchWorkout(uuid: String, attachingRoute locations: [CLLocation]) async throws -> HKWorkout? {
-        guard let id = UUID(uuidString: uuid), let workout = try await healthKitWorkouts(ids: [id]).first else { return nil }
-        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
-        return workout
     }
 
     private func writeRoute(_ locations: [CLLocation], to workout: HKWorkout) async throws {

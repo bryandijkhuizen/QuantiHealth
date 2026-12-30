@@ -3,6 +3,8 @@
 Status: Phases 1-9b done (inert in production). **2026-12-20: direction changed to a
 hard link — one identity, one database, no connect flow. See §10; it supersedes §2.3 and
 Phases 10-13.**
+**2026-12-30: training moved out of Quantivita again. See §11; it supersedes the
+Health/Training switcher and §2.10 on the app side. The server routes stay.**
 This document is the single source of truth for this effort per `AGENTS.md`; update it
 as implementation proceeds instead of re-explaining decisions in chat.
 
@@ -434,7 +436,7 @@ Same "additive, inert until wired" posture as the rest of this integration:
 which hasn't happened. `test/shared-db.test.js` gained 3 cases for the new functions; full
 suite 47/47.
 
-### 2.10 Training tab write parity — done (Phase 9b)
+### 2.10 Training tab write parity — done (Phase 9b), removed from the app (§11)
 
 User feedback after testing the Phase 6/7 switcher in TestFlight: the Training tab only
 showed read-only workout *history*, and asked for real parity — logging workouts and
@@ -1156,3 +1158,36 @@ environment or a new app target.
 
 Phase H (clean-up) needs separate approval.
 
+## 11. Training lives in Progressa, health in Quantivita (2026-12-30)
+
+The user decided that training belongs in Progressa and health in Quantivita. Both apps keep
+sharing one account and one database, so no data moves: plans and workouts already live on
+the server.
+
+Release order: server, Progressa with plans in TestFlight, then the Quantivita version
+without Training.
+
+**Removed from Quantivita (iPhone, Mac):** the Health/Training switch, plans, calendar and
+proposals, logging strength workouts, live outdoor recording on the iPhone with its Live
+Activity, strength progress, performance and Progress Index, linking a workout to Apple
+Health by hand, and the plan and strength pages on the Mac.
+
+**Kept:** the log and workout details, including strength workouts from Progressa with their
+exercises and sets (read-only; name and times can be corrected), training load, merging,
+Strava, HealthKit sync, Mind and the vitals widgets. A Progressa workout without a matching
+Health activity gets its own row in the log (`AppModel.logWorkouts`) and stays out of the
+scores. You → Progressa opens the app.
+
+**Apple Watch:** still records a run or a strength workout by itself and saves it to Apple
+Health. Exercises and sets are not shown there any more; `ProgressaWorkoutLinker` pairs the
+recording with the workout logged in Progressa by start time.
+
+**Updating with something unfinished** (both can go once every install is past this version):
+- `PlanHandoff` uploads the plan library an older version left on the device, then deletes
+  that file. The file stays while the server can't be reached. Sessions and templates the
+  server already knows are never overwritten.
+- `TrainingHandoff` keeps a strength workout that was still running. A bar above the tab bar
+  opens it, to save typed sets, continue in Progressa or finish it.
+
+**Server:** `/training/*` and `/training-plans` stay. Older Quantivita versions and the
+handoff use them, and so does Progressa.

@@ -1,26 +1,15 @@
 import Foundation
 
-/// What's already running, per shared-db.js's buildActiveWorkoutConflictError — carried
-/// through so the client can offer Resume/Finish/Discard on the actual workout Progressa
-/// already has open, not just display its message as plain text (dec11 handoff problem 3).
-struct ActiveWorkoutConflict {
-    let workoutId: String
-    let title: String?
-    let startedAt: Date?
-}
-
 enum APIError: LocalizedError {
     case invalidResponse
     case payloadTooLarge
     case server(Int, String)
-    case activeWorkoutConflict(ActiveWorkoutConflict)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: return "The server returned an invalid response."
         case .payloadTooLarge: return "One Health export exceeds the upload limit. No data was removed; try a smaller date range."
         case let .server(code, message): return "Server error \(code): \(message)"
-        case .activeWorkoutConflict: return "A workout is already in progress."
         }
     }
 
@@ -189,14 +178,6 @@ final class APIClient {
         return try decoder.decode(BodyMeasurements.self, from: await data(for: request))
     }
 
-    func progressIndex(account: QuantivitaAccount, from: String?, to: String?) async throws -> StrengthIndex {
-        var components = URLComponents(url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/progress-index"), resolvingAgainstBaseURL: false)!
-        components.queryItems = [from.map { URLQueryItem(name: "from", value: $0) }, to.map { URLQueryItem(name: "to", value: $0) }].compactMap { $0 }
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
-        return try decoder.decode(StrengthIndex.self, from: await data(for: request))
-    }
-
     func fetchProgressaWorkouts(account: QuantivitaAccount, from: Date?, to: Date) async throws -> [Workout] {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("api/users/\(account.accountId)/integrations/progressa/workouts"),
@@ -212,11 +193,11 @@ final class APIClient {
         return try decoder.decode(WorkoutResponse.self, from: data).workouts
     }
 
-    // MARK: - Training tab write parity (§2.10)
+    // MARK: - Strength workouts from Progressa
     // Unlike fetchProgressaWorkouts above (a proxy to Progressa's own HTTP API), every
     // method below reads/writes Progressa's shared Postgres tables directly via the
     // homeserver's /training/* routes (services/quantivita-mcp/server/src/shared-db.js),
-    // so a workout logged here is genuine Progressa data, not a synced copy.
+    // so these are genuine Progressa rows, not a synced copy.
 
     func fetchTrainingWorkouts(account: QuantivitaAccount) async throws -> [Workout] {
         // Server wraps this as { workouts: [...] } (server.js's training/workouts GET route),
@@ -224,38 +205,6 @@ final class APIClient {
         // failed with a top-level type-mismatch ("isn't in the correct format").
         let response: WorkoutResponse = try await request(path: "/api/users/\(escaped(account.accountId))/training/workouts", token: account.syncToken)
         return response.workouts
-    }
-
-    /// Strength history for Strength progress: training workouts since `from`, up to the
-    /// server's 200-workout cap (shared-db.js readSharedWorkouts).
-    func fetchTrainingWorkouts(account: QuantivitaAccount, from: Date) async throws -> [Workout] {
-        var components = URLComponents(
-            url: baseURL.appendingPathComponent("api/users/\(escaped(account.accountId))/training/workouts"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [
-            URLQueryItem(name: "from", value: from.ISO8601Format()),
-            URLQueryItem(name: "limit", value: "200"),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
-        let data = try await data(for: request)
-        return try decoder.decode(WorkoutResponse.self, from: data).workouts
-    }
-
-    func createTrainingWorkout(title: String, startTime: Date = .now, account: QuantivitaAccount) async throws -> TrainingWorkout {
-        let response: TrainingWorkoutResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts", method: "POST", token: account.syncToken,
-            body: ["title": title, "startTime": startTime.ISO8601Format()]
-        )
-        return response.workout
-    }
-
-    func deleteTrainingWorkout(_ workoutId: String, account: QuantivitaAccount) async throws {
-        _ = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))",
-            method: "DELETE", token: account.syncToken
-        ) as EmptyResponse
     }
 
     /// Dec 11 handoff part 2: editing an already-saved workout's name and/or start/end
@@ -273,35 +222,12 @@ final class APIClient {
         return response.workout
     }
 
-    /// The editable shape (real block/set ids) — for the edit screen only; every other
-    /// screen keeps using fetchTrainingWorkouts' aggregated-by-exercise-name shape.
+    /// The row's own name and times, for the edit screen.
     func fetchTrainingWorkoutDetail(workoutId: String, account: QuantivitaAccount) async throws -> TrainingWorkoutDetail {
         try await request(
             path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/detail",
             token: account.syncToken
         )
-    }
-
-    func deleteTrainingExercise(workoutId: String, blockId: String, account: QuantivitaAccount) async throws {
-        _ = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/\(escaped(blockId))",
-            method: "DELETE", token: account.syncToken
-        ) as EmptyResponse
-    }
-
-    func reorderTrainingExercises(workoutId: String, blockIds: [String], account: QuantivitaAccount) async throws {
-        _ = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/order",
-            method: "PATCH", token: account.syncToken, body: ["blockIds": blockIds]
-        ) as ReorderExercisesResponse
-    }
-
-    func replaceTrainingExercise(workoutId: String, blockId: String, exerciseId: String, account: QuantivitaAccount) async throws -> TrainingExerciseBlock {
-        let response: ReplaceExerciseResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises/\(escaped(blockId))",
-            method: "PATCH", token: account.syncToken, body: ["exerciseId": exerciseId]
-        )
-        return response.block
     }
 
     /// Sets the shared workouts row's end_time — the one-active-workout-per-user constraint
@@ -337,60 +263,15 @@ final class APIClient {
         ) as EmptyResponse
     }
 
-    func searchTrainingExercises(query: String, account: QuantivitaAccount) async throws -> [TrainingExerciseOption] {
-        var components = URLComponents(
-            url: baseURL.appendingPathComponent("api/users/\(account.accountId)/training/exercises"),
-            resolvingAgainstBaseURL: false
-        )!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
-        return try decoder.decode(TrainingExercisesResponse.self, from: await data(for: request)).exercises
-    }
-
-    func createTrainingCustomExercise(name: String, weightType: String, account: QuantivitaAccount) async throws -> TrainingExerciseOption {
-        let response: TrainingCustomExerciseResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/exercises", method: "POST", token: account.syncToken,
-            body: ["name": name, "weightType": weightType]
-        )
-        return response.exercise
-    }
-
-    func addTrainingExercise(
-        workoutId: String, exerciseId: String, sortOrder: Int, sets: [TrainingSetInput], account: QuantivitaAccount
-    ) async throws -> TrainingExerciseResult {
-        try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/workouts/\(escaped(workoutId))/exercises",
-            method: "POST", token: account.syncToken,
-            body: ["exerciseId": exerciseId, "sortOrder": sortOrder, "sets": sets.map(trainingSetPayload)]
-        )
-    }
-
     func addTrainingSet(
         workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput, account: QuantivitaAccount
-    ) async throws -> TrainingSetRecord {
-        let response: TrainingSetResponse = try await request(
+    ) async throws {
+        _ = try await request(
             path: "/api/users/\(escaped(account.accountId))/training/sets", method: "POST", token: account.syncToken,
             body: [
                 "workoutId": workoutId, "exerciseId": exerciseId, "exerciseBlockId": exerciseBlockId,
                 "set": trainingSetPayload(set),
             ]
-        )
-        return response.set
-    }
-
-    func updateTrainingSet(_ setId: String, set: TrainingSetInput, account: QuantivitaAccount) async throws -> TrainingSetRecord {
-        let response: TrainingSetResponse = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/sets/\(escaped(setId))",
-            method: "PATCH", token: account.syncToken, body: trainingSetPayload(set)
-        )
-        return response.set
-    }
-
-    func deleteTrainingSet(_ setId: String, account: QuantivitaAccount) async throws {
-        _ = try await request(
-            path: "/api/users/\(escaped(account.accountId))/training/sets/\(escaped(setId))",
-            method: "DELETE", token: account.syncToken
         ) as EmptyResponse
     }
 
@@ -532,16 +413,6 @@ final class APIClient {
         guard 200..<300 ~= response.statusCode else {
             let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             let message = json["error"] as? String ?? "Request failed"
-            // handleTrainingError (server.js) includes `code` and, for this one case,
-            // `activeWorkout` (id/title/start_time) alongside the clean message.
-            if json["code"] as? String == "active_workout_exists",
-               let activeWorkout = json["activeWorkout"] as? [String: Any],
-               let workoutId = activeWorkout["id"] as? String {
-                let startedAt = (activeWorkout["start_time"] as? String).flatMap { ISO8601DateFormatter().date(from: $0) }
-                throw APIError.activeWorkoutConflict(ActiveWorkoutConflict(
-                    workoutId: workoutId, title: activeWorkout["title"] as? String, startedAt: startedAt
-                ))
-            }
             throw APIError.server(response.statusCode, message)
         }
         return data
@@ -549,58 +420,25 @@ final class APIClient {
 
     private func escaped(_ value: String) -> String { value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value }
 
-    // MARK: - Training plans (server copy so AI assistants can create/edit plans via MCP)
+    // MARK: - Training plans left on this device (PlanHandoff)
 
-    private static let planDecoder: JSONDecoder = {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return decoder
-    }()
+    func trainingPlansJSON(account: QuantivitaAccount) async throws -> Data {
+        try await data(for: trainingPlansRequest(account: account))
+    }
 
-    private static let planEncoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        return encoder
-    }()
+    func uploadTrainingPlansJSON(_ body: Data, account: QuantivitaAccount) async throws {
+        var request = trainingPlansRequest(account: account)
+        request.httpMethod = "PUT"
+        request.httpBody = body
+        _ = try await data(for: request)
+    }
 
-    private func planRequest(_ suffix: String, method: String = "GET", body: Data? = nil, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
-        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/training-plans\(suffix)"))
-        request.httpMethod = method
+    private func trainingPlansRequest(account: QuantivitaAccount) -> URLRequest {
+        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/training-plans"))
         request.timeoutInterval = 12
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
-        request.httpBody = body
-        return try Self.planDecoder.decode(TrainingPlanSyncResponse.self, from: try await data(for: request))
-    }
-
-    func trainingPlans(account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
-        try await planRequest("", account: account)
-    }
-
-    /// Uploads the local library; the server merges it (AI edits made meanwhile win) and returns
-    /// the result, which replaces the local copy.
-    func syncTrainingPlans(_ library: TrainingPlanLibrary, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
-        var upload = library
-        upload.proposals = nil
-        return try await planRequest("", method: "PUT", body: try Self.planEncoder.encode(upload), account: account)
-    }
-
-    /// Weekly goals calendar: strength sessions, runs and the streak per training week.
-    func trainingProgress(account: QuantivitaAccount) async throws -> TrainingProgress {
-        var request = URLRequest(url: baseURL.appendingPathComponent("/api/users/\(escaped(account.accountId))/training-progress"))
-        request.timeoutInterval = 12
-        request.setValue("Bearer \(account.syncToken)", forHTTPHeaderField: "Authorization")
-        return try JSONDecoder().decode(TrainingProgress.self, from: try await data(for: request))
-    }
-
-    /// action: accept, dismiss or undo. `changeIndexes` nil accepts every change.
-    func respondToPlanProposal(_ proposalId: String, action: String, changeIndexes: [Int]? = nil, account: QuantivitaAccount) async throws -> TrainingPlanSyncResponse {
-        var body: [String: Any] = [:]
-        if let changeIndexes { body["changeIndexes"] = changeIndexes }
-        return try await planRequest(
-            "/proposals/\(escaped(proposalId))/\(action)", method: "POST",
-            body: try JSONSerialization.data(withJSONObject: body), account: account
-        )
+        return request
     }
 }
 
@@ -642,9 +480,4 @@ struct StravaAthlete: Codable {
 struct StravaZoneBound: Codable { var min: Int?; var max: Int? }
 private struct WorkoutResponse: Codable { let workouts: [Workout] }
 private struct TrainingWorkoutResponse: Codable { let workout: TrainingWorkout }
-private struct ReorderExercisesResponse: Codable { let workoutId: String; let blockIds: [String] }
-private struct ReplaceExerciseResponse: Codable { let block: TrainingExerciseBlock }
-private struct TrainingExercisesResponse: Codable { let exercises: [TrainingExerciseOption] }
-private struct TrainingCustomExerciseResponse: Codable { let exercise: TrainingExerciseOption }
-private struct TrainingSetResponse: Codable { let set: TrainingSetRecord }
 

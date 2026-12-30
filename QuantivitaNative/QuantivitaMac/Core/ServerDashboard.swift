@@ -6,7 +6,6 @@ struct ServerDashboard: Decodable, Equatable {
     var revision: String
     var workouts: [Workout]
     var days: [DayValues]
-    var plan: [Planned]
     var zones: [Zone]
     /// Not sent by a server older than 0.24.
     var nutrition: Nutrition?
@@ -69,17 +68,6 @@ struct ServerDashboard: Decodable, Equatable {
     struct Strength: Decodable, Equatable {
         var sets: Int
         var volumeKg: Double?
-        var exercises: [Exercise]
-    }
-
-    struct Exercise: Decodable, Equatable {
-        var name: String
-        var muscle: String?
-        var secondary: [String]?
-        var sets: Int
-        var reps: Int?
-        var kg: Double?
-        var estimatedMax: Double?
     }
 
     struct DayValues: Decodable, Equatable {
@@ -91,14 +79,6 @@ struct ServerDashboard: Decodable, Equatable {
         var hrvMs: Double?
         var sleepMinutes: Double?
         var recoveryScore: Double?
-    }
-
-    struct Planned: Decodable, Equatable {
-        var date: String
-        var sport: String
-        var title: String
-        var seconds: Double?
-        var km: Double?
     }
 
     struct Zone: Decodable, Equatable {
@@ -156,11 +136,6 @@ extension ServerDashboard {
                 onIce: w.onIce, bestLapSeconds: w.bestLapSeconds, lapSeconds: w.lapSeconds,
                 openWater: w.swim?.openWater, swolf: w.swim?.swolf, poolLengthMeters: w.swim?.poolLengthMeters, strokeRate: w.swim?.strokeRate,
                 sets: w.strength?.sets, volumeKg: w.strength?.volumeKg,
-                // An exercise without weight (push-ups) has no estimated 1RM; it stays, so its sets count.
-                exercises: w.strength?.exercises.map { e in
-                    LiftEntry(name: e.name, muscle: StrengthStats.muscleGroup(stored: e.muscle, name: e.name),
-                              secondary: e.secondary ?? StrengthStats.secondaryMuscles(name: e.name, main: StrengthStats.muscleGroup(stored: e.muscle, name: e.name)), sets: e.sets, reps: e.reps ?? 0, kg: e.kg ?? 0, estimatedMax: e.estimatedMax ?? 0)
-                },
                 isNew: newIDs.contains(w.id))
         }.sorted(by: DashWorkout.newestFirst)
 
@@ -194,7 +169,6 @@ extension ServerDashboard {
                 }
                 return HeartZone(name: "Z\(z.zone)", range: range)
             },
-            plan: planWeeks(),
             today: .init(steps: todayRow?.steps.map { Int($0) }, energyKcal: todayRow?.activeEnergyKcal.map { Int($0) }, heartRate: nil,
                          restingHeartRate: resting),
             health: healthReadings(today: today),
@@ -216,21 +190,6 @@ extension ServerDashboard {
                       note: sources.vitaskate == nil ? "Shown after the server is updated" : "End of the last skating session"),
             ],
             staleSince: SyncLine.staleSince(lastFromPhone: lastFromPhone, now: now))
-    }
-
-    private func planWeeks() -> [PlanWeek] {
-        var weeks: [Day: [PlanSession?]] = [:]
-        for session in plan {
-            guard let day = Self.day(session.date), let sport = Sport(rawValue: session.sport) else { continue }
-            let monday = DayMath.weekStart(day)
-            var row = weeks[monday] ?? Array(repeating: nil, count: 7)
-            // One session per day in the grid: the first planned one.
-            if row[day - monday] == nil {
-                row[day - monday] = PlanSession(sport: sport, title: session.title, seconds: session.seconds ?? 0, km: session.km)
-            }
-            weeks[monday] = row
-        }
-        return weeks.keys.sorted(by: >).map { PlanWeek(monday: $0, phase: "", days: weeks[$0]!) }
     }
 
     /// Last night's values against what was normal in the days before.

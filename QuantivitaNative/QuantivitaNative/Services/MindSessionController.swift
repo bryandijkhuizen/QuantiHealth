@@ -1,8 +1,8 @@
 import Foundation
 
 /// Drives one active Mindfulness session end-to-end: starting the Watch (or a local-only
-/// timer), pause/resume, minimize-with-resume-bar (same UserDefaults-snapshot pattern as
-/// ActiveWorkoutSession), ending/discarding, and handing the finished MindSession to the
+/// timer), pause/resume, minimize-with-resume-bar (a UserDefaults snapshot
+/// survives a relaunch), ending/discarding, and handing the finished MindSession to the
 /// summary screen. A singleton (like PhoneWorkoutMirroringService) rather than a
 /// screen-owned @StateObject, because it must keep running after the session screen is
 /// minimized — i.e. popped off the nav stack while the session itself is still live.
@@ -43,8 +43,7 @@ final class MindSessionController: ObservableObject {
         return max(0, total - elapsedSeconds)
     }
 
-    /// Whether a session left running survives even a cold app relaunch, mirroring
-    /// ActiveWorkoutSession.hasPersistedSession() — minimizing itself never needs this (the
+    /// Whether a session left running survives even a cold app relaunch — minimizing itself never needs this (the
     /// singleton stays alive for that), but a kill-and-relaunch mid-session otherwise loses
     /// the resume bar entirely.
     static func hasPersistedSession() -> Bool {

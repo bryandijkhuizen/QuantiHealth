@@ -153,45 +153,6 @@ final class InsightsAnalysisTests: XCTestCase {
         XCTAssertEqual(SleepMath.formatClock(hours: -0.5), "23:30")
     }
 
-    // MARK: - Performance
-
-    func testFastestSplitWindowSkipsPartialSplits() {
-        let splits = [split(1000, 300), split(1000, 290), split(1000, 280), split(1000, 310), split(400, 100)]
-        XCTAssertEqual(PerformanceMath.fastestSplitWindow(splits, kilometers: 2), 570)
-        XCTAssertNil(PerformanceMath.fastestSplitWindow(splits, kilometers: 5))
-    }
-
-    func testPaceBestsFallBackToWholeRunAverage() {
-        let run = Workout(id: "run", title: "Run", startTime: now, durationMinutes: 50, energyKcal: 500, distanceMeters: 10_000, typeCode: 1)
-        let bests = PerformanceMath.paceBests([run])
-        let tenK = bests.first { $0.kilometers == 10 }!
-        XCTAssertEqual(tenK.seconds, 3000, accuracy: 0.01)
-        XCTAssertTrue(tenK.isEstimate)
-        XCTAssertNil(bests.first { $0.kilometers == 21 })
-    }
-
-    func testPowerCurveTakesBestRidePerWindow() {
-        func ride(_ id: String, _ fiveMinutes: Double) -> Workout {
-            var workout = Workout(id: id, title: "Ride", startTime: now, durationMinutes: 60, energyKcal: 600, typeCode: 3)
-            workout.stravaEnrichment = StravaEnrichment(status: "ok", computed: .init(bestPowerWatts: ["300": fiveMinutes, "3600": nil]))
-            return workout
-        }
-        let curve = PerformanceMath.powerCurve([ride("a", 250), ride("b", 280)])
-        XCTAssertEqual(curve.map(\.seconds), [300])
-        XCTAssertEqual(curve.first?.watts, 280)
-    }
-
-    func testEfficiencyTrendRisesWhenSpeedPerBeatImproves() {
-        let runs = (0..<5).map { index in
-            Workout(id: "r\(index)", title: "Run", startTime: calendar.date(byAdding: .day, value: index * 7, to: now)!,
-                    durationMinutes: 50, energyKcal: 500, distanceMeters: 10_000 + Double(index) * 200, averageHeartRate: 150, typeCode: 1)
-        }
-        let points = PerformanceMath.efficiency(runs, rides: false)
-        XCTAssertEqual(points.count, 5)
-        XCTAssertEqual(points[0].value, 200.0 / 150, accuracy: 0.0001)
-        XCTAssertGreaterThan(PerformanceMath.trendPercent(points)!, 5)
-    }
-
     // MARK: - Period report
 
     func testWeekReportComparesWithWeekBefore() {

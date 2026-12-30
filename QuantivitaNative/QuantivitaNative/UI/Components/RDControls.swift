@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Generic pill segmented control ("Both / Left / Right" in SetEntry).
+/// Generic pill segmented control (System / Light / Dark in You).
 struct RDSegmentedControl<T: Hashable>: View {
     let options: [(value: T, title: String)]
     @Binding var selection: T
@@ -27,82 +27,7 @@ struct RDSegmentedControl<T: Hashable>: View {
     }
 }
 
-/// The Health/Training switcher pinned above both tab sets (Main, TrainingToday).
-enum RDMode: String, CaseIterable { case health = "Health", training = "Training" }
-
-struct RDModeToggle: View {
-    @Binding var mode: RDMode
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(RDMode.allCases, id: \.self) { candidate in
-                Button { mode = candidate } label: {
-                    Text(candidate.rawValue)
-                        .font(RDFont.bodyBold())
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(mode == candidate ? RDColor.ink : RDColor.muted)
-                        .background(mode == candidate ? RDColor.surfaceRaised : .clear)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(4)
-        .background(RDColor.surface)
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(RDColor.line, lineWidth: 1))
-    }
-}
-
-/// −/+ pill used for kg and reps in SetEntry.
-struct RDStepper: View {
-    let value: String
-    var label: String = "value"
-    let onDecrement: () -> Void
-    let onIncrement: () -> Void
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Button(action: onDecrement) {
-                Text("−").font(RDFont.sized(20)).foregroundStyle(RDColor.primaryText).frame(width: 36, height: 44)
-            }
-            .accessibilityLabel("Decrease \(label)")
-            Spacer(minLength: 0)
-            Text(value).font(RDFont.headline()).foregroundStyle(RDColor.ink)
-            Spacer(minLength: 0)
-            Button(action: onIncrement) {
-                Text("+").font(RDFont.sized(20)).foregroundStyle(RDColor.primaryText).frame(width: 36, height: 44)
-            }
-            .accessibilityLabel("Increase \(label)")
-        }
-        .frame(height: 44)
-        .background(RDColor.background)
-        .clipShape(RoundedRectangle(cornerRadius: RDRadius.control, style: .continuous))
-    }
-}
-
-/// A single equal-width choice button (RIR picker: 0 / 1 / 2 / 3 / 4+).
-struct RDChoiceChip: View {
-    let title: String
-    let selected: Bool
-    var action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(RDFont.bodyBold())
-                .frame(maxWidth: .infinity)
-                .frame(height: 40)
-                .foregroundStyle(selected ? RDColor.onPrimary : RDColor.ink)
-                .background(selected ? RDColor.primary : RDColor.background)
-                .clipShape(RoundedRectangle(cornerRadius: RDRadius.chip, style: .continuous))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// Pill filter chip (All / Chest / Back / … row in AddExercise).
+/// Pill filter chip (Mind's list of moments).
 struct RDFilterChip: View {
     let title: String
     let selected: Bool
@@ -122,60 +47,22 @@ struct RDFilterChip: View {
     }
 }
 
-/// The sticky header pinned above every top-level tab's content via
-/// `.safeAreaInset(edge: .top, spacing: 0)` on the mode's NavigationStack — never inside
-/// scrollable content, so unlike the old per-screen custom titles it can't end up rendered
-/// behind the mode toggle or scrolled out of view. Row 1 is the shared Health/Training
-/// toggle; row 2 is the current tab's title plus up to two 44×44pt action buttons.
-struct RDAppHeader<Actions: View>: View {
-    @Binding var mode: RDMode
+/// The current tab's title, pinned above every top-level tab's content via
+/// `.safeAreaInset(edge: .top, spacing: 0)` — never inside scrollable content, so it can't
+/// scroll out of view.
+struct RDAppHeader: View {
     let title: String
     var showDivider = false
-    @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        VStack(spacing: 0) {
-            RDModeToggle(mode: $mode)
-                .padding(.top, RDSpacing.xs)
-                .padding(.bottom, RDSpacing.sm)
-                .frame(maxWidth: .infinity)
-            HStack(spacing: RDSpacing.sm) {
-                Text(title).font(RDFont.sized(22, .bold)).foregroundStyle(RDColor.ink)
-                Spacer()
-                actions()
-            }
+        Text(title).font(RDFont.sized(22, .bold)).foregroundStyle(RDColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, RDSpacing.lg)
-            .padding(.bottom, RDSpacing.sm)
-        }
-        .background(RDColor.hudPanel).background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) {
-            Divider().opacity(showDivider ? 1 : 0)
-        }
-    }
-}
-
-/// A round 44×44pt header action button — e.g. the "Log workout" + button on Training's
-/// Today/Plans/Log headers.
-struct RDHeaderActionButton: View {
-    let systemImage: String
-    let accessibilityLabel: String
-    var isLoading = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle().fill(RDColor.primary)
-                if isLoading {
-                    ProgressView().tint(RDColor.onPrimary)
-                } else {
-                    Image(systemName: systemImage).font(RDFont.sized(17, .bold)).foregroundStyle(RDColor.onPrimary)
-                }
+            .padding(.vertical, RDSpacing.sm)
+            .background(RDColor.hudPanel).background(.ultraThinMaterial)
+            .overlay(alignment: .bottom) {
+                Divider().opacity(showDivider ? 1 : 0)
             }
-            .frame(width: 44, height: 44)
-        }
-        .disabled(isLoading)
-        .accessibilityLabel(accessibilityLabel)
     }
 }
 

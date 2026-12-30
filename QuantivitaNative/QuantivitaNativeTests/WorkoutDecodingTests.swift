@@ -226,7 +226,7 @@ final class WorkoutDecodingTests: XCTestCase {
         XCTAssertEqual(workout.startTime.timeIntervalSince1970, start.timeIntervalSince1970, accuracy: 0.1)
     }
 
-    // --- Training tab write parity (§2.10): decode the shared-db.js /training/* response shapes exactly ---
+    // --- Strength workout rows: decode the shared-db.js /training/* response shapes exactly ---
 
     func testTrainingWorkoutDecodesSnakeCaseFields() throws {
         let json = #"{"id":"w1","user_id":"prog-user","title":"Push day","start_time":"2026-01-01T10:00:00.000Z","created_at":"2026-01-01T10:00:00.000Z"}"#.data(using: .utf8)!
@@ -236,104 +236,12 @@ final class WorkoutDecodingTests: XCTestCase {
         XCTAssertEqual(workout.startTime, "2026-01-01T10:00:00.000Z")
     }
 
-    func testTrainingExerciseOptionDecodesSearchAndCreateShapes() throws {
-        let search = #"{"id":"e1","name":"Bench Press","is_builtin":true,"primary_muscle_name":"Chest","weight_type":"standard"}"#.data(using: .utf8)!
-        let option = try JSONDecoder().decode(TrainingExerciseOption.self, from: search)
-        XCTAssertEqual(option.isBuiltin, true)
-        XCTAssertEqual(option.primaryMuscleName, "Chest")
-
-        let created = #"{"id":"e2","name":"Cable Fly","is_builtin":false,"weight_type":"standard"}"#.data(using: .utf8)!
-        let custom = try JSONDecoder().decode(TrainingExerciseOption.self, from: created)
-        XCTAssertNil(custom.primaryMuscleName)
-        XCTAssertEqual(custom.isBuiltin, false)
-    }
-
-    func testTrainingExerciseResultDecodesBlockAndSets() throws {
-        let json = #"{"block":{"id":"b1","workout_id":"w1","exercise_id":"e1","sort_order":0},"sets":[{"id":"s1","base_weight_kg":null,"weight_kg":60,"reps":8,"rir":2,"side":null,"is_warmup":false,"created_at":"2026-01-01T10:00:00.000Z"}]}"#.data(using: .utf8)!
-        let result = try JSONDecoder().decode(TrainingExerciseResult.self, from: json)
-        XCTAssertEqual(result.block.id, "b1")
-        XCTAssertEqual(result.sets.first?.weightKg, 60)
-        XCTAssertEqual(result.sets.first?.reps, 8)
-        XCTAssertEqual(result.sets.first?.isWarmup, false)
-    }
-
     func testTrainingSetInputValidForEntryMatchesProgressaNativeRule() {
         XCTAssertTrue(TrainingSetInput(weightKg: 60, reps: 8, rir: 2).isValidForEntry)
         XCTAssertTrue(TrainingSetInput(weightKg: 0, reps: 1, rir: nil).isValidForEntry)
         XCTAssertFalse(TrainingSetInput(weightKg: 60, reps: 0, rir: nil).isValidForEntry)
         XCTAssertFalse(TrainingSetInput(weightKg: nil, reps: 8, rir: nil).isValidForEntry)
         XCTAssertFalse(TrainingSetInput(weightKg: 60, reps: 8, rir: 11).isValidForEntry)
-    }
-}
-
-/// Training plans sync with services/quantivita-mcp/server/src/training-plans.js (ISO-8601 dates,
-/// the Swift enum shape for session sources). Plans libraries saved before sync must still load.
-final class TrainingPlanSyncDecodingTests: XCTestCase {
-    func testServerLibraryWithMcpPlanAndProposalDecodes() throws {
-        let json = """
-        {"revision":4,"plans":[{"id":"P1","name":"Upper / Lower","type":"strength","weeksCount":1,"sessionsPerWeek":1,
-          "status":"draft","source":"mcp","sourceClient":"Claude","createdAt":"2026-12-15T12:00:00Z","revision":2,
-          "updatedAt":"2026-12-15T12:01:00Z","updatedBy":"mcp","unmappedExercises":["Pendlay Row"],
-          "days":[{"id":"D1","week":1,"index":0,"name":"Upper","kind":"strength",
-            "exercises":[{"id":"E1","order":0,"exerciseName":"Bench Press","targetSets":3,"repRangeLow":6,"repRangeHigh":8}]}]}],
-         "sessions":[{"id":"S1","date":"2026-12-17T07:00:00Z","weekNumber":1,"source":{"plan":{"planId":"P1","dayId":"D1"}}}],
-         "templates":[],
-         "proposals":[{"id":"X1","planId":"P1","baseRevision":2,"descriptions":["Week 1 · Upper: remove Row"],
-           "changeSummaries":["Week 1 · Upper: remove Row"],"summary":"Lighter","sourceClient":"Claude",
-           "createdAt":"2026-12-15T12:02:00Z","status":"open","changeCount":1,"undoAvailable":false}]}
-        """
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let library = try decoder.decode(TrainingPlanSyncResponse.self, from: Data(json.utf8)).library
-        XCTAssertEqual(library.plans.first?.revision, 2)
-        XCTAssertEqual(library.plans.first?.unmappedExercises, ["Pendlay Row"])
-        XCTAssertTrue(library.plans.first?.isUnreviewedAIDraft == true)
-        XCTAssertEqual(library.resolvedPlanDay(for: library.sessions[0])?.day.name, "Upper")
-        XCTAssertEqual(library.openProposal(forPlan: "P1")?.reviewItems, ["Week 1 · Upper: remove Row"])
-    }
-
-    func testLocalLibraryFromBeforeSyncStillDecodes() throws {
-        let old = TrainingPlanLibrary(plans: [], sessions: [], templates: [])
-        var data = try JSONEncoder().encode(old)
-        var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-        object.removeValue(forKey: "proposals")
-        object.removeValue(forKey: "deletedPlanIds")
-        data = try JSONSerialization.data(withJSONObject: object)
-        XCTAssertNoThrow(try JSONDecoder().decode(TrainingPlanLibrary.self, from: data))
-    }
-
-    func testStructuredRunAndRideTargetsRoundTrip() throws {
-        let json = """
-        {"id":"D5","week":5,"index":3,"weekday":"thu","name":"Tempo","kind":"running","exercises":[],
-         "runTarget":{"style":"tempo","distanceKm":7,"description":"2 km in","structure":[
-           {"kind":"warmup","distanceKm":2},
-           {"kind":"repeat","repeat":3,"segments":[{"kind":"work","distanceKm":1.5,"paceMin":"6:20","paceMax":"6:30"},{"kind":"recovery","durationMin":2}]},
-           {"kind":"cooldown","distanceKm":1}]}}
-        """
-        let day = try JSONDecoder().decode(PlanDay.self, from: Data(json.utf8))
-        XCTAssertEqual(day.weekdayIndex, 3)
-        XCTAssertEqual(day.runTarget?.structure?[1].repeatCount, 3)
-        XCTAssertEqual(PlanSegment.flattened(day.runTarget?.structure ?? []).count, 8)
-        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(day)) as? [String: Any]
-        let target = try XCTUnwrap(encoded?["runTarget"] as? [String: Any])
-        XCTAssertEqual(((target["structure"] as? [[String: Any]])?[1])?["repeat"] as? Int, 3)
-
-        let ride = PlanDay(id: "R", week: 1, index: 2, name: "Fiets Z2", kind: .cycling,
-                           runTarget: RunTarget(distanceKm: nil, style: "endurance", durationMin: 60, powerWMin: 85, powerWMax: 110, indoor: true),
-                           notes: nil, exercises: [], weekday: "wed")
-        XCTAssertEqual(ride.runTarget?.targetLabels, ["85–110 W"])
-        XCTAssertFalse(TrainingPlan(id: "P", name: "P", type: .hybrid, weeksCount: 1, sessionsPerWeek: 1, progressionNote: nil, status: .draft,
-                                    source: .mcp, sourceClient: nil, createdAt: .now, reviewedAt: nil,
-                                    days: [PlanDay(id: "H", week: 1, index: 0, name: "Ride", kind: .hybrid, runTarget: ride.runTarget, notes: nil, exercises: [])]).hasIncompleteDays)
-
-        guard #available(iOS 17.0, *) else { return }
-        let tempo = try XCTUnwrap(PlanWatchWorkout.customWorkout(for: day))
-        XCTAssertNotNil(tempo.warmup)
-        XCTAssertNotNil(tempo.cooldown)
-        XCTAssertEqual(tempo.blocks.first?.iterations, 3)
-        XCTAssertEqual(tempo.blocks.first?.steps.count, 2)
-        XCTAssertNotNil(PlanWatchWorkout.customWorkout(for: ride))
-        XCTAssertEqual(PlanWatchWorkout.speedKmh("6:00") ?? 0, 10, accuracy: 0.001)
     }
 }
 
@@ -410,25 +318,5 @@ final class HealthWorkoutSyncTests: XCTestCase {
         let decoded = try XCTUnwrap(WatchFinishedWorkoutEvent.decode(from: payload))
         XCTAssertNil(decoded.routePointCount)
         XCTAssertEqual(decoded.hkWorkoutUUID, "RUN-UUID")
-    }
-
-    @MainActor
-    func testLiveActivityKindPicksSymbolAndDistance() {
-        XCTAssertEqual(WorkoutLiveActivityController.Kind.strength.symbol, "dumbbell.fill")
-        XCTAssertFalse(WorkoutLiveActivityController.Kind.strength.showsDistance)
-        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("cycling").symbol, "figure.outdoor.cycle")
-        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("walking").symbol, "figure.walk")
-        XCTAssertEqual(WorkoutLiveActivityController.Kind.outdoor("running").symbol, "figure.run")
-        XCTAssertTrue(WorkoutLiveActivityController.Kind.outdoor("running").showsDistance)
-    }
-
-    func testWatchControlsDefaultToSilent() {
-        let defaults = UserDefaults.standard
-        let saved = defaults.object(forKey: "watchShowsControls")
-        defer { defaults.set(saved, forKey: "watchShowsControls") }
-        defaults.removeObject(forKey: "watchShowsControls")
-        XCTAssertFalse(PhoneWorkoutMirroringService.watchShowsControls)
-        defaults.set(true, forKey: "watchShowsControls")
-        XCTAssertTrue(PhoneWorkoutMirroringService.watchShowsControls)
     }
 }

@@ -64,9 +64,6 @@ final class LiveWorkoutForwarder {
     static let interval: TimeInterval = 5
     private static let log = Logger(subsystem: "com.bryandijkh.quantivita", category: "live")
 
-    /// The iPhone's own GPS fix, set by ActiveOutdoorSession while it records. Used when the watch sends none.
-    var phonePosition: CLLocationCoordinate2D?
-
     private let api = APIClient()
     private let accounts = SecureAccountStore()
     private var timer: Timer?
@@ -75,7 +72,6 @@ final class LiveWorkoutForwarder {
 
     func start() {
         guard timer == nil else { return }
-        phonePosition = nil
         let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.send(state: nil) }
         }
@@ -103,7 +99,7 @@ final class LiveWorkoutForwarder {
             id: last.id, sport: last.sport, state: forced ?? (watch.isPaused ? .paused : .running), startedAt: last.startedAt,
             elapsedSeconds: Date().timeIntervalSince(last.startedAt), heartRate: watch.currentHeartRateBpm, distanceMeters: watch.distanceMeters,
             speedMetersPerSecond: watch.speedMetersPerSecond, powerWatts: watch.powerWatts, cadence: watch.cadence,
-            position: watch.watchPosition ?? phonePosition)
+            position: watch.watchPosition)
         // One at a time: on a slow connection the reports must not pile up. The end is always sent.
         guard !sending || forced == .ended, let account = try? accounts.load() else { return }
         sending = true

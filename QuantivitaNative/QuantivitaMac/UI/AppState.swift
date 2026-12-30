@@ -4,7 +4,7 @@ import SwiftUI
 @Observable
 final class AppState {
     enum Page: Hashable {
-        case overview, plan, workouts, body, heart, nutrition, activity
+        case overview, workouts, body, heart, nutrition, activity
         case sport(Sport)
         /// One run, opened from a table.
         case workout(String)
@@ -12,7 +12,6 @@ final class AppState {
         var title: String {
             switch self {
             case .overview: "Overview"
-            case .plan: "Plan"
             case .workouts: "All workouts"
             case .body: "Body"
             case .heart: "Heart"
@@ -54,8 +53,6 @@ final class AppState {
     var appearance: Appearance = .dark
     /// "Outdoor", "Ice": what a sport page is narrowed to. No entry shows everything.
     var filters: [Sport: String] = [:]
-    /// The exercise in the 1RM chart.
-    var exercise = Insights.mainLift
     /// The ice session whose laps are shown.
     var lapSession: String?
     /// The sport "All workouts" is narrowed to.
@@ -106,7 +103,17 @@ final class AppState {
 
     /// Opens a workout: a run gets its own page, another sport goes to its sport page.
     func open(_ workout: DashWorkout) {
-        go(workout.sport == .running ? .workout(workout.id) : .sport(workout.sport))
+        if workout.sport == .running { go(.workout(workout.id)) } else { open(workout.sport) }
+    }
+
+    /// Opens a sport's page, or its workouts when it has none.
+    func open(_ sport: Sport) {
+        if sport.hasPage {
+            go(.sport(sport))
+        } else {
+            workoutsSport = sport
+            go(.workouts)
+        }
     }
 
     /// What was measured along a workout, once it has been loaded. nil while loading or when there is none.

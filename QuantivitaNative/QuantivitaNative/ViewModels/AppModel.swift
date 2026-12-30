@@ -20,23 +20,20 @@ final class AppModel: ObservableObject {
     /// like Progressa's own list. Kept apart from `workouts`, which every Health refresh
     /// rebuilds and which only carries a training workout once it is linked to Health.
     @Published private(set) var trainingWorkouts: [Workout] = []
-    /// The Training tab's list: one entry per training workout, newest first. A workout linked
-    /// to a Health activity shows that activity (real duration and heart rate); the rest show
-    /// the training row itself.
-    var trainingLog: [Workout] {
-        Self.trainingLog(training: trainingWorkouts, display: displayWorkouts)
+    /// The log's list, newest first: every activity, plus the Progressa workouts no Health
+    /// activity belongs to. Only for showing: scores and uploads keep using `workouts`.
+    var logWorkouts: [Workout] {
+        Self.logWorkouts(display: displayWorkouts, all: workouts, training: trainingWorkouts)
     }
 
-    nonisolated static func trainingLog(training: [Workout], display: [Workout]) -> [Workout] {
-        var seen = Set<String>()
-        var result: [Workout] = []
-        let linked = display.filter { !$0.isProgressa && $0.progressaDetails != nil }
-        for workout in linked + training + display.filter(\.isProgressa) {
-            let key = workout.externalWorkoutId ?? workout.id
-            guard seen.insert(key).inserted else { continue }
-            result.append(workout)
+    /// `all` also holds activities hidden by a merge: a workout linked to one of those is
+    /// already represented, so it doesn't come back as a row of its own. Empty logs stay out.
+    nonisolated static func logWorkouts(display: [Workout], all: [Workout], training: [Workout]) -> [Workout] {
+        let linked = Set(all.compactMap(\.externalWorkoutId))
+        let unlinked = training.filter { workout in
+            workout.progressaDetails?.hasRealSets != false && !linked.contains(workout.externalWorkoutId ?? workout.id)
         }
-        return result.sorted { $0.startTime > $1.startTime }
+        return (display + unlinked).sorted { $0.startTime > $1.startTime }
     }
 
     nonisolated static func uniqueTrainingWorkouts(_ workouts: [Workout]) -> [Workout] {
@@ -45,7 +42,7 @@ final class AppModel: ObservableObject {
     }
 
     /// What the dashboard cache stores: `workouts` plus training rows not already in it, so the
-    /// training log is there on the next launch before the server answers.
+    /// whole log is there on the next launch before the server answers.
     private var cachedWorkouts: [Workout] {
         let ids = Set(workouts.map(\.id))
         return workouts + trainingWorkouts.filter { !ids.contains($0.id) }
@@ -62,7 +59,7 @@ final class AppModel: ObservableObject {
     @Published var stress: StressResult? { didSet { pushWidgetState() } }
     // Deel C watch Home screen (screen 28): Body Battery ring, recovery %, sleep duration.
     // The watch has no HealthKit/scoring access of its own for this, so it's relayed
-    // whenever it changes here, same pattern as ActiveWorkoutSession's exercise/set push.
+    // whenever it changes here, for its Home screen.
     @Published var dailyScores = DailyScoringEngine.calculate(summary: HealthSummary(), workouts: []) { didSet { pushWatchHomeSnapshot(); pushWidgetState() } }
     @Published var isLoading = false
     @Published var isSyncingProgressa = false
@@ -74,7 +71,6 @@ final class AppModel: ObservableObject {
     /// Strava's own FTP for this athlete — StravaMetricsCalculator's fallback when the user
     /// hasn't set one in TrainingSettingsStore yet. Refreshed alongside stravaConnected.
     @Published var stravaFTPWatts: Double?
-    @Published var isLoggingTrainingWorkout = false
     @Published var healthConnectionLabel = "Not connected"
     /// Log status per Health workout ("Health ✓ · Strava ⏳ · Progressa ⏳"), from the
     /// server's /healthkit/sync-status plus this device's not-yet-uploaded queue.
@@ -83,15 +79,6 @@ final class AppModel: ObservableObject {
     /// Latest of the server's last Health sync and this device's last accepted upload.
     @Published var lastHealthSyncAt: Date?
     @Published var message: String?
-    /// Set when exercise search/catalog fetches fail (e.g. a backend misconfiguration). Shown
-    /// as a small inline notice where exercises are listed, not the app-wide blocking alert —
-    /// this failure is routine enough (and recoverable by retrying later) that it shouldn't
-    /// interrupt whatever else the user is doing.
-    @Published var exerciseSearchUnavailable = false
-
-    /// Training plans: entirely separate from the log/workouts above (docs/design/plans).
-    /// Loaded/saved per account alongside the dashboard cache, but never read by it.
-    @Published var planLibrary = TrainingPlanLibrary()
 
     /// Hard link (docs/progressa-integration.md §10.8): the shared Quantivita/Progressa user
     /// this account is signed in as, once the server has shared sign-in switched on.
@@ -102,7 +89,7 @@ final class AppModel: ObservableObject {
 
     private let accounts = SecureAccountStore()
     private let cache = DashboardCacheStore()
-    private let planStore = TrainingPlanStore()
+    private let planHandoff = PlanHandoff()
     private let api = APIClient()
     private let health = HealthKitService()
     private let progressaAuth = ProgressaAuthService()
@@ -164,7 +151,6 @@ final class AppModel: ObservableObject {
                 stage = restoreCachedDashboard(for: account) ? .dashboard : .permissions
                 do { try await api.register(account) }
                 catch { if !Self.isCancellation(error) { message = Self.offlineMessage } }
-                Task { await syncPlans() }
                 await refreshAfterSignIn()
             }
         } catch where !Self.isCancellation(error) {
@@ -172,10 +158,9 @@ final class AppModel: ObservableObject {
         } catch {}
     }
 
-    /// Puts an account's cached dashboard (and plans) back on screen, the same way for a
+    /// Puts an account's cached dashboard back on screen, the same way for a
     /// launch and for a sign-in. False when this device has no cache for the account yet.
     private func restoreCachedDashboard(for account: QuantivitaAccount) -> Bool {
-        planLibrary = planStore.load(accountId: account.accountId)
         guard let cached = cache.load(accountId: account.accountId) else { return false }
         mergeState = cached.workoutMerges ?? WorkoutMergeState()
         summary = cached.summary
@@ -313,7 +298,8 @@ final class AppModel: ObservableObject {
             return
         } catch {}
         cache.clear(accountId: account.accountId)
-        planStore.clear(accountId: account.accountId)
+        planHandoff.clear(accountId: account.accountId)
+        TrainingHandoff.shared.clear()
         try? accounts.clear()
         sharedAccounts.clear()
         self.account = nil
@@ -324,7 +310,6 @@ final class AppModel: ObservableObject {
 
     private func resetSessionState() {
         mergeState = WorkoutMergeState()
-        planLibrary = TrainingPlanLibrary()
         summary = HealthSummary()
         stress = nil
         workouts = []
@@ -391,12 +376,14 @@ final class AppModel: ObservableObject {
         } catch {}
         await loadTrendsHistory()
         if progressaConnected { await loadProgressa(showErrors: showErrors) }
+        await refreshTrainingWorkouts(showErrors: false)
         if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
         await syncHomeserver()
         startObservingWorkoutsIfNeeded()
         await refreshHealthSyncStatus()
         triggerStravaEnrichment(for: workouts)
         triggerStravaBackfillIfNeeded()
+        await handOverPlans()
     }
 
     /// Reloads the log's per-workout sync status and "last sync" time.
@@ -666,11 +653,6 @@ final class AppModel: ObservableObject {
         if loaded != bodyMeasurements { bodyMeasurements = loaded }
     }
 
-    func progressIndex(from: String?, to: String?) async throws -> StrengthIndex {
-        guard let account else { throw APIError.invalidResponse }
-        return try await api.progressIndex(account: account, from: from, to: to)
-    }
-
     func syncProgressa() async {
         await loadProgressa(showErrors: true)
     }
@@ -698,48 +680,26 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - Training tab write parity (§2.10)
-    // Writes go straight to Progressa's shared Postgres tables (APIClient's /training/*
-    // methods — a genuine DB connection, not a sync/proxy), so a workout logged here is the
-    // same row ProgressaNative would see. createTrainingWorkout/deleteTrainingWorkout and
-    // addTrainingExercise resync the canonical workout list afterward since they change
-    // which workouts/exercises exist; per-set edits don't, so TrainingWorkoutEditor can hold
-    // its own optimistic set list while open without a refetch on every keystroke — it calls
-    // refreshTrainingWorkouts() itself once when the editor closes.
+    // MARK: - Strength workouts from Progressa
 
-    /// Refreshes `workouts` straight from the homeserver's own `/training/*` tables, unlike
-    /// `syncProgressa()` (which proxies Progressa's own `/integrations/progressa/workouts`
-    /// API and 401s when Progressa isn't connected). A workout logged here is written to the
-    /// same shared Postgres regardless of that connection, so refreshing through this path
-    /// — not syncProgressa() — is what makes it appear immediately for local-first logging.
+    /// Reads the strength workouts straight from the shared `workouts` table (the homeserver's
+    /// /training/* routes), which works whether or not the older Progressa connection
+    /// (`syncProgressa()`) is set up.
     func refreshTrainingWorkouts(showErrors: Bool = true) async {
         guard let account else { return }
+        let generation = sessionGeneration
         do {
             let incoming = try await api.fetchTrainingWorkouts(account: account)
+            guard generation == sessionGeneration else { return }
             trainingWorkouts = Self.uniqueTrainingWorkouts(incoming)
-            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts, keepUnmatched: true)
+            workouts = ProgressaWorkoutLinker.attach(incoming, to: workouts)
             await storeInferredHealthLinks(incoming, account: account)
             cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
         } catch where showErrors && !Self.isCancellation(error) {
             message = "Could not refresh the workout list. \(error.localizedDescription)"
         } catch {}
-        // One of the fairly frequent natural call sites for this (create/delete/finish a
-        // workout, open the training log) — good enough to drain the retry queue without a
-        // dedicated background scheduler. See retryPendingTrainingWorkoutFinishes below.
+        // Every full refresh passes here, so a finish that failed earlier is retried soon.
         await retryPendingTrainingWorkoutFinishes()
-    }
-
-    /// Strength workouts since `since` for Strength progress (screen 50). Falls back to the
-    /// workouts already loaded when the server can't be reached.
-    func strengthHistory(since: Date) async -> [Workout] {
-        let local = displayWorkouts.filter { $0.progressaDetails != nil && $0.startTime >= since }
-        guard let account else { return local }
-        do {
-            let remote = try await api.fetchTrainingWorkouts(account: account, from: since)
-            return remote.isEmpty ? local : remote.filter { $0.progressaDetails != nil }
-        } catch {
-            return local
-        }
     }
 
     /// Workouts for the last `days` days for long views (training load, reports). Loaded
@@ -754,55 +714,6 @@ final class AppModel: ObservableObject {
         return mergeState.applying(to: combined).filter { $0.startTime >= since }
     }
 
-    /// Makes sure full workout detail (splits, samples, Strava data) covers `days` days, for
-    /// Performance's pace and power bests. Same fetch as "Load more", in one step.
-    func ensureWorkoutsLoaded(days: Int) async {
-        guard days > loadedWorkoutDays, !isLoadingMoreWorkouts, account != nil else { return }
-        let generation = sessionGeneration
-        isLoadingMoreWorkouts = true
-        defer { isLoadingMoreWorkouts = false }
-        do {
-            let fresh = try await health.load(days: days).1
-            guard generation == sessionGeneration, account != nil else { return }
-            var merged = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
-            merged = StravaEnrichmentService.preserveEnrichment(from: workouts, on: merged)
-            workouts = merged
-            loadedWorkoutDays = days
-            if let account { cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState) }
-            triggerStravaEnrichment(for: workouts)
-        } catch {}
-    }
-
-    func createTrainingWorkout(title: String) async throws -> TrainingWorkout? {
-        guard let account else { return nil }
-        isLoggingTrainingWorkout = true
-        defer { isLoggingTrainingWorkout = false }
-        let workout = try await api.createTrainingWorkout(title: title, account: account)
-        await refreshTrainingWorkouts()
-        return workout
-    }
-
-    func deleteTrainingWorkout(_ workoutId: String) async {
-        guard let account else { return }
-        do {
-            try await api.deleteTrainingWorkout(workoutId, account: account)
-            // Only ever removes an HKWorkout Quantivita itself wrote (existingLiveWorkout
-            // checks the brand metadata) — never an Apple Workout app recording.
-            if let hkWorkout = await health.existingLiveWorkout(externalId: workoutId) {
-                try? await health.deleteLiveWorkout(hkWorkout)
-            }
-            await refreshTrainingWorkouts()
-        } catch { message = "Could not delete the workout. \(error.localizedDescription)" }
-    }
-
-    /// Puts a just-finished training workout in the log right away; the next
-    /// refreshTrainingWorkouts() replaces it with the server's copy.
-    func showFinishedTrainingWorkout(_ workout: Workout) {
-        trainingWorkouts = Self.uniqueTrainingWorkouts([workout] + trainingWorkouts)
-    }
-
-    /// Manual link (Record with Apple Watch off): attaches a training workout to a Health
-    /// workout the user recorded themselves. Returns false and sets `message` on failure.
     /// A training log matched to a Health activity by its own times has no stored link yet:
     /// store it, so Progressa and the assistant see the same pairing. Best effort; the match
     /// is made again on the next refresh if this fails.
@@ -811,18 +722,6 @@ final class AppModel: ObservableObject {
             guard let workoutId = log.externalWorkoutId,
                   let health = workouts.first(where: { !$0.isProgressa && $0.externalWorkoutId == workoutId }) else { continue }
             try? await api.linkTrainingWorkoutHealth(workoutId, health: health, account: account)
-        }
-    }
-
-    func linkTrainingWorkout(_ training: Workout, to health: Workout) async -> Bool {
-        guard let account, let workoutId = training.externalWorkoutId else { return false }
-        do {
-            try await api.linkTrainingWorkoutHealth(workoutId, health: health, account: account)
-            await refreshTrainingWorkouts()
-            return true
-        } catch {
-            message = "Could not link the Apple Health workout. \(error.localizedDescription)"
-            return false
         }
     }
 
@@ -841,7 +740,7 @@ final class AppModel: ObservableObject {
     /// screen — the workout itself is already saved by this point — but it no longer hides
     /// that the row in Progressa is still open.
     func finishTrainingWorkout(_ workoutId: String) async {
-        guard let account else { return }
+        guard let account else { queuePendingTrainingWorkoutFinish(workoutId); return }
         Self.finishLogger.log("finish request: workoutId=\(workoutId, privacy: .public)")
         do {
             let result = try await api.finishTrainingWorkout(workoutId, account: account)
@@ -883,218 +782,37 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func searchTrainingExercises(_ query: String) async -> [TrainingExerciseOption] {
-        guard let account else { return [] }
+    // MARK: - Hand-over of the removed Training section (see TrainingHandoff)
+
+    /// Saves one set that was typed but not saved yet. Returns an error text, nil on success.
+    func addTrainingSet(workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput) async -> String? {
+        guard let account else { return "Sign in to save this set." }
         do {
-            let results = try await api.searchTrainingExercises(query: query, account: account)
-            exerciseSearchUnavailable = false
-            return results
-        } catch {
-            exerciseSearchUnavailable = true
-            return []
-        }
-    }
-
-    func createTrainingCustomExercise(name: String, weightType: String) async -> TrainingExerciseOption? {
-        guard let account else { return nil }
-        do { return try await api.createTrainingCustomExercise(name: name, weightType: weightType, account: account) }
-        catch {
-            message = "Could not create the exercise. \(error.localizedDescription)"
+            try await api.addTrainingSet(workoutId: workoutId, exerciseId: exerciseId, exerciseBlockId: exerciseBlockId, set: set, account: account)
             return nil
-        }
+        } catch { return "Could not save the set. \(error.localizedDescription)" }
     }
 
-    // MARK: - Training plans (never touches the log/workouts API above)
-    //
-    // The local file (TrainingPlanStore) is the offline cache; the homeserver keeps the copy AI
-    // assistants read and edit through MCP. Every local change is saved first, then synced.
-
-    /// Set by a quantivita://plans/<id> link; RDPlansScreen opens that plan.
-    @Published var requestedPlanId: String?
-    private var planEditGeneration = 0
-    private var planSyncTask: Task<Void, Never>?
-
-    private func persistPlanLibrary() {
+    /// Sends plan changes an older version left on this device. Silent when it fails: the file
+    /// stays and the next refresh tries again.
+    private func handOverPlans() async {
         guard let account else { return }
-        planStore.save(accountId: account.accountId, library: planLibrary)
-        planEditGeneration += 1
-        planSyncTask?.cancel()
-        planSyncTask = Task { [weak self] in await self?.syncPlans() }
+        let generation = sessionGeneration
+        guard let outcome = try? await planHandoff.run(accountId: account.accountId, api: PlanHandoff.API(
+            fetch: { try await self.api.trainingPlansJSON(account: account) },
+            upload: { try await self.api.uploadTrainingPlansJSON($0, account: account) }
+        )), generation == sessionGeneration, outcome.calendarDiffers else { return }
+        message = "Training plans are now in Progressa. The calendar on this iPhone was not the same as the one in your account: check your planned sessions in Progressa."
     }
 
-    /// Pushes local plan changes and pulls whatever an AI assistant added or proposed. Silent when
-    /// the homeserver is unreachable: the local copy stays and the next sync retries.
-    func syncPlans() async {
-        guard let account else { return }
-        let generation = planEditGeneration
-        do {
-            let response = try await api.syncTrainingPlans(planLibrary, account: account)
-            // A local edit landed while the request ran: keep it and sync again instead.
-            guard generation == planEditGeneration, account.accountId == self.account?.accountId else { return }
-            applyPlanSync(response, account: account)
-        } catch {}
-    }
-
-    private func applyPlanSync(_ response: TrainingPlanSyncResponse, account: QuantivitaAccount) {
-        planLibrary = response.library
-        planStore.save(accountId: account.accountId, library: planLibrary)
-    }
-
-    /// Weekly goals calendar from the server (Health, Strava and Progressa workouts, duplicates counted once).
-    func loadTrainingProgress() async -> TrainingProgress? {
-        guard let account else { return nil }
-        return try? await api.trainingProgress(account: account)
-    }
-
-    /// "Keep plan" on an AI draft: the badge goes away, nothing else about the plan changes.
-    func reviewPlan(_ planId: String) {
-        guard var plan = planLibrary.plan(withId: planId) else { return }
-        plan.reviewedAt = .now
-        savePlan(plan)
-    }
-
-    /// action: accept, dismiss or undo. `changeIndexes` nil accepts every change.
-    func respondToPlanProposal(_ proposalId: String, action: String, changeIndexes: [Int]? = nil) async {
-        guard let account else { return }
-        await syncPlans()
-        do {
-            let response = try await api.respondToPlanProposal(proposalId, action: action, changeIndexes: changeIndexes, account: account)
-            planEditGeneration += 1
-            applyPlanSync(response, account: account)
-        } catch {
-            message = "Could not update the plan. \(error.localizedDescription)"
-        }
-    }
-
-    func savePlan(_ plan: TrainingPlan) {
-        if let index = planLibrary.plans.firstIndex(where: { $0.id == plan.id }) {
-            planLibrary.plans[index] = plan
-        } else {
-            planLibrary.plans.append(plan)
-        }
-        persistPlanLibrary()
-    }
-
-    func deletePlan(_ planId: String) {
-        planLibrary.plans.removeAll { $0.id == planId }
-        planLibrary.deletedPlanIds = (planLibrary.deletedPlanIds ?? []) + [planId]
-        planLibrary.sessions.removeAll {
-            if case .plan(let sessionPlanId, _) = $0.source { return sessionPlanId == planId }
-            return false
-        }
-        persistPlanLibrary()
-    }
-
-    func addScheduledSessions(_ sessions: [ScheduledSession]) {
-        planLibrary.sessions.append(contentsOf: sessions)
-        persistPlanLibrary()
-    }
-
-    /// RDSchedulePlanScreen's "Add to calendar": same as addScheduledSessions, but also marks the
-    /// plan scheduled (nothing did this before, so the Plans screen's SCHEDULED badge — which is
-    /// derived from session presence, not this field — was the only place it showed).
-    func schedulePlanSessions(_ sessions: [ScheduledSession], planId: String) {
-        planLibrary.sessions.append(contentsOf: sessions)
-        if let index = planLibrary.plans.firstIndex(where: { $0.id == planId }) {
-            planLibrary.plans[index].status = .scheduled
-        }
-        persistPlanLibrary()
-    }
-
-    /// Removes this plan's future, not-yet-happened sessions and puts it back to draft. Past
-    /// sessions are never touched — same rule the server applies to an AI assistant's own
-    /// unschedule_plan (training-plans.js).
-    func unschedulePlan(_ planId: String) {
-        let today = Calendar.current.startOfDay(for: .now)
-        planLibrary.sessions.removeAll { session in
-            guard case .plan(let sessionPlanId, _) = session.source, sessionPlanId == planId else { return false }
-            return session.date >= today
-        }
-        if let index = planLibrary.plans.firstIndex(where: { $0.id == planId }) {
-            planLibrary.plans[index].status = .draft
-        }
-        persistPlanLibrary()
-    }
-
-    /// "Assistant may schedule reviewed plans" (You > Connections). Synced like the rest of the
-    /// plan library — no separate endpoint.
-    func setAssistantMaySchedule(_ enabled: Bool) {
-        planLibrary.assistantMaySchedule = enabled
-        persistPlanLibrary()
-    }
-
-    func moveScheduledSession(_ sessionId: String, to date: Date) {
-        guard let index = planLibrary.sessions.firstIndex(where: { $0.id == sessionId }) else { return }
-        planLibrary.sessions[index].date = date
-        persistPlanLibrary()
-    }
-
-    func removeScheduledSession(_ sessionId: String) {
-        planLibrary.sessions.removeAll { $0.id == sessionId }
-        persistPlanLibrary()
-    }
-
-    func saveAsTemplate(_ template: TrainingPlanTemplate) {
-        planLibrary.templates.append(template)
-        persistPlanLibrary()
-    }
-
-    func deleteTemplate(_ templateId: String) {
-        planLibrary.templates.removeAll { $0.id == templateId }
-        persistPlanLibrary()
-    }
-
-    func addTrainingExercise(
-        workoutId: String, exerciseId: String, sortOrder: Int, sets: [TrainingSetInput]
-    ) async -> TrainingExerciseResult? {
-        guard let account else { return nil }
-        do {
-            let result = try await api.addTrainingExercise(
-                workoutId: workoutId, exerciseId: exerciseId, sortOrder: sortOrder, sets: sets, account: account
-            )
-            await refreshTrainingWorkouts()
-            return result
-        } catch {
-            message = "Could not add the exercise. \(error.localizedDescription)"
-            return nil
-        }
-    }
-
-    func addTrainingSet(workoutId: String, exerciseId: String, exerciseBlockId: String, set: TrainingSetInput) async -> TrainingSetRecord? {
-        guard let account else { return nil }
-        do { return try await api.addTrainingSet(workoutId: workoutId, exerciseId: exerciseId, exerciseBlockId: exerciseBlockId, set: set, account: account) }
-        catch {
-            message = "Could not save the set. \(error.localizedDescription)"
-            return nil
-        }
-    }
-
-    func updateTrainingSet(_ setId: String, set: TrainingSetInput) async -> TrainingSetRecord? {
-        guard let account else { return nil }
-        do { return try await api.updateTrainingSet(setId, set: set, account: account) }
-        catch {
-            message = "Could not save the set. \(error.localizedDescription)"
-            return nil
-        }
-    }
-
-    func deleteTrainingSet(_ setId: String) async {
-        guard let account else { return }
-        do { try await api.deleteTrainingSet(setId, account: account) }
-        catch { message = "Could not delete the set. \(error.localizedDescription)" }
-    }
-
-    // MARK: - Editing an already-finished workout (dec11 handoff part 2, item 5)
-    // Every call here acts on the workout's existing server id (PATCH/DELETE), never
-    // recreates it — same as Progressa's own edit flow would. Save calls refreshTrainingWorkouts()
-    // once at the end, which re-fetches the aggregated shape every other screen reads, so
-    // volume/PR/1RM recompute from the saved data with no separate recompute step.
+    // MARK: - Correcting a workout's name and times
+    // Acts on the workout's existing server id. Exercises and sets are edited in Progressa.
 
     func fetchTrainingWorkoutDetail(_ workoutId: String) async -> TrainingWorkoutDetail? {
         guard let account else { return nil }
         do { return try await api.fetchTrainingWorkoutDetail(workoutId: workoutId, account: account) }
         catch {
-            message = "Could not load this workout for editing. \(error.localizedDescription)"
+            message = "Could not load this workout. \(error.localizedDescription)"
             return nil
         }
     }
@@ -1108,58 +826,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func deleteTrainingExerciseBlock(workoutId: String, blockId: String) async -> Bool {
-        guard let account else { return false }
-        do { try await api.deleteTrainingExercise(workoutId: workoutId, blockId: blockId, account: account); return true }
-        catch {
-            message = "Could not remove the exercise. \(error.localizedDescription)"
-            return false
-        }
-    }
-
-    func reorderTrainingExerciseBlocks(workoutId: String, blockIds: [String]) async -> Bool {
-        guard let account else { return false }
-        do { try await api.reorderTrainingExercises(workoutId: workoutId, blockIds: blockIds, account: account); return true }
-        catch {
-            message = "Could not reorder the exercises. \(error.localizedDescription)"
-            return false
-        }
-    }
-
-    func replaceTrainingExercise(workoutId: String, blockId: String, exerciseId: String) async -> TrainingExerciseBlock? {
-        guard let account else { return nil }
-        do { return try await api.replaceTrainingExercise(workoutId: workoutId, blockId: blockId, exerciseId: exerciseId, account: account) }
-        catch {
-            message = "Could not swap the exercise. \(error.localizedDescription)"
-            return nil
-        }
-    }
-
     func handle(url: URL) {
-        if url.scheme == "quantivita", url.host == "plans", let planId = url.pathComponents.dropFirst().first {
-            requestedPlanId = planId
-            Task { await syncPlans() }
+        // Links from before training moved to Progressa.
+        if url.scheme == "quantivita", url.host == "plans" {
+            message = "Training plans are now in Progressa. Open your plan there."
             return
         }
-        // Tap on the workout Live Activity: back to the running workout (strength or outdoor).
-        if url.scheme == "quantivita", url.host == "workout" {
-            handoffToActiveWorkoutRequested = true
-            return
-        }
+        if url.scheme == "quantivita", url.host == "workout" { return }
         if progressaAuth.handleCallback(url) { return }
         _ = stravaAuth.handle(url)
-    }
-
-    /// Deel C "On iPhone" (watch Pause/End, screen 32): Handoff from the watch's active
-    /// workout. There's nothing in the activity's userInfo to act on beyond "bring the user
-    /// to it" — if a workout is active, it's already the one ActiveWorkoutSession has
-    /// persisted, so RDAppShell just needs to switch to Training mode and let its own
-    /// existing resumeIfNeeded()/auto-navigate-to-.active logic do the rest.
-    @Published var handoffToActiveWorkoutRequested = false
-
-    func handleContinuedActivity() {
-        guard ActiveWorkoutSession.hasPersistedSession() else { return }
-        handoffToActiveWorkoutRequested = true
     }
 
     func connectStrava() async {
@@ -1209,39 +884,6 @@ final class AppModel: ObservableObject {
     /// coordinates, just never recorded as an HKWorkoutRoute).
     func outdoorRoute(for workout: Workout) async -> [CLLocationCoordinate2D]? {
         await health.route(for: workout) ?? workout.stravaEnrichment?.detail?.routeCoordinates
-    }
-
-    /// Saves ActiveOutdoorSession's finished recording and returns the resulting Workout
-    /// (via the normal refreshHealth() read path, matched by id) so the caller can navigate
-    /// straight to its detail screen. Nil on failure — `message` is set with why.
-    func saveOutdoorWorkout(activityType: HKWorkoutActivityType, start: Date, end: Date, locations: [CLLocation], distanceMeters: Double) async -> Workout? {
-        do {
-            let saved = try await health.saveOutdoorWorkout(activityType: activityType, start: start, end: end, locations: locations, distanceMeters: distanceMeters)
-            await refreshHealth(showErrors: false)
-            return workouts.first { $0.id == saved.uuid.uuidString }
-        } catch {
-            message = "Couldn't save the activity. \(error.localizedDescription)"
-            return nil
-        }
-    }
-
-    /// Outdoor Finish when the Apple Watch recorded the activity: waits (up to ~30 s) for the
-    /// watch's HKWorkout to sync to this iPhone, attaches `routeLocations` if the watch had no
-    /// route of its own, and returns it for the detail screen. Nil if it hasn't arrived yet;
-    /// it still shows up in the log on a later refresh.
-    func adoptWatchOutdoorWorkout(uuid: String, routeLocations: [CLLocation]) async -> Workout? {
-        for attempt in 0..<7 {
-            if attempt > 0 { try? await Task.sleep(nanoseconds: 5_000_000_000) }
-            do {
-                guard try await health.adoptWatchWorkout(uuid: uuid, attachingRoute: routeLocations) != nil else { continue }
-            } catch {
-                // Route couldn't be attached: the watch workout (heart rate etc.) still stands.
-                message = "Saved from your Apple Watch, but the route couldn't be added. \(error.localizedDescription)"
-            }
-            await refreshHealth(showErrors: false)
-            return workouts.first { $0.id == uuid }
-        }
-        return nil
     }
 
     func exportMergedWorkout(ids: Set<String>) async -> Bool {
@@ -1382,12 +1024,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Deel C watch Home (screen 28): Body Battery %, recovery %, "7h19"-style sleep label.
-    /// Only sent while no workout is active — once one starts, ActiveWorkoutSession's own
-    /// snapshot push takes over the same keys with the Active screen's exercise/set fields,
-    /// and this would otherwise immediately overwrite them back to idle data on every
-    /// dailyScores recompute during the workout.
     private func pushWatchHomeSnapshot() {
-        guard !ActiveWorkoutSession.hasPersistedSession() else { return }
         let minutes = Int(summary.sleepMinutes.rounded())
         let sleepLabel = "\(minutes / 60)h\(String(format: "%02d", minutes % 60))"
         WorkoutLinkMessenger.shared.updateSessionSnapshot { snapshot in

@@ -277,7 +277,6 @@ struct InsightsCard: View {
                         }
                         Text(insight.headline).font(QVFont.head(16)).foregroundStyle(QV.ink).fixedSize(horizontal: false, vertical: true)
                         Text(insight.evidence).font(QVFont.text()).foregroundStyle(QV.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                        if insight.estimate { EstimateTag() }
                         Spacer(minLength: 0)
                         LinkButton(title: insight.linkLabel) { state.go(.sport(insight.sport), target: insight.target) }
                     }

@@ -11,7 +11,7 @@ final class PrototypeParityTests: XCTestCase {
         var running: RunningE
 
         struct PeriodE: Decodable { var s: Day, e: Day, ps: Day?, pe: Day?, prev: String?, unit: String }
-        struct InsightE: Decodable { var sp: String, sc: Int, h: String, ev: String, est: Bool, to: String, lk: String }
+        struct InsightE: Decodable { var sp: String, sc: Int, h: String, ev: String, to: String, lk: String }
         struct SportE: Decodable { var sport: String, value: String, delta: String, sessions: Int, time: String, spark: [Double] }
         struct HoursE: Decodable { var a: Day, b: Day, part: Bool, lab: String, long: String, n: Int, h: [Double] }
         struct RunningE: Decodable {
@@ -55,13 +55,13 @@ final class PrototypeParityTests: XCTestCase {
     func testInsightsMatchPrototype() {
         for key in PeriodKey.long {
             let got = Insights.all(sample.data, Period.make(key, data: sample.data))
-            let want = expected[key.rawValue]!.insights
+            // The strength insights went to Progressa, with the strength page.
+            let want = expected[key.rawValue]!.insights.filter { $0.sp != Sport.strength.rawValue }
             XCTAssertEqual(got.map(\.headline), want.map(\.h), "headlines, \(key.rawValue)")
             for (g, w) in zip(got, want) {
                 XCTAssertEqual(g.evidence, w.ev, key.rawValue)
                 XCTAssertEqual(g.sport.rawValue, w.sp)
                 XCTAssertEqual(g.score, w.sc)
-                XCTAssertEqual(g.estimate, w.est, g.headline)
                 XCTAssertEqual(g.target, w.to)
                 XCTAssertEqual(g.linkLabel, w.lk)
             }

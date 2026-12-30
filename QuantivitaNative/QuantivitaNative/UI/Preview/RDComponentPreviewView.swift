@@ -4,18 +4,12 @@ import SwiftUI
 /// no AppModel dependency. Reached from Settings > Developer while the redesign is behind
 /// its feature flag (see Fase 2 for the flag itself).
 struct RDComponentPreviewView: View {
-    @State private var mode: RDMode = .health
     @State private var side = "Both"
-    @State private var rir = 1
     @State private var filter = "All"
-    @State private var kg = 7
-    @State private var reps = 9
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RDSpacing.xl) {
-                group("Mode toggle") { RDModeToggle(mode: $mode) }
-
                 group("Buttons") {
                     VStack(spacing: RDSpacing.sm) {
                         RDButton(title: "Merge activities", style: .primary, size: .large) {}
@@ -59,21 +53,12 @@ struct RDComponentPreviewView: View {
                     }
                 }
 
-                group("Segmented control + stepper + RIR chips") {
+                group("Segmented control") {
                     RDCard {
                         RDSegmentedControl(
                             options: [("Both", "Both"), ("Left", "Left"), ("Right", "Right")],
                             selection: $side
                         )
-                        HStack(spacing: RDSpacing.sm) {
-                            RDStepper(value: "\(kg)", label: "kg", onDecrement: { kg -= 1 }, onIncrement: { kg += 1 })
-                            RDStepper(value: "\(reps)", label: "reps", onDecrement: { reps -= 1 }, onIncrement: { reps += 1 })
-                        }
-                        HStack(spacing: 6) {
-                            ForEach(["0", "1", "2", "3", "4+"], id: \.self) { option in
-                                RDChoiceChip(title: option, selected: rir == Int(option) ?? 4) { rir = Int(option) ?? 4 }
-                            }
-                        }
                     }
                 }
 
@@ -82,14 +67,6 @@ struct RDComponentPreviewView: View {
                         ForEach(["All", "Chest", "Back", "Shoulders", "Legs"], id: \.self) { option in
                             RDFilterChip(title: option, selected: filter == option) { filter = option }
                         }
-                    }
-                }
-
-                group("Set table") {
-                    RDCard {
-                        RDSetTableHeader()
-                        RDSetRow(index: 1, previous: "20 × 10", kg: "20", reps: "10", rir: "–")
-                        RDSetRow(index: 2, previous: "30 × 6", kg: "30", reps: "6", rir: "0")
                     }
                 }
 
@@ -118,8 +95,8 @@ private struct RDTabBarPreview: View {
             items: [
                 RDTabItem(title: "Today", systemImage: "sun.max.fill"),
                 RDTabItem(title: "Trends", systemImage: "chart.xyaxis.line"),
+                RDTabItem(title: "Mind", systemImage: "figure.mind.and.body"),
                 RDTabItem(title: "Log", systemImage: "list.bullet"),
-                RDTabItem(title: "Index", systemImage: "chart.line.uptrend.xyaxis"),
                 RDTabItem(title: "You", systemImage: "person.crop.circle"),
             ],
             selection: $selection

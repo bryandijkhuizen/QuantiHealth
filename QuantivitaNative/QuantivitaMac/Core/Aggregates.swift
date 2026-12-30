@@ -12,7 +12,6 @@ enum Stats {
 
     static func distance(_ ws: [DashWorkout]) -> Double { sum(ws) { $0.distanceKm } }
     static func seconds(_ ws: [DashWorkout]) -> Double { sum(ws) { $0.seconds } }
-    static func volume(_ ws: [DashWorkout]) -> Double { sum(ws) { $0.volumeKg } }
 
     /// Average pace in seconds per km: total time over total distance, not the mean of each run's pace.
     static func pace(_ ws: [DashWorkout]) -> Double? {

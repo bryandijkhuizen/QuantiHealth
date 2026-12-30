@@ -9,7 +9,7 @@ struct RDWorkoutLogScreen: View {
     @State private var filter: LogFilter = .all
     @State private var showMergeCenter = false
 
-    private var overview: [Workout] { LogOverview.dedupeLikelyDuplicates(model.displayWorkouts) }
+    private var overview: [Workout] { LogOverview.dedupeLikelyDuplicates(model.logWorkouts) }
     private var filtered: [Workout] { overview.filter { filter.matches($0) } }
     private var weeks: [LogOverview.WeekGroup] { LogOverview.groupByWeek(filtered) }
 
@@ -177,7 +177,7 @@ struct RDWorkoutLogScreen: View {
     /// matching HealthKit entry into this card (item 4: "beide bronnen als label").
     private func sourceLabel(_ workout: Workout) -> String {
         guard let duplicates = workout.duplicateSources, duplicates.count > 1 else {
-            return workout.sourceName ?? (workout.source == "strava" ? "Strava" : "Apple Watch")
+            return workout.sourceLabel
         }
         let names = duplicates.compactMap(\.sourceName)
         return Array(Set(names)).sorted().joined(separator: " + ")
@@ -189,7 +189,9 @@ struct RDWorkoutLogScreen: View {
         let pending = ids.contains { model.pendingHealthUploadIds.contains($0) }
         let chip = WorkoutSyncLabel.text(state: state, pendingUpload: pending).map {
             RDInlineStatusChip(text: $0, tone: WorkoutSyncLabel.isComplete(state: state, pendingUpload: pending) ? .success : .neutral, showMarker: false)
-        } ?? RDInlineStatusChip(text: "Saved to Apple Health", tone: .success)
+        } ?? (workout.isProgressa
+            ? RDInlineStatusChip(text: "Logged in Progressa", tone: .neutral, showMarker: false)
+            : RDInlineStatusChip(text: "Saved to Apple Health", tone: .success))
         return RDWorkoutStatusFooter(chips: [chip])
     }
 }

@@ -92,7 +92,6 @@ enum RDColor {
     static let healthDark = heart
     static let sleepTint = primaryTint
 
-    /// Training mode has no color of its own any more: its pill is a neutral raised segment.
     static let training = ink
     static let run = primaryText
     static let mcp = sky

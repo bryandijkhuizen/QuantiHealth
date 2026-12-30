@@ -127,20 +127,6 @@ struct ProgressaSetStat: Identifiable, Equatable {
     var effectiveDate: Date { workoutCreatedAt ?? createdAt }
 }
 
-struct ProgressaCardioSession: Identifiable, Equatable {
-    let workoutId: String
-    let date: Date
-    let activityType: String
-    let title: String
-    let durationSeconds: Int?
-    let distanceMeters: Double?
-    let calories: Double?
-    let averageHeartRate: Double?
-    let maxHeartRate: Double?
-    let location: String?
-    var id: String { workoutId }
-}
-
 struct ProgressaPersonalRecord: Identifiable, Equatable {
     let exerciseId: String
     let exerciseName: String

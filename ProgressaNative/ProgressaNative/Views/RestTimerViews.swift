@@ -172,35 +172,3 @@ private struct WatchSettingsSection: View {
         Binding(get: { watch.settings[keyPath: path] }, set: { value in watch.change { $0[keyPath: path] = value } })
     }
 }
-
-/// An outdoor workout that was started on the watch; the phone only shows it.
-struct WatchLiveBar: View {
-    @ObservedObject var watch: PhoneWatchLink
-
-    var body: some View {
-        if let live = watch.outdoorOnWatch {
-            TimelineView(.periodic(from: live.date, by: 1)) { context in
-                if live.isCurrent(at: context.date) {
-                    HStack(spacing: PGSpacing.md) {
-                        Image(systemName: live.isPaused ? "pause.fill" : live.activity.systemImage).foregroundStyle(PGColor.muted).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text("\(live.activity.title) on Apple Watch").font(PGFont.headline()).foregroundStyle(PGColor.ink).lineLimit(1)
-                            Text(detail(live)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
-                        }
-                        Spacer(minLength: PGSpacing.sm)
-                        Text(OutdoorTrack.timeText(live.activeSeconds + (live.isPaused ? 0 : max(0, context.date.timeIntervalSince(live.date)))))
-                            .font(PGFont.display(20)).foregroundStyle(PGColor.ink)
-                    }
-                    .padding(.horizontal, PGSpacing.lg).frame(height: LiveResumeBar.height - 8)
-                    .background(PGColor.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(PGColor.line, lineWidth: 1))
-                    .padding(.horizontal, PGSpacing.lg).accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
-
-    private func detail(_ live: WatchLive) -> String {
-        [String(format: "%.2f km", (live.distanceMeters ?? 0) / 1_000), live.heartRate.map { "\(Int($0.rounded())) bpm" }].compactMap { $0 }.joined(separator: " · ")
-    }
-}

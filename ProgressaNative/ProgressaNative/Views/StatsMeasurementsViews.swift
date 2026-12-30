@@ -36,32 +36,12 @@ struct ProgressaStatsView: View {
                     }
                 }
             } header: { Text("Personal records").pgHeader() }
-            Section {
-                if model.cardioSessions.isEmpty {
-                    Text("No Apple Health cardio metadata yet.").foregroundStyle(PGColor.muted)
-                }
-                ForEach(model.cardioSessions.prefix(20)) { session in
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text(session.activityType.isEmpty ? session.title : session.activityType).font(PGFont.headline())
-                            Spacer()
-                            Text(session.date.formatted(date: .abbreviated, time: .omitted)).font(PGFont.caption()).foregroundStyle(PGColor.muted)
-                        }
-                        HStack(spacing: 12) {
-                            if let seconds = session.durationSeconds { Label("\(seconds / 60) min", systemImage: "clock") }
-                            if let meters = session.distanceMeters { Label(distance(meters), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
-                            if let bpm = session.averageHeartRate { Label("\(Int(bpm)) bpm", systemImage: "heart") }
-                        }.font(PGFont.caption()).foregroundStyle(PGColor.muted)
-                        if let location = session.location, !location.isEmpty { Text(location).font(PGFont.caption()).foregroundStyle(PGColor.muted) }
-                    }.padding(.vertical, 3)
-                }
-            } header: { Text("Cardio").pgHeader() }
         }
         .navigationTitle("Stats")
         .analysisDestinations()
         .refreshable { await model.refreshStats() }
         .overlay { if model.isLoadingStats && model.statsSets.isEmpty { ProgressView() } }
-        .task { if model.statsSets.isEmpty && model.cardioSessions.isEmpty { await model.refreshStats() } }
+        .task { if model.statsSets.isEmpty { await model.refreshStats() } }
     }
 
     private func stat(_ title: String, _ value: String, unit: String? = nil) -> some View {
@@ -83,12 +63,6 @@ struct ProgressaStatsView: View {
         return "\(value.formatted(.number.precision(.fractionLength(0...1)))) \(units == .imperial ? "lb" : "kg")"
     }
 
-    private func distance(_ meters: Double) -> String {
-        if model.measurementUnitSystem == .imperial {
-            return "\((meters / 1609.344).formatted(.number.precision(.fractionLength(1)))) mi"
-        }
-        return "\((meters / 1000).formatted(.number.precision(.fractionLength(1)))) km"
-    }
 }
 
 struct ProgressaMeasurementsView: View {

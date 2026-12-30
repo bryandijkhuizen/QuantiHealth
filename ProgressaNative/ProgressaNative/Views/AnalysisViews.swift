@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum AnalysisRoute: Hashable { case strengthProgress, performance, progressIndex, weeklyGoals }
+enum AnalysisRoute: Hashable { case strengthProgress, progressIndex, weeklyGoals }
 
 extension View {
     /// The statistics screens, for every tab that links to them.
@@ -8,7 +8,6 @@ extension View {
         navigationDestination(for: AnalysisRoute.self) { route in
             switch route {
             case .strengthProgress: StrengthProgressView()
-            case .performance: PerformanceView()
             case .progressIndex: ProgressIndexView()
             case .weeklyGoals: WeeklyGoalsView()
             }
@@ -22,7 +21,6 @@ struct AnalysisEntrySection: View {
         Section {
             row(.strengthProgress, "Strength progress", "Estimated 1RM, sets per muscle group and volume", "chart.line.uptrend.xyaxis")
             row(.progressIndex, "Progress Index", "Every exercise against where you started", "chart.bar.fill")
-            row(.performance, "Performance", "Fastest times, power curve and efficiency", "speedometer")
         } header: { Text("Progress").pgHeader() }
     }
 

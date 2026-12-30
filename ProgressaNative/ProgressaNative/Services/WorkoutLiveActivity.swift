@@ -4,37 +4,21 @@ import UIKit
 /// What one Live Activity shows, without ActivityKit so it can be tested.
 struct LiveActivityItem: Equatable {
     var id: String
-    var isOutdoor = false
-    var symbol: String
     var title: String
-    /// The timer counts from here; for an outdoor workout pauses are already added.
+    /// The timer counts from here.
     var timerStart: Date
-    var pausedElapsed: TimeInterval?
     var loggedSets = 0
     var exerciseName: String?
     var restEndsAt: Date?
-    var distanceMeters: Double?
     var heartRate: Int?
     var heartRateUntil: Date?
 
     static func strength(_ workout: ProgressaWorkout, rest: RestCountdown?, heartRate: HeartRateReading?, now: Date) -> LiveActivityItem? {
         guard workout.isInProgress, let start = workout.startedAt else { return nil }
-        var item = LiveActivityItem(id: workout.id, symbol: "dumbbell", title: String(workout.title.prefix(80)), timerStart: start)
+        var item = LiveActivityItem(id: workout.id, title: String(workout.title.prefix(80)), timerStart: start)
         item.loggedSets = workout.totalSets
         item.exerciseName = workout.exercises.last { !$0.sets.isEmpty }.map { String($0.name.prefix(80)) }
         item.restEndsAt = rest.flatMap { $0.isOver(at: now) ? nil : $0.endsAt }
-        item.set(heartRate, now: now)
-        return item
-    }
-
-    static func outdoor(id: String, activity: RecordingActivity, track: OutdoorTrack, isPaused: Bool, heartRate: HeartRateReading?, now: Date) -> LiveActivityItem {
-        let paused = track.pauses.reduce(0) { $0 + ($1.end?.timeIntervalSince($1.start) ?? 0) }
-        var item = LiveActivityItem(
-            id: id, isOutdoor: true, symbol: activity.systemImage, title: activity.rawValue,
-            timerStart: track.startedAt.addingTimeInterval(paused)
-        )
-        if isPaused { item.pausedElapsed = track.elapsed(at: now) }
-        item.distanceMeters = track.distanceMeters
         item.set(heartRate, now: now)
         return item
     }
@@ -44,10 +28,10 @@ struct LiveActivityItem: Equatable {
         heartRateUntil = heartRate == nil ? nil : reading?.expiresAt
     }
 
-    /// Heart rate and distance change all the time; everything else is shown at once.
+    /// Heart rate changes all the time; everything else is shown at once.
     var withoutMeasurements: LiveActivityItem {
         var copy = self
-        copy.distanceMeters = nil; copy.heartRate = nil; copy.heartRateUntil = nil
+        copy.heartRate = nil; copy.heartRateUntil = nil
         return copy
     }
 }
@@ -75,7 +59,7 @@ final class WorkoutLiveActivity {
             var processed = -1
             while processed != revision {
                 let wait = Self.delay(from: shown, to: desired, shownAt: shownAt, now: .now)
-                // In short steps, so a pause or a new set never waits for a measurement.
+                // In short steps, so a new set never waits for a measurement.
                 if wait > 0 { try? await Task.sleep(for: .seconds(min(wait, 0.5))); continue }
                 processed = revision
                 let next = desired
@@ -100,8 +84,7 @@ final class WorkoutLiveActivity {
         for item in items {
             let state = WorkoutActivityAttributes.ContentState(
                 title: item.title, startedAt: item.timerStart, loggedSets: item.loggedSets, exerciseName: item.exerciseName, endedAt: nil,
-                pausedElapsed: item.pausedElapsed, restEndsAt: item.restEndsAt, distanceMeters: item.distanceMeters,
-                heartRate: item.heartRate, heartRateUntil: item.heartRateUntil
+                restEndsAt: item.restEndsAt, heartRate: item.heartRate, heartRateUntil: item.heartRateUntil
             )
             // Going stale redraws the activity, which takes an ended rest or an old heart rate away.
             let limit = item.timerStart.addingTimeInterval(Self.lifetime)
@@ -111,7 +94,7 @@ final class WorkoutLiveActivity {
                 await activity.update(content)
             } else if ActivityAuthorizationInfo().areActivitiesEnabled, UIApplication.shared.applicationState == .active, limit > .now {
                 // Live Activities are optional; a denied request must never prevent workout logging.
-                let attributes = WorkoutActivityAttributes(workoutID: item.id, isOutdoor: item.isOutdoor ? true : nil, symbol: item.symbol)
+                let attributes = WorkoutActivityAttributes(workoutID: item.id)
                 _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)
             }
         }

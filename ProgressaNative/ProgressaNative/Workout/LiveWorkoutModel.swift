@@ -7,7 +7,6 @@ import Foundation
 final class LiveWorkoutModel: ObservableObject {
     let rest: RestTimer
     let sets: SetEntryStore
-    let outdoor: OutdoorSession
     let heartRate: LiveHeartRate
     let health: StrengthHealthSync
     /// The Apple Watch app. nil in tests and previews without one.
@@ -22,14 +21,12 @@ final class LiveWorkoutModel: ObservableObject {
         alerts: (any RestAlerting)? = nil,
         heartRateSource: (any HeartRateSource)? = nil,
         healthStore: (any StrengthHealthStoring)? = nil,
-        outdoor: OutdoorSession? = nil,
         watch: PhoneWatchLink? = nil,
         now: @escaping () -> Date = { Date() }
     ) {
         self.watch = watch
         rest = RestTimer(defaults: defaults, alerts: alerts ?? RestAlerts(isLeftToWatch: { [weak watch] in watch?.watchAlertsRest == true }))
         sets = SetEntryStore(defaults: defaults)
-        self.outdoor = outdoor ?? OutdoorSession()
         heartRate = LiveHeartRate(source: CombinedHeartRateSource([heartRateSource ?? HealthHeartRateSource()] + (watch.map { [$0.heartRate] } ?? [])))
         health = StrengthHealthSync(store: healthStore ?? StrengthHealthStore(), defaults: defaults, now: now)
         activity = WorkoutLiveActivity()
@@ -48,7 +45,6 @@ final class LiveWorkoutModel: ObservableObject {
         // These publish just before they change; the next turn sees the new values.
         let changes: [AnyPublisher<Void, Never>] = [
             rest.$countdown.map { _ in }.eraseToAnyPublisher(), heartRate.$reading.map { _ in }.eraseToAnyPublisher(),
-            outdoor.$phase.map { _ in }.eraseToAnyPublisher(), outdoor.$track.map { _ in }.eraseToAnyPublisher(),
         ]
         Publishers.MergeMany(changes).dropFirst(changes.count).receive(on: RunLoop.main)
             .sink { [weak self] in self?.update() }.store(in: &subscriptions)
@@ -91,7 +87,6 @@ final class LiveWorkoutModel: ObservableObject {
         watch?.changed()
     }
 
-    /// An outdoor recording goes on: signing in again is enough to save it.
     func signedOut() {
         rest.stop()
         sets.forgetEverything()
@@ -113,39 +108,13 @@ final class LiveWorkoutModel: ObservableObject {
         return model.message ?? "The workout could not be finished. Try again."
     }
 
-    func discardOutdoor() {
-        let id = outdoor.id
-        outdoor.discard()
-        watch?.discarded(id)
-    }
-
-    func finishOutdoor(inHealth: Bool = true, at end: Date? = nil) async {
-        let id = outdoor.id
-        await outdoor.finish(at: end) { [weak model, watch] recording in
-            guard let model else { return nil }
-            if inHealth, let health = await watch?.recordingOnWatch(of: recording, id: id) {
-                guard await model.importHealthSession(health, id: id, quietly: true) != nil else {
-                    return "The workout is saved in Apple Health, but could not be added to Progressa. Check your connection and try again."
-                }
-                model.workoutRoute = id
-                return nil
-            }
-            let problem = await model.saveRecording(recording, inHealth: inHealth)
-            if problem == nil { watch?.savedByPhone(id) }
-            return problem
-        }
-    }
-
     // MARK: Heart rate and Live Activity
 
     private func update(retry: Bool = false) {
         let workout = model?.activeWorkout
-        heartRate.setRunning(workout != nil || outdoor.isActive)
+        heartRate.setRunning(workout != nil)
         let now = Date()
         var items: [LiveActivityItem] = []
-        if let track = outdoor.track, outdoor.isActive {
-            items.append(.outdoor(id: outdoor.id, activity: outdoor.activity, track: track, isPaused: outdoor.phase != .recording, heartRate: heartRate.reading, now: now))
-        }
         if let workout, let item = LiveActivityItem.strength(workout, rest: rest.countdown, heartRate: heartRate.reading, now: now) {
             items.append(item)
         }
@@ -193,14 +162,5 @@ extension ProgressaModel {
             )
         }
         return await createWorkout(title: source.title, createdAt: .now, exercises: inputs)
-    }
-
-    /// The recorder covers the whole app, so a plan opened from a link closes first.
-    func openRecorder(_ activity: RecordingActivity, target: String?) async {
-        if linkedPlan != nil {
-            linkedPlan = nil
-            try? await Task.sleep(for: .milliseconds(600))
-        }
-        live.outdoor.open(activity, target: target)
     }
 }

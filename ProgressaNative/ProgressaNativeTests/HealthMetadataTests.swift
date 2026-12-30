@@ -1,28 +1,7 @@
-import CoreLocation
 import XCTest
 @testable import ProgressaNative
 
 final class HealthMetadataTests: XCTestCase {
-    func testRecorderDistanceSumsConsecutiveLegs() {
-        let base = Date(timeIntervalSince1970: 1_750_000_000)
-        let points = [
-            CLLocation(latitude: 52.0000, longitude: 4.0000),
-            CLLocation(latitude: 52.0100, longitude: 4.0000), // ~1.11 km north
-            CLLocation(latitude: 52.0100, longitude: 4.0000),
-        ].enumerated().map {
-            CLLocation(
-                coordinate: $0.element.coordinate, altitude: 0,
-                horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: base.addingTimeInterval(Double($0.offset))
-            )
-        }
-        // Single point => no distance; the ~1.11 km leg should dominate.
-        var track = OutdoorTrack(startedAt: base)
-        track.add(points[0])
-        XCTAssertEqual(track.distanceMeters, 0)
-        points.dropFirst().forEach { track.add($0) }
-        XCTAssertEqual(track.distanceMeters, 1_112, accuracy: 30)
-    }
-
     private let session = ProgressaSession(
         accessToken: "access", refreshToken: "refresh", userId: "user-1", expiresAt: .distantFuture
     )
@@ -37,7 +16,7 @@ final class HealthMetadataTests: XCTestCase {
             XCTAssertEqual(body?.first?["workout_id"] as? String, "workout-1")
             XCTAssertTrue(body?.first?["calories"] is NSNull)
             return (201, Self.json([[
-                "workout_id": "workout-1", "activity_type": "Running",
+                "workout_id": "workout-1", "activity_type": "Strength Training",
                 "health_start": "2026-06-19T08:00:00.000Z", "health_end": "2026-06-19T09:00:00.000Z",
                 "duration_secs": 3600, "calories": NSNull(), "avg_heart_rate": 140,
                 "max_heart_rate": 170, "distance_m": 10000, "location": NSNull(),
@@ -46,14 +25,20 @@ final class HealthMetadataTests: XCTestCase {
         let service = makeService()
         let start = ISO8601DateFormatter().date(from: "2026-06-19T08:00:00Z")!
         let health = ProgressaHealthSession(
-            workoutUUID: UUID(), start: start, end: start.addingTimeInterval(3600), activityType: "Running",
-            calories: nil, distanceMeters: 10000
+            workoutUUID: UUID(), start: start, end: start.addingTimeInterval(3600), activityType: "Strength Training",
+            calories: nil
         )
 
         let result = try await service.link(workoutId: "workout-1", health: health, heartRate: (140, 170), session: session)
 
-        XCTAssertEqual(result.distanceMeters, 10000)
         XCTAssertEqual(result.averageHeartRate, 140)
+    }
+
+    func testOnlyImportsOfAnotherSportAreLeftOut() {
+        for type in ["Running", "Cycling", "Walking", "Tennis", "RUNNING", "Rowing"] { XCTAssertTrue(StrengthOnly.isOtherSport(type: type, title: "Leg day"), type) }
+        for type in ["Strength Training", "TraditionalStrengthTraining", "Workout", "HIIT", "Core Training", "Other"] { XCTAssertFalse(StrengthOnly.isOtherSport(type: type, title: "Running"), type) }
+        XCTAssertTrue(StrengthOnly.isOtherSport(type: nil, title: "Running"))
+        XCTAssertFalse(StrengthOnly.isOtherSport(type: nil, title: "Morning session"), "in doubt it stays")
     }
 
     private func makeService() -> ProgressaHealthMetadataService {

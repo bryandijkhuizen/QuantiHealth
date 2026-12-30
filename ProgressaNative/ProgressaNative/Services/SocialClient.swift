@@ -338,21 +338,8 @@ final class SocialClient: SocialServing {
             calories: number(object?["calories"]),
             averageHeartRate: number(object?["avg_heart_rate"] ?? object?["avgHeartRate"]),
             maxHeartRate: number(object?["max_heart_rate"] ?? object?["maxHeartRate"]),
-            location: string(object?["location"]), distanceMeters: number(object?["distance_m"] ?? object?["distanceM"]),
-            routePoints: routePoints(object?["route_points"] ?? object?["routePoints"])
+            location: string(object?["location"]), distanceMeters: number(object?["distance_m"] ?? object?["distanceM"])
         )
-    }
-
-    /// Route is stored in the snapshot as `[{lat, lng}, ...]`; only a real track (>1 point) is kept.
-    private func routePoints(_ value: Any?) -> [RouteCoordinate] {
-        guard let rows = value as? [Any] else { return [] }
-        let points = rows.compactMap { raw -> RouteCoordinate? in
-            guard let point = raw as? [String: Any],
-                  let latitude = number(point["lat"] ?? point["latitude"]),
-                  let longitude = number(point["lng"] ?? point["longitude"]) else { return nil }
-            return RouteCoordinate(latitude: latitude, longitude: longitude)
-        }
-        return points.count > 1 ? points : []
     }
 
     private func deepJSON(_ value: Any?) -> Any? {

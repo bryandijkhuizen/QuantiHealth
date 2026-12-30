@@ -69,7 +69,7 @@ struct ProProduct: Identifiable, Equatable {
 
 /// What Pro adds. Everything else in the app is free.
 enum ProFeature: CaseIterable, Identifiable {
-    case fullHistory, progressIndex, muscleGroups, plateaus
+    case fullHistory, progressIndex, muscleGroups, plateaus, noAds
 
     /// Strength progress that everyone can see: 3 months.
     static let freeWeeks = 13
@@ -81,6 +81,7 @@ enum ProFeature: CaseIterable, Identifiable {
         case .progressIndex: "Progress Index"
         case .muscleGroups: "Sets and volume per muscle group"
         case .plateaus: "Plateau detection"
+        case .noAds: "No ads"
         }
     }
     var text: String {
@@ -89,6 +90,7 @@ enum ProFeature: CaseIterable, Identifiable {
         case .progressIndex: "One number per exercise, per muscle group and for all your training, against where you started."
         case .muscleGroups: "Hard sets per week against your average, and what you lifted per muscle group in the last 4 weeks."
         case .plateaus: "Exercises you still train but that have not become stronger for 6 weeks or longer."
+        case .noAds: "Stats, My exercises and Appearance without banners."
         }
     }
     var systemImage: String {
@@ -97,6 +99,7 @@ enum ProFeature: CaseIterable, Identifiable {
         case .progressIndex: "chart.bar.fill"
         case .muscleGroups: "figure.strengthtraining.traditional"
         case .plateaus: "equal.circle"
+        case .noAds: "rectangle.slash"
         }
     }
 }

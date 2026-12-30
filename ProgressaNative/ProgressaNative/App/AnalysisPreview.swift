@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// The statistics screens with made-up data and no sign-in or server:
-/// `--analysis-preview <strength|index|goals|stats|workouts>`, with `--analysis-empty` for a new user
+/// `--analysis-preview <strength|index|goals|stats|workouts|exercises|appearance>`, with `--analysis-empty` for a new user
 /// and `--analysis-offline` for no connection, and `--pro` for someone with Pro.
 struct AnalysisPreview: View {
     private static let arguments = ProcessInfo.processInfo.arguments
@@ -32,6 +32,8 @@ struct AnalysisPreview: View {
             case "index": ProgressIndexPage()
             case "goals": WeeklyGoalsView()
             case "workouts": ProgressaWorkoutsView()
+            case "exercises": ProgressaCustomExercisesView()
+            case "appearance": ProgressaAppearanceView()
             default: ProgressaStatsView()
             }
         }

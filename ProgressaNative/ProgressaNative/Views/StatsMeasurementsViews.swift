@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProgressaStatsView: View {
     @EnvironmentObject private var model: ProgressaModel
+    @StateObject private var ad = AdSlot(.stats)
     private var summary: ProgressaStatsSummary { model.statsSummary }
 
     var body: some View {
@@ -19,6 +20,7 @@ struct ProgressaStatsView: View {
                     LabeledContent("Last training", value: latest.formatted(date: .abbreviated, time: .omitted))
                 }
             } header: { Text("Overview").pgHeader() }
+            AdSection(slot: ad)
             AnalysisEntrySection()
             Section {
                 if summary.personalRecords.isEmpty {
@@ -38,6 +40,7 @@ struct ProgressaStatsView: View {
             } header: { Text("Personal records").pgHeader() }
         }
         .navigationTitle("Stats")
+        .loadsAd(ad)
         .analysisDestinations()
         .refreshable { await model.refreshStats() }
         .overlay { if model.isLoadingStats && model.statsSets.isEmpty { ProgressView() } }

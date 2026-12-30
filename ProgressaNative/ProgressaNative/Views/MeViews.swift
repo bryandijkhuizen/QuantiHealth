@@ -104,6 +104,7 @@ struct ProgressaMoreView: View {
                 Link(destination: ProgressaLegal.terms) {
                     PGNavRow(title: "Terms of Service", subtitle: "What we expect from each other", systemImage: "doc.text")
                 }
+                AdChoicesRow()
             } header: { Text("Legal").pgHeader() }
             .pgRow()
             Section {
@@ -114,6 +115,7 @@ struct ProgressaMoreView: View {
         }
         .pgScreen()
         .navigationTitle("Me")
+        .checksAdChoices()
         .planDestinations()
         .task(id: app.session?.userId) { if let session = app.session { await model.configure(session: session) } }
         .onChange(of: selectedPhoto) { item in

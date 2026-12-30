@@ -1,6 +1,7 @@
 # Progressa Pro in de iPhone-app
 
 Gratis blijft alles behalve: krachtverloop ouder dan 3 maanden, de Progress Index, sets en volume per spiergroep, en plateaus.
+Zonder Pro zijn er ook advertenties, zie `docs/progressa-ads.md`.
 De lijst staat in `ProFeature` (`Models/SubscriptionModels.swift`); een onderdeel afschermen doe je met `ProGate`.
 
 ## Wie heeft Pro
@@ -27,5 +28,5 @@ Zie `Models/StrengthPlateauMath.swift`.
 ## Proberen zonder App Store
 
 - Xcode (schema `ProgressaNative`) gebruikt `Configuration/ProgressaPro.storekit`. Zulke aankopen keurt de server altijd af; voor een echte proef is TestFlight met een sandbox-account nodig.
-- Schermen met voorbeelddata: `--pro-preview <free|yearly|ending|manual|waiting|other|offline|noprices|me|locked>` en `--analysis-preview strength --pro`.
+- Schermen met voorbeelddata: `--pro-preview <free|yearly|ending|manual|waiting|other|offline|noprices|me|mefree|locked>` en `--analysis-preview strength --pro`.
 - Nieuwe bestanden toevoegen aan het project: `ruby ProgressaNative/Scripts/add_pro_files.rb`.

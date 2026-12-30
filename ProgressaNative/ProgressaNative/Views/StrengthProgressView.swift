@@ -12,6 +12,7 @@ struct StrengthProgressView: View {
     @State private var weeks = ProFeature.freeWeeks
     @State private var exerciseKey: String?
     @State private var selection: Date?
+    @StateObject private var ad = AdSlot(.strengthProgress)
 
     private var visible: [AnalysisWorkout] {
         guard weeks > 0 else { return analysis.strength }
@@ -37,6 +38,7 @@ struct StrengthProgressView: View {
                 AnalysisNotice(kind: .loading("Loading your workouts…"))
             } else if let option = options.first(where: { $0.key == exerciseKey }) ?? options.first {
                 strengthCard(option, options, workouts)
+                AdCard(slot: ad)
             } else {
                 AnalysisNotice(kind: .empty("No weighted working sets in this period."))
             }
@@ -46,6 +48,7 @@ struct StrengthProgressView: View {
             }
         }
         .onChange(of: weeks) { _ in selection = nil }
+        .loadsAd(ad)
         .refreshable { await load() }
         .task(id: pro.isPro) { await load() }
     }

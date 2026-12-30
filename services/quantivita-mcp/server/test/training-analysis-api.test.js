@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { runFixture, RUN_ID } from './fixtures/run-2026-12-18.js';
+import { availablePort } from './fixtures/available-port.js';
 
 const placeholderExercise = { id: 'unknown', name: 'Exercise', sets: [{ weightKg: null, totalWeightKg: null, baseWeightKg: 0, reps: null }] };
 
@@ -261,16 +261,6 @@ function postJson(url, body, headers = {}) {
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
-}
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
 }
 
 async function waitUntilHealthy(port, server, output) {

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
+import { availablePort } from './fixtures/available-port.js';
 
 test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and accepts proposals', async (t) => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-plans-'));
@@ -184,16 +184,6 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   assert.equal(afterUnschedule.plans.find((p) => p.id === planId).status, 'draft');
   assert.ok(!afterUnschedule.sessions.some((s) => s.source?.plan?.planId === planId), 'future sessions removed');
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { availablePort } from './fixtures/available-port.js';
 
 test('GET /api/me/overview requires a session and returns dashboard-ready data for the signed-in account', async (t) => {
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'quantivita-overview-'));
@@ -82,16 +82,6 @@ test('GET /api/me/overview requires a session and returns dashboard-ready data f
   assert.equal(body.latestWorkout.title, 'Morning Run');
   assert.equal(body.latestWorkout.distanceKm, 14.3);
 });
-
-async function availablePort() {
-  const socket = net.createServer();
-  socket.listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const { port } = socket.address();
-  socket.close();
-  await once(socket, 'close');
-  return port;
-}
 
 async function waitUntilHealthy(port, server, output) {
   const deadline = Date.now() + 5_000;

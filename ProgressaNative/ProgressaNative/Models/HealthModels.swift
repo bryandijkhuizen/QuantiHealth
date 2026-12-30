@@ -1,31 +1,18 @@
 import Foundation
-import HealthKit
 
-enum RecordingActivity: String, CaseIterable, Identifiable {
-    case run = "Run"
-    case walk = "Walk"
-    case cycle = "Cycle"
-    case hike = "Hike"
-
-    var id: String { rawValue }
-
-    var hkType: HKWorkoutActivityType {
-        switch self {
-        case .run: return .running
-        case .walk: return .walking
-        case .cycle: return .cycling
-        case .hike: return .hiking
+/// Progressa is for strength training. A workout that was imported as something else stays out.
+enum StrengthOnly {
+    /// `type` is what Apple Health called the workout, `title` what it is called in Progressa.
+    static func isOtherSport(type: String?, title: String) -> Bool {
+        if let type = type?.lowercased(), !type.isEmpty {
+            return !strength.contains { type.contains($0) } && !unclear.contains(type)
         }
+        return otherTitles.contains(title.lowercased())
     }
 
-    var systemImage: String {
-        switch self {
-        case .run: return "figure.run"
-        case .walk: return "figure.walk"
-        case .cycle: return "bicycle"
-        case .hike: return "figure.hiking"
-        }
-    }
+    private static let strength = ["strength", "weight", "core", "functional", "cross training", "crosstraining", "crossfit", "hiit", "interval", "circuit"]
+    private static let unclear = ["workout", "training", "activity", "other", "unknown"]
+    private static let otherTitles: Set = ["running", "run", "indoor run", "walking", "walk", "cycling", "cycle", "ride", "indoor ride", "swimming", "rowing", "yoga", "hiking", "hike"]
 }
 
 struct ProgressaHealthSession: Identifiable, Hashable {
@@ -34,7 +21,6 @@ struct ProgressaHealthSession: Identifiable, Hashable {
     let end: Date
     let activityType: String
     let calories: Double?
-    var distanceMeters: Double?
     /// Without pauses; nil when that is not known.
     var activeSeconds: Int? = nil
     /// Known when the watch reported them; otherwise they are read from Apple Health.
@@ -53,6 +39,5 @@ struct ProgressaHealthMetadata: Equatable {
     let calories: Double?
     let averageHeartRate: Double?
     let maxHeartRate: Double?
-    let distanceMeters: Double?
     let location: String?
 }

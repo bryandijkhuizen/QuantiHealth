@@ -257,12 +257,9 @@ private struct ProgressaTabs: View {
     @EnvironmentObject private var model: ProgressaModel
     @State private var selection = 0
     @State private var keyboardVisible = false
-    @State private var isRecording = false
-    @State private var showingRecorder = false
-    @State private var isOnWatch = false
 
-    /// A workout in progress stays one tap away. The Workouts tab has its own card for a strength workout.
-    private var showsResumeBar: Bool { isRecording || (model.activeWorkout != nil && selection != 1) }
+    /// A workout in progress stays one tap away. The Workouts tab has its own card for it.
+    private var showsResumeBar: Bool { model.activeWorkout != nil && selection != 1 }
 
     private let items = [
         PGTabItem(title: "Feed", systemImage: "bubble.left.and.bubble.right"),
@@ -282,13 +279,12 @@ private struct ProgressaTabs: View {
         }
         // The pill floats over the tabs; screens reserve its height through `pgTabBarInset`
         // so list ends and bottom bars (such as Finish workout) stay above it.
-        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset + (showsResumeBar || isOnWatch ? LiveResumeBar.height : 0))
+        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset + (showsResumeBar ? LiveResumeBar.height : 0))
         .overlay(alignment: .bottom) {
             if !keyboardVisible {
                 VStack(spacing: 8) {
-                    if !showsResumeBar, let watch = model.live.watch { WatchLiveBar(watch: watch) }
                     if showsResumeBar {
-                        LiveResumeBar(outdoor: model.live.outdoor, rest: model.live.rest, workout: model.activeWorkout) { model.workoutRoute = model.activeWorkout?.id }
+                        LiveResumeBar(rest: model.live.rest, workout: model.activeWorkout) { model.workoutRoute = model.activeWorkout?.id }
                     }
                     PGTabBar(items: items, selection: $selection)
                 }.padding(.bottom, 4)
@@ -299,14 +295,6 @@ private struct ProgressaTabs: View {
         .onChange(of: model.workoutRoute) { route in if route != nil { selection = 1 } }
         .onAppear { if model.workoutRoute != nil { selection = 1 } }
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
-        .onReceive(model.live.outdoor.$phase) { isRecording = $0 != .idle }
-        .onReceive(model.live.watch?.objectWillChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) {
-            DispatchQueue.main.async { isOnWatch = model.live.watch?.outdoorOnWatch != nil }
-        }
-        .onReceive(model.live.outdoor.$isPresented) { showingRecorder = $0 }
-        .fullScreenCover(isPresented: $showingRecorder, onDismiss: { model.live.outdoor.isPresented = false }) {
-            OutdoorRecordingView(outdoor: model.live.outdoor, heartRate: model.live.heartRate)
-        }
     }
 }
 
@@ -420,7 +408,6 @@ struct ProgressaWorkoutsView: View {
                     Button { showingCreate = true } label: { Label("New workout from routine…", systemImage: "list.bullet.rectangle") }.disabled(model.activeWorkout != nil)
                     Button { Task { await repeatLast() } } label: { Label("Repeat last workout", systemImage: "arrow.counterclockwise") }
                         .disabled(model.activeWorkout != nil || model.lastStrengthWorkout == nil)
-                    Button { model.live.outdoor.open() } label: { Label("Record outdoor workout", systemImage: "location.fill") }
                     Button { importAround = .now; showingHealthImport = true } label: { Label("Import from Apple Health", systemImage: "heart") }
                 } label: { Image(systemName: "plus") }
             }
@@ -471,7 +458,7 @@ private struct WorkoutListRow: View {
 
     var body: some View {
         HStack(spacing: PGSpacing.md) {
-            Image(systemName: isCardio ? "figure.run" : "dumbbell")
+            Image(systemName: "dumbbell")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(PGColor.ink)
                 .frame(width: 44, height: 44)
@@ -489,8 +476,6 @@ private struct WorkoutListRow: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
-
-    private var isCardio: Bool { workout.exercises.isEmpty && model.healthMetadata[workout.id] != nil }
 }
 
 struct ProgressaWorkoutDetail: View {

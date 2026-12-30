@@ -188,6 +188,20 @@ export function shouldSkipWorkout(workout) {
   return false;
 }
 
+// PostgREST repeats the whole query in a response header, and the proxy in front of it answers
+// 502 once the headers pass 4 KB: about 90 ids. So a list of ids is read in small groups.
+export const ID_CHUNK = 50;
+
+/** `query(ids)` for every group of ids, as one list in the order of the ids. */
+async function readByIds(ids, query, timeoutMessage) {
+  const groups = [];
+  for (let index = 0; index < ids.length; index += ID_CHUNK) groups.push(ids.slice(index, index + ID_CHUNK));
+  const results = await Promise.all(groups.map((group) => withTimeout(query(group), queryTimeoutMs, timeoutMessage)));
+  const failed = results.find((result) => result.error);
+  if (failed) throw wrapError(failed.error);
+  return results.flatMap((result) => result.data || []);
+}
+
 // --- Client-calling functions ---
 
 export async function readSharedWorkouts(progressaUserId, options = {}) {
@@ -227,36 +241,35 @@ export async function readSharedWorkoutsWithClient(
   if (!workouts?.length) return [];
 
   const workoutIds = workouts.map((w) => String(w.id));
-  const { data: metadataRows, error: metadataError } = await withTimeout(
-    client
+  const metadataRows = await readByIds(
+    workoutIds,
+    (ids) => client
       .from('workout_health_metadata')
       .select(
         'workout_id, activity_type, health_start, health_end, duration_secs, calories, distance_m, avg_heart_rate, max_heart_rate',
       )
-      .in('workout_id', workoutIds),
-    queryTimeoutMs,
+      .in('workout_id', ids),
     'Supabase workout health-link query timed out',
   );
-  if (metadataError) throw wrapError(metadataError);
 
-  const healthLinks = new Map((metadataRows || []).map((row) => [String(row.workout_id), row]));
+  const healthLinks = new Map(metadataRows.map((row) => [String(row.workout_id), row]));
   const selectedWorkouts = selectLinkedWorkouts(workouts, healthLinks, linkedOnly);
   if (!selectedWorkouts.length) return [];
   const selectedWorkoutIds = selectedWorkouts.map((w) => String(w.id));
 
-  const { data: setRows, error: setError } = await withTimeout(
-    client
+  // Each workout is in one group, so its sets stay in the order they were logged.
+  const setRows = await readByIds(
+    selectedWorkoutIds,
+    (ids) => client
       .from('sets')
       .select(
         `id, user_id, workout_id, exercise_id, weight_kg, base_weight_kg, added_weight_kg, reps, rir, side, is_warmup, created_at, exercises:exercise_id ( id, name, weight_type, default_muscles ), workouts:workout_id ( id, title, created_at, apple_health_workout_id, strava_activity_id )`,
       )
       .eq('user_id', progressaUserId)
-      .in('workout_id', selectedWorkoutIds)
+      .in('workout_id', ids)
       .order('created_at', { ascending: true }),
-    queryTimeoutMs,
     'Supabase set query timed out',
   );
-  if (setError) throw wrapError(setError);
 
   return normalizeProgressaWorkouts(buildNormalizeInputRows(setRows, selectedWorkouts, healthLinks));
 }

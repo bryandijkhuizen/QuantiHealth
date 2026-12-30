@@ -62,6 +62,12 @@ export function openapiDocument(baseUrl) {
           tags: ['Accounts'],
         },
       },
+      '/api/progressa/account': {
+        delete: {
+          ...operation('Delete the signed-in Progressa user with all data in Progressa and Quantivita (bearer: Supabase access token)', { responses: progressaResponses }),
+          tags: ['Account'],
+        },
+      },
       '/api/progressa/training-plans': {
         get: { ...operation('Get the training plans of the signed-in Progressa user (bearer: Supabase access token)', { responses: progressaResponses }), tags: ['Training plans'] },
         put: {

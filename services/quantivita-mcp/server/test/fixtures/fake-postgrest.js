@@ -93,7 +93,7 @@ function matches(row, filters) {
   });
 }
 
-export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
+export async function startFakeSupabase({ users = {}, rpc = {}, buckets = {} } = {}) {
   const tables = new Map();
   let identity = 0;
   const withIdentity = (name, row) => (IDENTITY[name] ? { ...row, [IDENTITY[name]]: ++identity } : { ...row });
@@ -140,6 +140,25 @@ export async function startFakeSupabase({ users = {}, rpc = {} } = {}) {
       const token = String(request.headers.authorization || '').replace(/^Bearer /, '');
       const user = users[token];
       return user ? send(200, user) : send(401, { code: 401, msg: 'invalid JWT' });
+    }
+    // Storage: `buckets` is { name: [paths] }.
+    if (url.pathname === '/storage/v1/bucket') return send(200, Object.keys(buckets).map((id) => ({ id, name: id })));
+    const listMatch = url.pathname.match(/^\/storage\/v1\/object\/list\/(.+)$/);
+    if (listMatch) {
+      const { prefix, limit } = JSON.parse(body);
+      const names = new Map();
+      for (const file of buckets[listMatch[1]].filter((name) => name.startsWith(`${prefix}/`))) {
+        const [first, ...rest] = file.slice(prefix.length + 1).split('/');
+        names.set(first, rest.length ? null : file);
+      }
+      return send(200, [...names].slice(0, limit).map(([name, id]) => ({ name, id })));
+    }
+    const objectMatch = url.pathname.match(/^\/storage\/v1\/object\/([^/]+)$/);
+    if (objectMatch && request.method === 'DELETE') {
+      const { prefixes } = JSON.parse(body);
+      const removed = buckets[objectMatch[1]].filter((name) => prefixes.includes(name));
+      buckets[objectMatch[1]] = buckets[objectMatch[1]].filter((name) => !prefixes.includes(name));
+      return send(200, removed.map((name) => ({ name })));
     }
     const rpcMatch = url.pathname.match(/^\/rest\/v1\/rpc\/(.+)$/);
     if (rpcMatch) {

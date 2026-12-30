@@ -38,7 +38,7 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
     static let log = Logger(subsystem: "com.bryandijkh.quantivita", category: "HealthSync")
 
     enum Trigger: String {
-        case launch, observer, foreground, refresh, bgRefresh = "bg-refresh", unlock, watch
+        case launch, observer, foreground, refresh, bgRefresh = "bg-refresh", unlock
     }
 
     /// First anchored pass per account only looks this far back; older history still comes
@@ -134,10 +134,6 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
             self, selector: #selector(protectedDataBecameAvailable),
             name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil
         )
-        WorkoutLinkMessenger.shared.addEventHandler { [weak self] event in
-            guard let finished = WatchFinishedWorkoutEvent.decode(from: event) else { return }
-            Task { await self?.handleWatchFinishedWorkout(finished) }
-        }
         scheduleRefreshTask()
     }
 
@@ -297,36 +293,6 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
         savePendingHeartRate(pending, accountId: account.accountId)
         Self.log.notice("[\(trigger.rawValue, privacy: .public)] heart-rate backfill: \(filled.count) workout(s) re-uploaded")
         return true
-    }
-
-    private func handleWatchFinishedWorkout(_ event: WatchFinishedWorkoutEvent) async {
-        let lag = Date().timeIntervalSince(event.finishedAt)
-        Self.log.notice("[watch] workout \(event.hkWorkoutUUID, privacy: .public) finished \(lag, format: .fixed(precision: 1), privacy: .public)s ago")
-        let workout = HealthKitService.watchFinishedWorkout(event)
-        rememberWatchWorkout(workout)
-        let accountId = try? accounts.load()?.accountId
-        try? enqueue(UploadItem(
-            accountId: accountId, trigger: Trigger.watch.rawValue, observedAt: event.finishedAt,
-            upserts: [api.workoutPayload(workout)], deletedIds: []
-        ))
-        await MainActor.run { NotificationCenter.default.post(name: .healthWorkoutsDidChange, object: nil) }
-        await sync(trigger: .watch, observedAt: event.finishedAt)
-    }
-
-    private static let watchWorkoutsKey = "healthSync.recentWatchWorkouts"
-
-    /// Watch-direct rows from the last two days, so the in-app log shows a just-finished
-    /// Watch workout before its HKWorkout has synced to the phone. HealthKit's own row (same
-    /// id) replaces it as soon as it's there.
-    func recentWatchWorkouts(now: Date = .now) -> [Workout] {
-        guard let data = defaults.data(forKey: Self.watchWorkoutsKey),
-              let rows = try? JSONDecoder().decode([Workout].self, from: data) else { return [] }
-        return rows.filter { now.timeIntervalSince($0.startTime) < 2 * 86_400 }
-    }
-
-    private func rememberWatchWorkout(_ workout: Workout) {
-        let rows = [workout] + recentWatchWorkouts().filter { $0.id != workout.id }
-        if let data = try? JSONEncoder().encode(Array(rows.prefix(10))) { defaults.set(data, forKey: Self.watchWorkoutsKey) }
     }
 
     // MARK: - Upload queue (one JSON file per batch, survives relaunches)

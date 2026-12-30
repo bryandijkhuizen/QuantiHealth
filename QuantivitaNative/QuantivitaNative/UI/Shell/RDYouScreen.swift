@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "You" tab, shared by Health and Training mode (docs/design/screens/You.dc.html).
+/// "You" tab (docs/design/screens/You.dc.html).
 /// The mockup's profile header shows a name + initial, but the account model
 /// (SecureAccountStore.QuantivitaAccount) has no display name anywhere in this app — Sign
 /// in with Apple's name is never captured — so this uses a generic icon instead of
@@ -13,12 +13,10 @@ struct RDYouScreen: View {
     @Environment(\.colorScheme) private var systemColorScheme
     @AppStorage("appearanceMode") private var appearanceMode = "system"
     @AppStorage("recordWithAppleWatch") private var recordWithAppleWatch = true
-    @AppStorage("watchShowsControls") private var watchShowsControls = false
     @State private var editingProfile = false
     @State private var confirmReset = false
     @State private var confirmDelete = false
     @State private var showWatchRecordingExplainer = false
-    @State private var showWatchSettings = false
     @State private var showMergeCenter = false
 
     var body: some View {
@@ -50,7 +48,6 @@ struct RDYouScreen: View {
         .coordinateSpace(name: "rdScroll")
         .background(RDColor.background)
         .sheet(isPresented: $editingProfile) { RDHealthProfileEditorScreen() }
-        .sheet(isPresented: $showWatchSettings) { RDAppleWatchSettingsScreen() }
         .confirmationDialog("Reset cached data?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { Task { await model.resetLocalData() } }
             Button("Cancel", role: .cancel) {}
@@ -62,7 +59,7 @@ struct RDYouScreen: View {
         .alert("Apple Watch recording", isPresented: $showWatchRecordingExplainer) {
             Button("Continue") { Task { await model.authorizeHealth() } }
             Button("Not now", role: .cancel) { recordWithAppleWatch = false }
-        } message: { Text("So your Quantivita workouts show up in Apple Fitness and count towards your rings.") }
+        } message: { Text("So your mindful sessions are saved to Apple Health with your heart rate.") }
     }
 
     private var profileCard: some View {
@@ -99,7 +96,7 @@ struct RDYouScreen: View {
             Toggle(isOn: $recordWithAppleWatch) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Record with Apple Watch").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text(recordWithAppleWatch ? "Starts your watch automatically when you start a workout" : "Start your own workout on your watch and link it to the training afterwards").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    Text(recordWithAppleWatch ? "Starts your watch when you start a mindful session" : "Mindful sessions run on your iPhone only").font(RDFont.caption()).foregroundStyle(RDColor.muted)
                 }
             }
             .tint(RDColor.primary)
@@ -112,41 +109,14 @@ struct RDYouScreen: View {
                 guard isOn, model.healthConnectionLabel == "Not connected" else { return }
                 showWatchRecordingExplainer = true
             }
-            if recordWithAppleWatch {
-                RDRowDivider()
-                Toggle(isOn: $watchShowsControls) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Control from Apple Watch").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                        Text(watchShowsControls ? "Your watch shows the workout with its own buttons" : "Your watch records silently; you control everything on your iPhone").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                    }
-                }
-                .tint(RDColor.primary)
-                .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
-            }
-            RDRowDivider()
-            connectionRow(
-                title: "Apple Watch", icon: "applewatch", tint: RDColor.health, tintBackground: RDColor.healthTint,
-                status: "Weight unit, Crown step, rest timer & haptics", statusColor: RDColor.muted, chevron: true
-            ) { showWatchSettings = true }
-            RDRowDivider()
-            Toggle(isOn: Binding(
-                get: { model.planLibrary.assistantMaySchedule ?? false },
-                set: { model.setAssistantMaySchedule($0) }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Assistant may schedule reviewed plans").font(RDFont.bodyBold()).foregroundStyle(RDColor.ink)
-                    Text("Lets Claude or ChatGPT put a plan you've reviewed straight on your calendar, instead of asking first").font(RDFont.caption()).foregroundStyle(RDColor.muted)
-                }
-            }
-            .tint(RDColor.mcp)
-            .padding(.horizontal, RDSpacing.lg).padding(.vertical, RDSpacing.sm)
             RDRowDivider()
             HStack {
                 connectionRow(
                     title: "Progressa", icon: "figure.strengthtraining.traditional", tint: RDColor.progressa, tintBackground: RDColor.progressaTint,
                     status: model.progressaShared ? "Part of your account" : (model.progressaConnected ? "Connected" : "Not connected"),
-                    statusColor: model.progressaConnected ? RDColor.success : RDColor.muted
-                ) {}
+                    statusColor: model.progressaConnected ? RDColor.success : RDColor.muted, chevron: model.progressaShared
+                ) { Task { if await !ProgressaApp.open() { model.message = ProgressaApp.notInstalled } } }
+                .accessibilityHint("Opens Progressa for your plans and strength workouts")
                 if !model.progressaShared {
                     Button(model.progressaConnected ? "Disconnect" : "Connect") {
                         Task { if model.progressaConnected { await model.disconnectProgressa() } else { await model.connectProgressa() } }

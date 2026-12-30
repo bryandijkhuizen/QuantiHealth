@@ -1,33 +1,18 @@
 import Foundation
 
 enum ProgressaWorkoutLinker {
-    /// `keepUnmatched` is false by default, matching every caller that merges the user's own
-    /// Progressa *app* history into the Health log (syncProgressa/disconnectProgressa): a
-    /// Progressa-app workout that can't be corroborated against an actual Apple Health
-    /// activity (no link, or a link that matches nothing here) is still just noise there, so
-    /// it's dropped exactly as before. refreshTrainingWorkouts() passes true instead — a
-    /// Training-tab workout is a row written directly by this app (createTrainingWorkout),
-    /// never a synced copy, so it's a real workout whether or not Apple Health ever recorded
-    /// a matching activity for it, and dropping it would be the original "workout never
-    /// appears in Log" bug.
-    static func attach(_ linked: [Workout], to healthActivities: [Workout], keepUnmatched: Bool = false) -> [Workout] {
+    /// Puts each strength workout's details on the Health activity it belongs to. One without a
+    /// matching activity is left out: the log adds it as a row of its own (AppModel.logWorkouts).
+    static func attach(_ linked: [Workout], to healthActivities: [Workout]) -> [Workout] {
         var result = healthActivities.filter { !$0.isProgressa }.map(clearingLink)
         var claimedHealthIds = Set<String>()
-        var unmatched: [Workout] = []
 
         for progressa in linked
             .filter({ $0.isProgressa })
             .sorted(by: { ($0.externalWorkoutId ?? $0.id) < ($1.externalWorkoutId ?? $1.id) }) {
-            // An empty log never labels a Health activity, but a Training-tab workout is
-            // still the user's own workout: with keepUnmatched it stays in the list as is.
-            if progressa.progressaDetails?.hasRealSets == false {
-                unmatched.append(progressa)
-                continue
-            }
-            guard let match = match(progressa, in: result, excluding: claimedHealthIds) else {
-                unmatched.append(progressa)
-                continue
-            }
+            // An empty log never labels a Health activity.
+            guard progressa.progressaDetails?.hasRealSets != false,
+                  let match = match(progressa, in: result, excluding: claimedHealthIds) else { continue }
             let index = match.index
             claimedHealthIds.insert(result[index].id)
             result[index].externalWorkoutId = progressa.externalWorkoutId
@@ -35,7 +20,6 @@ enum ProgressaWorkoutLinker {
             result[index].healthActivityLink = match.link
             result[index].progressaDetails = progressa.progressaDetails
         }
-        if keepUnmatched { result.append(contentsOf: unmatched) }
         return result.sorted { $0.startTime > $1.startTime }
     }
 
@@ -78,15 +62,6 @@ enum ProgressaWorkoutLinker {
             healthStart: health.startTime.ISO8601Format(), healthEnd: healthEnd.ISO8601Format(),
             activityType: String(health.typeCode), durationSeconds: health.effectiveDurationMinutes * 60
         ))
-    }
-
-    /// Health workouts a training workout can be linked to by hand: not already carrying a
-    /// training log, and starting within `window` of the training's start — closest first.
-    static func healthLinkCandidates(for training: Workout, in workouts: [Workout], window: TimeInterval = 6 * 3600) -> [Workout] {
-        workouts
-            .filter { !$0.isProgressa && $0.progressaDetails == nil && $0.healthActivityLink == nil }
-            .filter { abs($0.startTime.timeIntervalSince(training.startTime)) <= window }
-            .sorted { abs($0.startTime.timeIntervalSince(training.startTime)) < abs($1.startTime.timeIntervalSince(training.startTime)) }
     }
 
     static func preserveLinks(from cached: [Workout], on fresh: [Workout]) -> [Workout] {

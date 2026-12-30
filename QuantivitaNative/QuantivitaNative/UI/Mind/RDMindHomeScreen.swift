@@ -3,10 +3,9 @@ import HealthKit
 
 /// Mind overview (docs/design/mind/screens/MindHome.dc.html, screen 38) — the week card,
 /// streak, quick-start tiles, and the deduplicated "All mindful moments" list. Pushed
-/// routes (Setup/Session/Summary) share RDHealthTabs' own NavigationStack via RDMindRoute,
+/// routes (Setup/Session/Summary) share RDAppShell's NavigationStack via RDMindRoute,
 /// the same way RDHealthRoute already works for workout detail.
 struct RDMindHomeScreen: View {
-    @Binding var mode: RDMode
     @ObservedObject private var controller = MindSessionController.shared
     @State private var moments: [MindMoment] = []
     @State private var weeklyStats = MindWeeklyStats(totalMinutesThisWeek: 0, streakDays: 0, minutesPerDay: [:])
@@ -37,7 +36,7 @@ struct RDMindHomeScreen: View {
         .refreshable { await loadMoments() }
         .task { await loadMoments() }
         .onAppear {
-            // Mirrors RDTrainingTabs.onAppear's session.resumeIfNeeded(): a session left
+            // A session left
             // running when the app was last killed still needs a resume card here.
             controller.resumeIfNeeded()
             startObserving()

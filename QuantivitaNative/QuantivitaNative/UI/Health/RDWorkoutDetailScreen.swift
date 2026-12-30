@@ -4,7 +4,7 @@ import UIKit
 /// Detail: stats grid, "Where this workout lives", full per-exercise set breakdown (weight ×
 /// reps × RIR, BEST/PR badges, volume, estimated 1RM via Epley — docs/design/plans/screens/
 /// Detail.dc.html), sticky merge bar. Entirely computed from this workout's own logged
-/// sets plus `model.displayWorkouts` history; adds no new storage. Design deviation: the mock
+/// sets plus the log's history; adds no new storage. Design deviation: the mock
 /// shows a dumbbell exercise's footer as "Weight per dumbbell" instead of an Est. 1RM, and omits
 /// its BEST badge — that needs an equipment-type flag the logged data doesn't carry, so every
 /// exercise here gets the same volume + Est. 1RM footer and badge logic regardless of equipment.
@@ -20,7 +20,7 @@ struct RDWorkoutDetailScreen: View {
     /// `workout` is the value captured at navigation time; once an edit saves, re-read it
     /// from the model so the stats/sets on screen reflect what was just saved without
     /// needing to pop back to the log first.
-    private var liveWorkout: Workout { model.displayWorkouts.first { $0.id == workout.id } ?? workout }
+    private var liveWorkout: Workout { model.logWorkouts.first { $0.id == workout.id } ?? workout }
 
     /// This workout's split-run partner, if the log's gap heuristic found one — so the
     /// generic "Merge with previous or next" button starts pre-filled instead of empty.
@@ -62,9 +62,12 @@ struct RDWorkoutDetailScreen: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            RDBottomActionBar {
-                RDButton(title: "Merge with previous or next activity", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {
-                    showMerge = true
+            // Merging works on Health activities.
+            if !liveWorkout.isProgressa {
+                RDBottomActionBar {
+                    RDButton(title: "Merge with previous or next activity", systemImage: "arrow.triangle.merge", style: .tint, size: .medium) {
+                        showMerge = true
+                    }
                 }
             }
         }
@@ -73,7 +76,6 @@ struct RDWorkoutDetailScreen: View {
     }
 
     /// "x-apple-health://" is the documented URL scheme for opening the Health app directly
-    /// — same pattern as RDTrainingLogScreen.openAppleHealth().
     private func openAppleHealth() {
         if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
     }
@@ -81,7 +83,7 @@ struct RDWorkoutDetailScreen: View {
     private var dateLabel: String {
         let day = Calendar.current.isDateInToday(liveWorkout.startTime) ? "Today, " + liveWorkout.startTime.formatted(.dateTime.day().month(.wide)) : liveWorkout.startTime.formatted(.dateTime.day().month(.wide))
         let time = liveWorkout.startTime.formatted(date: .omitted, time: .shortened)
-        let source = liveWorkout.sourceName ?? "Apple Watch"
+        let source = liveWorkout.sourceLabel
         return "\(day) · \(time) · \(source)"
     }
 
@@ -116,9 +118,11 @@ struct RDWorkoutDetailScreen: View {
     private var whereThisLivesCard: some View {
         RDCard {
             RDSectionHeader(title: "Where this workout lives").padding(.horizontal, 0)
-            RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success, onTap: openAppleHealth)
+            if !liveWorkout.isProgressa {
+                RDLinkStatusRow(kind: .health, title: "Apple Health", status: "Source", statusColor: RDColor.success, onTap: openAppleHealth)
+            }
             if let details = liveWorkout.progressaDetails {
-                RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "Linked · \(details.exerciseCount) exercises", statusColor: RDColor.success)
+                RDLinkStatusRow(kind: .progressa, title: "Progressa", status: "\(liveWorkout.isProgressa ? "Source" : "Linked") · \(details.exerciseCount) exercises", statusColor: RDColor.success)
             }
         }
     }
@@ -152,7 +156,7 @@ struct RDWorkoutDetailScreen: View {
 
     /// Full set-by-set breakdown for one exercise (weight × reps × RIR), with BEST/PR badges and
     /// a volume + estimated-1RM footer — all computed from this workout's own logged sets plus
-    /// `model.displayWorkouts` history, no new storage. BEST marks this workout's own
+    /// the log's history, no new storage. BEST marks this workout's own
     /// highest-Epley-1RM set for the exercise; PR upgrades that badge when it also beats every
     /// other logged workout's best set for the same exercise name.
     private func exerciseDetailCard(_ exercise: ProgressaExercise) -> some View {
@@ -223,7 +227,7 @@ struct RDWorkoutDetailScreen: View {
 
     private func historicalBestEpley(for exerciseName: String) -> Double {
         var best = 0.0
-        for other in model.displayWorkouts where other.id != workout.id {
+        for other in model.logWorkouts where other.id != workout.id {
             guard let exercises = other.progressaDetails?.exercises else { continue }
             for exercise in exercises where exercise.name.caseInsensitiveCompare(exerciseName) == .orderedSame {
                 for set in exercise.sets {

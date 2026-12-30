@@ -70,6 +70,8 @@ extension ProgressaWorkoutServing {
 final class ProgressaClient: ProgressaWorkoutServing {
     private let supabaseURL: URL
     private let connectURL: URL
+    /// The Quantivita server, which also has the plans.
+    private let serverURL: URL
     private let anonKey: String
     private let urlSession: URLSession
 
@@ -77,6 +79,7 @@ final class ProgressaClient: ProgressaWorkoutServing {
         bundle: Bundle = .main,
         supabaseURL: URL? = nil,
         connectURL: URL? = nil,
+        serverURL: URL? = nil,
         urlSession: URLSession = .shared,
         anonKey: String? = nil
     ) {
@@ -84,6 +87,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
         self.supabaseURL = supabaseURL
             ?? (bundle.object(forInfoDictionaryKey: "ProgressaSupabaseURL") as? String).flatMap(URL.init(string:))
             ?? URL(string: "https://supabase-progressa.bryandijkh.com")!
+        self.serverURL = serverURL
+            ?? (bundle.object(forInfoDictionaryKey: "ProgressaPlansURL") as? String).flatMap(URL.init(string:))
+            ?? URL(string: "https://api.quantivita.bryandijkh.com")!
         self.connectURL = connectURL
             ?? (bundle.object(forInfoDictionaryKey: "ProgressaConnectURL") as? String).flatMap(URL.init(string:))
             ?? URL(string: "https://api.progressa.bryandijkh.com")!
@@ -218,13 +224,11 @@ final class ProgressaClient: ProgressaWorkoutServing {
         return try profileDecoder.decode([ProgressaProfile].self, from: data).first ?? profile
     }
 
+    /// Progressa and Quantivita share one account, so the Quantivita server deletes it for both.
     func deleteAccount(session: ProgressaSession) async throws {
-        guard !anonKey.isEmpty else { throw ProgressaClientError.configuration }
-        var request = URLRequest(url: supabaseURL.appendingPathComponent("functions/v1/delete-account"))
-        request.httpMethod = "POST"
-        authorize(&request, session: session)
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = Data("{}".utf8)
+        var request = URLRequest(url: serverURL.appendingPathComponent("api/progressa/account"), timeoutInterval: 60)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "authorization")
         let (data, response) = try await urlSession.data(for: request)
         try validate(response: response, data: data)
     }

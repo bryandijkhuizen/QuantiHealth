@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the Smart Stack widget and circular complication (Deel C screen 34) show. A widget
-/// extension runs as its own separate process — it can't reach WatchWorkoutManager's
+/// extension runs as its own separate process — it can't reach WatchHomeModel's
 /// in-memory `snapshot` directly — so the watch app writes this into an App Group-shared
 /// UserDefaults suite whenever that snapshot changes, and the widget's TimelineProvider
 /// reads it back. Compiled into both the QuantivitaWatch and QuantivitaWatchWidgetsExtension
@@ -9,7 +9,6 @@ import Foundation
 struct BodyBatterySharedState: Codable, Equatable {
     var bodyBatteryPercent: Int
     var tip: String
-    var nextWorkoutLabel: String?
 
     static let appGroupId = "group.com.bryandijkh.quantivita"
     private static let key = "bodyBatterySharedState"

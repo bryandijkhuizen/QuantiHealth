@@ -79,9 +79,10 @@ export function registerProgressaAnalysisRoutes(app, deps) {
     unavailable: { error: 'Training statistics are not available on this server', code: 'analysis_disabled' }, onError: sendError,
   });
 
-  // Strength progress: the same rows and cap as /api/users/:accountId/training/workouts.
+  // Strength progress: the same rows as /api/users/:accountId/training/workouts, without its cap of 200,
+  // because Progressa Pro shows the whole history.
   app.get('/api/progressa/strength-history', forUser(async ({ user, request }) => ({
-    workouts: await readSharedWorkouts(user.id, { from: dateFrom(request.query.from), limit: LOG_PAGE, linkedOnly: false }),
+    workouts: await allLogsSince(user.id, dateFrom(request.query.from)),
   })));
 
   app.get('/api/progressa/progress-index', forUser(({ user, request }) => (

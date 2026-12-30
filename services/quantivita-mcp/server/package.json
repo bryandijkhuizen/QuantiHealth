@@ -1,6 +1,6 @@
 {
   "name": "quantivita-server",
-  "version": "0.28.0",
+  "version": "0.29.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "^4.0.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@supabase/supabase-js": "^2.90.1",
     "cookie-parser": "^1.4.7",

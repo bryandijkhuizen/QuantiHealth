@@ -159,7 +159,7 @@ export function weekProgress(workouts, { goals = {}, now = Date.now(), plannedBy
       const planned = plannedByDate.get(date) || null;
       const status = trained ? 'done' : dayNumber(date) > todayN ? (planned ? 'planned' : 'rest')
         : dayNumber(date) === todayN && planned ? 'planned' : planned ? 'missed' : 'rest';
-      return { weekday, date, status, planned };
+      return { weekday, date, status, planned, strengthDone: strengthDays.has(date) };
     });
     const strengthOk = strengthDays.size >= g.minStrengthSessions;
     const runOk = longRun || shortRuns >= g.shortRunsNeeded;

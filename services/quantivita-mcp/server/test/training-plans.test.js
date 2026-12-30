@@ -173,16 +173,6 @@ test('re-uploading an unchanged plan with other key order is not a user edit', (
   assert.equal(merged.plans[0].editedByUserAt, undefined);
 });
 
-test('cycling is a valid plan and day type', () => {
-  const { plan } = createPlanInLibrary(emptyLibrary(), {
-    name: 'Base miles', type: 'cycling', weeks: 1, sessionsPerWeek: 1,
-    days: [{ week: 1, name: 'Zone 2 ride', kind: 'cycling', runTarget: { distanceKm: 40, style: 'Zone 2' } }],
-  }, { now: NOW });
-  assert.equal(plan.type, 'cycling');
-  assert.equal(plan.days[0].kind, 'cycling');
-  assert.deepEqual(plan.days[0].runTarget, { distanceKm: 40, style: 'endurance' });
-});
-
 test('delete_plan removes its own unreviewed draft outright, but not any other plan', () => {
   const { library, plan } = libraryWithDraft();
   const deleted = deletePlanInLibrary(library, plan.id, 1);

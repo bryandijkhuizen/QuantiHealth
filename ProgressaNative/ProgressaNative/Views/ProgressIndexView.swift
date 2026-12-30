@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// The Progress Index, or what it is for someone without Pro.
+struct ProgressIndexPage: View {
+    @EnvironmentObject private var pro: SubscriptionModel
+
+    var body: some View {
+        if pro.isPro { ProgressIndexView() }
+        else { AnalysisPage(title: "Progress Index") { ProGate(feature: .progressIndex) { EmptyView() } } }
+    }
+}
+
 /// The last logged day of every exercise against the first (1.00), per exercise, per muscle group and overall.
 struct ProgressIndexView: View {
     @EnvironmentObject private var model: ProgressaModel

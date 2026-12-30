@@ -1280,6 +1280,7 @@ private extension HKWorkoutActivityType {
         case .basketball: return "Basketball"
         case .coreTraining: return "Core Training"
         case .paddleSports: return "Paddling"
+        case .skatingSports: return "Skating"
         default: return "Workout"
         }
     }

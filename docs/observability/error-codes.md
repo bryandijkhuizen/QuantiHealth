@@ -41,6 +41,7 @@ Common meanings used in dashboards:
 | `PROG-API-001` | api | error | API request failed with 5xx | Unhandled API/backend error | Inspect request route and server logs | `api_request_failed` |
 | `PROG-PUSH-001` | api | error | Push messages could not be read | Social migration missing, database down | Check the database code in `metadata.cause` | `progressa_push_failed` |
 | `PROG-PUSH-002` | api | warn | Apple did not take some push messages | Wrong APNs key, key ID or team ID (`InvalidProviderToken`), or Apple is busy | Check `metadata.reasons` | `progressa_push_undelivered` |
+| `PROG-SUBSCRIPTION-001` | api | error | Progressa Pro could not be read or stored | Migration 20270101 missing, database down | Check the database code in `metadata.cause` | `progressa_subscription_failed` |
 
 ## Quantivita
 

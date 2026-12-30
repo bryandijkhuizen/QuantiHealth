@@ -1,11 +1,10 @@
 // Template form for create_plan / validate_plan (docs: "Quantivita MCP – workflow voor trainingsplannen").
 // A plan is described once — session templates, a weekly pattern, progression rules and per-week
 // overrides — and expanded here into the explicit per-week `days` the rest of the code already uses.
-import { PlanError, WEEKDAYS } from './training-plans.js';
+import { PlanError, WEEKDAYS, refuseEndurance } from './training-plans.js';
 
 const RULE_KINDS = ['deload', 'capSets', 'series', 'set', 'skip'];
-const SERIES_FIELDS = ['distanceKm', 'durationMin', 'name', 'description', 'notes', 'powerWMin', 'powerWMax', 'hrMax'];
-const TARGET_FIELDS = new Set(['distanceKm', 'durationMin', 'description', 'powerWMin', 'powerWMax', 'hrMax', 'paceMin', 'paceMax', 'style', 'indoor', 'platform', 'structure']);
+const SERIES_FIELDS = ['name', 'notes'];
 
 export function isTemplateInput(input) {
   return Boolean(input && typeof input === 'object' && (input.pattern || input.templates));
@@ -40,21 +39,12 @@ export function parseWeeks(spec, weeks, field, errors) {
 
 const clone = (value) => structuredClone(value);
 
-/** Applies a `set` patch: name/notes/kind at the day level, every target field into runTarget. */
+/** Applies a `set` patch: name, notes and exercises. */
 function patchSession(session, patch) {
   if (!patch || typeof patch !== 'object') return session;
   const next = clone(session);
-  for (const [key, value] of Object.entries(patch)) {
-    if (key === 'runTarget' && value && typeof value === 'object') {
-      next.runTarget = { ...(next.runTarget || {}), ...value };
-    } else if (TARGET_FIELDS.has(key)) {
-      next.runTarget = { ...(next.runTarget || {}), [key]: value };
-    } else if (key === 'exercises' && Array.isArray(value)) {
-      next.exercises = value;
-    } else if (['name', 'notes', 'kind'].includes(key)) {
-      next[key] = value;
-    }
-  }
+  for (const key of ['name', 'notes']) if (patch[key] !== undefined) next[key] = patch[key];
+  if (Array.isArray(patch.exercises)) next.exercises = patch.exercises;
   return next;
 }
 
@@ -66,7 +56,10 @@ function sessionFromTemplate(ref, templates, field, errors) {
     }
     return { templateKey: ref, ...clone(templates[ref]) };
   }
-  if (ref && typeof ref === 'object') return { templateKey: null, ...clone(ref) };
+  if (ref && typeof ref === 'object') {
+    refuseEndurance(ref, field, errors);
+    return { templateKey: null, ...clone(ref) };
+  }
   errors.push({ field, message: 'must be a template key or a session object', received: ref });
   return null;
 }
@@ -86,7 +79,10 @@ export function expandTemplatePlan(input) {
   const templates = input.templates && typeof input.templates === 'object' ? input.templates : {};
   for (const [key, template] of Object.entries(templates)) {
     if (!template || typeof template !== 'object') errors.push({ field: `templates.${key}`, message: 'must be a session object' });
-    else if (!template.name) errors.push({ field: `templates.${key}.name`, message: 'is required' });
+    else {
+      if (!template.name) errors.push({ field: `templates.${key}.name`, message: 'is required' });
+      refuseEndurance(template, `templates.${key}`, errors);
+    }
   }
   const pattern = Array.isArray(input.pattern) ? input.pattern : [];
   if (!pattern.length) errors.push({ field: 'pattern', message: 'must contain at least one { weekday, template }' });
@@ -95,6 +91,7 @@ export function expandTemplatePlan(input) {
   const grid = new Map(Array.from({ length: weeks }, (_, i) => [i + 1, new Map()]));
   pattern.forEach((entry, index) => {
     const field = `pattern[${index}]`;
+    refuseEndurance(entry?.set, `${field}.set`, errors);
     const weekday = String(entry?.weekday || '').toLowerCase().slice(0, 3);
     if (!WEEKDAYS.includes(weekday)) {
       errors.push({ field: `${field}.weekday`, message: `must be one of ${WEEKDAYS.join(', ')}`, received: entry?.weekday });
@@ -110,6 +107,7 @@ export function expandTemplatePlan(input) {
   const rules = Array.isArray(input.rules) ? input.rules : [];
   rules.forEach((rule, index) => {
     const field = `rules[${index}]`;
+    refuseEndurance(rule?.set, `${field}.set`, errors);
     if (!RULE_KINDS.includes(rule?.kind)) {
       errors.push({ field: `${field}.kind`, message: `must be one of ${RULE_KINDS.join(', ')}`, received: rule?.kind });
       return;
@@ -155,21 +153,13 @@ export function expandTemplatePlan(input) {
         });
         grid.get(week).set(weekday, next);
       }
-      if (rule.kind === 'deload' && rule.set && rule.template === undefined) {
-        // deload.set (e.g. shorter rides) changes only fields a non-strength session already has,
-        // so { durationMin: 45 } shortens rides without giving runs a duration.
-        for (const [weekday, session] of [...grid.get(week)]) {
-          if (session.exercises?.length) continue;
-          const own = Object.fromEntries(Object.entries(rule.set).filter(([key]) => session.runTarget?.[key] !== undefined || session[key] !== undefined));
-          if (Object.keys(own).length) grid.get(week).set(weekday, patchSession(session, own));
-        }
-      }
     }
   });
 
   const overrides = Array.isArray(input.overrides) ? input.overrides : [];
   overrides.forEach((override, index) => {
     const field = `overrides[${index}]`;
+    refuseEndurance(override?.set, `${field}.set`, errors);
     const week = Number(override?.week);
     const weekday = String(override?.weekday || '').toLowerCase().slice(0, 3);
     if (!grid.has(week)) { errors.push({ field: `${field}.week`, message: `must be from 1 to ${weeks}`, received: override?.week }); return; }

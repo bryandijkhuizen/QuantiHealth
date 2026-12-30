@@ -26,7 +26,10 @@ migration, `tests/quantivita_shared_db.sql`, `tests/quantivita_hard_link_seed_v1
 libraries of both users, see §10.13). Then `migrations/20261231_progressa_profiles_private.sql` (a full profile is for its owner only; others read
 `public_profiles`; applied to production on 2026-12-30), then `migrations/20261231_progressa_delete_user.sql` and
 `tests/progressa_delete_user.sql` (deletes a user with everything that is theirs, for "Delete
-account" in Progressa; apply it before the server version that calls it). **Not for the live project without the
+account" in Progressa; apply it before the server version that calls it). Then
+`tests/progressa_pro_subscriptions_fixture.sql` (the live subscriptions table, test clusters only),
+`migrations/20270101_progressa_pro_subscriptions.sql` and `tests/progressa_pro_subscriptions.sql`,
+see below. **Not for the live project without the
 §10.5 approval gate.**
 
 # Social
@@ -71,6 +74,42 @@ tests/progressa_social_dry_run.sh | psql "$DATABASE_URL"
 
 **Order of release:** migration, server, app. The server without the migration only logs an error;
 the current apps keep working after the migration.
+
+# Progressa Pro
+
+`migrations/20270101_progressa_pro_subscriptions.sql` applies after `20261231_progressa_delete_user.sql`
+and before the server version with `/api/progressa/subscription`. It changes no existing row:
+
+- users can read their own row in `subscriptions` but no longer write it, and the functions that
+  give, extend or end Pro are for `service_role` only;
+- `v_subscription_effective` shows a user their own row only, and can no longer be written to;
+- `progressa_apple_subscriptions` (server only) keeps the newest facts Apple signed per purchase;
+- `progressa_apply_apple_subscription` works out the `subscriptions` row from those and a manual
+  grant, access lasting until the later of the two; `progressa_subscription` answers the app.
+
+A manual grant is `manual_pro_until`, or the running period of a row whose provider is not `apple`.
+To take a grant back, clear `manual_pro_until` too, or it returns when an Apple subscription ends.
+
+**Dry run** on the live project: replace the last `commit;` by the lines below, so nothing stays.
+The two results before and after must be equal, and the last query must return no rows.
+
+```sql
+-- Before the migration, and again here: who has Pro, and until when.
+select user_id, provider, current_period_end, manual_pro_until from public.subscriptions
+  where effective_tier(user_id) = 'pro' order by user_id;
+-- An Apple period on top of each running grant: access must not get shorter.
+select s.user_id, s.current_period_end as was, x->>'result' as result, x->'subscription' as shown
+  from public.subscriptions s, lateral public.progressa_apply_apple_subscription(s.user_id, jsonb_build_object(
+    'originalTransactionId', 'dry-run-' || s.user_id, 'transactionId', 'dry-run', 'productId', 'progressa_pro_monthly_billing',
+    'billingPeriod', 'monthly', 'environment', 'Sandbox', 'purchasedAt', now(), 'expiresAt', now() + interval '1 day', 'signedAt', now())) x
+  where effective_tier(s.user_id) = 'pro';
+-- Must be empty: write policies, and tier functions that users can still run.
+select policyname from pg_policies where tablename = 'subscriptions' and cmd <> 'SELECT'
+union all select p.oid::regprocedure::text from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.prorettype <> 'trigger'::regtype
+    and p.prosrc ~* '(update|insert into)\s+(public\.)?subscriptions' and has_function_privilege('authenticated', p.oid, 'execute');
+rollback;
+```
 
 # Workout sessions and sequences
 

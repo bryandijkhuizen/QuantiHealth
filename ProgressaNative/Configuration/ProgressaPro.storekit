@@ -1,0 +1,55 @@
+{
+  "identifier" : "7C1E50F2",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "nl_NL",
+    "_storefront" : "NLD",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [],
+      "name" : "Progressa Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "6.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "65000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "All of Progressa Pro, paid per month", "displayName" : "Progressa Pro Monthly", "locale" : "en_US" }
+          ],
+          "productID" : "progressa_pro_monthly_billing",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro monthly",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "69.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "65000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            { "description" : "All of Progressa Pro, paid per year", "displayName" : "Progressa Pro Yearly", "locale" : "en_US" }
+          ],
+          "productID" : "progressa_pro_annual_billing",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pro yearly",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}

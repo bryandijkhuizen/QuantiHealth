@@ -16,8 +16,11 @@ final class HealthMetadataTests: XCTestCase {
             )
         }
         // Single point => no distance; the ~1.11 km leg should dominate.
-        XCTAssertEqual(WorkoutLocationRecorder.distance(of: [points[0]]), 0)
-        XCTAssertEqual(WorkoutLocationRecorder.distance(of: points), 1_112, accuracy: 30)
+        var track = OutdoorTrack(startedAt: base)
+        track.add(points[0])
+        XCTAssertEqual(track.distanceMeters, 0)
+        points.dropFirst().forEach { track.add($0) }
+        XCTAssertEqual(track.distanceMeters, 1_112, accuracy: 30)
     }
 
     private let session = ProgressaSession(

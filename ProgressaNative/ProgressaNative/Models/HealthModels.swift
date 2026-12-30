@@ -35,8 +35,10 @@ struct ProgressaHealthSession: Identifiable, Hashable {
     let activityType: String
     let calories: Double?
     let distanceMeters: Double?
+    /// Without pauses; nil when that is not known.
+    var activeSeconds: Int? = nil
     var id: String { workoutUUID.uuidString }
-    var durationSeconds: Int { max(0, Int(end.timeIntervalSince(start))) }
+    var durationSeconds: Int { activeSeconds ?? max(0, Int(end.timeIntervalSince(start))) }
 }
 
 struct ProgressaHealthMetadata: Equatable {

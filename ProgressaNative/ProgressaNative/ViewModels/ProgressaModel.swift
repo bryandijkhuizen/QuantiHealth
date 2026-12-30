@@ -20,12 +20,12 @@ final class ProgressaModel: ObservableObject {
     /// A plan opened from a progressa://plans/<id> link.
     @Published var linkedPlan: LinkedPlan?
     @Published var profileState: ProfileState = .loading
-    @Published var workouts: [ProgressaWorkout] = [] { didSet { liveActivity.sync(activeWorkout) } }
+    @Published var workouts: [ProgressaWorkout] = [] { didSet { live.workoutsChanged() } }
     @Published var workoutRoute: String?
     @Published private(set) var isChangingWorkout = false
-    private let liveActivity = WorkoutLiveActivity()
+    /// Everything that runs during a workout: rest timer, unsaved sets, outdoor recording, Live Activity.
+    let live: LiveWorkoutModel
     var activeWorkout: ProgressaWorkout? { workouts.first(where: \.isInProgress) }
-    func syncLiveActivity() { liveActivity.sync(activeWorkout) }
     @Published var routines: [ProgressaRoutine] = []
     @Published var routineDetails: [String: ProgressaRoutineDetail] = [:]
     @Published var healthSessions: [ProgressaHealthSession] = []
@@ -64,6 +64,7 @@ final class ProgressaModel: ObservableObject {
         healthKitService: ProgressaHealthKitService = ProgressaHealthKitService(),
         healthMetadataService: ProgressaHealthMetadataService = ProgressaHealthMetadataService(),
         plans: PlansModel? = nil,
+        live: LiveWorkoutModel? = nil,
         analysis: AnalysisModel? = nil,
         openURL: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
@@ -77,7 +78,9 @@ final class ProgressaModel: ObservableObject {
         self.healthKitService = healthKitService
         self.healthMetadataService = healthMetadataService
         self.plans = plans ?? PlansModel()
+        self.live = live ?? LiveWorkoutModel()
         self.analysis = analysis ?? AnalysisModel()
+        self.live.attach(to: self)
         self.plans.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
         self.analysis.exerciseLibrary = { [weak self] in await self?.searchExercises("") ?? [] }
@@ -287,6 +290,7 @@ final class ProgressaModel: ObservableObject {
         profileState = .loading
         workoutRoute = nil
         linkedPlan = nil
+        live.signedOut()
         workouts = []
         routines = []
         routineDetails = [:]
@@ -433,14 +437,38 @@ final class ProgressaModel: ObservableObject {
         try? await healthKitService.requestRecordingAuthorization()
     }
 
-    func saveRecordedWorkout(activity: RecordingActivity, start: Date, end: Date, distanceMeters: Double, locations: [CLLocation]) async -> Bool {
-        do {
-            try await healthKitService.saveRecordedWorkout(activity: activity, start: start, end: end, distanceMeters: distanceMeters, locations: locations)
-            return true
-        } catch {
-            message = "The recorded workout could not be saved to Apple Health."
-            return false
+    /// Saves a recorded workout in Apple Health and Progressa and opens it. Returns what went wrong
+    /// when it is saved nowhere, so the recording can be kept.
+    func saveRecording(_ recording: OutdoorRecording, inHealth: Bool) async -> String? {
+        let health: ProgressaHealthSession
+        if inHealth {
+            do { health = try await healthKitService.saveRecordedWorkout(recording) }
+            catch { return "Apple Health did not accept this workout. Allow Progressa to write workouts in the Health app, or save it in Progressa only." }
+        } else {
+            health = ProgressaHealthSession(
+                workoutUUID: UUID(), start: recording.track.startedAt, end: recording.end,
+                activityType: ProgressaHealthKitService.activityName(recording.activity.hkType), calories: nil,
+                distanceMeters: recording.track.distanceMeters, activeSeconds: Int(recording.activeSeconds)
+            )
         }
+        if let id = await importHealthSession(health) { workoutRoute = id; return nil }
+        guard inHealth else { message = nil; return "The workout could not be saved. Check your connection and try again." }
+        message = "Your workout is saved in Apple Health, but could not be added to Progressa. Import it later with + in Workouts."
+        return nil
+    }
+
+    /// Links a workout found in Apple Health without the user asking. A link they made themselves stays.
+    func linkFoundHealthSession(_ health: ProgressaHealthSession, workoutId: String, replacing: Bool) async -> Bool {
+        guard let session = await validWorkoutSession() else { return false }
+        do {
+            if !replacing, let existing = try await healthMetadataService.metadata(workoutId: workoutId, session: session) {
+                healthMetadata[workoutId] = existing
+                return false
+            }
+            let heartRate = (try? await healthKitService.heartRate(start: health.start, end: health.end)) ?? (nil, nil)
+            healthMetadata[workoutId] = try await healthMetadataService.link(workoutId: workoutId, health: health, heartRate: heartRate, session: session)
+            return true
+        } catch { return false }
     }
 
     func browseHealthSessions(around: Date) async {
@@ -473,7 +501,8 @@ final class ProgressaModel: ObservableObject {
         guard let session = await validWorkoutSession() else { return nil }
         isLoadingHealth = true; defer { isLoadingHealth = false }
         do {
-            let heartRate = try await healthKitService.heartRate(start: health.start, end: health.end)
+            // Heart rate is extra; without access the workout itself still counts.
+            let heartRate = (try? await healthKitService.heartRate(start: health.start, end: health.end)) ?? (nil, nil)
             let workout = try await healthMetadataService.importWorkout(health: health, heartRate: heartRate, session: session)
             replace(workout)
             try workoutCache.save(workouts, userId: session.userId)
@@ -628,6 +657,14 @@ final class ProgressaModel: ObservableObject {
             return workout.id
         } catch {
             if let createdID { try? await workoutService.deleteWorkout(id: createdID, session: session) }
+            // Started on another device: the server allows one workout at a time.
+            else if case ProgressaClientError.server(409, _) = error {
+                await refreshWorkouts()
+                if let activeWorkout {
+                    message = "“\(activeWorkout.title)” is still in progress. Continue, finish or discard it in Workouts first."
+                    return nil
+                }
+            }
             message = "The workout could not be saved. No partial workout was kept. \(friendly(error))"
             return nil
         }
@@ -675,9 +712,11 @@ final class ProgressaModel: ObservableObject {
         }
         do {
             var updated = try await workoutService.updateWorkoutTiming(id: id, startedAt: startedAt, endedAt: endedAt, session: session)
-            updated.exercises = workouts.first(where: { $0.id == id })?.exercises ?? []
+            let before = workouts.first(where: { $0.id == id })
+            updated.exercises = before?.exercises ?? []
             replace(updated)
             try? workoutCache.save(workouts, userId: session.userId)
+            live.timingChanged(from: before, to: updated)
             return true
         } catch {
             message = "Workout times could not be saved. Keep the workout open and try again. \(friendly(error))"
@@ -758,7 +797,7 @@ final class ProgressaModel: ObservableObject {
     }
 
     @discardableResult
-    func addSet(_ input: ProgressaSetInput, workoutId: String, blockId: String) async -> Bool {
+    func addSet(_ input: ProgressaSetInput, workoutId: String, blockId: String, quietly: Bool = false) async -> Bool {
         guard let session = await validWorkoutSession(),
               let workoutIndex = workouts.firstIndex(where: { $0.id == workoutId }),
               let blockIndex = workouts[workoutIndex].exercises.firstIndex(where: { $0.id == blockId }) else { return false }
@@ -766,24 +805,48 @@ final class ProgressaModel: ObservableObject {
         do {
             let block = workouts[workoutIndex].exercises[blockIndex]
             let set = try await workoutService.addSet(input, workoutId: workoutId, block: block, session: session)
-            workouts[workoutIndex].exercises[blockIndex].sets.append(set)
-            try workoutCache.save(workouts, userId: session.userId)
+            put(set, workoutId: workoutId, blockId: blockId)
+            try? workoutCache.save(workouts, userId: session.userId)
             return true
-        } catch { message = "The set could not be added. \(friendly(error))"; return false }
+        } catch {
+            // An earlier try did arrive: the set is there already.
+            if let id = input.id, case ProgressaClientError.server(409, _) = error {
+                await refreshWorkout(id: workoutId)
+                return workouts.first { $0.id == workoutId }?.exercises.contains { $0.sets.contains { $0.id == id } } == true
+            }
+            if !quietly { message = "The set could not be added. \(friendly(error))" }
+            return false
+        }
+    }
+
+    /// By id and not by position: the list can change while a set is being saved.
+    private func put(_ set: ProgressaWorkoutSet, workoutId: String, blockId: String) {
+        guard let workout = workouts.firstIndex(where: { $0.id == workoutId }),
+              let block = workouts[workout].exercises.firstIndex(where: { $0.id == blockId }) else { return }
+        if let index = workouts[workout].exercises[block].sets.firstIndex(where: { $0.id == set.id }) {
+            workouts[workout].exercises[block].sets[index] = set
+        } else {
+            workouts[workout].exercises[block].sets.append(set)
+        }
+    }
+
+    func previousSets(exerciseId: String, before workout: ProgressaWorkout) async -> [ProgressaSetInput]? {
+        guard let session = await validWorkoutSession() else { return nil }
+        return try? await workoutService.previousSets(exerciseId, before: workout, session: session)
     }
 
     @discardableResult
-    func updateSet(_ input: ProgressaSetInput, workoutId: String, blockId: String, setId: String) async -> Bool {
+    func updateSet(_ input: ProgressaSetInput, workoutId: String, blockId: String, setId: String, quietly: Bool = false) async -> Bool {
         guard let session = await validWorkoutSession(),
               let workoutIndex = workouts.firstIndex(where: { $0.id == workoutId }),
-              let blockIndex = workouts[workoutIndex].exercises.firstIndex(where: { $0.id == blockId }),
-              let setIndex = workouts[workoutIndex].exercises[blockIndex].sets.firstIndex(where: { $0.id == setId }) else { return false }
+              let block = workouts[workoutIndex].exercises.first(where: { $0.id == blockId }),
+              block.sets.contains(where: { $0.id == setId }) else { return false }
         guard input.isValidForEntry else { message = "Enter valid set values."; return false }
         do {
-            workouts[workoutIndex].exercises[blockIndex].sets[setIndex] = try await workoutService.updateSet(input, setId: setId, session: session)
-            try workoutCache.save(workouts, userId: session.userId)
+            put(try await workoutService.updateSet(input, setId: setId, session: session), workoutId: workoutId, blockId: blockId)
+            try? workoutCache.save(workouts, userId: session.userId)
             return true
-        } catch { message = "The set could not be updated. \(friendly(error))"; return false }
+        } catch { if !quietly { message = "The set could not be updated. \(friendly(error))" }; return false }
     }
 
     func deleteSet(workoutId: String, blockId: String, setId: String) async {
@@ -842,7 +905,8 @@ final class ProgressaModel: ObservableObject {
         do {
             try await workoutService.deleteWorkout(id: id, session: session)
             workouts.removeAll { $0.id == id }
-            try workoutCache.save(workouts, userId: session.userId)
+            try? workoutCache.save(workouts, userId: session.userId)
+            live.workoutDeleted(id: id)
             return true
         } catch { message = "Deleting a workout requires a connection. \(error.localizedDescription)"; return false }
     }
@@ -850,6 +914,11 @@ final class ProgressaModel: ObservableObject {
     func handle(url: URL) {
         if url.scheme == "progressa", url.host == "workout", let id = url.pathComponents.dropFirst().first {
             workoutRoute = id
+            return
+        }
+        // The outdoor Live Activity: back to the recording.
+        if url.scheme == "progressa", url.host == "record" {
+            if live.outdoor.isActive { live.outdoor.isPresented = true }
             return
         }
         if url.scheme == "progressa", url.host == "plans", let id = url.pathComponents.dropFirst().first {

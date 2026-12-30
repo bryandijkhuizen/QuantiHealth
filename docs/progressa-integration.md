@@ -1276,5 +1276,12 @@ stays part of `weekOk`. Planned runs and rides only decide whether a day without
 `planned`, `missed` or `rest`. On the Mac a planned run also names the kind of the run done that
 day (`plannedRunKinds`); without the planned day the kind is derived.
 
+Two fields let the app tell strength from the rest; both are additions, older versions ignore them:
+- `weeks[].days[].strengthDone` (boolean) in the weekly goals: strength was trained that day, by the
+  same rule as `strengthSessions`. `status` stays `done` for a day with only a run or ride.
+- `proposals[].changeKinds` (list of lists), one entry per change in the order of `changeSummaries`:
+  the kinds (`strength`, `running`, `cycling`, `hybrid`) of the days it touches, before and after.
+  Empty for a change to the whole plan. Older proposals have it too.
+
 **Server:** `/training/*` and `/training-plans` stay. Older Quantivita versions and the
 handoff use them. The Mac reads plans and strength workouts through `/mac/*`.

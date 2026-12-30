@@ -7,7 +7,7 @@ import {
   normalizeLibrary, planDetail, undoProposal, updatePlanInLibrary,
 } from '../src/training-plans.js';
 import { dashboardPlan } from '../src/mac-dashboard.js';
-import { plannedByDate } from '../src/week-progress.js';
+import { plannedByDate, weekProgress } from '../src/week-progress.js';
 import { enduranceDays, mixedPlan, mixedSessions } from './fixtures/mixed-plan.js';
 
 const NOW = Date.parse('2026-12-30T12:00:00Z');
@@ -134,4 +134,39 @@ test('get_plan, the Mac and the weekly calendar still show existing runs and rid
   const sports = dashboardPlan(library, { now: NOW }).map((s) => s.sport);
   assert.deepEqual(['strength', 'running', 'cycling'].map((sport) => sports.filter((s) => s === sport).length), [10, 10, 4]);
   assert.equal(plannedByDate(library).size, 24);
+});
+
+test('the app gets the kinds of the days each proposed change touches', () => {
+  const changes = [
+    { op: 'rename_plan', name: 'New' },
+    { op: 'update_exercise', dayName: 'Push', exercise: 'Chest Press', sets: 5 },
+    { op: 'update_day', dayName: 'Tempo', name: 'Easy' },
+    { op: 'remove_day', dayName: 'Easy', weeks: [1] },
+    { op: 'move_session', sessionId: 'S-W1D3', date: '2027-01-10' },
+    { op: 'update_day', dayId: 'W2D1', kind: 'strength' },
+    { op: 'add_day', weeks: [1], day: push },
+  ];
+  const kinds = [[], ['strength'], ['running'], ['running'], ['cycling'], ['running', 'strength'], ['strength']];
+  const { library, proposal } = updatePlanInLibrary(stored(), 'MIXED', 3, changes, { now: NOW });
+  const forApp = (value) => libraryForApp(value).proposals[0];
+  assert.deepEqual(forApp(library).changeKinds, kinds);
+  assert.equal(forApp(library).changeKinds.length, forApp(library).changeSummaries.length);
+  // Still right once the changes have been applied and can be undone.
+  assert.deepEqual(forApp(acceptProposal(library, proposal.id, { now: NOW }).library).changeKinds, kinds);
+
+  // Stored before plans were strength only.
+  const old = { ...proposal, changes: [
+    { op: 'add_day', weeks: [1], day: { name: 'Park loop', kind: 'run' } },
+    { op: 'add_day', weeks: [1], day: { name: 'Park loop 2', runTarget: { style: 'easy' } } },
+    { op: 'update_day', dayName: 'Push', kind: 'cycling' },
+    { op: 'update_day', dayName: 'Gone', name: 'X' },
+  ] };
+  assert.deepEqual(forApp({ ...library, proposals: [old] }).changeKinds, [['running'], ['running'], ['strength', 'cycling'], []]);
+});
+
+test('the weekly calendar says per day whether strength was trained', () => {
+  const workout = (startTime, typeCode) => ({ id: startTime, startTime, typeCode, durationMinutes: 50, distanceMeters: 5000 });
+  const { weeks } = weekProgress([workout('2026-12-28T09:00:00Z', 1), workout('2026-12-29T09:00:00Z', 5), workout('2026-12-30T08:00:00Z', 1),
+    workout('2026-12-30T10:00:00Z', 5)], { now: NOW, goals: { trackingStart: '2026-12-28' } });
+  assert.deepEqual(weeks[0].days.slice(0, 4).map((d) => [d.status, d.strengthDone]), [['done', false], ['done', true], ['done', true], ['rest', false]]);
 });

@@ -2185,7 +2185,7 @@ function planToolDefinitions() {
     },
     {
       name: 'get_week_progress', title: 'Weekly training progress', annotations: readOnly,
-      description: 'Progress calendar per training week since trackingStart: seven day statuses (done, planned, rest, missed), strength sessions, runs (km), rides, '
+      description: 'Progress calendar per training week since trackingStart: seven day statuses (done, planned, rest, missed; strengthDone says whether strength was trained), strength sessions, runs (km), rides, '
         + 'strengthOk (>= 2 strength), runOk (1 run >= 10 km or 2 runs >= 5 km), weekOk, and the strength streak. Duplicate copies of one activity count once.',
       inputSchema: { type: 'object', properties: { trackingStart: { type: 'string', format: 'date' } }, additionalProperties: false },
       zod: { trackingStart: z.string().optional() },

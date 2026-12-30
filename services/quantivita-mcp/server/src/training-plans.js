@@ -1156,6 +1156,43 @@ export function undoProposal(library, proposalId, { now } = {}) {
   };
 }
 
+const STORED_KIND_ALIASES = { ...KIND_ALIASES, run: 'running', ride: 'cycling', bike: 'cycling', fiets: 'cycling' };
+
+/**
+ * Per change of a proposal the kinds of the days it touches, before and after ([] when it is about
+ * the whole plan). Worked out from the stored changes, so it also covers proposals from before
+ * plans were strength only, whose runs and rides can no longer be applied.
+ */
+function changeKinds(changes, plan, sessions) {
+  const days = structuredClone(plan?.days || []);
+  const kindOf = (day) => STORED_KIND_ALIASES[day.kind] ?? day.kind
+    ?? (day.runTarget ? (plan?.type === 'cycling' ? 'cycling' : 'running') : 'strength');
+  return changes.map((change) => {
+    if (change?.op === 'add_day') {
+      const weeks = Array.isArray(change.weeks) && change.weeks.length ? change.weeks : [change.day?.week];
+      const kind = kindOf(change.day || {});
+      for (const week of weeks) days.push({ ...change.day, week: Number(week), kind });
+      return [kind];
+    }
+    const dayId = change?.op === 'move_session'
+      ? sessions.find((s) => s.id === change.sessionId)?.source?.plan?.dayId : change?.dayId;
+    if (!dayId && !text(change?.dayName)) return [];
+    let touched = [];
+    try { touched = selectDays({ days }, { ...change, dayId }, ''); } catch { return []; }
+    const kinds = new Set(touched.map(kindOf));
+    if (change.op === 'update_day') {
+      for (const day of touched) {
+        if (text(change.name)) day.name = text(change.name);
+        if (change.kind) day.kind = change.kind;
+        else if (change.runTarget && kindOf(day) === 'strength') day.kind = 'hybrid';
+        kinds.add(kindOf(day));
+      }
+    }
+    if (change.op === 'remove_day') for (const day of touched) days.splice(days.indexOf(day), 1);
+    return [...kinds];
+  });
+}
+
 /** The library as the app receives it: open proposals only, without undo snapshots. */
 export function libraryForApp(library) {
   return {
@@ -1165,7 +1202,11 @@ export function libraryForApp(library) {
     templates: library.templates,
     proposals: library.proposals
       .filter((p) => proposalState(library, p) === 'open' || (p.undo && p.status !== 'undone'))
-      .map(({ undo, changes, ...p }) => ({ ...p, status: proposalState(library, p), changeCount: changes.length, undoAvailable: Boolean(undo) })),
+      .map(({ undo, changes, ...p }) => ({
+        ...p, status: proposalState(library, p), changeCount: changes.length,
+        changeKinds: changeKinds(changes, undo?.plan ?? library.plans.find((plan) => plan.id === p.planId), undo?.sessions ?? library.sessions),
+        undoAvailable: Boolean(undo),
+      })),
     assistantMaySchedule: library.assistantMaySchedule === true,
   };
 }

@@ -18,6 +18,28 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.8.0", items: [
+            WhatsNewItem(
+                symbol: "timer",
+                title: "Rest timer and faster sets",
+                detail: "See last time's sets next to today's, log reps in reserve and use the rest timer. A set that can't be saved stays on your phone until it is."
+            ),
+            WhatsNewItem(
+                symbol: "figure.run",
+                title: "Outdoor recording with the screen off",
+                detail: "Runs and rides keep recording in your pocket, with live heart rate, GPS strength and time per kilometer."
+            ),
+            WhatsNewItem(
+                symbol: "chart.line.uptrend.xyaxis",
+                title: "Progress, performance and weekly goals",
+                detail: "Stats now shows your estimated 1RM, sets per muscle group, fastest times and Progress Index. Your weekly goals are under Workouts."
+            ),
+            WhatsNewItem(
+                symbol: "heart",
+                title: "Strength workouts in Apple Health",
+                detail: "Finished strength workouts are saved to Apple Health once, or linked to the recording from your watch."
+            ),
+        ]),
         WhatsNewRelease(version: "2.7.0", items: [
             WhatsNewItem(
                 symbol: "calendar",

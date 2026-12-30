@@ -31,14 +31,16 @@ struct ProgressaNativeApp: App {
                 .environmentObject(model.social)
                 .environmentObject(model.notifications)
                 .task(id: model.session?.userId) { await PushNotifications.shared.refresh(); await model.notifications.start() }
+                .environmentObject(model.subscription)
                 .environment(\.pgAccent, ProgressaAccent.preset(for: accent))
                 .tint(ProgressaAccent.preset(for: accent).text)
                 .preferredColorScheme(ProgressaThemeMode(rawValue: theme)?.colorScheme)
                 .task {
                     #if DEBUG
                     if LiveWorkoutPreview.isActive { return await LiveWorkoutPreview.start(model) }
-                    if AnalysisPreview.isActive || SocialPreview.isActive { return }
+                    if AnalysisPreview.isActive || ProPreview.isActive || SocialPreview.isActive { return }
                     #endif
+                    model.subscription.start()
                     if ProgressaRootView.isWorkoutPreview {
                         #if DEBUG
                         let workout = ProgressaWorkout(
@@ -58,14 +60,14 @@ struct ProgressaNativeApp: App {
                     model.workoutRoute = model.activeWorkout?.id
                 }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() }; Task { await model.notifications.refreshStatus(); await PushNotifications.shared.refresh() } }
+                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() }; Task { await model.notifications.refreshStatus(); await PushNotifications.shared.refresh() }; Task { await model.subscription.refresh() } }
                 }
         }
     }
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if AnalysisPreview.isActive { AnalysisPreview() } else if SocialPreview.isActive { SocialPreview() } else { ProgressaRootView() }
+        if ProPreview.isActive { ProPreview() } else if AnalysisPreview.isActive { AnalysisPreview() } else if SocialPreview.isActive { SocialPreview() } else { ProgressaRootView() }
         #else
         ProgressaRootView()
         #endif

@@ -101,6 +101,8 @@ struct TrainingProgress: Decodable, Equatable {
         var date: String
         var status: String
         var planned: String?
+        /// Whether strength was trained; `done` also counts runs and rides. Older servers leave it out.
+        var strengthDone: Bool?
         var state: Status { Status(rawValue: status) ?? .rest }
     }
     struct Week: Decodable, Equatable, Identifiable {

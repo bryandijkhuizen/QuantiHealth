@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -351,6 +351,29 @@ test('the Mac signs in with Apple, reads the dashboard, hears about new data and
   assert.deepEqual(second.body.workouts.map((w) => w.id), ['run-2', 'run-1']);
   assert.notEqual(second.body.revision, first.body.revision);
 
+  // The iPhone reads only what the Vita apps add, with the same numbers as the Mac.
+  const skateId = 'aaaaaaaa-0000-4000-8000-000000000001';
+  await mkdir(path.join(dataDir, `${accountId}.vitaskate`), { recursive: true });
+  await writeFile(path.join(dataDir, `${accountId}.vitaskate`, 'sessions.json'), JSON.stringify({ [skateId]: {} }));
+  await writeFile(path.join(dataDir, `${accountId}.vitaskate`, `session-${skateId}.json`), JSON.stringify({ session: {
+    id: skateId, start: (Date.parse('2026-12-19T12:40:00Z') - Date.UTC(2001, 0, 1)) / 1000, sport: 'ice', source: 'watch', lapLength: 400,
+    duration: 90, movingTime: 90, distance: 800, laps: [{ duration: 41, hasPause: false, startIsUncertain: true }, { duration: 44.4, hasPause: false, startIsUncertain: false }],
+  } }));
+  const plan = { restDayMaximum: 2200, trainingExtra: 300, trainingWeekdays: [1, 3], proteinGrams: 150, fatGrams: 70 };
+  await writeFile(path.join(dataDir, `${accountId}.nutrition.json`), JSON.stringify({
+    doc: { current: { plan } }, days: { [new Date().toISOString().slice(0, 10)]: { entries: [{ kcal: 640, protein: 40, carbs: 60, fat: 20 }] } },
+  }));
+  const whole = (await call('GET', `${base}/mac/dashboard`, mac)).body;
+  const vita = await call('GET', `${base}/mac/dashboard?only=vita`, phone);
+  assert.equal(vita.status, 200);
+  assert.deepEqual(Object.keys(vita.body).sort(), ['nutrition', 'revision', 'serverTime', 'timeZone', 'workouts']);
+  assert.deepEqual(vita.body.workouts, whole.workouts.filter((w) => w.sport === 'skating'));
+  assert.equal(vita.body.workouts[0].bestLapSeconds, 44.4);
+  assert.deepEqual(vita.body.nutrition, whole.nutrition);
+  assert.deepEqual(vita.body.nutrition.plan, plan);
+  assert.equal(vita.body.nutrition.days.at(-1).kcal, 640);
+  assert.equal((await fetch(`${endpoint}${base}/mac/dashboard?only=vita&revision=${vita.body.revision}`, { headers: { authorization: `Bearer ${phone}` } })).status, 304);
+
   // Signing out ends this token; the phone's token still works.
   assert.equal((await call('POST', `${base}/vita/sign-out`, mac)).status, 204);
   assert.equal((await call('GET', `${base}/mac/dashboard`, mac)).status, 401);
@@ -392,9 +415,11 @@ test('a Vitaskate session and its Apple Health copy are one skating row', () => 
   assert.equal(ice.onIce, true);
   assert.equal(ice.bestLapSeconds, 44.4);
   assert.equal(ice.lapSeconds.length, 4);
+  assert.deepEqual(ice.lapCounts, [true, false, false, true]);
   const road = rows[2];
   assert.equal(road.onIce, false);
   assert.equal(road.bestLapSeconds, null);
+  assert.equal(road.lapCounts, null);
   assert.equal(road.heartRate, null);
 });
 

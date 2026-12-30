@@ -53,6 +53,8 @@ Store separately from workouts/log. Week-to-week progression is a note in v1 (no
 - Sticky bottom bar unchanged: Upload to Strava / Merge with previous or next activity.
 
 ## Plans created by Claude or ChatGPT via MCP
+> Since 2026-12-30 plans are strength only: the MCP tools refuse running, cycling and hybrid. See `docs/progressa-integration.md` §11.
+
 Users can ask an AI assistant (Claude, ChatGPT or any MCP client) to create a training plan. The app's MCP server gets tools to read and create plans; the app is where the user reviews and schedules them.
 
 **UX**

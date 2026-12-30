@@ -298,6 +298,7 @@ private struct ProgressaTabs: View {
         .onAppear { if model.workoutRoute != nil { selection = 1 } else if model.socialRoute != nil { selection = 0 } }
         .socialAlert()
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
+        .modifier(AskedForPro())
     }
 }
 

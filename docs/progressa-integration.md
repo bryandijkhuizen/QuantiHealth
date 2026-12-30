@@ -1213,6 +1213,32 @@ without a linked Quantivita account, or without Strava there, sees no power curv
 
 **Order.** Server first, then Progressa. No migration.
 
+### 10.15 Progressa Pro (built 2026-12-30)
+
+Progressa sells Pro through the App Store (`progressa_pro_monthly_billing`,
+`progressa_pro_annual_billing`). The server checks what Apple signed (`src/apple-signed-data.js`,
+Apple's own library and root certificate); the database decides what it means
+(`20270101_progressa_pro_subscriptions.sql`, see `ProgressaNative/Database/README.md`).
+
+| Route | Does |
+| --- | --- |
+| `GET /api/progressa/subscription` | The subscription of the signed-in user |
+| `POST /api/progressa/subscription` | Takes `{ signedTransaction }` from StoreKit 2 after a purchase or restore |
+| `POST /api/apple/app-store-notifications` | App Store Server Notifications V2: renewal, expiry, grace period, refund |
+
+**Whose purchase.** A purchase belongs to the first user who presents it. The app sends the user id
+as `appAccountToken`; a purchase with another user's id is refused. Purchases from app version 1.6.2
+have none.
+
+**Manual grants** and Apple run side by side; access lasts until the later of the two.
+
+**Sandbox** purchases (TestFlight, App Review) give Pro too, but never hide a running real one.
+
+**Apple's servers.** The certificates are checked for revocation at `ocsp.apple.com`, so the server
+needs to reach that address. If it cannot, it answers 503 and the purchase can be sent again.
+
+**Order.** Migration, server, the notification URL in App Store Connect, then the app.
+
 ## 11. Training lives in Progressa, health in Quantivita (2026-12-30)
 
 The user decided that training belongs in Progressa and health in Quantivita. Progressa is for
@@ -1256,6 +1282,32 @@ that any more, so the Mac's live card stays empty. The card and the server route
   opens it, to save typed sets, continue in Progressa or finish it.
 - `WatchLeftoverWorkout` picks up a workout the watch was still recording: it keeps running until
   the user taps End and save, or Discard. Its GPS route is lost, as after any restart before.
+
+**Plans are strength only.** Plans contain strength training only. The server holds MCP clients
+to that: `create_plan`, `replace_plan`, `validate_plan` and `update_plan` refuse a running, cycling
+or hybrid plan or day, and any distance, duration, pace, heart-rate or power target, with
+`validation_failed` and the reason. `get_plan_schema` offers strength only.
+
+Runs and rides that were already in a plan are kept; nothing was converted or removed:
+- Both app routes store what the app sends, whatever the kind of day, so also a plan an app made
+  offline before this rule.
+- `update_plan` still renames, reschedules and removes them, and edits the strength days next to
+  them. `update_day {kind: "strength"}` turns one into a strength day and drops its target.
+- `get_plan`, the week plan on the Mac and the weekly calendar still show them.
+- A proposal from before this rule that adds or changes a run or ride can no longer be accepted,
+  only dismissed. Undo restores the plan as it was, runs and rides included.
+
+The weekly goals (`src/week-progress.js`) count logged workouts, never planned ones: the run goal
+stays part of `weekOk`. Planned runs and rides only decide whether a day without training reads
+`planned`, `missed` or `rest`. On the Mac a planned run also names the kind of the run done that
+day (`plannedRunKinds`); without the planned day the kind is derived.
+
+Two fields let the app tell strength from the rest; both are additions, older versions ignore them:
+- `weeks[].days[].strengthDone` (boolean) in the weekly goals: strength was trained that day, by the
+  same rule as `strengthSessions`. `status` stays `done` for a day with only a run or ride.
+- `proposals[].changeKinds` (list of lists), one entry per change in the order of `changeSummaries`:
+  the kinds (`strength`, `running`, `cycling`, `hybrid`) of the days it touches, before and after.
+  Empty for a change to the whole plan. Older proposals have it too.
 
 **Server:** `/training/*` and `/training-plans` stay. Older Quantivita versions and the
 handoff use them. The Mac reads plans and strength workouts through `/mac/*`.

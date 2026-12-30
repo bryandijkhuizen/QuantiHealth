@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { startFakeSupabase } from './fixtures/fake-postgrest.js';
 import { accountIdForAppleSubject } from '../src/identity.js';
+import { enduranceDays, mixedPlan, mixedSessions } from './fixtures/mixed-plan.js';
 import { availablePort } from './fixtures/available-port.js';
 
 const APPLE_USER = '11111111-1111-4111-8111-111111111111';
@@ -230,6 +231,35 @@ test('Progressa plans: proposals can be accepted, undone and dismissed, also aft
 
   assert.equal((await progressa('apple-jwt', 'PUT', { assistantMaySchedule: true })).body.assistantMaySchedule, true);
   assert.equal((await progressa('apple-jwt', 'PUT', {})).body.assistantMaySchedule, true, 'left out means unchanged');
+});
+
+test('Progressa plans: a stored plan with runs and rides survives every way of saving it', async (t) => {
+  const start = Date.now() + 2 * 86_400_000;
+  const { progressa, quantivita, tool } = await setUp(t, {
+    plans: { [appleAccount]: { revision: 1, plans: [mixedPlan()], sessions: mixedSessions(start), templates: [], proposals: [] } },
+  });
+  const intact = ({ plans, sessions }, label) => {
+    assert.deepEqual(enduranceDays(plans[0]), enduranceDays(mixedPlan()), label);
+    assert.equal(sessions.length, 24, label);
+  };
+  let library = (await progressa('apple-jwt')).body;
+  intact(library, 'read');
+  const [first] = enduranceDays(library.plans[0]);
+  const planned = library.sessions.find((s) => s.source.plan.dayId === first.id);
+  library = (await progressa('apple-jwt', 'PUT', { plans: [{ ...library.plans[0], name: 'By Progressa' }], sessions: { updated: [{ ...planned, date: inDays(9) }] } })).body;
+  intact(library, 'Progressa');
+  assert.equal(library.sessions.find((s) => s.id === planned.id).date.slice(0, 10), inDays(9).slice(0, 10));
+  library = (await quantivita(appleAccount, 'apple-sync', 'PUT', { ...library, plans: [{ ...library.plans[0], name: 'By Quantivita' }] })).body;
+  intact(library, 'Quantivita');
+  assert.equal(library.plans[0].name, 'By Quantivita');
+
+  const { revision } = library.plans[0];
+  const refused = await tool('update_plan', { planId: 'MIXED', baseRevision: revision, changes: [{ op: 'add_day', weeks: [1], day: { name: 'Run', kind: 'running' } }] });
+  assert.match(refused.error, /strength only/);
+  const { proposalId } = await tool('update_plan', { planId: 'MIXED', baseRevision: revision, changes: [{ op: 'update_exercise', dayName: 'Push', exercise: 'Chest Press', sets: 4 }] });
+  library = (await progressa('apple-jwt', 'POST', {}, `/proposals/${proposalId}/accept`)).body;
+  intact(library, 'accepted proposal');
+  assert.equal(library.plans[0].days[0].exercises[0].targetSets, 4);
 });
 
 test('Progressa plans: 503 while plans are still stored in files', async (t) => {

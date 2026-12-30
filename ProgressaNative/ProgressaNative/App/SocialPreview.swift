@@ -35,7 +35,7 @@ struct SocialPreview: View {
             .socialAlert()
             .task { await model.notifications.start() }
             .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis)
-            .environmentObject(model.social).environmentObject(model.notifications)
+            .environmentObject(model.social).environmentObject(model.notifications).environmentObject(model.subscription)
     }
 
     @ViewBuilder private var root: some View {

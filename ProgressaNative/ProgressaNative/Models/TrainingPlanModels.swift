@@ -216,6 +216,8 @@ struct PlanChangeProposal: Codable, Identifiable, Hashable {
     var descriptions: [String]
     /// One entry per change; its position is what accept's `changeIndexes` refers to.
     var changeSummaries: [String]?
+    /// Per change the kinds of the days it touches, before and after; empty for the whole plan. Older servers leave it out.
+    var changeKinds: [[String]]?
     var summary: String?
     var sourceClient: String?
     var createdAt: Date
@@ -353,14 +355,24 @@ extension TrainingPlanLibrary {
         return result
     }
 
-    /// The changes of a proposal that are only about runs or rides. The server names the day in
-    /// every line; a line that names no such day is shown.
+    /// The changes of a proposal that are only about runs or rides. The server gives the kinds of the
+    /// days; where those do not settle it, it is read from the lines, which name the day. A line that
+    /// names no such day is shown.
     func hiddenChanges(in proposal: PlanChangeProposal) -> Set<Int> {
         guard let summaries = proposal.changeSummaries, let plan = plan(proposal.planId) else { return [] }
         func labels(_ days: [PlanDay]) -> [String] { days.flatMap { ["Week \($0.week) · \($0.name): ", "Week \($0.week): remove day \"\($0.name)\""] } }
+        let isEndurance: (String) -> Bool = { $0 == "running" || $0 == "cycling" }
+        // A run or ride with exercises is on the screen as a strength day.
+        let shownEndurance = labels(plan.days.filter { $0.hasStrength && isEndurance($0.kind.rawValue) })
         let shown = labels(plan.days.filter(\.hasStrength)), hidden = labels(plan.days.filter { !$0.hasStrength })
         return Set(summaries.indices.filter { index in
             let lines = summaries[index].split(separator: "\n")
+            if let kinds = proposal.changeKinds, kinds.indices.contains(index) {
+                if kinds[index].contains(TrainingPlanType.strength.rawValue) { return false }
+                if !kinds[index].isEmpty, kinds[index].allSatisfy(isEndurance) {
+                    return !lines.contains { line in shownEndurance.contains { line.hasPrefix($0) } }
+                }
+            }
             return !lines.isEmpty && lines.allSatisfy { line in hidden.contains { line.hasPrefix($0) } && !shown.contains { line.hasPrefix($0) } }
         })
     }

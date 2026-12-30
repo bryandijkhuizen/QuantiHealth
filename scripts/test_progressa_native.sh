@@ -22,6 +22,9 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/SetEntryTests \
   -only-testing:ProgressaNativeTests/LiveWorkoutTests \
   -only-testing:ProgressaNativeTests/TrainingAnalysisTests \
+  -only-testing:ProgressaNativeTests/StrengthPlateauTests \
+  -only-testing:ProgressaNativeTests/SubscriptionTests \
+  -only-testing:ProgressaNativeTests/ProStoreTests \
   -only-testing:ProgressaNativeTests/WatchLinkTests \
   -only-testing:ProgressaNativeTests/SocialSliceTests \
   -only-testing:ProgressaNativeTests/SocialFeedContractTests \

@@ -196,6 +196,16 @@ test('Progressa statistics equal the Quantivita routes for the same data', async
   assert.ok(fresh.weeks.some((week) => week.runs.includes(12)));
 });
 
+test('strength history has every workout, also with more than 200', async (t) => {
+  const { progressa, supabase } = await setUp(t);
+  for (let day = 1; day <= 230; day += 1) strengthLog(supabase, EMAIL_USER, `log-${day}`, day, [[60, 8]]);
+  const ids = async (query) => (await progressa(`strength-history${query}`, 'email-jwt')).body.workouts.map((workout) => workout.id);
+  const all = await ids('');
+  assert.equal(all.length, 231);
+  assert.equal(new Set(all).size, 231);
+  assert.equal((await ids(`?from=${encodeURIComponent(ago(210, 1))}`)).length, 210);
+});
+
 test('weekly goals equal Quantivita once it has the logs too', async (t) => {
   const { progressa, quantivita, send } = await setUp(t);
   await progressa('performance', 'apple-jwt');

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The statistics screens with made-up data and no sign-in or server:
 /// `--analysis-preview <strength|index|goals|stats|workouts>`, with `--analysis-empty` for a new user
-/// and `--analysis-offline` for no connection.
+/// and `--analysis-offline` for no connection, and `--pro` for someone with Pro.
 struct AnalysisPreview: View {
     private static let arguments = ProcessInfo.processInfo.arguments
     static var isActive: Bool { arguments.contains("--analysis-preview") }
@@ -16,8 +16,9 @@ struct AnalysisPreview: View {
                 isEmpty: Self.arguments.contains("--analysis-empty"), isOffline: Self.arguments.contains("--analysis-offline")
             )
             let analysis = AnalysisModel(service: data)
-            let model = ProgressaModel(analysis: analysis)
+            let model = ProgressaModel(analysis: analysis, subscription: ProPreview.makeModel(Self.arguments.contains("--pro") ? "yearly" : "free"))
             analysis.session = { _ in ProgressaSession(accessToken: "", refreshToken: "", userId: "preview", expiresAt: .distantFuture) }
+            model.subscription.session = { _ in ProPreview.session }
             analysis.exerciseLibrary = { PreviewAnalysisData.library }
             analysis.open(userId: "preview")
             return model
@@ -28,14 +29,15 @@ struct AnalysisPreview: View {
         NavigationStack {
             switch UserDefaults.standard.string(forKey: "-analysis-preview") ?? "stats" {
             case "strength": StrengthProgressView()
-            case "index": ProgressIndexView()
+            case "index": ProgressIndexPage()
             case "goals": WeeklyGoalsView()
             case "workouts": ProgressaWorkoutsView()
             default: ProgressaStatsView()
             }
         }
-        .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis)
+        .environmentObject(model).environmentObject(model.plans).environmentObject(model.analysis).environmentObject(model.subscription)
         .environmentObject(model.social).environmentObject(model.notifications)
+        .task { await model.subscription.refresh() }
     }
 }
 

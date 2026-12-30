@@ -14,6 +14,7 @@ struct RDWorkoutDetailScreen: View {
     let workout: Workout
 
     @State private var showAllExercises = false
+    @State private var showAllLaps = false
     @State private var showMerge = false
     @State private var showEdit = false
 
@@ -39,6 +40,7 @@ struct RDWorkoutDetailScreen: View {
                 .padding(.top, RDSpacing.xs)
 
                 RDCard { statTileGrid }
+                if let laps = model.vitaApps?.laps(for: liveWorkout) { lapsCard(laps) }
                 whereThisLivesCard
                 exercisesCard
             }
@@ -73,6 +75,7 @@ struct RDWorkoutDetailScreen: View {
         }
         .sheet(isPresented: $showMerge) { RDMergeCenterScreen(first: liveWorkout, second: splitRunPartner) }
         .sheet(isPresented: $showEdit) { RDEditWorkoutScreen(workout: liveWorkout) }
+        .task { await model.loadVitaApps() }
     }
 
     /// "x-apple-health://" is the documented URL scheme for opening the Health app directly
@@ -113,6 +116,55 @@ struct RDWorkoutDetailScreen: View {
         } else {
             tile
         }
+    }
+
+    private static let shownLaps = 10
+
+    /// Lap times from Vitaskate, for a session on a 400 m track.
+    private func lapsCard(_ laps: SkatingLaps) -> some View {
+        RDCard {
+            RDSectionHeader(title: "Laps", trailing: "\(laps.laps.count) of 400 m · Vitaskate")
+            if let best = laps.bestSeconds {
+                RDStatTile(value: lapTime(best), label: "Best lap", valueSuffix: "s", valueSize: 24)
+            }
+            VStack(spacing: 0) {
+                ForEach(showAllLaps ? laps.laps : Array(laps.laps.prefix(Self.shownLaps))) { lap in
+                    if lap.number > 1 { RDRowDivider() }
+                    lapRow(lap, isBest: lap.number == laps.bestNumber)
+                }
+            }
+            if laps.laps.count > Self.shownLaps, !showAllLaps {
+                Button("Show all \(laps.laps.count) laps") { showAllLaps = true }
+                    .font(RDFont.bodyBold()).foregroundStyle(RDColor.primaryText)
+            }
+            if laps.laps.contains(where: { !$0.counts }) {
+                Text("A lap with a pause or an unsure start does not count for the best lap.")
+                    .font(RDFont.caption()).foregroundStyle(RDColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func lapRow(_ lap: SkatingLaps.Lap, isBest: Bool) -> some View {
+        HStack {
+            Text("Lap \(lap.number)").font(RDFont.body()).foregroundStyle(RDColor.muted).frame(width: 72, alignment: .leading)
+            Text("\(lapTime(lap.seconds)) s").font(isBest ? RDFont.bodyBold() : RDFont.body()).foregroundStyle(lap.counts ? RDColor.ink : RDColor.muted)
+            Spacer()
+            if isBest {
+                Text("BEST")
+                    .font(RDFont.sized(11, .bold)).foregroundStyle(RDColor.success)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(RDColor.successTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            } else if !lap.counts {
+                Text("Not counted").font(RDFont.caption()).foregroundStyle(RDColor.muted)
+            }
+        }
+        .padding(.vertical, RDSpacing.sm)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func lapTime(_ seconds: Double) -> String {
+        seconds.formatted(.number.precision(.fractionLength(1)))
     }
 
     private var whereThisLivesCard: some View {

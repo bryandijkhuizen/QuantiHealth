@@ -392,6 +392,32 @@ final class TrainingPlanTests: XCTestCase {
         XCTAssertEqual(plans.hiddenChanges(in: plans.library.proposals[0]), [1, 2])
     }
 
+    func testProposalsUseTheKindsOfTheServer() async throws {
+        func proposal(_ id: String, _ lines: String, _ kinds: String) -> String {
+            #"{"id":"\#(id)","planId":"H","baseRevision":3,"descriptions":[],"changeSummaries":\#(lines),"changeKinds":\#(kinds),"createdAt":"2026-12-01T00:00:00Z","status":"open"}"#
+        }
+        let (_, plans, _) = try await mixedPlans(proposals: "[" + [
+            proposal("mixed", #"["Week 1 · Push: update day","Week 2: add day \"Park loop\"","Move session 2027-01-04 → 2027-01-05","Week 1 · Easy run: make it a strength day","Rename plan","Week 1 · Easy run: update day"]"#,
+                     #"[["strength"],["running"],["cycling"],["running","strength"],[]]"#),
+            proposal("runs", #"["Week 2: add day \"Park loop\"","Week 2: add day \"Zwift\""]"#, #"[["running"],["cycling"]]"#),
+        ].joined(separator: ",") + "]")
+        XCTAssertEqual(plans.library.proposals.map(\.id), ["mixed"], "Nothing but runs and rides stays hidden")
+        XCTAssertEqual(plans.hiddenChanges(in: plans.library.proposals[0]), [1, 2, 5], "Without kinds the text decides")
+    }
+
+    func testARunWithExercisesStaysVisibleInAProposal() {
+        var day = PlanDay(id: "d", week: 1, index: 0, name: "Run and core", kind: TrainingPlanType(rawValue: "running"), exercises: [])
+        let proposal = PlanChangeProposal(id: "p", planId: "A", baseRevision: 1, descriptions: [], changeSummaries: ["Week 1 · Run and core: update day"],
+                                          changeKinds: [["running"]], createdAt: .now, status: "open")
+        func hidden() -> Set<Int> {
+            var mixed = plan("A"); mixed.days = [day]
+            return TrainingPlanLibrary(plans: [mixed]).hiddenChanges(in: proposal)
+        }
+        XCTAssertEqual(hidden(), [0])
+        day.exercises = plan("A").days[0].exercises
+        XCTAssertEqual(hidden(), [])
+    }
+
     func testPlannedRunsAreRestDaysInTheWeeklyGoals() async throws {
         let (_, plans, _) = try await mixedPlans()
         func status(_ ahead: Int, _ status: String) -> TrainingProgress.Day.Status {
@@ -401,6 +427,22 @@ final class TrainingPlanTests: XCTestCase {
         XCTAssertEqual(status(1, "planned"), .planned)
         XCTAssertEqual(status(2, "planned"), .rest)
         XCTAssertEqual(status(2, "done"), .done)
+    }
+
+    func testOnlyStrengthCountsAsTrainedInTheWeeklyGoals() async throws {
+        let (_, plans, _) = try await mixedPlans()
+        func status(_ ahead: Int, strength: Bool?, planned: String? = nil, later: Int = 0) -> TrainingProgress.Day.Status {
+            let calendar = Calendar.current
+            let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: calendar.date(byAdding: .day, value: ahead, to: today)!)
+            let day = TrainingProgress.Day(date: String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!), status: "done", planned: planned, strengthDone: strength)
+            return plans.status(of: day, now: calendar.date(byAdding: .day, value: ahead + later, to: today)!)
+        }
+        XCTAssertEqual(status(1, strength: true), .done)
+        XCTAssertEqual(status(1, strength: nil), .done, "An older server does not say")
+        XCTAssertEqual(status(1, strength: false), .rest)
+        XCTAssertEqual(status(1, strength: false, planned: "Push"), .planned, "Only a run so far, strength still to do")
+        XCTAssertEqual(status(1, strength: false, planned: "Push", later: 1), .missed)
+        XCTAssertEqual(status(2, strength: false, planned: "Easy run", later: 1), .rest, "The planned run is not shown")
     }
 
     // MARK: Starting a planned session

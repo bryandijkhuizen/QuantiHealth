@@ -18,6 +18,23 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.7.0", items: [
+            WhatsNewItem(
+                symbol: "calendar",
+                title: "Your training plans are here",
+                detail: "Create, edit and schedule plans under Workouts, and start a planned session from there. Plans you already had in Quantivita appear by themselves."
+            ),
+            WhatsNewItem(
+                symbol: "sparkles",
+                title: "Review AI suggestions",
+                detail: "When your AI assistant proposes a change to a plan, you accept or dismiss it here."
+            ),
+            WhatsNewItem(
+                symbol: "app.badge",
+                title: "New logo",
+                detail: "Progressa has a new icon: a rising barbell."
+            ),
+        ]),
         WhatsNewRelease(version: "2.6.0", items: [
             WhatsNewItem(
                 symbol: "heart.text.square",

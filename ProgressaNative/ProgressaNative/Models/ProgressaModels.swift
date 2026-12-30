@@ -266,9 +266,12 @@ struct ProgressaExerciseInput: Identifiable, Equatable {
     let id: UUID
     let exercise: ProgressaExerciseLibraryItem
     var sets: [ProgressaSetInput]
+    /// The block id when the Apple Watch made it already.
+    var blockId: String?
 
-    init(id: UUID = UUID(), exercise: ProgressaExerciseLibraryItem, sets: [ProgressaSetInput]) {
+    init(id: UUID = UUID(), exercise: ProgressaExerciseLibraryItem, sets: [ProgressaSetInput], blockId: String? = nil) {
         self.id = id
+        self.blockId = blockId
         self.exercise = exercise
         self.sets = sets
     }

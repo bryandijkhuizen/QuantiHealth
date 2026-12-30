@@ -63,8 +63,11 @@ tests.build_configurations.each do |config|
 end
 require_relative 'configure_live_activity'
 configure_live_activity(project, app)
+require_relative 'configure_watch_app'
+configure_watch_app(project, app)
 project.recreate_user_schemes
 project.save
 Xcodeproj::XCScheme.share_scheme(project_path, 'ProgressaNative')
 Xcodeproj::XCScheme.share_scheme(project_path, 'ProgressaNativeTests')
+Xcodeproj::XCScheme.share_scheme(project_path, 'ProgressaWatch')
 puts project_path

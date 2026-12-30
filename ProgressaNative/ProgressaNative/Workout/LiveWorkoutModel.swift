@@ -10,6 +10,8 @@ final class LiveWorkoutModel: ObservableObject {
     let outdoor: OutdoorSession
     let heartRate: LiveHeartRate
     let health: StrengthHealthSync
+    /// The Apple Watch app. nil in tests and previews without one.
+    let watch: PhoneWatchLink?
 
     private weak var model: ProgressaModel?
     private let activity: WorkoutLiveActivity
@@ -20,13 +22,16 @@ final class LiveWorkoutModel: ObservableObject {
         alerts: (any RestAlerting)? = nil,
         heartRateSource: (any HeartRateSource)? = nil,
         healthStore: (any StrengthHealthStoring)? = nil,
-        outdoor: OutdoorSession? = nil
+        outdoor: OutdoorSession? = nil,
+        watch: PhoneWatchLink? = nil,
+        now: @escaping () -> Date = { Date() }
     ) {
-        rest = RestTimer(defaults: defaults, alerts: alerts ?? RestAlerts())
+        self.watch = watch
+        rest = RestTimer(defaults: defaults, alerts: alerts ?? RestAlerts(isLeftToWatch: { [weak watch] in watch?.watchAlertsRest == true }))
         sets = SetEntryStore(defaults: defaults)
         self.outdoor = outdoor ?? OutdoorSession()
-        heartRate = LiveHeartRate(source: heartRateSource ?? HealthHeartRateSource())
-        health = StrengthHealthSync(store: healthStore ?? StrengthHealthStore(), defaults: defaults)
+        heartRate = LiveHeartRate(source: CombinedHeartRateSource([heartRateSource ?? HealthHeartRateSource()] + (watch.map { [$0.heartRate] } ?? [])))
+        health = StrengthHealthSync(store: healthStore ?? StrengthHealthStore(), defaults: defaults, now: now)
         activity = WorkoutLiveActivity()
         sets.onSetLogged = { [weak self] in
             guard let rest = self?.rest, rest.settings.startsAfterSet else { return }
@@ -47,17 +52,23 @@ final class LiveWorkoutModel: ObservableObject {
         ]
         Publishers.MergeMany(changes).dropFirst(changes.count).receive(on: RunLoop.main)
             .sink { [weak self] in self?.update() }.store(in: &subscriptions)
+        watch?.attach(to: self, model: model)
     }
 
     // MARK: What the model reports
 
-    func workoutsChanged() { update() }
+    func workoutsChanged() {
+        update()
+        watch?.changed()
+    }
 
     func timingChanged(from before: ProgressaWorkout?, to workout: ProgressaWorkout) {
         if workout.endedAt != nil, before?.isInProgress == true {
             rest.stop()
+            watch?.strengthEnded(workout.id, at: workout.endedAt)
             Task { await health.finished(workout) }
         } else {
+            if workout.endedAt == nil { watch?.strengthReopened(workout.id) }
             Task { await health.timesChanged(workout) }
         }
     }
@@ -65,6 +76,7 @@ final class LiveWorkoutModel: ObservableObject {
     func workoutDeleted(id: String) {
         sets.forget(workoutId: id)
         if model?.activeWorkout == nil { rest.stop() }
+        watch?.strengthEnded(id, at: nil)
         Task { await health.removed(workoutId: id) }
     }
 
@@ -75,6 +87,8 @@ final class LiveWorkoutModel: ObservableObject {
         guard let model else { return }
         if let workout = model.activeWorkout { await sets.retry(in: workout.id) }
         await health.recheck(model.workouts)
+        watch?.process()
+        watch?.changed()
     }
 
     /// An outdoor recording goes on: signing in again is enough to save it.
@@ -82,6 +96,7 @@ final class LiveWorkoutModel: ObservableObject {
         rest.stop()
         sets.forgetEverything()
         health.forgetEverything()
+        watch?.signedOut()
     }
 
     // MARK: Finishing
@@ -90,16 +105,34 @@ final class LiveWorkoutModel: ObservableObject {
     func finish(_ workoutId: String, at end: Date) async -> String? {
         guard let model, let start = model.workouts.first(where: { $0.id == workoutId })?.startedAt else { return "This workout is not available any more." }
         if await model.saveWorkoutTiming(id: workoutId, startedAt: start, endedAt: end) {
-            sets.forget(workoutId: workoutId)
+            // A set from the watch can still be on its way to the server.
+            sets.forget(workoutId: workoutId, keepingWatchSets: true)
             return nil
         }
         defer { model.message = nil }
         return model.message ?? "The workout could not be finished. Try again."
     }
 
-    func finishOutdoor(inHealth: Bool = true) async {
-        await outdoor.finish { [weak model] recording in
-            await model?.saveRecording(recording, inHealth: inHealth) ?? nil
+    func discardOutdoor() {
+        let id = outdoor.id
+        outdoor.discard()
+        watch?.discarded(id)
+    }
+
+    func finishOutdoor(inHealth: Bool = true, at end: Date? = nil) async {
+        let id = outdoor.id
+        await outdoor.finish(at: end) { [weak model, watch] recording in
+            guard let model else { return nil }
+            if inHealth, let health = await watch?.recordingOnWatch(of: recording, id: id) {
+                guard await model.importHealthSession(health, id: id, quietly: true) != nil else {
+                    return "The workout is saved in Apple Health, but could not be added to Progressa. Check your connection and try again."
+                }
+                model.workoutRoute = id
+                return nil
+            }
+            let problem = await model.saveRecording(recording, inHealth: inHealth)
+            if problem == nil { watch?.savedByPhone(id) }
+            return problem
         }
     }
 

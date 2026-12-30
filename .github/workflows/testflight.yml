@@ -72,6 +72,7 @@ jobs:
       IOS_EXTENSION_IDENTIFIERS: ${{ join(matrix.app.extensionBundleIdentifiers, ',') }}
       # Only used when bootstrap_signing registers a new App ID.
       IOS_CAPABILITIES: ${{ join(matrix.app.capabilities, ',') }}
+      IOS_EXTENSION_CAPABILITIES: ${{ toJson(matrix.app.extensionCapabilities) }}
       VP_CONTACT_EMAIL: ${{ secrets.VITAPLATE_CONTACT_EMAIL }}
       # Vitaskate uploads sessions to Strava with the same Strava application as the homeserver.
       VS_STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
@@ -96,13 +97,13 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # QuantivitaNative embeds a watchOS companion target, so resolving a destination for
+      # QuantivitaNative and ProgressaNative embed a watchOS companion target, so resolving a destination for
       # it (an implicit dependency of the scheme) needs the watchOS simulator platform
       # installed — a no-op if it already is. This can transiently fail with "Unable to
       # connect to simulator" on a cold runner (same flake ci.yml retries around); retry
       # rather than fail the whole release on what a second attempt usually resolves.
       - name: Ensure watchOS simulator platform is installed
-        if: matrix.app.id == 'quantivita-native'
+        if: matrix.app.id == 'quantivita-native' || matrix.app.id == 'progressa-native'
         timeout-minutes: 15
         run: |
           for attempt in 1 2 3; do

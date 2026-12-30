@@ -24,6 +24,8 @@ protocol ProgressaWorkoutServing {
     func fetchWorkouts(session: ProgressaSession) async throws -> [ProgressaWorkout]
     func fetchWorkout(id: String, session: ProgressaSession) async throws -> ProgressaWorkout?
     func createWorkout(title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout
+    /// Under an id made on the Apple Watch, so sending it again cannot add it twice.
+    func createWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout
     func updateWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout
     func updateWorkoutTiming(id: String, startedAt: Date, endedAt: Date?, session: ProgressaSession) async throws -> ProgressaWorkout
     func addSequence(workoutId: String, exerciseIDs: [String], rounds: Int, session: ProgressaSession) async throws
@@ -45,6 +47,7 @@ protocol ProgressaWorkoutServing {
 }
 
 extension ProgressaWorkoutServing {
+    func createWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout { throw ProgressaClientError.configuration }
     func updateWorkoutTiming(id: String, startedAt: Date, endedAt: Date?, session: ProgressaSession) async throws -> ProgressaWorkout { throw ProgressaClientError.configuration }
     func addSequence(workoutId: String, exerciseIDs: [String], rounds: Int, session: ProgressaSession) async throws { throw ProgressaClientError.configuration }
 
@@ -273,12 +276,22 @@ final class ProgressaClient: ProgressaWorkoutServing {
     }
 
     func createWorkout(title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
-        try await mutateWorkout(method: "POST", id: nil, body: [
+        try await insertWorkout(id: nil, title: title, createdAt: createdAt, session: session)
+    }
+
+    func createWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
+        try await insertWorkout(id: id, title: title, createdAt: createdAt, session: session)
+    }
+
+    private func insertWorkout(id: String?, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
+        var body: [String: Any] = [
             "user_id": session.userId,
             "start_time": ISO8601DateFormatter().string(from: createdAt),
             "title": title,
             "created_at": ISO8601DateFormatter().string(from: createdAt),
-        ], session: session)
+        ]
+        if let id { body["id"] = id }
+        return try await mutateWorkout(method: "POST", id: nil, body: body, session: session)
     }
 
     func updateWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
@@ -428,7 +441,7 @@ final class ProgressaClient: ProgressaWorkoutServing {
     func addExercise(
         _ input: ProgressaExerciseInput, workoutId: String, sortOrder: Int, session: ProgressaSession
         ) async throws -> ProgressaExercise {
-        let blockId = UUID().uuidString.lowercased()
+        let blockId = input.blockId ?? UUID().uuidString.lowercased()
         _ = try await restMutation(
             table: "workout_exercise_blocks", method: "POST", query: [], body: [[
                 "id": blockId, "workout_id": workoutId, "exercise_id": input.exercise.id, "sort_order": sortOrder,
@@ -904,7 +917,8 @@ final class ProgressaSessionStore: ProgressaSessionStoring {
         SecItemDelete(base as CFDictionary)
         var value = base
         value[kSecValueData as String] = data
-        value[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        // The Apple Watch wakes the app while the phone is locked in a pocket; the sign-in has to be there then.
+        value[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         guard SecItemAdd(value as CFDictionary, nil) == errSecSuccess else { throw ProgressaClientError.invalidResponse }
     }
     func clear() {

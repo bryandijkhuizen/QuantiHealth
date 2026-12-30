@@ -22,4 +22,5 @@ xcodebuild test -project "$PROJECT_ROOT/ProgressaNative/ProgressaNative.xcodepro
   -only-testing:ProgressaNativeTests/OutdoorSessionTests \
   -only-testing:ProgressaNativeTests/LiveWorkoutTests \
   -only-testing:ProgressaNativeTests/TrainingAnalysisTests \
+  -only-testing:ProgressaNativeTests/WatchLinkTests \
   CODE_SIGNING_ALLOWED=NO

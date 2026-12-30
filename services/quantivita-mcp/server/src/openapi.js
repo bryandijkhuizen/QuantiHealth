@@ -110,7 +110,7 @@ export function openapiDocument(baseUrl) {
       }])),
       '/api/progressa/strength-history': {
         get: {
-          ...operation('Get the strength workouts of the signed-in Progressa user, newest first (at most 200)', {
+          ...operation('Get the strength workouts of the signed-in Progressa user, newest first', {
             parameters: [{ name: 'from', in: 'query', schema: { type: 'string', format: 'date-time' } }], responses: progressaResponses,
           }),
           tags: ['Training statistics'],

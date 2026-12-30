@@ -56,6 +56,7 @@ struct ProgressaMoreView: View {
                 }
             } header: { Text("Training").pgHeader() }
             .pgRow()
+            ProSection()
             Section {
                 NavigationLink { ProgressaNotificationsView() } label: {
                     PGNavRow(title: "Inbox", subtitle: "Likes, comments and follow requests", systemImage: "bell")
@@ -155,7 +156,7 @@ private struct ProgressaProfileSettingsView: View {
                 Button("Delete account", role: .destructive) { confirmingDelete = true }
                     .buttonStyle(PGSecondaryButtonStyle(fullWidth: true, role: .destructive))
             } footer: {
-                Text("Deleting your account permanently removes your Progressa data.").foregroundStyle(PGColor.muted)
+                Text("Deleting your account permanently removes your Progressa data." + (app.subscription.canManage ? " Your subscription does not stop by itself: cancel it first under Me, Manage subscription." : "")).foregroundStyle(PGColor.muted)
             }
             .pgPlainRow()
         }

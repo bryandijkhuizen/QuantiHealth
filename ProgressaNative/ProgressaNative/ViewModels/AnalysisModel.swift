@@ -40,9 +40,10 @@ final class AnalysisModel: ObservableObject {
 
     // MARK: Loading
 
-    /// Always a year back, so another period needs no new request.
-    func loadStrength() async {
-        let since = Calendar.current.date(byAdding: .weekOfYear, value: -52, to: .now) ?? .distantPast
+    /// The free months, or with Pro everything, so another period needs no new request.
+    func loadStrength(everything: Bool = false) async {
+        let free = Calendar.current.date(byAdding: .weekOfYear, value: -ProFeature.freeWeeks, to: .now)
+        let since = everything ? Date(timeIntervalSince1970: 0) : free ?? .distantPast
         await load(\.strengthState) { try await self.service.strengthHistory(since: since, session: $0) } store: { self.strength = $0.filter { $0.details != nil } }
     }
 

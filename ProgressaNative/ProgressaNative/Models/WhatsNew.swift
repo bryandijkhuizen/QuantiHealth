@@ -18,6 +18,23 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.10.0", items: [
+            WhatsNewItem(
+                symbol: "dumbbell",
+                title: "All about strength",
+                detail: "Progressa is for strength training only now. Runs, rides and outdoor recording are gone, and your plans show their strength days."
+            ),
+            WhatsNewItem(
+                symbol: "applewatch",
+                title: "One workout at a time",
+                detail: "A workout on your iPhone and your Apple Watch is the same workout. You can't start a second one by accident."
+            ),
+            WhatsNewItem(
+                symbol: "chart.line.uptrend.xyaxis",
+                title: "Progressa Pro",
+                detail: "See your full strength history, Progress Index, sets per muscle group and exercises that are stuck. Everything for training stays free."
+            ),
+        ]),
         WhatsNewRelease(version: "2.9.0", items: [
             WhatsNewItem(
                 symbol: "applewatch",

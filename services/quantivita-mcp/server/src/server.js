@@ -52,6 +52,7 @@ import { createProgressaSession } from './progressa-session.js';
 import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
 import { registerProgressaAccountRoutes } from './progressa-account.js';
 import { apnsConfig, createApnsSender } from './apns.js';
+import { startProgressaCleanup } from './progressa-cleanup.js';
 import { startPushDelivery } from './progressa-push.js';
 import { registerProgressaInviteRoute } from './progressa-invite.js';
 import { createAppleVerifier } from './apple-signed-data.js';
@@ -865,6 +866,14 @@ if (apns && isSharedDbConfigured()) {
     }),
     onFailure: (error) => observability.log('error', 'progressa_push_failed', 'Push messages for Progressa could not be read', {
       error_code: 'PROG-PUSH-001', metadata: { cause: error?.code || error?.message },
+    }),
+  });
+}
+if (isSharedDbConfigured()) {
+  startProgressaCleanup({
+    client: identityClient,
+    onFailure: (error) => observability.log('error', 'progressa_cleanup_failed', 'Unused photos and old reports of Progressa could not be deleted', {
+      error_code: 'PROG-CLEANUP-001', metadata: { cause: error?.code || error?.message },
     }),
   });
 }

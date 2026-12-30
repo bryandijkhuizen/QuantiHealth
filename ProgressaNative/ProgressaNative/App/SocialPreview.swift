@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The social screens with made-up people and no sign-in or server:
-/// `--social-preview <feed|post|friends|requests|profile|private|me|notifications|settings|editor|workout|report|reports>`,
+/// `--social-preview <feed|post|friends|requests|profile|private|me|notifications|settings|editor|workout|report|reports|appeal>`,
 /// with `--social-empty` for a new user and `--social-offline` for no connection.
 struct SocialPreview: View {
     private static let arguments = ProcessInfo.processInfo.arguments
@@ -51,6 +51,7 @@ struct SocialPreview: View {
         case "editor": Color.clear.sheet(isPresented: .constant(true)) { SocialPostEditor() }
         case "workout": Color.clear.sheet(isPresented: .constant(true)) { SocialPostEditor(workoutId: "push") }
         case "report": Color.clear.sheet(isPresented: .constant(true)) { SocialReportSheet(target: .user(PreviewSocialData.everyone[1])) }
+        case "appeal": Color.clear.sheet(isPresented: .constant(true)) { AppealSheet(notification: PreviewSocialData.decision) }
         case "reports": SocialReportsScreen()
         default: ProgressaFeedView()
         }
@@ -172,6 +173,12 @@ private struct PreviewSocialData: SocialServing, PostPhotoStoring, ProgressaNoti
     func uploadPostPhoto(_ data: Data, session: ProgressaSession) async throws -> String { try check(); return "me/new.jpg" }
     func removePostPhoto(_ path: String, session: ProgressaSession) async throws {}
 
+    static let decision = ProgressaNotification(
+        id: "6", actorId: nil, type: "moderation_hidden", postId: "p1", commentId: nil,
+        message: "Your post was hidden. Reason: spam or misleading. You can ask us to look again.", createdAt: .now, canAppeal: true
+    )
+
+    func appeal(notification: ProgressaNotification, text: String, session: ProgressaSession) async throws { try check() }
     func list(after last: ProgressaNotification?, session: ProgressaSession) async throws -> [ProgressaNotification] {
         try check()
         guard !isEmpty else { return [] }
@@ -179,7 +186,8 @@ private struct PreviewSocialData: SocialServing, PostPhotoStoring, ProgressaNoti
             let actor = person.map { Self.everyone[$0] }
             return ProgressaNotification(id: id, actorId: actor?.id, type: type, postId: type.hasPrefix("follow") || actor == nil ? nil : "p1", commentId: nil, message: message, preview: preview, createdAt: ago(minutes), readAt: read ? .now : nil, actorName: actor?.fullName, actorHandle: actor?.handle)
         }
-        return [item("1", 4, "follow_request", "wants to follow you", 5), item("2", 1, "mention", "mentioned you in a post", 42, preview: "New bench PR today! Thanks for the spot @sam 💪"),
+        return [Self.decision, item("7", nil, "report_handled", "Thank you for your report. We looked at the comment and hid it.", 3),
+                item("1", 4, "follow_request", "wants to follow you", 5), item("2", 1, "mention", "mentioned you in a post", 42, preview: "New bench PR today! Thanks for the spot @sam 💪"),
                 item("3", nil, "moderation_report", "New report to review", 90), item("4", 2, "comment_reply", "replied to your comment", 400, preview: "Same time tomorrow?", read: true),
                 item("5", 5, "follow_accepted", "started following you", 3000, read: true)]
     }

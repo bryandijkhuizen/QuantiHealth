@@ -76,7 +76,7 @@ struct SocialReportSheet: View {
         } header: { Text("What is wrong?").pgHeader() }
         Section {
             TextField("Anything we should know? (optional)", text: $details, axis: .vertical).lineLimit(3...6)
-        } footer: { Text("Only the Progressa team sees your report. \(target.author.name) is not told.").foregroundStyle(PGColor.muted) }
+        } footer: { Text("Only the Progressa team sees your report. \(target.author.name) never hears who reported.").foregroundStyle(PGColor.muted) }
         Section {
             Button {
                 guard let reason else { return }
@@ -87,7 +87,7 @@ struct SocialReportSheet: View {
     }
 
     @ViewBuilder private var thanks: some View {
-        PGBanner(title: "Thank you", message: "We will look at your report as soon as we can.", systemImage: "checkmark.circle").pgPlainRow()
+        PGBanner(title: "Thank you", message: "We will look at your report as soon as we can. You then get a message under Notifications.", systemImage: "checkmark.circle").pgPlainRow()
         if target.author.id != model.userId {
             Section {
                 if blocked { Label("\(target.author.name) is blocked", systemImage: "hand.raised").foregroundStyle(PGColor.muted) }

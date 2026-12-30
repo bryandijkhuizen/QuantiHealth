@@ -38,6 +38,7 @@ private struct NotificationRow: View {
     @EnvironmentObject private var model: ProgressaNotificationModel
     @Environment(\.openSocial) private var openSocial
     @Environment(\.pgAccent) private var accent
+    @State private var appealing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: PGSpacing.sm) {
@@ -49,7 +50,7 @@ private struct NotificationRow: View {
                     if let name = notification.actorName {
                         ProgressaAvatarView(path: notification.actorAvatarPath, fallback: name, session: app.session)
                     } else {
-                        Image(systemName: notification.type == "moderation_report" ? "flag" : "bell").foregroundStyle(accent.text)
+                        Image(systemName: symbol).foregroundStyle(accent.text)
                             .frame(width: 42, height: 42).background(PGColor.surfaceRaised, in: Circle())
                     }
                     VStack(alignment: .leading, spacing: 2) {
@@ -70,8 +71,57 @@ private struct NotificationRow: View {
                     Button("Decline") { Task { await model.respond(notification, accept: false) } }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
                 }
             }
+            if notification.appealedAt != nil {
+                Text("You asked us to look again. You will hear from us here.").font(PGFont.caption()).foregroundStyle(PGColor.muted)
+            } else if notification.canAppeal {
+                Button("Ask us to look again") { appealing = true }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+            }
         }
         .padding(.vertical, 4)
+        .sheet(isPresented: $appealing) { AppealSheet(notification: notification) }
+    }
+
+    private var symbol: String {
+        switch notification.type {
+        case "moderation_report", "report_handled": return "flag"
+        case "moderation_hidden": return "eye.slash"
+        case "moderation_restored": return "eye"
+        default: return "bell"
+        }
+    }
+}
+
+/// The answer to a decision of ours.
+struct AppealSheet: View {
+    let notification: ProgressaNotification
+    @EnvironmentObject private var model: ProgressaNotificationModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var sending = false
+    @State private var failure: String?
+
+    private var clean: String { String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)) }
+
+    var body: some View {
+        NavigationStack {
+            PGForm {
+                Section { Text(notification.message).font(PGFont.body()).foregroundStyle(PGColor.ink) }
+                Section {
+                    TextField("Why should we look again?", text: $text, axis: .vertical).lineLimit(3...8)
+                } footer: { Text("Only the Progressa team reads this. You can ask once.").foregroundStyle(PGColor.muted) }
+                if let failure { PGBanner(title: "Not sent", message: failure, systemImage: "wifi.exclamationmark").pgPlainRow() }
+                Section {
+                    Button {
+                        Task { sending = true; failure = await model.appeal(notification, text: clean); sending = false; if failure == nil { dismiss() } }
+                    } label: { HStack { if sending { ProgressView().tint(PGColor.onAccent) }; Text("Send") } }
+                        .buttonStyle(.pgPrimary).disabled(clean.isEmpty || sending)
+                }.pgPlainRow()
+            }
+            .navigationTitle("Look again").navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(sending)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(sending) } }
+        }
+        .environment(\.pgTabBarInset, 0)
     }
 }
 

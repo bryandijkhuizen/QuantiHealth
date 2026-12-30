@@ -17,6 +17,9 @@ struct ProgressaNotification: Identifiable, Hashable {
     var actorName: String?
     var actorHandle: String?
     var actorAvatarPath: String?
+    /// A decision of ours that the reader may ask us to look at again, once.
+    var canAppeal = false
+    var appealedAt: Date?
     var isUnread: Bool { readAt == nil }
     var isFollowRequest: Bool { type == "follow_request" }
     var route: SocialRoute? { SocialRoute(notificationType: type, postId: postId, commentId: commentId, actorId: actorId) }

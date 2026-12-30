@@ -12,8 +12,16 @@ const ACTIONS = {
   follow_approved: 'accepted your follow request',
 };
 
+// From Progressa itself. The reason is in the app, not on a lock screen.
+const NOTICES = {
+  moderation_report: 'New report to review',
+  moderation_hidden: 'We made a decision about something of yours. Open Progressa to read it.',
+  moderation_restored: 'Something of yours is visible again',
+  report_handled: 'We looked at your report',
+};
+
 function alertFor(row) {
-  if (row.type === 'moderation_report') return { body: 'New report to review' };
+  if (NOTICES[row.type]) return { body: NOTICES[row.type] };
   const action = ACTIONS[row.type];
   if (!action) return null;
   const line = `${(row.actor_name || '').trim() || 'Someone'} ${action}`;

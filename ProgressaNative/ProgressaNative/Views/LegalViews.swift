@@ -3,12 +3,20 @@ import SwiftUI
 enum ProgressaLegal {
     static let privacy = URL(string: "https://progressa-app.com/privacy")!
     static let terms = URL(string: "https://progressa-app.com/terms")!
+    /// The same age as in the terms and in the App Store.
+    static let minimumAge = 16
+
+    static func latestBirthdate(now: Date = .now) -> Date { Calendar.current.date(byAdding: .year, value: -minimumAge, to: now)! }
+    static func isOldEnough(_ birthdate: Date, now: Date = .now) -> Bool {
+        Calendar.current.startOfDay(for: birthdate) <= Calendar.current.startOfDay(for: latestBirthdate(now: now))
+    }
 }
 
 /// Remembers on this device who accepted which version of the terms and the privacy policy.
 struct LegalConsentStore {
     /// Raise this when a change needs a new yes from everyone.
-    static let version = 1
+    /// 2: the text said there were no ads; since 2.12.0 the free version shows them.
+    static let version = 2
     var defaults: UserDefaults = .standard
 
     private func key(_ userId: String) -> String { "progressa.legal.consent.\(userId)" }
@@ -40,11 +48,11 @@ struct ProgressaConsentView: View {
                 PGLogoMark(size: 56).padding(.top, PGSpacing.xxl)
                 VStack(alignment: .leading, spacing: PGSpacing.sm) {
                     Text("Your data in Progressa").font(PGFont.largeTitle()).foregroundStyle(PGColor.ink)
-                    Text("Progressa stores your workouts, heart rate, body measurements and supplements in your account, so you can see your progress. We don't sell your data or show ads.")
+                    Text("Progressa stores your workouts, heart rate, body measurements and supplements in your account, so you can see your progress. We don't sell your data. Without Progressa Pro you see a few ads from Google. They are never personalized, and Google never gets your workouts or health data.")
                         .font(PGFont.body()).foregroundStyle(PGColor.muted)
                 }
                 VStack(alignment: .leading, spacing: PGSpacing.lg) {
-                    Toggle("I'm 16 or older and accept the Terms of Service.", isOn: $acceptsTerms)
+                    Toggle("I'm \(ProgressaLegal.minimumAge) or older and accept the Terms of Service.", isOn: $acceptsTerms)
                     Toggle("Progressa may store my health data, as described in the Privacy Policy.", isOn: $allowsHealthData)
                 }
                 .font(PGFont.body()).foregroundStyle(PGColor.ink)

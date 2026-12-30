@@ -167,4 +167,17 @@ begin
   if not denied then raise exception 'a user must not activate pro'; end if;
   reset role;
 end $$;
+-- The view follows the row rules and is read only.
+do $$
+declare u uuid := pro_test.person(); other uuid := pro_test.person(); seen bigint;
+begin
+  perform set_config('test.user_id', u::text, true);
+  set local role authenticated;
+  select count(*) into seen from v_subscription_effective;
+  reset role;
+  perform pro_test.is('own row through the view', seen, 1::bigint);
+  perform pro_test.is('anon reads the view', has_table_privilege('anon', 'v_subscription_effective', 'select'), false);
+  perform pro_test.is('user writes the view', has_table_privilege('authenticated', 'v_subscription_effective', 'insert, update, delete, truncate'), false);
+end $$;
+
 drop schema pro_test cascade;

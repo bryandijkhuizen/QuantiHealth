@@ -38,6 +38,7 @@ and before the server version with `/api/progressa/subscription`. It changes no 
 
 - users can read their own row in `subscriptions` but no longer write it, and the functions that
   give, extend or end Pro are for `service_role` only;
+- `v_subscription_effective` shows a user their own row only, and can no longer be written to;
 - `progressa_apple_subscriptions` (server only) keeps the newest facts Apple signed per purchase;
 - `progressa_apply_apple_subscription` works out the `subscriptions` row from those and a manual
   grant, access lasting until the later of the two; `progressa_subscription` answers the app.

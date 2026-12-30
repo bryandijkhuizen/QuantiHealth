@@ -3,9 +3,7 @@ import HealthKit
 
 /// The mindfulSession HKCategorySample metadata shape, shared by MindKitService (iPhone,
 /// no-watch path) and WatchMindManager (Watch path) so both devices tag "this is one of
-/// ours" identically — same role as PhoneWorkoutMirroringService/WatchWorkoutManager each
-/// having their own (but identically-shaped) quantivitaMetadata()/defaultMetadata(), except
-/// here it's one shared function since both targets already compile this file.
+/// ours" identically.
 enum MindHealthMetadata {
     static let brandKey = "QuantivitaMindBrand"
     static let brandValue = "Quantivita"
@@ -31,11 +29,10 @@ enum MindHealthMetadata {
 }
 
 /// Watch ⇄ iPhone messages for Mindfulness, carried over the same WorkoutLinkMessenger
-/// channel the live-workout feature already uses (WorkoutLinkMessenger.swift, compiled into
-/// both targets) — no reason for a second WCSession wrapper.
+/// channel as the Home screen values (compiled into both targets).
 
 /// iPhone → Watch: "the user tapped End/Discard on the mirrored session screen." Needed
-/// (rather than just calling `.end()` on the mirrored HKWorkoutSession the way workouts do)
+/// (rather than just calling `.end()` on the mirrored HKWorkoutSession)
 /// because Mind has a real behavioural difference between the two: End saves a
 /// mindfulSession, Discard must not — see WatchMindManager.workoutSession(_:didChangeTo:).
 struct WatchMindEndCommand: Codable {

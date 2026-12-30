@@ -66,26 +66,15 @@ final class HealthKitService {
                 if let type = HKObjectType.quantityType(forIdentifier: identifier) { reads.insert(type) }
             }
         }
-        // The watch's HKLiveWorkoutDataSource only records what Quantivita may write, so
-        // every metric a run/ride/walk can produce is listed (running dynamics, cycling).
-        var shares: Set<HKSampleType> = Set([
+        // What a merged workout is written with (exportMergedWorkout).
+        let shares: Set<HKSampleType> = Set([
             HKObjectType.workoutType(), HKSeriesType.workoutRoute(),
             HKObjectType.quantityType(forIdentifier: .activeEnergyBurned),
-            HKObjectType.quantityType(forIdentifier: .basalEnergyBurned),
             HKObjectType.quantityType(forIdentifier: .distanceWalkingRunning),
             HKObjectType.quantityType(forIdentifier: .distanceCycling),
             HKObjectType.quantityType(forIdentifier: .distanceSwimming),
             HKObjectType.quantityType(forIdentifier: .heartRate),
-            HKObjectType.quantityType(forIdentifier: .stepCount),
-            HKObjectType.quantityType(forIdentifier: .runningSpeed),
-            HKObjectType.quantityType(forIdentifier: .runningPower),
-            HKObjectType.quantityType(forIdentifier: .runningStrideLength),
-            HKObjectType.quantityType(forIdentifier: .runningGroundContactTime),
-            HKObjectType.quantityType(forIdentifier: .runningVerticalOscillation),
         ].compactMap { $0 })
-        for identifier: HKQuantityTypeIdentifier in [.cyclingPower, .cyclingCadence, .cyclingSpeed] {
-            if let type = HKObjectType.quantityType(forIdentifier: identifier) { shares.insert(type) }
-        }
         try await store.requestAuthorization(toShare: shares, read: reads)
     }
 
@@ -153,29 +142,6 @@ final class HealthKitService {
             }
             store.execute(query)
         }
-    }
-
-    /// Preliminary log row for a workout the Quantivita Watch app just saved, built from the
-    /// summary it sends over WatchConnectivity. Same id as the HKWorkout (its UUID), so the
-    /// full row from HealthKit sync later replaces it on the server instead of duplicating it.
-    static func watchFinishedWorkout(_ event: WatchFinishedWorkoutEvent) -> Workout {
-        let type = HKWorkoutActivityType(rawValue: event.activityTypeRaw) ?? .other
-        var workout = Workout(
-            id: event.hkWorkoutUUID, title: event.title ?? type.displayName,
-            startTime: event.start, durationMinutes: event.durationSeconds / 60,
-            energyKcal: event.energyKcal, totalEnergyKcal: event.energyKcal,
-            distanceMeters: event.distanceMeters,
-            averageHeartRate: event.averageHeartRate ?? 0, maxHeartRate: event.maxHeartRate ?? 0,
-            typeCode: type.quantivitaCode, sourceName: "Quantivita Watch",
-            sourceBundleIdentifier: "com.bryandijkh.quantivita.watchkitapp"
-        )
-        workout.elapsedDurationMinutes = event.end.timeIntervalSince(event.start) / 60
-        workout.importedVia = "watch-direct"
-        workout.provider = "com.bryandijkh.quantivita.watchkitapp"
-        workout.externalWorkoutId = event.externalId
-        workout.distanceAvailable = event.distanceMeters > 0
-        workout.energyAvailable = event.energyKcal > 0
-        return workout
     }
 
     func load(days: Int? = 30) async throws -> (HealthSummary, [Workout]) {
@@ -364,32 +330,6 @@ final class HealthKitService {
             }
             store.execute(query)
         }
-    }
-
-    /// Finds the Quantivita-owned HKWorkout already saved for a live-recorded workout's
-    /// externalId, if any. Feeds LiveWorkoutLink's create-vs-update decision, and lets
-    /// deleting a workout in Quantivita (deleteTrainingWorkout) remove the matching
-    /// HKWorkout too — never an arbitrary one, only a workout carrying Quantivita's own
-    /// HKMetadataKeyWorkoutBrandName.
-    func existingLiveWorkout(externalId: String) async -> HKWorkout? {
-        await withCheckedContinuation { continuation in
-            let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [externalId])
-            let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, _ in
-                guard let workout = samples?.first as? HKWorkout,
-                      workout.metadata?[HKMetadataKeyWorkoutBrandName] as? String == "Quantivita" else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: workout)
-            }
-            store.execute(query)
-        }
-    }
-
-    /// Deletes an HKWorkout. Callers must confirm it's one of ours first (e.g. via
-    /// existingLiveWorkout) — this never touches a workout from another source.
-    func deleteLiveWorkout(_ workout: HKWorkout) async throws {
-        try await store.delete(workout)
     }
 
     // MARK: - Day rows for the server
@@ -1242,36 +1182,6 @@ final class HealthKitService {
         case .swimming: return HKQuantityType.quantityType(forIdentifier: .distanceSwimming)
         default: return HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)
         }
-    }
-
-    /// Saves a just-recorded outdoor activity (ActiveOutdoorSession) as a real HKWorkout
-    /// with its GPS route attached — same HKWorkoutBuilder + HKWorkoutRouteBuilder pattern
-    /// as exportMergedWorkout above, for a single live-recorded session instead of merging
-    /// existing ones. No energy/heart-rate samples: this iPhone-only recording path has no
-    /// sensor for either (dec11 handoff part 4's known scope cuts).
-    func saveOutdoorWorkout(activityType: HKWorkoutActivityType, start: Date, end: Date, locations: [CLLocation], distanceMeters: Double) async throws -> HKWorkout {
-        let configuration = HKWorkoutConfiguration()
-        configuration.activityType = activityType
-        configuration.locationType = .outdoor
-        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: nil)
-        try await builder.beginCollection(at: start)
-        if distanceMeters > 0, let type = distanceType(for: activityType) {
-            let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .meter(), doubleValue: distanceMeters), start: start, end: end)
-            try await builder.addSamples([sample])
-        }
-        try await builder.endCollection(at: end)
-        guard let workout = try await builder.finishWorkout() else { throw HealthKitError.unavailable }
-        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
-        return workout
-    }
-
-    /// For an outdoor activity the Apple Watch saved (silent recording from the iPhone):
-    /// returns it once it has synced to this iPhone's Health store, attaching the iPhone's
-    /// own GPS route when the watch couldn't record one. Nil while it hasn't synced yet.
-    func adoptWatchWorkout(uuid: String, attachingRoute locations: [CLLocation]) async throws -> HKWorkout? {
-        guard let id = UUID(uuidString: uuid), let workout = try await healthKitWorkouts(ids: [id]).first else { return nil }
-        if !locations.isEmpty { try await writeRoute(locations, to: workout) }
-        return workout
     }
 
     private func writeRoute(_ locations: [CLLocation], to workout: HKWorkout) async throws {

@@ -37,6 +37,20 @@ begin
     end if;
   end loop;
 
+  -- This view ran as its owner, past the row rules: anyone could read and change every subscription.
+  if to_regclass('public.v_subscription_effective') is not null then
+    alter view public.v_subscription_effective set (security_invoker = true);
+    revoke all on public.v_subscription_effective from public;
+    foreach r in array array['anon', 'authenticated'] loop
+      if exists (select 1 from pg_roles where rolname = r) then
+        execute format('revoke all on public.v_subscription_effective from %I', r);
+      end if;
+    end loop;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+      grant select on public.v_subscription_effective to authenticated;
+    end if;
+  end if;
+
   for f in
     select p.oid, p.oid::regprocedure::text as signature
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace

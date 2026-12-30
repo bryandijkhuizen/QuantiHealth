@@ -2,9 +2,7 @@ import Foundation
 import HealthKit
 
 /// The Watch-side half of Mindfulness recording (docs/design/mind/PROMPT.md §4 "Opname op
-/// de Watch"). Deliberately a separate class from WatchWorkoutManager, not a shared base —
-/// the one behavioural rule that matters here has no equivalent on the workout side: this
-/// type uses an HKWorkoutSession(.mindAndBody) purely as a heart-rate sensor, and the real
+/// de Watch"). This type uses an HKWorkoutSession(.mindAndBody) purely as a heart-rate sensor, and the real
 /// HKWorkout it implicitly builds is **always** discarded (`builder.discardWorkout()`) —
 /// what actually gets saved to Health is a plain HKCategorySample(mindfulSession), built by
 /// hand from the heart rate this type measured along the way. No "Mind & Body" workout must
@@ -17,9 +15,12 @@ final class WatchMindManager: NSObject, ObservableObject {
     @Published var runningState: HKWorkoutSessionState = .notStarted
     @Published var lastError: String?
     /// Set once a session is actually saved as a mindfulSession sample — WatchMindView shows
-    /// a brief summary, same pattern as WatchWorkoutManager.justFinished.
+    /// a brief summary.
     @Published var justFinished = false
     @Published var activeType: MindSessionType = .meditate
+
+    /// The running session was picked up after a restart.
+    @Published private(set) var wasRecovered = false
 
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -72,15 +73,32 @@ final class WatchMindManager: NSObject, ObservableObject {
         }
     }
 
+    /// Picks up a session that kept running while the app was closed. Its type and id were only
+    /// in memory: they come from the iPhone's last message, or are filled in.
+    func resume(_ recovered: HKWorkoutSession) {
+        guard session == nil else { return }
+        let context = WorkoutLinkMessenger.shared.lastKnownContext
+        activeType = (context["mindType"] as? String).flatMap(MindSessionType.init) ?? .meditate
+        externalId = UUID().uuidString
+        startDate = recovered.startDate ?? .now
+        let builder = recovered.associatedWorkoutBuilder()
+        recovered.delegate = self
+        builder.delegate = self
+        session = recovered
+        self.builder = builder
+        runningState = recovered.state
+        wasRecovered = true
+        startTimer()
+    }
+
     func pause() { session?.pause() }
     func resume() { session?.resume() }
 
-    /// A local "End" tap on the Watch itself (no iPhone involved) — always a save, same as
-    /// WatchWorkoutManager's own local End button.
+    /// A local "End" tap on the Watch itself (no iPhone involved): always a save.
     func finish() async { await finishAndSave() }
 
-    /// The mirrored-session end command relayed from PhoneMindMirroringService — unlike
-    /// workouts, Mind's own End needs to distinguish save vs discard (see WatchMindEndCommand).
+    /// The mirrored-session end command relayed from PhoneMindMirroringService: Mind's
+    /// own End needs to distinguish save vs discard (see WatchMindEndCommand).
     private func handle(_ command: WatchMindEndCommand) {
         guard command.externalId == externalId else { return }
         switch command.action {
@@ -91,7 +109,7 @@ final class WatchMindManager: NSObject, ObservableObject {
 
     private func finishAndSave() async {
         guard let session, let builder, let startDate, let externalId else { return }
-        // Cleared before .end(): same reentrancy reasoning as WatchWorkoutManager.finish().
+        // Cleared before .end(), whose callback can run while this function waits.
         self.session = nil
         self.builder = nil
         let end = Date()
@@ -166,7 +184,7 @@ extension WatchMindManager: HKWorkoutSessionDelegate {
     ) {
         Task { @MainActor in
             self.runningState = toState
-            // Mirrors WatchWorkoutManager: the iPhone's own End only calls .end() on its
+            // The iPhone's own End only calls .end() on its
             // mirrored session, which ends this real session remotely without ever calling
             // finishAndSave() itself — but for Mind, the iPhone always sends a
             // WatchMindEndCommand *before* that happens (see PhoneMindMirroringService.finish/

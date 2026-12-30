@@ -357,7 +357,7 @@ struct RDRecoveryStrainCharts: View {
     }
 }
 
-/// A tappable card that opens a deeper insight screen (Strength progress, Performance,
+/// A tappable card that opens a deeper insight screen (Performance,
 /// Training load, Sleep, Report). Wrap it in a NavigationLink with `.buttonStyle(.plain)`.
 struct RDInsightLinkCard: View {
     let title: String

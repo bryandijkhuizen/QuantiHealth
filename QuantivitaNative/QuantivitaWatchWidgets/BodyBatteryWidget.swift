@@ -5,7 +5,7 @@ import WidgetKit
 /// both backed by the same BodyBatterySharedState the watch app writes. `.never` as the
 /// timeline refresh policy is deliberate — the watch app calls
 /// WidgetCenter.reloadAllTimelines() itself whenever that state actually changes
-/// (WatchWorkoutManager.syncWidgetState), so there's no need for this to also poll on a
+/// (WatchHomeModel.syncWidgetState), so there's no need for this to also poll on a
 /// schedule — "Bijwerken via WidgetKit (timeline), niet vaker dan nodig".
 private let teal = Color(red: 0x4F / 255, green: 0xE3 / 255, blue: 0xC1 / 255) // huisstijl mint
 
@@ -16,7 +16,7 @@ struct BodyBatteryEntry: TimelineEntry {
 
 struct BodyBatteryProvider: TimelineProvider {
     func placeholder(in context: Context) -> BodyBatteryEntry {
-        BodyBatteryEntry(date: Date(), state: BodyBatterySharedState(bodyBatteryPercent: 50, tip: "Steady energy reserve", nextWorkoutLabel: nil))
+        BodyBatteryEntry(date: Date(), state: BodyBatterySharedState(bodyBatteryPercent: 50, tip: "Steady energy reserve"))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BodyBatteryEntry) -> Void) {
@@ -58,12 +58,6 @@ private struct BodyBatteryRectangularView: View {
                 if !state.tip.isEmpty {
                     Text(state.tip).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }
-            }
-            // Left nil for now: there's no "next scheduled workout" resolved anywhere in
-            // the app yet (Training Today's own "From sequence" is still "Coming soon") —
-            // see the Deel C report rather than inventing a fake value here.
-            if let next = state.nextWorkoutLabel {
-                Text("Next: \(next)").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
     }

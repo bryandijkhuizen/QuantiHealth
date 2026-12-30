@@ -15,7 +15,7 @@ struct PlanPage: View {
             if sample.plan.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("No plan yet").font(QVFont.head(20)).foregroundStyle(QV.ink)
-                    Text("Sessions you schedule in Quantivita on your iPhone appear here.").font(QVFont.text()).foregroundStyle(QV.muted)
+                    Text("Sessions you schedule in Progressa on your iPhone appear here.").font(QVFont.text()).foregroundStyle(QV.muted)
                 }
                 .card()
             } else {

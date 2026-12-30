@@ -123,7 +123,9 @@ struct Workout: Codable, Identifiable, Hashable {
     var energyAvailable: Bool?
     var stravaEnrichment: StravaEnrichment?
 
+    /// A strength workout from Progressa that no Health activity belongs to.
     var isProgressa: Bool { source == "progressa" }
+    var sourceLabel: String { sourceName ?? (isProgressa ? "Progressa" : source == "strava" ? "Strava" : "Apple Watch") }
     /// Running (1), walking (2), cycling (3) or hiking (8) — the types the dec11 handoff's
     /// outdoor-activity detail/map screen covers (RDOutdoorActivityDetailScreen), as opposed
     /// to the strength-training detail screen every other type still uses.
@@ -436,12 +438,9 @@ struct ProgressaSet: Codable, Hashable, Identifiable {
     var createdAt: String?
 }
 
-// MARK: - Training tab write parity (§2.10)
-// Distinct from ProgressaDetails/ProgressaExercise/ProgressaSet above (which decode the
-// read-only workout-history shape from /integrations/progressa/workouts): these model the
-// /training/* write endpoints' request/response shapes exactly, one-to-one with the Progressa
-// Postgres rows they create (services/quantivita-mcp/server/src/shared-db.js's
-// createProgressaWorkout/addProgressaExercise/addProgressaSet/updateProgressaSet).
+// MARK: - Strength workout rows
+// The /training/* write endpoints' shapes, one-to-one with the shared Postgres rows
+// (services/quantivita-mcp/server/src/shared-db.js).
 
 struct TrainingWorkout: Codable, Identifiable, Hashable {
     var id: String
@@ -462,63 +461,10 @@ struct TrainingWorkout: Codable, Identifiable, Hashable {
     }
 }
 
-struct TrainingExerciseOption: Codable, Identifiable, Hashable {
-    var id: String
-    var name: String
-    var isBuiltin: Bool
-    var primaryMuscleName: String?
-    var weightType: String
-
-    enum CodingKeys: String, CodingKey {
-        case id, name
-        case isBuiltin = "is_builtin"
-        case primaryMuscleName = "primary_muscle_name"
-        case weightType = "weight_type"
-    }
-}
-
-struct TrainingExerciseBlock: Codable, Hashable {
-    var id: String
-    var workoutId: String
-    var exerciseId: String
-    var sortOrder: Int
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case workoutId = "workout_id"
-        case exerciseId = "exercise_id"
-        case sortOrder = "sort_order"
-    }
-}
-
-struct TrainingSetRecord: Codable, Identifiable, Hashable {
-    var id: String
-    var baseWeightKg: Double?
-    var weightKg: Double?
-    var reps: Int?
-    var rir: Double?
-    var side: String?
-    var isWarmup: Bool
-    var createdAt: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case baseWeightKg = "base_weight_kg"
-        case weightKg = "weight_kg"
-        case reps, rir, side
-        case isWarmup = "is_warmup"
-        case createdAt = "created_at"
-    }
-}
-
-struct TrainingExerciseResult: Codable { var block: TrainingExerciseBlock; var sets: [TrainingSetRecord] }
-
-/// The editable shape of one workout — real block/set ids, not the aggregated-by-exercise-name
-/// shape `ProgressaDetails` uses for display. Comes from the server's own camelCase JSON
+/// One workout's own name and times, from the server's camelCase JSON
 /// (GET .../training/workouts/:id/detail), not Supabase's snake_case, so no CodingKeys needed.
 struct TrainingWorkoutDetail: Codable {
     var workout: TrainingWorkoutDetailWorkout
-    var exercises: [TrainingWorkoutDetailExercise]
 }
 struct TrainingWorkoutDetailWorkout: Codable {
     var id: String
@@ -526,25 +472,8 @@ struct TrainingWorkoutDetailWorkout: Codable {
     var startTime: String
     var endTime: String?
 }
-struct TrainingWorkoutDetailExercise: Codable, Identifiable {
-    var blockId: String
-    var exerciseId: String
-    var exerciseName: String
-    var sortOrder: Int
-    var sets: [TrainingWorkoutDetailSet]
-    var id: String { blockId }
-}
-struct TrainingWorkoutDetailSet: Codable, Identifiable {
-    var id: String
-    var weightKg: Double?
-    var baseWeightKg: Double?
-    var reps: Int?
-    var rir: Double?
-    var side: String?
-    var isWarmup: Bool
-}
 
-/// What the user types for one set in the new-workout editor, before it has a server id.
+/// One set typed in an older version that is not saved yet (TrainingHandoff).
 /// Mirrors ProgressaNative's ProgressaSetInput.isValidForEntry rule exactly, so Quantivita
 /// rejects the same inputs Progressa would.
 struct TrainingSetInput: Hashable {
@@ -636,22 +565,6 @@ struct BodyMeasurements: Decodable, Equatable {
             return Row(type: item.type, title: item.title, unit: last.unit, date: last.date, value: last.value, change: change)
         }
     }
-}
-
-struct StrengthIndex: Decodable {
-    struct Measurement: Decodable {
-        let day: String
-        let total, base, added, estimate: Double
-        let reps: Int
-    }
-    struct Exercise: Decodable, Identifiable {
-        let id, name: String
-        let days: Int
-        let baseline, current: Measurement
-        let index: Double
-    }
-    let loggedDates: [String]
-    let exercises: [Exercise]
 }
 
 struct WorkoutSource: Codable, Hashable, Identifiable {

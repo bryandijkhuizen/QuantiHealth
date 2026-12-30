@@ -19,6 +19,8 @@ create table subscriptions(
 alter table subscriptions enable row level security;
 create policy subscriptions_select_own on subscriptions for select to authenticated using (user_id = auth.uid());
 create policy subscriptions_update_own on subscriptions for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create view v_subscription_effective as select s.*, greatest(s.current_period_end, s.manual_pro_until) as effective_pro_until from subscriptions s;
+grant all on subscriptions, v_subscription_effective to anon, authenticated, service_role;
 
 create function effective_tier(p_user_id uuid) returns text language sql stable security definer set search_path = public as $$
   select case when exists (select 1 from subscriptions where user_id = p_user_id and tier = 'pro'

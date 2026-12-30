@@ -71,7 +71,7 @@ struct WeeklyGoalsView: View {
             }
         }
         PGCard {
-            Text("Last \(min(progress.weeks.count, Self.shownWeeks)) weeks").font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
+            Text("Recent weeks").font(PGFont.cardTitle()).foregroundStyle(PGColor.ink)
             VStack(spacing: PGSpacing.xs) {
                 HStack(spacing: 0) {
                     Color.clear.frame(width: 60, height: 1)

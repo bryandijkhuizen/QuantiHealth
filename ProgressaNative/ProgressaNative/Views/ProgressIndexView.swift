@@ -88,7 +88,7 @@ struct ProgressIndexView: View {
                     Text("\(count) exercise\(count == 1 ? "" : "s")").font(PGFont.caption()).foregroundStyle(PGColor.muted)
                 }
             }
-            Text("Your last day of each exercise in this period against the first (1.00), by the best estimated 1RM of that day.")
+            Text("Your last day of each exercise in this period against the first, which counts as 1. Both use the best estimated 1RM of that day.")
                 .font(PGFont.caption()).foregroundStyle(PGColor.muted)
         }
     }

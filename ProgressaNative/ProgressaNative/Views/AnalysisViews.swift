@@ -21,7 +21,7 @@ struct AnalysisEntrySection: View {
     var body: some View {
         Section {
             row(.strengthProgress, "Strength progress", "Estimated 1RM, sets per muscle group and volume", "chart.line.uptrend.xyaxis")
-            row(.progressIndex, "Progress Index", "Every exercise against where you started", "gauge.with.dots.needle.67percent")
+            row(.progressIndex, "Progress Index", "Every exercise against where you started", "chart.bar.fill")
             row(.performance, "Performance", "Fastest times, power curve and efficiency", "speedometer")
         } header: { Text("Progress").pgHeader() }
     }

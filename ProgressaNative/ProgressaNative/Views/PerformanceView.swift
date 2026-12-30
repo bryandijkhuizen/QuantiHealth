@@ -26,8 +26,10 @@ struct PerformanceView: View {
                 // The rest still comes from Apple Health.
                 AnalysisNotice(kind: .failed("Power from Strava and combined workouts are missing. \(text)") { Task { await analysis.loadPerformance(days: days) } })
             }
-            if rides { powerCard(workouts) } else { paceCard(workouts) }
-            efficiencyCard(workouts)
+            if !workouts.isEmpty || !analysis.needsHealthPermission {
+                if rides { powerCard(workouts) } else { paceCard(workouts) }
+                efficiencyCard(workouts)
+            }
             if workouts.isEmpty, !analysis.needsHealthPermission, !analysis.isReadingHealth {
                 Text("Missing runs or rides? Check in the Health app, under your profile and Apps, that Progressa may read your workouts.")
                     .font(PGFont.caption()).foregroundStyle(PGColor.muted).padding(.horizontal, PGSpacing.xs)

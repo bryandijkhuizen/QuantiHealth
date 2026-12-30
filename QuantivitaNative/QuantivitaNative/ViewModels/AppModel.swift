@@ -103,6 +103,12 @@ final class AppModel: ObservableObject {
     private var healthSyncObservers: [NSObjectProtocol] = []
     /// False until the first full refresh of this launch has finished.
     private var hasRefreshedOnce = false
+    /// Workouts shown straight from Apple Health that no full refresh has read yet.
+    private var arrivedWorkoutIds: Set<String> = []
+    /// The arrived workouts that still lack their details; not uploaded in that state.
+    private var basicWorkoutIds: Set<String> = []
+    /// Health changed while the app was not in front, so the log on screen is behind.
+    private var healthChangedInBackground = false
     private let homeserverSyncGate = SerialGate()
 
     func bootstrap() async {
@@ -149,6 +155,9 @@ final class AppModel: ObservableObject {
                 // Show the saved dashboard right away: a slow or unreachable homeserver must
                 // not leave a signed-in user on the sign-in screen.
                 stage = restoreCachedDashboard(for: account) ? .dashboard : .permissions
+                // Before anything that waits for the server.
+                startObservingWorkoutsIfNeeded()
+                Task { await showNewWorkouts() }
                 do { try await api.register(account) }
                 catch { if !Self.isCancellation(error) { message = Self.offlineMessage } }
                 await refreshAfterSignIn()
@@ -177,6 +186,7 @@ final class AppModel: ObservableObject {
     /// cleared, or refreshAll() skips itself and the log stays empty until the next launch.
     private func refreshAfterSignIn() async {
         guard account != nil else { return }
+        startObservingWorkoutsIfNeeded()
         await refreshProgressaStatus()
         await refreshStravaStatus()
         if stage == .dashboard { await refreshAll(showErrors: false) }
@@ -330,6 +340,9 @@ final class AppModel: ObservableObject {
         isSyncingProgressa = false
         isLoadingMoreWorkouts = false
         loadedWorkoutDays = 30
+        arrivedWorkoutIds = []
+        basicWorkoutIds = []
+        healthChangedInBackground = false
     }
 
     func authorizeHealth() async {
@@ -352,23 +365,38 @@ final class AppModel: ObservableObject {
     }
 
     func refreshAll(showErrors: Bool = true) async {
-        guard !isLoading else { return }
+        // A refresh that is already running has read Health before this request: show what
+        // arrived since, and let the running refresh do another pass for it.
+        guard !isLoading else { await showNewWorkouts(); return }
+        while await performRefresh(showErrors: showErrors) {}
+    }
+
+    /// One full refresh. True when a workout arrived too late for it, so another is needed.
+    private func performRefresh(showErrors: Bool) async -> Bool {
         // Pull-to-refresh and every other full refresh also run the incremental Health
         // upload, so a workout the background observer missed still lands right away.
         HealthWorkoutSync.shared.syncSoon(trigger: .refresh)
         let generation = sessionGeneration
         isLoading = true
         defer { isLoading = false; hasRefreshedOnce = true }
+        let arrivedBefore = arrivedWorkoutIds
+        var loaded = false
         do {
+            healthChangedInBackground = false
             let result = try await health.load(days: 30)
-            guard generation == sessionGeneration, account != nil else { return }
+            guard generation == sessionGeneration, account != nil else { return false }
+            loaded = true
             summary = result.0
             healthConnectionLabel = result.0.hasAnyHealthData ? "Data available" : "Permission reviewed"
             // Watch-direct rows only fill the gap until HealthKit's own copy (same id) arrives.
             var fresh = merge(HealthWorkoutSync.shared.recentWatchWorkouts(), with: result.1)
             fresh = ProgressaWorkoutLinker.preserveLinks(from: workouts, on: fresh)
             fresh = StravaEnrichmentService.preserveEnrichment(from: workouts, on: fresh)
-            workouts = fresh
+            // Arrived while Health was being read: not in this result, but already on screen.
+            let late = WorkoutArrivals.late(arrivedWorkoutIds.subtracting(arrivedBefore), shown: workouts, fresh: fresh)
+            arrivedWorkoutIds = Set(late.map(\.id))
+            basicWorkoutIds.formIntersection(arrivedWorkoutIds)
+            workouts = merge(fresh, with: late)
             dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
             recovery = dailyScores.recovery
         } catch where showErrors && !Self.isCancellation(error) {
@@ -384,6 +412,48 @@ final class AppModel: ObservableObject {
         triggerStravaEnrichment(for: workouts)
         triggerStravaBackfillIfNeeded()
         await handOverPlans()
+        return loaded && generation == sessionGeneration && !arrivedWorkoutIds.isEmpty
+    }
+
+    /// Puts workouts that are in Apple Health but not on screen yet in the log right away,
+    /// from one light query, and then adds heart rate, route and splits for just those.
+    /// A full refresh reads every workout of the last 30 days first, which takes far longer.
+    /// True when something new was found.
+    @discardableResult
+    func showNewWorkouts() async -> Bool {
+        guard account != nil, stage == .dashboard else { return false }
+        let generation = sessionGeneration
+        let since = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .distantPast
+        let inHealth = await health.workoutSummaries(since: since)
+        guard generation == sessionGeneration, account != nil else { return false }
+        let new = WorkoutArrivals.missing(from: workouts, in: inHealth)
+        guard !new.isEmpty else { return false }
+        let newIds = Set(new.map(\.id))
+        arrivedWorkoutIds.formUnion(newIds)
+        basicWorkoutIds.formUnion(newIds)
+        workouts = (workouts + new).sorted { $0.startTime > $1.startTime }
+        dailyScores = DailyScoringEngine.calculate(summary: summary, workouts: displayWorkouts, history: baselineHistory, stressScore: stress?.score)
+        recovery = dailyScores.recovery
+        // Many at once is a first load or a long gap: the full refresh reads those.
+        guard new.count <= WorkoutArrivals.detailLimit,
+              let found = try? await health.workouts(withIds: Array(newIds)) else { return true }
+        let detailed = await health.detailedWorkouts(found)
+        guard generation == sessionGeneration, let account else { return true }
+        // Only rows still in their basic form: a full refresh may have replaced them meanwhile.
+        let rows = Dictionary(uniqueKeysWithValues: detailed.filter { basicWorkoutIds.contains($0.id) }.map { ($0.id, $0) })
+        workouts = workouts.map { rows[$0.id] ?? $0 }
+        basicWorkoutIds.subtract(rows.keys)
+        cache.save(accountId: account.accountId, summary: summary, workouts: cachedWorkouts, workoutMerges: mergeState)
+        return true
+    }
+
+    /// The app is back in front. Workouts that came in meanwhile were already read (and
+    /// uploaded) by HealthWorkoutSync in the background, so its next pass reports no change.
+    func catchUpWithHealth() async {
+        let foundNew = await showNewWorkouts()
+        // Before the first refresh of this launch, that refresh is still on its way.
+        guard hasRefreshedOnce, foundNew || healthChangedInBackground else { return }
+        await refreshAll(showErrors: false)
     }
 
     /// Reloads the log's per-workout sync status and "last sync" time.
@@ -450,10 +520,18 @@ final class AppModel: ObservableObject {
         guard healthSyncObservers.isEmpty else { return }
         let center = NotificationCenter.default
         healthSyncObservers = [
+            center.addObserver(forName: .healthWorkoutsObserved, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard UIApplication.shared.applicationState == .active else { return }
+                    await self?.showNewWorkouts()
+                }
+            },
             center.addObserver(forName: .healthWorkoutsDidChange, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in
-                    guard let self, self.stage == .dashboard, UIApplication.shared.applicationState == .active else { return }
-                    await self.refreshAll(showErrors: false)
+                    guard let self, self.stage == .dashboard else { return }
+                    self.healthChangedInBackground = true
+                    guard UIApplication.shared.applicationState == .active else { return }
+                    await self.catchUpWithHealth()
                 }
             },
             center.addObserver(forName: .healthWorkoutUploadsDidChange, object: nil, queue: .main) { [weak self] _ in
@@ -994,7 +1072,7 @@ final class AppModel: ObservableObject {
         let sendHistory = fullHistory || !UserDefaults.standard.bool(forKey: historyKey)
         let dayRows = await dayRowsForUpload(lastSync: UserDefaults.standard.object(forKey: syncedKey) as? Date, fullHistory: sendHistory)
         do {
-            try await api.ingest(account: account, summary: summary, dayRows: dayRows, workouts: workouts)
+            try await api.ingest(account: account, summary: summary, dayRows: dayRows, workouts: workouts.filter { !basicWorkoutIds.contains($0.id) })
             if !dayRows.isEmpty {
                 UserDefaults.standard.set(Date(), forKey: syncedKey)
                 if sendHistory { UserDefaults.standard.set(true, forKey: historyKey) }

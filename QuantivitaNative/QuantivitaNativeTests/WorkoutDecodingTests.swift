@@ -246,6 +246,24 @@ final class WorkoutDecodingTests: XCTestCase {
 }
 
 final class HealthWorkoutSyncTests: XCTestCase {
+    private func workout(_ id: String, _ title: String = "Run") -> Workout {
+        Workout(id: id, title: title, startTime: Date(timeIntervalSince1970: 1_000), durationMinutes: 30, energyKcal: 100, typeCode: 1)
+    }
+
+    func testOnlyWorkoutsNotOnScreenAreNew() {
+        let shown = [workout("a", "with details"), workout("b")]
+        XCTAssertEqual(WorkoutArrivals.missing(from: shown, in: [workout("a"), workout("c")]).map(\.id), ["c"])
+        XCTAssertTrue(WorkoutArrivals.missing(from: shown, in: [workout("a")]).isEmpty)
+        XCTAssertTrue(WorkoutArrivals.missing(from: shown, in: []).isEmpty)
+    }
+
+    func testAWorkoutThatArrivesDuringARefreshStaysOnScreen() {
+        let shown = [workout("new"), workout("read"), workout("deleted")]
+        let late = WorkoutArrivals.late(["new", "read"], shown: shown, fresh: [workout("read")])
+        // "read" comes from the refresh itself; "deleted" is gone from Health and must go.
+        XCTAssertEqual(late.map(\.id), ["new"])
+    }
+
     func testSyncLabelShowsEachSourceState() {
         let state = WorkoutSyncState(id: "a", health: "synced", strava: "pending", progressa: "pending")
         XCTAssertEqual(WorkoutSyncLabel.text(state: state, pendingUpload: false), "Health ✓ · Strava ⏳ · Progressa ⏳")

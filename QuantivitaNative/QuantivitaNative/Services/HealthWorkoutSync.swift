@@ -5,6 +5,8 @@ import os
 import UIKit
 
 extension Notification.Name {
+    /// HealthKit says workouts changed; nothing has been read yet. For showing them at once.
+    static let healthWorkoutsObserved = Notification.Name("HealthWorkoutSync.workoutsObserved")
     /// HealthKit reported new/changed/deleted workouts (posted before their upload finishes).
     static let healthWorkoutsDidChange = Notification.Name("HealthWorkoutSync.workoutsDidChange")
     /// The upload queue changed: something was queued, uploaded or dropped.
@@ -109,6 +111,7 @@ final class HealthWorkoutSync: NSObject, @unchecked Sendable {
         let query = health.observeWorkoutsInBackground { [weak self] completion, error in
             guard let self else { completion(); return }
             let observedAt = Date()
+            if error == nil { NotificationCenter.default.post(name: .healthWorkoutsObserved, object: nil) }
             Self.log.notice("observer fired at \(observedAt.ISO8601Format(), privacy: .public) error=\(error?.localizedDescription ?? "none", privacy: .public)")
             Task {
                 await self.sync(trigger: .observer, observedAt: observedAt)
@@ -567,6 +570,26 @@ private actor PassQueue {
         }
         tail = task
         await task.value
+    }
+}
+
+// MARK: - New workouts on screen
+
+/// Which workouts to add to the log before a full refresh has read them (AppModel).
+enum WorkoutArrivals {
+    /// Up to this many new workouts get their details right away.
+    static let detailLimit = 5
+
+    /// Workouts in Apple Health that are not on screen yet.
+    static func missing(from shown: [Workout], in health: [Workout]) -> [Workout] {
+        let ids = Set(shown.map(\.id))
+        return health.filter { !ids.contains($0.id) }
+    }
+
+    /// Workouts put on screen while a refresh was reading Health, and so not in its result.
+    static func late(_ arrivedIds: Set<String>, shown: [Workout], fresh: [Workout]) -> [Workout] {
+        let freshIds = Set(fresh.map(\.id))
+        return shown.filter { arrivedIds.contains($0.id) && !freshIds.contains($0.id) }
     }
 }
 

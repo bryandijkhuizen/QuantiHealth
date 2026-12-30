@@ -50,6 +50,8 @@ final class AppModel: ObservableObject {
 
     @Published var weightHistory: [WeightSample] = []
     @Published var bodyMeasurements: BodyMeasurements?
+    /// Lap times from Vitaskate and the plan from Vitaplate; nil until the server answered.
+    @Published private(set) var vitaApps: VitaAppsData?
     @Published var hrvHistory: [BiomarkerSample] = []
     @Published var restingHeartHistory: [BiomarkerSample] = []
     /// Daily-averaged history behind personal baselines (docs/design/insights/PROMPT.md §1).
@@ -124,6 +126,11 @@ final class AppModel: ObservableObject {
             second.distanceAvailable = false
             second.avgPowerWatts = 0
             workouts = [second, first]
+            stage = .dashboard
+            return
+        }
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingVitaApps") {
+            (workouts, summary, vitaApps) = VitaAppsData.sample()
             stage = .dashboard
             return
         }
@@ -332,6 +339,7 @@ final class AppModel: ObservableObject {
         offerAccountMerge = false
         stravaConnected = false
         stravaFTPWatts = nil
+        vitaApps = nil
         healthConnectionLabel = "Not connected"
         healthSyncStates = [:]
         pendingHealthUploadIds = []
@@ -728,6 +736,19 @@ final class AppModel: ObservableObject {
         guard let account, let loaded = try? await api.bodyMeasurements(account: account) else { return }
         if loaded != bodyMeasurements { bodyMeasurements = loaded }
     }
+
+    /// Keeps what was shown when the server cannot be reached.
+    func loadVitaApps() async {
+        guard let account else { return }
+        let generation = sessionGeneration
+        guard let loaded = try? await api.vitaApps(account: account, revision: vitaApps?.revision),
+              generation == sessionGeneration else { return }
+        vitaApps = loaded
+    }
+
+    /// The days with a food log, oldest first; today included as soon as something is logged.
+    var foodDays: [VitaAppsData.FoodRow] { vitaApps?.foodDays(today: DailyHealthRows.dayKey(.now), summary: summary) ?? [] }
+    var foodToday: VitaAppsData.FoodRow? { foodDays.last { $0.date == DailyHealthRows.dayKey(.now) } }
 
     func syncProgressa() async {
         await loadProgressa(showErrors: true)

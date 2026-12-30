@@ -438,17 +438,20 @@ const macLive = registerMacRoutes(app, {
       return link?.status === 'matched' ? enrichment.activities[link.stravaActivityId] || null : null;
     });
   },
-  readDashboard: async (accountId) => {
-    const [stored, library, accounts, enrichment] = await Promise.all([
-      mcpData(accountId), readPlanLibrary(accountId), readAccounts(), readEnrichment(accountId),
-    ]);
-    const data = await withFreshProgressaLogs(accountId, stored);
+  readDashboard: async (accountId, { onlyVita = false } = {}) => {
     // Food is extra: the dashboard still loads when it cannot be read.
     const [nutritionDoc, foodDays] = await Promise.all([
       readNutritionDoc(accountId), readFoodDays(accountId, dateRange({}, { defaultDays: 399 })),
     ]).catch(() => [null, []]);
-    const heartRate = await heartRateSettingsFor(accountId, data);
     const skating = await readSkateSessions(path.join(dataDir, `${safeAccountId(accountId)}.vitaskate`));
+    if (onlyVita) {
+      return { timeZone: ACCOUNT_TIME_ZONE, workouts: withSkating([], skating), nutrition: dashboardNutrition(await readUserData(accountId), nutritionDoc, foodDays) };
+    }
+    const [stored, library, accounts, enrichment] = await Promise.all([
+      mcpData(accountId), readPlanLibrary(accountId), readAccounts(), readEnrichment(accountId),
+    ]);
+    const data = await withFreshProgressaLogs(accountId, stored);
+    const heartRate = await heartRateSettingsFor(accountId, data);
     return {
       timeZone: ACCOUNT_TIME_ZONE,
       workouts: withSkating(dashboardWorkouts(data, { heartRate, library }), skating),

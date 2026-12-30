@@ -15,6 +15,7 @@ enum RDHealthRoute: Hashable {
     case bodyBattery
     case stress
     case metric(HealthMetric)
+    case nutrition
 }
 
 /// Mind's own push destinations (docs/design/mind/PROMPT.md) — a second Hashable type on
@@ -95,6 +96,8 @@ struct RDAppShell: View {
                     RDStressScreen()
                 case .metric(let metric):
                     RDMetricDetailScreen(metric: metric)
+                case .nutrition:
+                    RDNutritionScreen()
                 }
             }
             .navigationDestination(for: RDMindRoute.self) { route in

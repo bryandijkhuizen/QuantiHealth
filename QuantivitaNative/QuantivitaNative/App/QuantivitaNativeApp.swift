@@ -47,6 +47,7 @@ struct QuantivitaNativeApp: App {
                 Task { await model.catchUpWithHealth() }
                 Task { await model.retryMissingStravaEnrichment() }
                 Task { await model.refreshIfDayChanged() }
+                Task { await model.loadVitaApps() }
             }
         }
     }

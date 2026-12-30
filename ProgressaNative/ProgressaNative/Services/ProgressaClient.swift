@@ -265,13 +265,16 @@ final class ProgressaClient: ProgressaWorkoutServing {
         return workoutHeaders(try await strengthOnly(headers, session: session))
     }
 
+    /// The proxy in front of the database refuses an answer to a request with about 100 ids or more.
+    private static let idBatch = 50
+
     /// The one place where runs, rides and other sports are left out of Progressa. A workout with
     /// exercises or sets is always strength, and so is one that was not imported.
     private func strengthOnly(_ headers: [[String: Any]], session: ProgressaSession) async throws -> [[String: Any]] {
         let imported = headers.filter { ($0["source"] as? String ?? "manual") != "manual" }
         var hidden: Set<String> = []
-        for start in stride(from: 0, to: imported.count, by: 100) {
-            let batch = imported[start..<min(start + 100, imported.count)]
+        for start in stride(from: 0, to: imported.count, by: Self.idBatch) {
+            let batch = imported[start..<min(start + Self.idBatch, imported.count)]
             let details = try await rows("workout_health_metadata", "workout_id,activity_type", of: batch.compactMap { $0["id"] as? String }, session: session)
             let types = Dictionary(details.map { ($0["workout_id"] as? String, $0["activity_type"] as? String) }, uniquingKeysWith: { first, _ in first })
             let others = batch.filter { StrengthOnly.isOtherSport(type: types[$0["id"] as? String] ?? nil, title: $0["title"] as? String ?? "") }
@@ -585,9 +588,9 @@ final class ProgressaClient: ProgressaWorkoutServing {
     private func workoutSnapshots(headers: [[String: Any]], session: ProgressaSession) async throws -> [ProgressaWorkout] {
         if headers.count > 100 {
             var snapshots: [ProgressaWorkout] = []
-            for start in stride(from: 0, to: headers.count, by: 100) {
+            for start in stride(from: 0, to: headers.count, by: Self.idBatch) {
                 snapshots.append(contentsOf: try await workoutSnapshots(
-                    headers: Array(headers[start..<min(start + 100, headers.count)]), session: session
+                    headers: Array(headers[start..<min(start + Self.idBatch, headers.count)]), session: session
                 ))
             }
             return snapshots.sorted { $0.createdAt > $1.createdAt }

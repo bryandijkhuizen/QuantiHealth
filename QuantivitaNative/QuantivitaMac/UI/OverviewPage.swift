@@ -10,7 +10,7 @@ struct OverviewPage: View {
         Page(title: "Overview") {
             PageNote(text: Fmt.longDate(data.today))
             if let live = state.live { LiveCard(live: live, isSample: sample.isSample).id("live") }
-            todayCard
+            nowRow(data)
             if data.log.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("No workouts yet").font(QVFont.head(20)).foregroundStyle(QV.ink)
@@ -27,12 +27,27 @@ struct OverviewPage: View {
         }
     }
 
-    // MARK: Today
+    // MARK: Today and this week
+
+    @ViewBuilder private func nowRow(_ data: TrainingData) -> some View {
+        let today = todayCard, week = weekCard(data)
+        if width >= 1000 {
+            HStack(alignment: .top, spacing: QV.gap) {
+                today.frame(width: 270).frame(maxHeight: .infinity)
+                week.frame(maxHeight: .infinity)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            today
+            week
+        }
+    }
 
     private var todayCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardHeader(title: sample.staleSince == nil ? "Today" : "Last values")
-            HStack(spacing: 40) {
+            // Next to the week the values stand under each other; in a narrow window, next to each other.
+            let rows = Group {
                 todayRow("Steps", sample.today.steps.map { Fmt.num($0) }, "")
                 todayRow("Energy", sample.today.energyKcal.map { Fmt.num($0) }, "kcal")
                 if sample.today.heartRate == nil, let resting = sample.today.restingHeartRate {
@@ -41,6 +56,8 @@ struct OverviewPage: View {
                     todayRow("Heart rate", sample.today.heartRate.map { String($0) }, "bpm")
                 }
             }
+            if width >= 1000 { VStack(spacing: 10) { rows } } else { HStack(spacing: 40) { rows } }
+            Spacer(minLength: 0)
         }
         .card()
     }
@@ -49,6 +66,7 @@ struct OverviewPage: View {
     private func todayRow(_ label: String, _ value: String?, _ unit: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label).labelStyle()
+            if width >= 1000 { Spacer() }
             if let value {
                 BigValue(value: value, unit: unit, size: 22)
             } else {
@@ -56,6 +74,50 @@ struct OverviewPage: View {
             }
         }
         .frame(minHeight: 28)
+    }
+
+    @ViewBuilder private func weekCard(_ data: TrainingData) -> some View {
+        let monday = DayMath.weekStart(data.today)
+        if let week = sample.plan.first(where: { $0.monday == monday }) {
+            let days = WeekPlan.days(week, data: data, liveSport: state.live?.sport)
+            VStack(alignment: .leading, spacing: 0) {
+                CardHeader(title: "This week") {
+                    HStack(spacing: 14) {
+                        Text(WeekPlan.summary(days)).font(QVFont.text()).foregroundStyle(QV.muted).lineLimit(1)
+                        LinkButton(title: "Open plan") { state.go(.plan) }
+                    }
+                }
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(days) { day in dayCell(day) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .card()
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("This week").font(QVFont.head(20)).foregroundStyle(QV.ink)
+                Text("No plan for this week.").font(QVFont.text()).foregroundStyle(QV.muted)
+            }
+            .card()
+        }
+    }
+
+    private func dayCell(_ day: WeekPlan.DayEntry) -> some View {
+        let isToday = day.status == .today || day.status == .live
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("\(Fmt.weekday(day.day)) \(DayMath.ymd(day.day).day)").labelStyle()
+            HStack(alignment: .top, spacing: 5) {
+                SportIcon(sport: day.session.sport, size: 14)
+                Text(day.what).font(QVFont.text(13, .medium)).foregroundStyle(QV.ink).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            StatusChip(status: day.status)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(QV.raised.opacity(day.status == .planned ? 0.55 : 1), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isToday ? QV.mint : .clear, lineWidth: 1.5))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Sports
@@ -141,7 +203,27 @@ struct OverviewPage: View {
     }
 }
 
-/// One sport on Overview: its total, the difference, and volume per week or month. Opens the sport page, or its workouts.
+/// Status of a planned day: an icon and a word, never colour alone.
+struct StatusChip: View {
+    var status: WeekPlan.Status
+
+    var body: some View {
+        let (symbol, color): (String, Color) = switch status {
+        case .done: ("checkmark", QV.ok)
+        case .missed: ("exclamationmark.triangle", QV.warn)
+        case .live, .today: ("circle", QV.mint)
+        case .planned: ("circle", QV.muted)
+        case .noData: ("minus", QV.muted)
+        }
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).accessibilityHidden(true)
+            Text(status.label).font(QVFont.text(12, .medium)).lineLimit(1)
+        }
+        .foregroundStyle(color)
+    }
+}
+
+/// One sport on Overview: its total, the difference, and volume per week or month. Opens the sport page.
 private struct SportCard: View {
     @Environment(AppState.self) private var state
     var sport: Sport
@@ -154,7 +236,7 @@ private struct SportCard: View {
         let amount: (DashWorkout) -> Double? = strength ? { $0.volumeKg } : { $0.distanceKm }
         let total = Stats.sum(ws, amount)
         let buckets = data.buckets(ws, period, unit: period.unit)
-        Button { state.open(sport) } label: {
+        Button { state.go(.sport(sport)) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     SportIcon(sport: sport, size: 17)

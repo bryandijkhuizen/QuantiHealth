@@ -13,7 +13,7 @@ const st={mode:'none',sc:'normal',per:'90',cmp:true,sort:{},all:{},flt:{},ex:'Be
 const P=new Proxy({},{get:(_,k)=>'['+String(k)+']'});
 let log=LOG, PAGE='overview'; const asOf=()=>TODAY, page=()=>PAGE;
 ${pure}
-const out={sample:{today:TODAY,trackingStart:T0,zones:ZONES,log:LOG.map(({ex,bench,...w})=>w)},expected:{}};
+const out={sample:{today:TODAY,trackingStart:T0,zones:ZONES,log:LOG,finished:FINISHED,goal:GOAL,phases:PHASES,plan:PLAN},expected:{}};
 const strip=s=>s.replace(/<svg[^>]*>(.*?)<\\/svg>/g,'$1');
 for(const per of ['30','90','year','all']){st.per=per;const p=period(),R='running',w=cur(R,p),e={};
   PAGE='overview';

@@ -12,6 +12,7 @@ struct QuantivitaMacApp: App {
         if let page = defaults.string(forKey: "page") {
             switch page {
             case "overview": state.page = .overview
+            case "plan": state.page = .plan
             case "body": state.page = .body
             case "heart": state.page = .heart
             case "nutrition": state.page = .nutrition
@@ -21,7 +22,7 @@ struct QuantivitaMacApp: App {
             case "run": openRun = ""
             default:
                 if page.hasPrefix("run:") { openRun = String(page.dropFirst(4)) }
-                else if let sport = Sport(rawValue: page) { state.open(sport) }
+                else if let sport = Sport(rawValue: page) { state.page = .sport(sport) }
             }
         }
         if let period = defaults.string(forKey: "period").flatMap(PeriodKey.init) { state.periodKey = period }
@@ -101,7 +102,8 @@ struct QuantivitaMacApp: App {
             }
             CommandMenu("Go") {
                 Button("Overview") { state.go(.overview) }.keyboardShortcut("1")
-                ForEach(Array(Sport.allCases.enumerated()).filter(\.element.hasPage), id: \.element) { i, sport in
+                Button("Plan") { state.go(.plan) }.keyboardShortcut("2")
+                ForEach(Array(Sport.allCases.enumerated()), id: \.element) { i, sport in
                     Button(sport.title) { state.go(.sport(sport)) }.keyboardShortcut(KeyEquivalent(Character(String(i + 3))))
                 }
                 Button("All workouts") { state.go(.workouts) }.keyboardShortcut("8")

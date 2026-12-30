@@ -14,9 +14,6 @@ enum Sport: String, CaseIterable, Identifiable, Hashable {
         case .swimming: "Swimming"
         }
     }
-
-    /// Strength is analysed in Progressa: here it only shows in the log and in the totals.
-    var hasPage: Bool { self != .strength }
 }
 
 enum RunKind: String, CaseIterable {
@@ -30,6 +27,21 @@ enum RunKind: String, CaseIterable {
         case .race: "Race"
         }
     }
+}
+
+/// One exercise within a strength session.
+struct LiftEntry: Equatable {
+    var name: String
+    var muscle: String
+    /// Groups that also work in this exercise; their sets count for half.
+    var secondary: [String] = []
+    var sets: Int
+    var reps: Int
+    var kg: Double
+    /// Estimated one-rep max (Epley). Always an estimate.
+    /// 0 for an exercise done without weight.
+    var estimatedMax: Double
+    var bodyweight: Bool { estimatedMax <= 0 }
 }
 
 /// A workout as the dashboard reads it. Sample data and, later, server data both map to this.
@@ -78,9 +90,15 @@ struct DashWorkout: Identifiable, Equatable {
     // Strength
     var sets: Int?
     var volumeKg: Double?
+    var exercises: [LiftEntry]?
 
     /// Arrived while the app was open; shown with a "New" tag for a moment.
     var isNew = false
+
+    /// Estimated 1RM of an exercise in this session, if it was done.
+    func estimatedMax(of exercise: String) -> Double? {
+        exercises?.first { $0.name == exercise && !$0.bodyweight }?.estimatedMax
+    }
 
     /// Seconds per kilometre, from this workout's own time and distance.
     var paceSecondsPerKm: Double? {
@@ -127,4 +145,36 @@ struct TrainingData {
 struct HeartZone: Equatable {
     var name: String
     var range: String
+}
+
+struct PlanSession: Equatable {
+    var sport: Sport
+    var title: String
+    var seconds: Double
+    var km: Double?
+}
+
+struct PlanWeek: Equatable {
+    var monday: Day
+    var phase: String
+    /// Monday to Sunday; nil is a rest day.
+    var days: [PlanSession?]
+}
+
+/// What the plan works towards. Optional: a plan without a goal only shows its weeks.
+struct PlanGoal: Equatable {
+    struct Phase: Equatable {
+        var name: String
+        var weeks: Int
+    }
+
+    var name: String
+    var raceDay: Day
+    /// The time to beat over a half marathon, when the goal is one.
+    var targetSeconds: Double?
+    /// The Monday the plan starts.
+    var startDay: Day
+    var phases: [Phase]
+
+    var totalWeeks: Int { phases.reduce(0) { $0 + $1.weeks } }
 }

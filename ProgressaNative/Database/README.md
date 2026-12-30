@@ -21,7 +21,9 @@ that replace the Quantivita server's JSON files, and read-only RLS policies. See
 migration, `tests/quantivita_shared_db.sql`, `tests/quantivita_hard_link_seed_v1.sql`, the
 20261220 migration, `tests/quantivita_hard_link.sql`, then (phase C)
 `migrations/20261221_quantivita_identity_merge.sql` and `tests/quantivita_identity_merge.sql`
-(the merge carries Quantivita's own rows to the target user, see §10.9). **Not for the live project without the
+(the merge carries Quantivita's own rows to the target user, see §10.9). Last:
+`migrations/20261230_progressa_plan_merge.sql` and `tests/progressa_plan_merge.sql` (joins the plan
+libraries of both users, see §10.13). **Not for the live project without the
 §10.5 approval gate.**
 
 # Workout sessions and sequences

@@ -3,7 +3,7 @@ import { bodyMeasurements, BODY_MEASUREMENT_TYPES } from './body-measurements.js
 import { canonicalWorkouts, previewMerge, createMerge } from './workout-merges.js';
 import {
   PlanError, emptyLibrary, normalizeLibrary, displayClientName, exerciseLibrary, planSummary, planDetail,
-  requirePlan, createPlanInLibrary, updatePlanInLibrary, deletePlanInLibrary, mergeAppLibrary, acceptProposal, dismissProposal,
+  requirePlan, createPlanInLibrary, updatePlanInLibrary, deletePlanInLibrary, mergeAppLibrary, mergeProgressaChanges, acceptProposal, dismissProposal,
   undoProposal, libraryForApp, CHANGE_OPS, buildPlanFromInput, planWeekOverview, unmappedExercises, eventsSince,
   TARGET_STYLES, WEEKDAYS, SEGMENT_KINDS,
 } from './training-plans.js';
@@ -47,6 +47,7 @@ import {
   accountIdForAppleSubject, bindingProblem, mergeProblem, verifySupabaseUser,
   bindAccountWithClient, userIsEmptyWithClient, mergeAppleUserWithClient, hasOnlyAppleIdentities,
 } from './identity.js';
+import { registerProgressaPlanRoutes } from './progressa-plans.js';
 import { createPostgresStore } from './postgres-store.js';
 import {
   NutritionError, emptyNutrition, normalizeNutrition, nutritionForApp, setCurrentPlan, validateDays,
@@ -720,7 +721,8 @@ app.post('/api/users/:accountId/workout-merges/:mergeId/undo', async (req, res) 
 });
 
 // Training plans: the server is the source of truth so MCP clients (Claude, ChatGPT) can create
-// and edit plans; the app keeps a local cache (TrainingPlanStore) and syncs here.
+// and edit plans. Progressa shows them (src/progressa-plans.js); Quantivita versions that still
+// have Training use the /api/users/:accountId/training-plans routes below on the same library.
 const planLocks = new Map();
 async function withPlanLock(accountId, operation) {
   const previous = planLocks.get(accountId) || Promise.resolve();
@@ -772,7 +774,9 @@ async function writePlanLibrary(accountId, library) {
 }
 /** Runs `change(library)` under the account's plan lock and persists `result.library`. */
 async function mutatePlanLibrary(accountId, change) {
-  return withPlanLock(accountId, async () => {
+  // Several accounts can share one user, and Progressa writes by user: they all wait for each other.
+  const pg = await postgresUserFor(accountId);
+  return withPlanLock(pg ? `user:${pg.userId}` : accountId, async () => {
     const result = change(await readPlanLibrary(accountId));
     if (result.library) await writePlanLibrary(accountId, result.library);
     return result;
@@ -816,6 +820,16 @@ for (const [action, apply] of [['accept', acceptProposal], ['dismiss', dismissPr
     } catch (error) { sendPlanError(res, error); }
   });
 }
+
+registerProgressaPlanRoutes(app, {
+  client: identityClient, bearerToken, sendPlanError, libraryForApp, normalizeLibrary, emptyLibrary,
+  mergeProgressaChanges, proposalActions: { accept: acceptProposal, dismiss: dismissProposal, undo: undoProposal },
+  readAccounts, writeAccounts, withPlanLock,
+  store: () => (storageMode === 'postgres' ? postgresStore() : null),
+  // First use of a bound account copies its files into the shared database.
+  importAccount: postgresUserFor,
+  onChange: (accountId) => macLive.notify(accountId, 'plan'),
+});
 
 app.get('/api/users/:accountId/health', async (request, response) => {
   response.json(withCalibratedStrain(await readUserData(request.params.accountId)));
@@ -1781,10 +1795,10 @@ function createQuantivitaMcpServer(accountId) {
       capabilities: { tools: {} },
       instructions: 'Health and workout data is read-only. Training plans: call get_plan_schema, then validate_plan (dry run) and show its preview; '
         + 'create drafts with create_plan or replace_plan (template form preferred) and edit with update_plan; edits to plans the user owns or reviewed '
-        + 'become proposals they accept in the Quantivita app. get_plan_events reports what the user did; get_week_progress gives the weekly goals calendar. '
+        + 'become proposals they accept in the Progressa app. get_plan_events reports what the user did; get_week_progress gives the weekly goals calendar. '
         + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). '
         + 'update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is '
-        + 'reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. '
+        + 'reviewed and the user turned on "assistant may schedule reviewed plans" in Progressa, otherwise it becomes a proposal. '
         + 'op: unschedule_plan removes its future sessions and puts it back to draft. '
         + 'Nutrition (Vitaplate): get_nutrition_plan and get_food_log read what the app uploaded; validate_nutrition_plan is a dry run and '
         + 'propose_nutrition_plan leaves a proposal the user accepts in Vitaplate. Nutrition numbers are an estimate, not medical advice.',
@@ -2008,7 +2022,7 @@ function createQuantivitaMcpServer(accountId) {
 // reviewed, even Claude's own draft. No tool writes to the log.
 
 const PLAN_CREATE_GUIDANCE =
-  'Before calling, show the plan to the user in the conversation and ask whether to put it in Quantivita. '
+  'Before calling, show the plan to the user in the conversation and ask whether to put it in Progressa. '
   + 'Use list_exercises first and reuse the user\'s exercise names. The plan arrives as a draft the user reviews in the app; '
   + 'it is never scheduled or logged by this tool.';
 
@@ -2112,7 +2126,7 @@ const planChangeJson = {
     + 'reorder_exercises {target, order: [names]}; move_session {sessionId, date: YYYY-MM-DD}. '
     + 'target = dayId, or dayName with optional weeks: [3,4,5] (default all weeks). '
     + 'schedule_plan must be the only change in the call, and only applies directly (mode=applied) when the plan has '
-    + 'already been reviewed AND the user turned on "assistant may schedule reviewed plans" in Quantivita — unlike every '
+    + 'already been reviewed AND the user turned on "assistant may schedule reviewed plans" in Progressa — unlike every '
     + 'other op, it is never applied directly on a plan that was never reviewed, even one this assistant created.',
   properties: { op: { type: 'string', enum: CHANGE_OPS } },
   required: ['op'],
@@ -2125,7 +2139,7 @@ function planToolDefinitions() {
   return [
     {
       name: 'list_plans', title: 'List training plans', annotations: readOnly,
-      description: 'List the user\'s Quantivita training plans with status, schedule range, progress and whether edits apply directly or as a proposal.',
+      description: 'List the user\'s training plans (shown in the Progressa app) with status, schedule range, progress and whether edits apply directly or as a proposal.',
       inputSchema: { type: 'object', properties: { status: { type: 'string', enum: ['draft', 'scheduled', 'archived'] } }, additionalProperties: false },
       zod: { status: z.enum(['draft', 'scheduled', 'archived']).optional() },
     },
@@ -2144,7 +2158,7 @@ function planToolDefinitions() {
     },
     {
       name: 'create_plan', title: 'Create training plan', annotations: write,
-      description: `Create a training plan in Quantivita as a draft for the user to review. ${PLAN_CREATE_GUIDANCE} `
+      description: `Create a training plan in Progressa as a draft for the user to review. ${PLAN_CREATE_GUIDANCE} `
         + 'Call get_plan_schema once and validate_plan first. Prefer the template form (templates + pattern + rules + overrides): '
         + 'the server expands it into every week. The explicit form (days with week + weekday) also works.',
       inputSchema: planInputSchema(),
@@ -2166,7 +2180,7 @@ function planToolDefinitions() {
     {
       name: 'replace_plan', title: 'Replace training plans', annotations: write,
       description: `Create a new draft that replaces existing plans. ${PLAN_CREATE_GUIDANCE} `
-        + 'Same input as create_plan plus replacesPlanIds. Nothing is archived yet: when the user keeps or schedules the new plan in Quantivita, '
+        + 'Same input as create_plan plus replacesPlanIds. Nothing is archived yet: when the user keeps or schedules the new plan in Progressa, '
         + 'the replaced plans are archived (their upcoming sessions removed). If the user deletes the new draft, nothing changes.',
       inputSchema: planInputSchema({ replacesPlanIds: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10 } }, ['replacesPlanIds']),
       zod: { ...planInputZod(), replacesPlanIds: z.array(z.string()).min(1) },
@@ -2191,7 +2205,7 @@ function planToolDefinitions() {
         + 'changes apply directly (mode=applied). On every other plan nothing changes yet: a proposal is created that the user accepts '
         + 'or dismisses in the app (mode=proposed); a newer proposal replaces an open one. Days that already happened are never changed. '
         + 'schedule_plan is the exception: it only applies directly once the plan is reviewed and the user turned on '
-        + '"assistant may schedule reviewed plans" in Quantivita — never on a plan that was never reviewed, even one this assistant created. '
+        + '"assistant may schedule reviewed plans" in Progressa — never on a plan that was never reviewed, even one this assistant created. '
         + 'Pass baseRevision from get_plan. Confirm the edits with the user in the conversation first.',
       inputSchema: {
         type: 'object',
@@ -2212,7 +2226,7 @@ function planToolDefinitions() {
     {
       name: 'delete_plan', title: 'Delete training plan', annotations: { ...write, destructiveHint: true },
       description: 'Permanently delete a training plan. Only works on a draft this assistant created that the user has not reviewed or '
-        + 'edited yet — every other plan must be archived instead (update_plan, op: archive_plan) or deleted by the user in Quantivita. '
+        + 'edited yet — every other plan must be archived instead (update_plan, op: archive_plan) or deleted by the user in Progressa. '
         + 'Pass baseRevision from get_plan. Confirm with the user first.',
       inputSchema: {
         type: 'object',
@@ -2424,7 +2438,7 @@ function planSchemaDocument() {
       'Always call validate_plan first and show its weeksOverview to the user.',
       'update_plan, op: schedule_plan {startDate?, replacesPlanIds?} puts the plan\'s sessions on the calendar (startDate must be a Monday, '
         + 'defaults to the plan\'s own startDate, else the next one); op: unschedule_plan takes them off and returns the plan to draft. schedule_plan only applies directly once '
-        + 'the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita — otherwise, like every other edit '
+        + 'the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Progressa — otherwise, like every other edit '
         + 'to a reviewed plan, it becomes a proposal the user accepts in the app.',
     ],
     example: PLAN_SCHEMA_EXAMPLE,
@@ -2432,7 +2446,7 @@ function planSchemaDocument() {
 }
 
 function planAppUrl(planId) {
-  return `quantivita://plans/${encodeURIComponent(planId)}`;
+  return `progressa://plans/${encodeURIComponent(planId)}`;
 }
 
 async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
@@ -2491,7 +2505,7 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
         unmappedExercises: result.plan.unmappedExercises || [], warnings: result.warnings,
         totalSessions: result.plan.days.length, weeksOverview: planWeekOverview(result.plan).map((w) => ({ week: w.week, sessions: w.sessions.length, strength: w.strengthSessions, runKm: w.runKm, rideMin: w.rideMin })),
         replacesPlanIds: result.plan.replacesPlanIds || [],
-        message: 'Saved as a draft in Quantivita → Training → Plans. The user reviews it there before scheduling.',
+        message: 'Saved as a draft in Progressa → Workouts → Plans. The user reviews it there before scheduling.',
       };
     }
     case 'delete_plan': {
@@ -2528,8 +2542,8 @@ async function callPlanTool(accountId, name, args = {}, clientInfo = null) {
           }
           : {}),
         message: result.mode === 'applied'
-          ? 'Draft updated in Quantivita.'
-          : 'Proposal sent to Quantivita. Nothing changes until the user accepts it in the app.',
+          ? 'Draft updated in Progressa.'
+          : 'Proposal sent to Progressa. Nothing changes until the user accepts it in the app.',
       };
     }
     default:
@@ -2693,8 +2707,8 @@ async function handleMcpMessage(message, accountId) {
             },
             instructions:
               'Quantivita healthdata MCP. Health and workout data is read-only: use search to find relevant days or workouts, then fetch by id for full detail. '
-              + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the app. '
-              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Quantivita, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft. Nutrition (Vitaplate): get_nutrition_plan, get_food_log, validate_nutrition_plan (dry run), propose_nutrition_plan (a proposal the user accepts in Vitaplate); an estimate, not medical advice.',
+              + 'Training plans can be created (create_plan, as a draft) and edited (update_plan); edits to plans the user owns become proposals they accept in the Progressa app. '
+              + 'delete_plan only removes an unreviewed draft this assistant created; archive any other plan instead (update_plan, op: archive_plan). update_plan, op: schedule_plan schedules the plan\'s sessions (startDate must be a Monday); it only applies directly once the plan is reviewed and the user turned on "assistant may schedule reviewed plans" in Progressa, otherwise it becomes a proposal. op: unschedule_plan removes its future sessions and puts it back to draft. Nutrition (Vitaplate): get_nutrition_plan, get_food_log, validate_nutrition_plan (dry run), propose_nutrition_plan (a proposal the user accepts in Vitaplate); an estimate, not medical advice.',
           }),
         };
       }

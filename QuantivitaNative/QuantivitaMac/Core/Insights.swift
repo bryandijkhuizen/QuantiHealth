@@ -8,6 +8,8 @@ struct Insight: Equatable, Identifiable {
     var score: Int
     var headline: String
     var evidence: String
+    /// Rests on a calculated value, such as an estimated 1RM.
+    var estimate = false
     /// The chart or table on the sport page that shows it.
     var target: String
     var linkLabel: String
@@ -16,6 +18,9 @@ struct Insight: Equatable, Identifiable {
 }
 
 enum Insights {
+    /// The lift that gets its own "flat for weeks" check.
+    static let mainLift = "Bench press"
+
     /// Every insight for a period, most important first.
     /// `page` and `filters` describe a sport page with an active filter (indoor, ice): that filter then applies to that sport.
     static func all(_ data: TrainingData, _ p: Period, page: Sport? = nil, filters: [Sport: (DashWorkout) -> Bool] = [:]) -> [Insight] {
@@ -101,6 +106,26 @@ enum Insights {
             }
         }
 
+        // The main lift staying within 2 kg for 4 weeks or more.
+        do {
+            let lifts = data.log.compactMap { w -> (Day, Double)? in
+                guard w.sport == .strength, w.day >= p.start, let rm = w.estimatedMax(of: mainLift), rm > 0 else { return nil }
+                return (w.day, rm)
+            }
+            var count = 0, lo = 1e9, hi = 0.0
+            for (_, rm) in lifts {
+                let l = min(lo, rm), h = max(hi, rm)
+                if h - l > 2 { break }
+                lo = l; hi = h; count += 1
+            }
+            let weeks = count > 0 ? (lifts[0].0 - lifts[count - 1].0) / 7 : 0
+            if weeks >= 4 {
+                out.append(Insight(sport: .strength, score: 75, headline: "\(mainLift) has been flat for \(weeks) weeks.",
+                                   evidence: "Estimated 1RM stayed between \(Fmt.plain(lo)) and \(Fmt.plain(hi)) kg from \(fmt.span(lifts[count - 1].0, lifts[0].0)).",
+                                   estimate: true, target: "rm", linkLabel: "See estimated 1RM"))
+            }
+        }
+
         // Best laps on ice getting quicker: first three sessions against the last three.
         do {
             let ice = cur(.skating).filter { $0.onIce == true && $0.bestLapSeconds != nil }
@@ -111,6 +136,36 @@ enum Insights {
                                        evidence: "The best lap averaged \(Fmt.num(oldest, 1)) s in your first three sessions of this period and \(Fmt.num(newest, 1)) s in the last three.",
                                        target: "best", linkLabel: "See best laps"))
                 }
+            }
+        }
+
+        // The exercise whose estimated 1RM rose the most (over 3%, with at least 4 sessions).
+        do {
+            let sessions = cur(.strength)
+            var names: [String] = []
+            for w in sessions { for e in w.exercises ?? [] where e.name != mainLift && !names.contains(e.name) { names.append(e.name) } }
+            var top: (name: String, first: (Day, Double), last: (Day, Double), rise: Double)?
+            for name in names {
+                let history = sessions.compactMap { w in w.estimatedMax(of: name).map { (w.day, $0) } }
+                guard history.count >= 4, let newest = history.first, let oldest = history.last, oldest.1 > 0 else { continue }
+                let rise = newest.1 / oldest.1 - 1
+                if top == nil || rise > top!.rise { top = (name, oldest, newest, rise) }
+            }
+            if let t = top, t.rise > 0.03 {
+                out.append(Insight(sport: .strength, score: 55, headline: "\(t.name) went up the most.",
+                                   evidence: "Estimated 1RM went from \(Fmt.plain(t.first.1)) kg on \(fmt.date(t.first.0)) to \(Fmt.plain(t.last.1)) kg on \(fmt.date(t.last.0)).",
+                                   estimate: true, target: "lifts", linkLabel: "See exercises"))
+            }
+        }
+
+        // Weeks with fewer than two strength sessions.
+        do {
+            let weeks = data.buckets(cur(.strength), p, unit: .week).filter { !$0.partial }
+            let thin = weeks.filter { $0.workouts.count < 2 }
+            if weeks.count > 3, let last = thin.last, Double(thin.count) <= Double(weeks.count) / 2 {
+                out.append(Insight(sport: .strength, score: 45, headline: "You trained strength less than twice in \(Fmt.plural(thin.count, "week")).",
+                                   evidence: "That is \(thin.count) of the \(weeks.count) full weeks in this period. The latest was the week of \(fmt.date(last.start)).",
+                                   target: "muscle", linkLabel: "See sets per muscle group"))
             }
         }
 

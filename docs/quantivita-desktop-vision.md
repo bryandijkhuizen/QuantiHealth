@@ -307,9 +307,6 @@ The available widgets and metrics should depend on the workout type and availabl
 
 #### Strength training
 
-> 2026-12-30: strength progress and plans live in Progressa. Quantivita shows strength
-> workouts in the log and in the totals only (`docs/progressa-integration.md` §11).
-
 Integrate exercise-level data from Progressa.
 
 - Exercises

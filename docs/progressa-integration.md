@@ -1158,25 +1158,54 @@ environment or a new app target.
 
 Phase H (clean-up) needs separate approval.
 
+### 10.13 Training plans in Progressa (built 2026-12-30)
+
+Training belongs in Progressa, health in Quantivita. Both apps, and AI assistants, use the same
+stored library (`quantivita_plan_libraries`); nothing is copied or converted.
+
+**Sign-in.** Progressa sends its Supabase access token to the Quantivita server
+(`/api/progressa/training-plans`, `src/progressa-plans.js`). The server asks Supabase whose token
+it is and uses only that user id; no account id is sent, so there is none to guess. Without a
+Quantivita account, or without Sign in with Apple, a user simply gets a library of their own. A
+user whose Apple identity matches a Quantivita account that is not linked yet is linked on first
+use, so older plans appear. In `json` storage mode the routes answer 503.
+
+**Sync.** Progressa keeps a protected copy per user and uploads only what changed since the last
+answer. A plan is saved only when its `revision` is the current one; otherwise the server's plan
+stays and the app says so. An offline phone or an old library can therefore not overwrite newer
+plans. The Quantivita routes keep working on the same library.
+
+**Linking an Apple sign-in later.** `20261230_progressa_plan_merge.sql` lets
+`quantivita_merge_apple_user` join two plan libraries. Without it, linking is refused when the
+other user already has plans; nothing else depends on it. Not applied to production.
+
+**Order.** Server first, then Progressa, then the removal of training from Quantivita.
+
+**Open.** Deleting the Quantivita account also deletes this shared library.
+
 ## 11. Training lives in Progressa, health in Quantivita (2026-12-30)
 
 The user decided that training belongs in Progressa and health in Quantivita. Both apps keep
 sharing one account and one database, so no data moves: plans and workouts already live on
 the server.
 
-Release order: server, Progressa with plans in TestFlight, then the Quantivita version
-without Training.
+Release order: server, Progressa with all training features in TestFlight, then the Quantivita
+version without Training.
 
-**Removed from Quantivita (iPhone, Mac):** the Health/Training switch, plans, calendar and
+**Removed from Quantivita on the iPhone:** the Health/Training switch, plans, calendar and
 proposals, logging strength workouts, live outdoor recording on the iPhone with its Live
-Activity, strength progress, performance and Progress Index, linking a workout to Apple
-Health by hand, and the plan and strength pages on the Mac.
+Activity, strength progress, performance and Progress Index, and linking a workout to
+Apple Health by hand.
 
 **Kept:** the log and workout details, including strength workouts from Progressa with their
 exercises and sets (read-only; name and times can be corrected), training load, merging,
 Strava, HealthKit sync, Mind and the vitals widgets. A Progressa workout without a matching
 Health activity gets its own row in the log (`AppModel.logWorkouts`) and stays out of the
 scores. You → Progressa opens the app.
+
+**Mac:** keeps the Plan and Strength pages, the week plan, the strength insights and the exercises
+of a workout. It reads them from the shared account and changes nothing: plans are made and
+workouts are logged in Progressa.
 
 **Apple Watch:** still records a run or a strength workout by itself and saves it to Apple
 Health. Exercises and sets are not shown there any more; `ProgressaWorkoutLinker` pairs the
@@ -1190,4 +1219,4 @@ recording with the workout logged in Progressa by start time.
   opens it, to save typed sets, continue in Progressa or finish it.
 
 **Server:** `/training/*` and `/training-plans` stay. Older Quantivita versions and the
-handoff use them, and so does Progressa.
+handoff use them. The Mac reads plans and strength workouts through `/mac/*`.

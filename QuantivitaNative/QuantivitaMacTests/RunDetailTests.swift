@@ -56,4 +56,26 @@ final class RunDetailTests: XCTestCase {
         XCTAssertFalse(detail.isSample)
         XCTAssertEqual(try WorkoutDetail.decode(Data("{}".utf8)), WorkoutDetail())
     }
+
+    func testPlanProgressAndWeekNumber() {
+        let sessions: [PlanSession?] = [PlanSession(sport: .strength, title: "Upper body", seconds: 3600), PlanSession(sport: .running, title: "Easy run", seconds: 2400, km: 7),
+                                        nil, PlanSession(sport: .running, title: "Tempo run", seconds: 2700, km: 8), nil, nil, nil]
+        let monday = DayMath.day(2026, 12, 21)
+        let done = DashWorkout(id: "run", sport: .running, day: monday + 1, startMinute: 480, title: "Easy run", seconds: 2465, distanceKm: 7.1)
+        let data = TrainingData(log: [done], today: monday + 3, asOf: monday + 3, trackingStart: monday - 100)
+        let week = PlanWeek(monday: monday, phase: "Base", days: sessions)
+        let progress = PlanStats.progress(WeekPlan.days(week, data: data))
+        XCTAssertEqual(progress.map(\.sport), [.strength, .running])
+        XCTAssertEqual(progress[1], .init(sport: .running, plannedSeconds: 5100, doneSeconds: 2465, sessions: 2, doneSessions: 1))
+        XCTAssertEqual(progress[0].doneSeconds, 0)
+        XCTAssertEqual(PlanStats.seconds(week), 8700)
+
+        let goal = PlanGoal(name: "Half marathon", raceDay: monday + 118, targetSeconds: 6600, startDay: monday, phases: [.init(name: "Base", weeks: 4), .init(name: "Build", weeks: 6)])
+        XCTAssertEqual(PlanStats.weekNumber(goal, today: monday + 3), 1)
+        XCTAssertEqual(PlanStats.weekNumber(goal, today: monday + 7), 2)
+        XCTAssertNil(PlanStats.weekNumber(goal, today: monday - 1))
+        XCTAssertNil(PlanStats.weekNumber(goal, today: monday + 70))
+        // No half marathon was run yet: there is nothing to compare the goal with.
+        XCTAssertNil(PlanStats.gap(goal, data: data))
+    }
 }

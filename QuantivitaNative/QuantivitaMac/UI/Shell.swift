@@ -38,9 +38,11 @@ struct RootView: View {
             case .overview: OverviewPage(sample: dashboard)
             case .sport(.running): RunningPage(sample: dashboard)
             case .sport(.cycling): CyclingPage(sample: dashboard)
+            case .sport(.strength): StrengthPage(sample: dashboard)
             case .sport(.skating): SkatingPage(sample: dashboard)
             case .sport(.swimming): SwimmingPage(sample: dashboard)
-            case .workouts, .sport(.strength): WorkoutsPage(sample: dashboard)
+            case .workouts: WorkoutsPage(sample: dashboard)
+            case .plan: PlanPage(sample: dashboard)
             case .body: BodyPage(sample: dashboard)
             case .heart: HeartPage(sample: dashboard)
             case .nutrition: NutritionPage(sample: dashboard)
@@ -81,8 +83,9 @@ struct Sidebar: View {
             .padding(.horizontal, 8).padding(.top, 34).padding(.bottom, 14)
 
             item(.overview, "square.grid.2x2")
+            item(.plan, "calendar")
             Text("Sports").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
-            ForEach(Sport.allCases.filter(\.hasPage)) { sport in
+            ForEach(Sport.allCases) { sport in
                 item(.sport(sport), sport.symbol)
             }
             Text("Log").labelStyle().padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 4)
@@ -197,7 +200,7 @@ struct StaleBanner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(SyncLine.staleTitle(since)).font(QVFont.head(20)).foregroundStyle(QV.ink).accessibilityAddTraits(.isHeader)
-                Text("Workouts after that are missing here, so totals and insights may be incomplete. Open Quantivita on your iPhone to send them.")
+                Text("Workouts after that are missing here, so totals, insights and this week's plan may be incomplete. Open Quantivita on your iPhone to send them.")
                     .font(QVFont.text()).foregroundStyle(QV.muted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)

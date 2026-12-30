@@ -1,7 +1,5 @@
 # Quantivita voor Mac: bevindingen en bouwplan (stap 0)
 
-> 30 december 2026: de pagina's Plan en Strength zijn vervallen; training zit in Progressa (`docs/progressa-integration.md` §11).
-
 Stand: 24 december 2026. Er is nog niets gebouwd. Dit hoort bij `BUILD_PROMPT.md` en het prototype in `prototype/`.
 
 Het onderzoek is gedaan door de code te lezen. Er is niets gecompileerd voor macOS en niets gemeten op een toestel. De lokale `develop` liep 41 commits achter op `origin/develop`; waar dat verschil maakt (dagrijen, serverversie 0.21.1) volgt dit document `origin/develop`.

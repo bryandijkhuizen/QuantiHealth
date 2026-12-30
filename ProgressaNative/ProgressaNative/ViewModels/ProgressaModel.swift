@@ -7,10 +7,16 @@ import UIKit
 final class ProgressaModel: ObservableObject {
     enum ProfileState: Equatable { case loading, required, complete, failed }
 
-    @Published var session: ProgressaSession?
+    @Published var session: ProgressaSession? { didSet { plans.open(userId: session?.userId) } }
     /// True when this launch restored a session saved by an earlier run (not a fresh install).
     @Published private(set) var launchedWithSavedSession = false
-    @Published var profile: ProgressaProfile?
+    @Published var profile: ProgressaProfile? {
+        didSet { if let profile, profile != oldValue, profile.userId == session?.userId { workoutCache.saveProfile(profile) } }
+    }
+    /// The user's training plans, with a sync of their own.
+    let plans: PlansModel
+    /// A plan opened from a progressa://plans/<id> link.
+    @Published var linkedPlan: LinkedPlan?
     @Published var profileState: ProfileState = .loading
     @Published var workouts: [ProgressaWorkout] = [] { didSet { liveActivity.sync(activeWorkout) } }
     @Published var workoutRoute: String?
@@ -55,6 +61,7 @@ final class ProgressaModel: ObservableObject {
         routineService: any ProgressaRoutineServing = ProgressaRoutineService(),
         healthKitService: ProgressaHealthKitService = ProgressaHealthKitService(),
         healthMetadataService: ProgressaHealthMetadataService = ProgressaHealthMetadataService(),
+        plans: PlansModel? = nil,
         openURL: @escaping (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
         self.openURL = openURL
@@ -66,6 +73,9 @@ final class ProgressaModel: ObservableObject {
         self.routineService = routineService
         self.healthKitService = healthKitService
         self.healthMetadataService = healthMetadataService
+        self.plans = plans ?? PlansModel()
+        self.plans.session = { [weak self] refresh in await self?.validWorkoutSession(forceRefresh: refresh) }
+        self.plans.onMessage = { [weak self] in self?.message = $0 }
     }
 
     func bootstrap() async {
@@ -73,7 +83,10 @@ final class ProgressaModel: ObservableObject {
         launchedWithSavedSession = session != nil
         if let current = session {
             do {
-                let valid = current.expiresAt.timeIntervalSinceNow < 300 ? try await client.refresh(current) : current
+                var valid = current
+                // Without a connection the saved sign-in stays, and what is on the phone can be read.
+                do { if current.expiresAt.timeIntervalSinceNow < 300 { valid = try await client.refresh(current) } }
+                catch where !Self.isSignInRefused(error) {}
                 try sessions.save(valid)
                 session = valid
                 loadCachedWorkouts(userId: valid.userId)
@@ -192,6 +205,11 @@ final class ProgressaModel: ObservableObject {
             updateProfileState()
             if profileState == .complete { await refreshWorkouts() }
         } catch {
+            if error is URLError, let cached = workoutCache.loadProfile(userId: session.userId), cached.isComplete(appleUser: session.isAppleUser) {
+                profile = cached
+                profileState = .complete
+                return
+            }
             profileState = .failed
             message = "Your profile could not be loaded. \(friendly(error))"
         }
@@ -251,7 +269,7 @@ final class ProgressaModel: ObservableObject {
     func deleteAccount() async -> Bool {
         guard let session else { return false }
         isLoading = true; defer { isLoading = false }
-        do { try await client.deleteAccount(session: session); signOut(); return true }
+        do { try await client.deleteAccount(session: session); plans.forget(); signOut(); return true }
         catch { message = "Account deletion failed. \(friendly(error))"; return false }
     }
 
@@ -262,6 +280,7 @@ final class ProgressaModel: ObservableObject {
         profile = nil
         profileState = .loading
         workoutRoute = nil
+        linkedPlan = nil
         workouts = []
         routines = []
         routineDetails = [:]
@@ -608,6 +627,36 @@ final class ProgressaModel: ObservableObject {
         }
     }
 
+    /// The exercises from the library that carry these names, by the name in the plan.
+    func matchExercises(_ names: [String]) async throws -> [String: ProgressaExerciseLibraryItem] {
+        guard let session = await validWorkoutSession() else { throw URLError(.userAuthenticationRequired) }
+        var matches: [String: ProgressaExerciseLibraryItem] = [:]
+        for name in Set(names) {
+            matches[name] = try await workoutService.fetchExercises(query: name, session: session)
+                .first { PlannedWorkout.sameName($0.name, name) }
+        }
+        return matches
+    }
+
+    /// Starts a normal workout with the planned exercises and sets. The plan itself stays as it is.
+    func startPlannedWorkout(_ training: PlannedTraining, exercises: [String: ProgressaExerciseLibraryItem]) async -> String? {
+        guard activeWorkout == nil else { message = "Finish your current workout before starting a planned one."; return nil }
+        guard let session = await validWorkoutSession() else {
+            if self.session != nil { message = "Starting a planned workout needs a connection." }
+            return nil
+        }
+        var inputs: [ProgressaExerciseInput] = []
+        for planned in training.exercises {
+            guard let exercise = exercises[planned.exerciseName] else {
+                message = "Choose an exercise for “\(planned.exerciseName)” first."
+                return nil
+            }
+            let previous = (try? await workoutService.previousSetStructure(exercise.id, session: session)) ?? []
+            inputs.append(ProgressaExerciseInput(exercise: exercise, sets: PlannedWorkout.sets(for: planned, previous: previous)))
+        }
+        return await createWorkout(title: training.title, createdAt: .now, exercises: inputs)
+    }
+
     @discardableResult
     func saveWorkoutTiming(id: String, startedAt: Date, endedAt: Date?) async -> Bool {
         guard !isChangingWorkout else { return false }
@@ -797,6 +846,10 @@ final class ProgressaModel: ObservableObject {
             workoutRoute = id
             return
         }
+        if url.scheme == "progressa", url.host == "plans", let id = url.pathComponents.dropFirst().first {
+            linkedPlan = LinkedPlan(id: id)
+            return
+        }
         if url.scheme == "progressa", url.host == "reset-callback" {
             Task { await beginPasswordRecovery(url) }
             return
@@ -898,10 +951,18 @@ final class ProgressaModel: ObservableObject {
             return refreshed
         } catch {
             sessionRefreshTask = nil
-            message = "Your session expired. Sign in again."
-            signOut()
+            // Only a refusal ends the sign-in; without a connection it is tried again later.
+            if Self.isSignInRefused(error) {
+                message = "Your session expired. Sign in again."
+                signOut()
+            }
             return nil
         }
+    }
+
+    private static func isSignInRefused(_ error: Error) -> Bool {
+        if case let ProgressaClientError.server(code, _) = error { return [400, 401, 403].contains(code) }
+        return false
     }
 
     private func replaceMeasurement(_ measurement: ProgressaMeasurement) {

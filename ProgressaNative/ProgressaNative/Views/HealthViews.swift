@@ -225,9 +225,17 @@ struct WorkoutRecordingView: View {
     @EnvironmentObject private var model: ProgressaModel
     @Environment(\.dismiss) private var dismiss
     @StateObject private var recorder = WorkoutLocationRecorder()
-    @State private var activity: RecordingActivity = .run
+    @State private var activity: RecordingActivity
     @State private var saving = false
+    /// What a planned session asks for, such as "8 km · Zone 2".
+    private let target: String?
     let onSaved: (Date) -> Void
+
+    init(activity: RecordingActivity = .run, target: String? = nil, onSaved: @escaping (Date) -> Void) {
+        _activity = State(initialValue: activity)
+        self.target = target
+        self.onSaved = onSaved
+    }
 
     var body: some View {
         NavigationStack {
@@ -249,6 +257,10 @@ struct WorkoutRecordingView: View {
                 Picker("Activity", selection: $activity) {
                     ForEach(RecordingActivity.allCases) { Label($0.rawValue, systemImage: $0.systemImage).tag($0) }
                 }.pickerStyle(.segmented).disabled(recorder.phase != .idle)
+                if let target {
+                    Label(target, systemImage: "target").font(PGFont.headline()).foregroundStyle(PGColor.ink)
+                        .multilineTextAlignment(.center)
+                }
 
                 HStack(spacing: 28) {
                     stat("Time", durationText(recorder.elapsed))

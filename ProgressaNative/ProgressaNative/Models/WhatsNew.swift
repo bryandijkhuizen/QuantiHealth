@@ -18,6 +18,28 @@ struct WhatsNewRelease: Equatable {
 /// to TestFlight / the App Store; a version without an entry shows no sheet.
 enum WhatsNewCatalog {
     static let releases: [WhatsNewRelease] = [
+        WhatsNewRelease(version: "2.11.0", items: [
+            WhatsNewItem(
+                symbol: "person.2",
+                title: "Train with friends",
+                detail: "Find people, send a request or share your invite link. New accounts are private: you decide who follows you."
+            ),
+            WhatsNewItem(
+                symbol: "bubble.left.and.bubble.right",
+                title: "A new feed",
+                detail: "Share a finished workout, with a photo if you like. Like, comment and reply. Your heart rate and calories are never shown to others."
+            ),
+            WhatsNewItem(
+                symbol: "bell",
+                title: "Notifications work again",
+                detail: "See who liked, commented or wants to follow you, and choose what you hear about."
+            ),
+            WhatsNewItem(
+                symbol: "hand.raised",
+                title: "You are in control",
+                detail: "Block or mute someone, or report a post, comment or person."
+            ),
+        ]),
         WhatsNewRelease(version: "2.10.0", items: [
             WhatsNewItem(
                 symbol: "dumbbell",

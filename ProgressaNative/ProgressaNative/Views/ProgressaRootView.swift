@@ -1,4 +1,5 @@
 import AuthenticationServices
+import Combine
 import CryptoKit
 import Security
 import SwiftUI
@@ -240,6 +241,7 @@ private struct ProgressaTabs: View {
     @State private var keyboardVisible = false
     @State private var isRecording = false
     @State private var showingRecorder = false
+    @State private var isOnWatch = false
 
     /// A workout in progress stays one tap away. The Workouts tab has its own card for a strength workout.
     private var showsResumeBar: Bool { isRecording || (model.activeWorkout != nil && selection != 1) }
@@ -262,10 +264,11 @@ private struct ProgressaTabs: View {
         }
         // The pill floats over the tabs; screens reserve its height through `pgTabBarInset`
         // so list ends and bottom bars (such as Finish workout) stay above it.
-        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset + (showsResumeBar ? LiveResumeBar.height : 0))
+        .environment(\.pgTabBarInset, keyboardVisible ? 0 : PGMetrics.tabBarInset + (showsResumeBar || isOnWatch ? LiveResumeBar.height : 0))
         .overlay(alignment: .bottom) {
             if !keyboardVisible {
                 VStack(spacing: 8) {
+                    if !showsResumeBar, let watch = model.live.watch { WatchLiveBar(watch: watch) }
                     if showsResumeBar {
                         LiveResumeBar(outdoor: model.live.outdoor, rest: model.live.rest, workout: model.activeWorkout) { model.workoutRoute = model.activeWorkout?.id }
                     }
@@ -279,6 +282,9 @@ private struct ProgressaTabs: View {
         .onAppear { if model.workoutRoute != nil { selection = 1 } }
         .sheet(item: $model.linkedPlan) { PlanLinkSheet(planId: $0.id) }
         .onReceive(model.live.outdoor.$phase) { isRecording = $0 != .idle }
+        .onReceive(model.live.watch?.objectWillChange.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) {
+            DispatchQueue.main.async { isOnWatch = model.live.watch?.outdoorOnWatch != nil }
+        }
         .onReceive(model.live.outdoor.$isPresented) { showingRecorder = $0 }
         .fullScreenCover(isPresented: $showingRecorder, onDismiss: { model.live.outdoor.isPresented = false }) {
             OutdoorRecordingView(outdoor: model.live.outdoor, heartRate: model.live.heartRate)

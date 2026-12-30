@@ -48,8 +48,14 @@
       "currentVersion": "2.8.0",
       "bundleIdentifier": "com.bryandijkh.progressa",
       "extensionBundleIdentifiers": [
-        "com.bryandijkh.progressa.liveactivity"
+        "com.bryandijkh.progressa.liveactivity",
+        "com.bryandijkh.progressa.watchkitapp"
       ],
+      "extensionCapabilities": {
+        "com.bryandijkh.progressa.watchkitapp": [
+          "HEALTHKIT"
+        ]
+      },
       "teamId": "85RT3VH5D8",
       "testCommand": "bash ../scripts/test_progressa_native.sh",
       "whatsNew": "ProgressaNative/ProgressaNative/Models/WhatsNew.swift"

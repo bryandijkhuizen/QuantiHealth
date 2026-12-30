@@ -6,6 +6,10 @@ import Foundation
 @MainActor
 enum LiveWorkoutPreview {
     static let isActive = ProcessInfo.processInfo.arguments.contains("--live-preview")
+    /// `--watch` connects the made-up workout to the Apple Watch app on a paired simulator, with the real Apple Health there.
+    static let usesWatch = ProcessInfo.processInfo.arguments.contains("--watch")
+
+    private static let session = ProgressaSession(accessToken: "preview", refreshToken: "preview", userId: "preview", expiresAt: .distantFuture)
 
     static func makeModel() -> ProgressaModel {
         // Other tabs have services of their own; nothing in a preview may reach a server.
@@ -14,13 +18,16 @@ enum LiveWorkoutPreview {
         defaults.removePersistentDomain(forName: "progressa.live-preview")
         let cache = WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent("live-preview"))
         let live = LiveWorkoutModel(
-            defaults: defaults, heartRateSource: PreviewHeartRate(), healthStore: PreviewHealthStore(), outdoor: OutdoorSession(usesGPS: false)
+            defaults: defaults, heartRateSource: usesWatch ? nil : PreviewHeartRate(), healthStore: usesWatch ? StrengthHealthStore() : PreviewHealthStore(), outdoor: OutdoorSession(usesGPS: false),
+            watch: usesWatch ? PhoneWatchLink(transport: WatchConnectivityTransport.shared, defaults: defaults) : nil
         )
-        return ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live)
+        let model = ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live)
+        model.session = session // at once: the watch can ask before the first screen is there
+        return model
     }
 
     static func start(_ model: ProgressaModel) async {
-        model.session = ProgressaSession(accessToken: "preview", refreshToken: "preview", userId: "preview", expiresAt: .distantFuture)
+        model.session = session
         model.profile = ProgressaProfile(userId: "preview", fullName: "Sam Example", country: "NL", birthdate: Date(timeIntervalSince1970: 0))
         model.profileState = .complete
         await model.refreshWorkouts()
@@ -73,7 +80,19 @@ private final class PreviewWorkoutService: ProgressaWorkoutServing {
     func fetchWorkout(id: String, session: ProgressaSession) async throws -> ProgressaWorkout? { workouts.first { $0.id == id } }
 
     func createWorkout(title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
-        let workout = ProgressaWorkout(id: UUID().uuidString, title: title, createdAt: createdAt, exercises: [], startedAt: createdAt)
+        try await createWorkout(id: UUID().uuidString, title: title, createdAt: createdAt, session: session)
+    }
+
+    func addExercise(_ input: ProgressaExerciseInput, workoutId: String, sortOrder: Int, session: ProgressaSession) async throws -> ProgressaExercise {
+        try connect()
+        guard let index = workouts.firstIndex(where: { $0.id == workoutId }) else { throw ProgressaClientError.invalidResponse }
+        let exercise = ProgressaExercise(id: input.blockId ?? UUID().uuidString, exerciseId: input.exercise.id, name: input.exercise.name, weightType: input.exercise.weightType, sortOrder: sortOrder, sets: [])
+        workouts[index].exercises.append(exercise)
+        return exercise
+    }
+
+    func createWorkout(id: String, title: String, createdAt: Date, session: ProgressaSession) async throws -> ProgressaWorkout {
+        let workout = ProgressaWorkout(id: id, title: title, createdAt: createdAt, exercises: [], startedAt: createdAt)
         workouts.append(workout)
         return workout
     }

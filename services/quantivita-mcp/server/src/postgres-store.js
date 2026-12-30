@@ -8,7 +8,7 @@
 // whole history. The assembled documents are cached per user and handed out as clones.
 // This assumes one server instance, which is how the home server runs today.
 import crypto from 'node:crypto';
-import { withTimeout, wrapError, buildHealthMetadataRow } from './shared-db.js';
+import { ID_CHUNK, withTimeout, wrapError, buildHealthMetadataRow } from './shared-db.js';
 
 const PAGE_SIZE = 1000; // PostgREST/Supabase max rows per response by default
 const WRITE_CHUNK = 100;
@@ -275,7 +275,7 @@ export function createPostgresStore(client, { timeoutMs = 15000, now = () => new
     const detailRows = [];
     const copyTargets = [...new Set(workoutDiff.changed.map((id) => progressaRowId(workoutById.get(id))).filter(Boolean))];
     const existingProgressaRows = new Set();
-    for (const chunk of chunks(copyTargets)) {
+    for (const chunk of chunks(copyTargets, ID_CHUNK)) {
       const rows = await run(client.from('workouts').select('id').eq('user_id', userId).in('id', chunk), 'workouts read');
       for (const row of rows || []) existingProgressaRows.add(String(row.id).toLowerCase());
     }

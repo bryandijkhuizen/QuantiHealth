@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { normalizeProgressaWorkouts } from '../src/progressa-normalize.js';
 import test from 'node:test';
 import {
+  ID_CHUNK,
   isProgressaLinked,
   selectLinkedWorkouts,
   buildNormalizeInputRows,
@@ -189,6 +190,37 @@ test('readSharedWorkoutsWithClient assembles workouts, health metadata and sets 
   const workoutsCall = client.calls.find((c) => c.table === 'workouts');
   assert.deepEqual(workoutsCall.ops.find((op) => op[0] === 'eq'), ['eq', 'user_id', 'u1']);
   assert.deepEqual(workoutsCall.ops.find((op) => op[0] === 'is'), ['is', 'quantivita_workout_id', null], 'own workouts left out');
+});
+
+test('readSharedWorkoutsWithClient reads a long history in groups small enough for the proxy', async () => {
+  const ids = Array.from({ length: ID_CHUNK * 2 + 32 }, (_, index) => `w${index}`);
+  const client = createFakeClient(({ table, ops }) => {
+    if (table === 'workouts') {
+      return { data: ids.map((id) => ({ id, title: id, created_at: '2026-07-01T10:00:00Z' })), error: null };
+    }
+    const group = ops.find(([op]) => op === 'in')[2];
+    assert.ok(group.length <= ID_CHUNK);
+    if (table !== 'sets') return { data: [], error: null };
+    return {
+      data: group.flatMap((id) => [1, 2].map((reps) => ({
+        id: `${id}-${reps}`, workout_id: id, exercise_id: 'e1', weight_kg: 50, reps, exercises: { id: 'e1', name: 'Bench Press' },
+      }))),
+      error: null,
+    };
+  });
+  const result = await readSharedWorkoutsWithClient(client, 'u1', { limit: 200, linkedOnly: false });
+  assert.deepEqual(new Set(result.map((workout) => workout.id)), new Set(ids.map((id) => `progressa:${id}`)));
+  for (const workout of result) assert.deepEqual(workout.progressaDetails.exercises[0].sets.map((set) => set.reps), [1, 2]);
+});
+
+test('readSharedWorkoutsWithClient fails when one group cannot be read', async () => {
+  const ids = Array.from({ length: ID_CHUNK + 1 }, (_, index) => `w${index}`);
+  const client = createFakeClient(({ table, ops }) => {
+    if (table === 'workouts') return { data: ids.map((id) => ({ id })), error: null };
+    const last = ops.find(([op]) => op === 'in')[2].includes(ids.at(-1));
+    return last ? { data: null, error: { message: '502 Bad Gateway' } } : { data: [], error: null };
+  });
+  await assert.rejects(readSharedWorkoutsWithClient(client, 'u1', { limit: 200, linkedOnly: false }), { status: 500 });
 });
 
 test('readSharedWorkoutsWithClient returns [] when there are no workouts at all', async () => {

@@ -31,6 +31,7 @@ protocol ProgressaWorkoutServing {
     func fetchExercises(query: String, session: ProgressaSession) async throws -> [ProgressaExerciseLibraryItem]
     func lastWeightForExercise(_ exerciseId: String, session: ProgressaSession) async throws -> Double?
     func previousSetStructure(_ exerciseId: String, session: ProgressaSession) async throws -> [ProgressaSetInput]
+    func previousSets(_ exerciseId: String, before workout: ProgressaWorkout, session: ProgressaSession) async throws -> [ProgressaSetInput]
     func createCustomExercise(name: String, weightType: ProgressaWeightType, session: ProgressaSession) async throws -> ProgressaExerciseLibraryItem
     func renameCustomExercise(id: String, name: String, session: ProgressaSession) async throws
     func updateCustomExerciseWeightType(id: String, weightType: ProgressaWeightType, session: ProgressaSession) async throws
@@ -50,6 +51,7 @@ extension ProgressaWorkoutServing {
     func fetchExercises(query: String, session: ProgressaSession) async throws -> [ProgressaExerciseLibraryItem] { throw ProgressaClientError.configuration }
     func lastWeightForExercise(_ exerciseId: String, session: ProgressaSession) async throws -> Double? { nil }
     func previousSetStructure(_ exerciseId: String, session: ProgressaSession) async throws -> [ProgressaSetInput] { [] }
+    func previousSets(_ exerciseId: String, before workout: ProgressaWorkout, session: ProgressaSession) async throws -> [ProgressaSetInput] { [] }
     func createCustomExercise(name: String, weightType: ProgressaWeightType, session: ProgressaSession) async throws -> ProgressaExerciseLibraryItem { throw ProgressaClientError.configuration }
     func renameCustomExercise(id: String, name: String, session: ProgressaSession) async throws { throw ProgressaClientError.configuration }
     func updateCustomExerciseWeightType(id: String, weightType: ProgressaWeightType, session: ProgressaSession) async throws { throw ProgressaClientError.configuration }
@@ -344,13 +346,25 @@ final class ProgressaClient: ProgressaWorkoutServing {
 
     /// Suggest only the latest occurrence, never combine repeated blocks in a workout.
     func previousSetStructure(_ exerciseId: String, session: ProgressaSession) async throws -> [ProgressaSetInput] {
+        try await latestSets(exerciseId, filter: [], session: session)
+    }
+
+    /// The sets of the last time before this workout. During a workout its own sets are the most recent ones.
+    func previousSets(_ exerciseId: String, before workout: ProgressaWorkout, session: ProgressaSession) async throws -> [ProgressaSetInput] {
+        try await latestSets(exerciseId, filter: [
+            .init(name: "workout_id", value: "neq.\(workout.id)"),
+            .init(name: "created_at", value: "lt.\(ISO8601DateFormatter().string(from: workout.startedAt ?? workout.createdAt))"),
+        ], session: session)
+    }
+
+    private func latestSets(_ exerciseId: String, filter: [URLQueryItem], session: ProgressaSession) async throws -> [ProgressaSetInput] {
         let latest = try await restRows(table: "sets", query: [
             .init(name: "select", value: "workout_id,exercise_block_id"),
             .init(name: "user_id", value: "eq.\(session.userId)"),
             .init(name: "exercise_id", value: "eq.\(exerciseId)"),
             .init(name: "order", value: "created_at.desc"),
             .init(name: "limit", value: "1"),
-        ], session: session)
+        ] + filter, session: session)
         guard let workoutId = latest.first?["workout_id"] as? String else { return [] }
         let blockID = latest.first?["exercise_block_id"] as? String
         let rows = try await restRows(table: "sets", query: [
@@ -450,14 +464,16 @@ final class ProgressaClient: ProgressaWorkoutServing {
     func addSet(
         _ input: ProgressaSetInput, workoutId: String, block: ProgressaExercise, session: ProgressaSession
     ) async throws -> ProgressaWorkoutSet {
+        var body: [String: Any] = [
+            "user_id": session.userId, "workout_id": workoutId, "exercise_id": block.exerciseId,
+            "exercise_block_id": block.id, "base_weight_kg": NSNull(), "weight_kg": input.weightKg as Any,
+            "reps": input.reps as Any, "rir": input.rir as Any, "side": normalizedSide(input.side) as Any,
+            "is_warmup": input.isWarmup,
+        ]
+        if let id = input.id { body["id"] = id }
         let rows = try await restMutation(
             table: "sets", method: "POST", query: [.init(name: "select", value: "id,base_weight_kg,weight_kg,reps,rir,side,is_warmup,created_at")],
-            body: [[
-                "user_id": session.userId, "workout_id": workoutId, "exercise_id": block.exerciseId,
-                "exercise_block_id": block.id, "base_weight_kg": NSNull(), "weight_kg": input.weightKg as Any,
-                "reps": input.reps as Any, "rir": input.rir as Any, "side": normalizedSide(input.side) as Any,
-                "is_warmup": input.isWarmup,
-            ]], session: session, returnRepresentation: true
+            body: [body], session: session, returnRepresentation: true
         )
         guard let row = rows.first, let value = workoutSet(row) else { throw ProgressaClientError.invalidResponse }
         return value

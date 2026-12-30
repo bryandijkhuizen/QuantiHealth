@@ -226,6 +226,40 @@ final class WorkoutAPIContractTests: XCTestCase {
         XCTAssertNil(set.side)
     }
 
+    func testAddSetSendsTheIdMadeOnThePhoneOnlyWhenThereIsOne() async throws {
+        var ids: [String?] = []
+        WorkoutURLProtocol.handler = { request in
+            let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(Self.bodyData(from: request))) as? [[String: Any]])
+            ids.append(rows.first?["id"] as? String)
+            return (201, Self.json([["id": "set-1", "weight_kg": 60, "reps": 8, "is_warmup": false, "created_at": "2026-06-18T20:10:11Z"]]))
+        }
+        let block = ProgressaExercise(id: "block-1", exerciseId: "bench", name: "Bench", sets: [])
+
+        _ = try await client.addSet(ProgressaSetInput(weightKg: 60, reps: 8), workoutId: "w", block: block, session: session)
+        _ = try await client.addSet(ProgressaSetInput(weightKg: 60, reps: 8, id: "phone-1"), workoutId: "w", block: block, session: session)
+
+        XCTAssertEqual(ids, [nil, "phone-1"])
+    }
+
+    func testPreviousSetsLeaveOutTheRunningWorkout() async throws {
+        var queries: [[String: String?]] = []
+        WorkoutURLProtocol.handler = { request in
+            let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            queries.append(Dictionary(items.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first }))
+            return (200, Self.json(queries.count == 1
+                ? [["workout_id": "earlier", "exercise_block_id": "block"]]
+                : [["added_weight_kg": 60, "weight_kg": 80, "reps": 8, "rir": 2, "is_warmup": false]]))
+        }
+        let running = ProgressaWorkout(id: "now", title: "Push", createdAt: Date(timeIntervalSince1970: 1_750_000_000), exercises: [])
+
+        let sets = try await client.previousSets("bench", before: running, session: session)
+
+        XCTAssertEqual(queries.first?["workout_id"], "neq.now")
+        XCTAssertEqual(queries.first?["created_at"], "lt.2025-06-15T15:06:40Z")
+        XCTAssertEqual(queries.last?["workout_id"], "eq.earlier")
+        XCTAssertEqual(sets, [ProgressaSetInput(weightKg: 60, reps: 8, rir: 2)])
+    }
+
     private static func json(_ object: Any) -> Data {
         try! JSONSerialization.data(withJSONObject: object)
     }

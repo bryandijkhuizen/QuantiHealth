@@ -50,9 +50,13 @@ export function normalizeLibrary(value) {
     // Plan ids permanently gone (deleted via MCP, or confirmed deleted by the app): kept so a stale
     // app upload never resurrects them. Never sent to the app (see libraryForApp).
     deletedPlanIds: Array.isArray(library.deletedPlanIds) ? library.deletedPlanIds : [],
-    // "Assistant may schedule reviewed plans" (You > Connections). Off by default; only this lets
+    // "Assistant may schedule reviewed plans" (Progressa: Plans). Off by default; only this lets
     // schedule_plan apply directly to a plan the user has already reviewed (see schedule_plan below).
     assistantMaySchedule: library.assistantMaySchedule === true,
+    // Loose sessions (no plan) and templates: what Progressa added that no Quantivita version has
+    // sent back yet, and what Progressa removed. See mergeAppLibrary. Never sent to an app.
+    unseenIds: Array.isArray(library.unseenIds) ? library.unseenIds : [],
+    removedIds: Array.isArray(library.removedIds) ? library.removedIds : [],
     // What happened to plans and proposals, newest last (get_plan_events). Never sent to the app.
     events: Array.isArray(library.events) ? library.events : [],
   };
@@ -775,7 +779,7 @@ export function createPlanInLibrary(library, input, { sourceClient, now, exercis
   }
   const openDrafts = library.plans.filter((p) => p.source === 'mcp' && !p.reviewedAt).length;
   if (openDrafts >= LIMITS.openMcpDrafts) {
-    throw new PlanError(`There are already ${LIMITS.openMcpDrafts} unreviewed AI plans. Ask the user to review or delete some in Quantivita first.`, { code: 'too_many_drafts', status: 409 });
+    throw new PlanError(`There are already ${LIMITS.openMcpDrafts} unreviewed AI plans. Ask the user to review or delete some in Progressa first.`, { code: 'too_many_drafts', status: 409 });
   }
   const { plan, warnings } = buildPlanFromInput(input, { sourceClient, now });
   if (key) plan.mcpIdempotencyKey = key;
@@ -870,7 +874,7 @@ export function deletePlanInLibrary(library, planId, baseRevision, { now } = {})
   if (!isDirectlyEditableByMcp(plan)) {
     throw new PlanError(
       'Only an unreviewed draft this assistant created can be deleted over MCP. Archive it instead with update_plan '
-        + '(op: archive_plan), or ask the user to delete it in Quantivita.',
+        + '(op: archive_plan), or ask the user to delete it in Progressa.',
       { code: 'not_directly_deletable', status: 409 },
     );
   }
@@ -904,11 +908,6 @@ function planContent(plan) {
 }
 
 /**
- * Merges the app's library into the server copy. Per plan: the app's version wins when it was
- * based on the server's current revision; if the server moved on (Claude changed its draft), the
- * server's version wins and is returned in `conflicts`. Sessions and templates are the app's.
- */
-/**
  * Fields an older app build does not know (runTarget targets/structure, weekday, startDate,
  * replacesPlanIds) are taken from the server copy, so an app round-trip never drops them and is
  * not mistaken for a user edit.
@@ -919,7 +918,7 @@ function hydrateFromServer(appPlan, serverPlan) {
     const known = serverDays.get(day.id);
     if (!known) return day;
     const merged = { ...known, ...day };
-    if (known.runTarget && day.runTarget) merged.runTarget = { ...known.runTarget, ...day.runTarget };
+    if (known.runTarget && day.runTarget) merged.runTarget = compact({ ...known.runTarget, ...day.runTarget });
     return compact(merged);
   });
   const plan = { ...appPlan, days };
@@ -943,9 +942,14 @@ function archiveReplaced(plans, sessions, replacement, { now }) {
 }
 
 /**
- * Merges the app's library into the server copy. Per plan: the app's version wins when it was
- * based on the server's current revision; if the server moved on (Claude changed its draft), the
- * server's version wins and is returned in `conflicts`. Sessions and templates are the app's.
+ * Merges Quantivita's whole library into the server copy. Per plan: the app's version wins when it
+ * was based on the server's current revision; if the server moved on (Claude or Progressa changed
+ * it), the server's version wins and is returned in `conflicts`.
+ *
+ * Quantivita uploads what it has cached before it reads anything, so its sessions and templates
+ * only count where it was up to date: a plan the server won, or that this upload does not know,
+ * keeps the server's sessions, and loose sessions and templates Progressa added stay until this
+ * app has had them (`unseenIds`).
  */
 export function mergeAppLibrary(server, incoming, { now } = {}) {
   const plansIn = Array.isArray(incoming?.plans) ? incoming.plans : [];
@@ -983,9 +987,10 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
     const nowActive = (merged.reviewedAt || merged.status === 'scheduled') && !(current.reviewedAt || current.status === 'scheduled');
     if (nowActive && merged.replacesPlanIds?.length) activated.push(merged);
   }
-  // Plans only the server has: created by MCP since the app's last pull, unless the app deleted them.
+  // Plans only the server has: created elsewhere since the app's last pull, unless the app deleted them.
+  const serverOwned = new Set(conflicts);
   for (const plan of byId.values()) {
-    if (!deleted.has(plan.id)) plans.push(plan);
+    if (!deleted.has(plan.id)) { plans.push(plan); serverOwned.add(plan.id); }
     else events.push({ type: 'plan_deleted_by_user', planId: plan.id, planName: plan.name, by: 'user' });
   }
   for (const planId of appDeleted) {
@@ -995,7 +1000,23 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
     }
   }
   let finalPlans = plans;
-  let sessions = (Array.isArray(incoming?.sessions) ? incoming.sessions : server.sessions);
+  const unseen = new Set(server.unseenIds || []);
+  const removed = new Set(server.removedIds || []);
+  const mergeLoose = (fromApp, fromServer) => {
+    const sent = new Set(fromApp.map((item) => item?.id));
+    const kept = fromServer.filter((item) => unseen.has(item.id) && !sent.has(item.id));
+    for (const itemId of sent) unseen.delete(itemId);
+    return [...fromApp.filter((item) => !removed.has(item?.id)), ...kept];
+  };
+  let sessions = server.sessions;
+  if (Array.isArray(incoming?.sessions)) {
+    sessions = [
+      ...incoming.sessions.filter((s) => planIdOf(s) && !serverOwned.has(planIdOf(s))),
+      ...server.sessions.filter((s) => planIdOf(s) && serverOwned.has(planIdOf(s))),
+      ...mergeLoose(incoming.sessions.filter((s) => !planIdOf(s)), server.sessions.filter((s) => !planIdOf(s))),
+    ];
+  }
+  const templates = Array.isArray(incoming?.templates) ? mergeLoose(incoming.templates, server.templates) : server.templates;
   for (const replacement of activated) {
     const result = archiveReplaced(finalPlans, sessions, replacement, { now });
     finalPlans = result.plans;
@@ -1008,12 +1029,124 @@ export function mergeAppLibrary(server, incoming, { now } = {}) {
       revision: server.revision + 1,
       plans: finalPlans,
       sessions: sessions.filter((s) => !s?.source?.plan || planIds.has(s.source.plan.planId)),
-      templates: Array.isArray(incoming?.templates) ? incoming.templates : server.templates,
+      templates,
       proposals: server.proposals.filter((p) => planIds.has(p.planId)),
       deletedPlanIds: [...deleted],
       assistantMaySchedule: typeof incoming?.assistantMaySchedule === 'boolean' ? incoming.assistantMaySchedule : server.assistantMaySchedule,
       events: server.events || [],
+      unseenIds: [...unseen],
+      removedIds: [...removed],
     }, events, { now }),
+    conflicts,
+  };
+}
+
+/**
+ * Adds a Quantivita account's plan file to the library its user already made in Progressa. Skipped
+ * when anything in it is known there: then this file was imported before, and what is missing now
+ * was deleted on purpose.
+ */
+export function addLegacyLibrary(existing, legacyFile) {
+  const current = normalizeLibrary(existing);
+  const legacy = normalizeLibrary(legacyFile);
+  const known = new Set([...current.deletedPlanIds, ...current.removedIds,
+    ...['plans', 'sessions', 'templates'].flatMap((key) => current[key].map((item) => item?.id))]);
+  if (['plans', 'sessions', 'templates'].some((key) => legacy[key].some((item) => known.has(item?.id)))) return current;
+  const joined = Object.fromEntries(['plans', 'sessions', 'templates', 'proposals', 'deletedPlanIds', 'unseenIds', 'removedIds']
+    .map((key) => [key, [...current[key], ...legacy[key]]]));
+  const events = [...legacy.events, ...current.events].sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-MAX_EVENTS);
+  return { ...current, ...joined, events, revision: Math.max(current.revision, legacy.revision) + 1 };
+}
+
+const MAX_LOOSE_IDS = 500;
+const planIdOf = (session) => session?.source?.plan?.planId;
+const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && typeof value.id === 'string' && value.id !== '';
+const listOf = (value) => (Array.isArray(value) ? value : []);
+
+/**
+ * Progressa's upload: only what changed on that phone, never its whole library, so an old copy
+ * cannot overwrite anything it did not touch:
+ *   { plans, deletedPlanIds, assistantMaySchedule,
+ *     sessions: { added, updated, removedIds }, templates: { added, removedIds } }
+ * Plans follow the revision rule of mergeAppLibrary. When the server's version of a plan wins,
+ * the session changes of that plan are left out too, and its id is in `conflicts`.
+ */
+export function mergeProgressaChanges(server, incoming, { now } = {}) {
+  const merged = mergeAppLibrary(server, {
+    plans: listOf(incoming?.plans), deletedPlanIds: incoming?.deletedPlanIds, assistantMaySchedule: incoming?.assistantMaySchedule,
+  }, { now });
+  const before = new Map(server.plans.map((p) => [p.id, p]));
+  const sent = new Map(listOf(incoming?.plans).filter(isRecord).map((p) => [p.id, p]));
+  // A retry of an upload whose answer got lost carries an old revision but the same plan.
+  const conflicts = merged.conflicts.filter((planId) => {
+    const current = before.get(planId);
+    const plan = hydrateFromServer(sent.get(planId), current);
+    return planContent(plan) !== planContent(current) || plan.status !== current.status
+      || (plan.reviewedAt ?? null) !== (current.reviewedAt ?? null);
+  });
+
+  let { plans, sessions, templates, proposals } = merged.library;
+  const plansById = new Map(plans.map((p) => [p.id, p]));
+  const unseen = new Set(merged.library.unseenIds);
+  const removed = new Set(merged.library.removedIds);
+  const touched = new Set();
+  const mayChange = (session) => !conflicts.includes(planIdOf(session));
+  const isUsable = (session) => {
+    if (!isRecord(session) || !Number.isFinite(Date.parse(session.date)) || !session.source || typeof session.source !== 'object') return false;
+    if (!session.source.plan) return true;
+    const plan = plansById.get(planIdOf(session));
+    return Boolean(plan) && plan.status !== 'archived' && plan.days.some((d) => d.id === session.source.plan.dayId);
+  };
+  const note = (session) => { if (planIdOf(session)) touched.add(planIdOf(session)); };
+
+  const removedSessions = new Set(listOf(incoming?.sessions?.removedIds));
+  sessions = sessions.filter((session) => {
+    if (!removedSessions.has(session.id) || !mayChange(session)) return true;
+    if (planIdOf(session)) note(session); else { removed.add(session.id); unseen.delete(session.id); }
+    return false;
+  });
+  // A session that is gone here was removed elsewhere: moving it does not bring it back.
+  for (const session of listOf(incoming?.sessions?.updated).filter(isUsable)) {
+    const current = sessions.find((s) => s.id === session.id);
+    if (!current || !mayChange(current) || !mayChange(session)) continue;
+    sessions = sessions.map((s) => (s === current ? session : s));
+    note(current); note(session);
+  }
+  for (const session of listOf(incoming?.sessions?.added).filter(isUsable)) {
+    if (!mayChange(session) || removed.has(session.id) || sessions.some((s) => s.id === session.id)) continue;
+    sessions = [...sessions, session];
+    if (planIdOf(session)) note(session); else unseen.add(session.id);
+  }
+
+  const removedTemplates = new Set(listOf(incoming?.templates?.removedIds));
+  for (const template of templates) if (removedTemplates.has(template.id)) { removed.add(template.id); unseen.delete(template.id); }
+  templates = templates.filter((t) => !removedTemplates.has(t.id));
+  for (const template of listOf(incoming?.templates?.added).filter(isRecord)) {
+    if (removed.has(template.id) || templates.some((t) => t.id === template.id)) continue;
+    templates = [...templates, template];
+    unseen.add(template.id);
+  }
+
+  // New revision for a plan whose calendar changed, so a Quantivita version that still has the old
+  // calendar loses in mergeAppLibrary. The plan itself is the same, so an open proposal stays open.
+  const recalendared = new Set([...touched].filter((planId) => before.has(planId)
+    && (plansById.get(planId)?.revision ?? 0) === (before.get(planId).revision ?? 0)));
+  if (recalendared.size) {
+    plans = plans.map((p) => (recalendared.has(p.id) ? { ...p, revision: (p.revision ?? 0) + 1, updatedAt: nowIso(now), updatedBy: 'app' } : p));
+    proposals = proposals.map((proposal) => {
+      if (!recalendared.has(proposal.planId)) return proposal;
+      const previous = before.get(proposal.planId).revision ?? 0;
+      const next = { ...proposal };
+      if (proposal.baseRevision === previous) next.baseRevision = previous + 1;
+      if (proposal.undo?.resultRevision === previous) next.undo = { ...proposal.undo, resultRevision: previous + 1 };
+      return next;
+    });
+  }
+  return {
+    library: {
+      ...merged.library, plans, sessions, templates, proposals,
+      unseenIds: [...unseen].slice(-MAX_LOOSE_IDS), removedIds: [...removed].slice(-MAX_LOOSE_IDS),
+    },
     conflicts,
   };
 }

@@ -4,6 +4,12 @@ const accountParameter = {
   schema: { type: 'string' }, description: 'Quantivita account identifier.',
 };
 
+const progressaResponses = {
+  200: { description: 'The plan library', content: json },
+  401: { description: 'Not signed in', content: json },
+  503: { description: 'Not available on this server, or the sign-in could not be checked', content: json },
+};
+
 const operation = (summary, { auth = true, parameters = [], requestBody, responses } = {}) => ({
   summary,
   ...(auth ? { security: [{ bearerAuth: [] }] } : {}),
@@ -56,6 +62,46 @@ export function openapiDocument(baseUrl) {
           tags: ['Accounts'],
         },
       },
+      '/api/progressa/training-plans': {
+        get: { ...operation('Get the training plans of the signed-in Progressa user (bearer: Supabase access token)', { responses: progressaResponses }), tags: ['Training plans'] },
+        put: {
+          ...operation('Apply the plan changes made in Progressa; plans changed elsewhere are returned in conflicts', {
+            requestBody: {
+              type: 'object',
+              properties: {
+                plans: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                deletedPlanIds: { type: 'array', items: { type: 'string' } },
+                assistantMaySchedule: { type: 'boolean' },
+                sessions: {
+                  type: 'object',
+                  properties: {
+                    added: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                    updated: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                    removedIds: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+                templates: {
+                  type: 'object',
+                  properties: {
+                    added: { type: 'array', items: { type: 'object', additionalProperties: true } },
+                    removedIds: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+            responses: progressaResponses,
+          }),
+          tags: ['Training plans'],
+        },
+      },
+      ...Object.fromEntries(['accept', 'dismiss', 'undo'].map((action) => [`/api/progressa/training-plans/proposals/{proposalId}/${action}`, {
+        post: {
+          ...operation(`${action[0].toUpperCase()}${action.slice(1)} a plan proposal as the signed-in Progressa user`, {
+            parameters: [{ name: 'proposalId', in: 'path', required: true, schema: { type: 'string' } }], responses: progressaResponses,
+          }),
+          tags: ['Training plans'],
+        },
+      }])),
       '/api/me/session': { get: { ...operation('Get the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/logout': { post: { ...operation('Clear the browser session', { auth: false }), tags: ['Accounts'] } },
       '/api/accounts/register': {

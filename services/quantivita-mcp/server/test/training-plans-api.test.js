@@ -162,7 +162,7 @@ test('plans flow: Claude creates and edits via MCP, the app syncs, reviews and a
   library = await (await api('')).json();
   assert.equal(library.assistantMaySchedule, false);
 
-  // The user turns the setting on in Quantivita (You > Connections); now schedule_plan applies directly.
+  // The user turns the setting on in the app; now schedule_plan applies directly.
   await api('', { method: 'PUT', body: { ...library, assistantMaySchedule: true } });
   const scheduled = await tool('update_plan', { planId, baseRevision: current.data.plan.revision, changes: [{ op: 'schedule_plan', startDate: nextMonday }] });
   assert.equal(scheduled.data.mode, 'applied');

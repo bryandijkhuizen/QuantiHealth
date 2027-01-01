@@ -19,10 +19,16 @@ struct WorkoutFinishSheet: View {
     @State private var problem: String?
     @State private var saving = false
     @State private var logging = false
-    @State private var sharing = false
+    @State private var sharing: Sharing?
+
+    private enum Sharing { case feed, strava }
 
     var body: some View {
-        if sharing { SocialPostEditor(workoutId: target.workoutId) } else { form }
+        switch sharing {
+        case .feed: SocialPostEditor(workoutId: target.workoutId)
+        case .strava: StravaShareSheet(strava: model.strava, workoutId: target.workoutId)
+        case nil: form
+        }
     }
 
     private var form: some View {
@@ -65,8 +71,12 @@ struct WorkoutFinishSheet: View {
                             HStack { if saving { ProgressView().tint(PGColor.onAccent) }; Text("Finish workout") }
                         }.buttonStyle(.pgPrimary).disabled(saving || logging)
                         if summary.setCount > 0 {
-                            Button("Finish and share") { Task { await finish(share: true) } }
+                            Button("Finish and share to Feed") { Task { await finish(share: .feed) } }
                                 .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(saving || logging)
+                            if model.strava.isAvailable {
+                                Button("Finish and share to Strava") { Task { await finish(share: .strava) } }
+                                    .buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(saving || logging)
+                            }
                         }
                         Button("Keep training") { dismiss() }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true)).disabled(saving)
                     }.pgPlainRow()
@@ -108,11 +118,11 @@ struct WorkoutFinishSheet: View {
         }
     }
 
-    private func finish(share: Bool = false) async {
+    private func finish(share: Sharing? = nil) async {
         saving = true
         problem = await model.live.finish(target.workoutId, at: target.end)
         saving = false
-        if problem == nil { if share { sharing = true } else { dismiss() } }
+        if problem == nil { if let share { sharing = share } else { dismiss() } }
     }
 }
 

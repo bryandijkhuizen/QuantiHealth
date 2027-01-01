@@ -24,7 +24,9 @@ Strava can still add its own copy from Apple Health after an upload. The app say
 
 Strava limits how many people can connect until it has approved the app. So the app shows Strava only to people who already have it in Quantivita.
 After approval `PROGRESSA_STRAVA_OPEN=true` on the server opens it to everyone; the app needs no update.
-Before that: a line in the privacy policy, and a note in "What's New".
+Before that: a line in the privacy policy.
+
+`scripts/check_no_strava_upload.sh` forbids uploads everywhere else; the files of this feature are an exception there.
 
 ## Looking at it without Strava
 

@@ -10,6 +10,10 @@ final class StravaModel: ObservableObject {
     @Published private(set) var shares: [String: ShareState] = [:]
     @Published private(set) var isBusy = false
     @Published var problem: String?
+    /// Shared, but Strava does not have the recording yet. Tried again whenever the app opens.
+    @Published private var waiting: [String: Waiting] = [:] {
+        didSet { if let userId { defaults.set(try? JSONEncoder().encode(waiting), forKey: Self.key(userId)) } }
+    }
 
     /// A usable sign-in; `true` asks for a new token after the server refused the current one.
     var session: (Bool) async -> ProgressaSession? = { _ in nil }
@@ -18,10 +22,20 @@ final class StravaModel: ObservableObject {
     /// Heart rate from Apple Health during a workout.
     var heartRate: (_ start: Date, _ end: Date) async -> [(date: Date, bpm: Double)] = { _, _ in [] }
 
-    private let service: any StravaServing
-    private var userId: String?
+    private struct Waiting: Codable { var request: StravaShareRequest; var until: Date }
+    static let patience: TimeInterval = 48 * 3_600
 
-    init(service: any StravaServing = StravaService()) { self.service = service }
+    private let service: any StravaServing
+    private let defaults: UserDefaults
+    private let now: () -> Date
+    private var userId: String?
+    private var isAddingWaiting = false
+
+    init(service: any StravaServing = StravaService(), defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }) {
+        self.service = service
+        self.defaults = defaults
+        self.now = now
+    }
 
     var isAvailable: Bool { status?.available == true }
     var isConnected: Bool { status?.connected == true }
@@ -30,6 +44,7 @@ final class StravaModel: ObservableObject {
         guard next != userId else { return }
         userId = next
         status = nil; shares = [:]; problem = nil
+        waiting = next.flatMap { defaults.data(forKey: Self.key($0)) }.flatMap { try? JSONDecoder().decode([String: Waiting].self, from: $0) } ?? [:]
     }
 
     func activityURL(workoutId: String) -> URL? {
@@ -40,7 +55,32 @@ final class StravaModel: ObservableObject {
     func refresh() async {
         guard let user = userId, let found = try? await request({ try await self.service.status(session: $0) }), user == userId else { return }
         status = found
+        await addWaiting()
     }
+
+    func isWaiting(workoutId: String) -> Bool { waiting[workoutId] != nil }
+    func stopWaiting(workoutId: String) { waiting[workoutId] = nil }
+
+    private func addWaiting() async {
+        guard isConnected, !isAddingWaiting, let user = userId else { return }
+        isAddingWaiting = true
+        defer { isAddingWaiting = false }
+        for (id, item) in waiting where shares[id] != .sharing {
+            guard item.until > now() else { waiting[id] = nil; continue }
+            let result = try? await request { try await self.service.share(item.request, session: $0) }
+            guard user == userId else { return }
+            // One that fails, such as a deleted workout, does not hold up the others.
+            if let result, result.result != .waiting { finish(id, result) }
+        }
+    }
+
+    private func finish(_ workoutId: String, _ result: StravaShareResult) {
+        waiting[workoutId] = nil
+        if shares[workoutId] != nil { shares[workoutId] = .done(result) }
+        if let activity = result.activityId { status?.shared[workoutId.lowercased()] = activity }
+    }
+
+    private static func key(_ userId: String) -> String { "progressa.strava.waiting.\(userId)" }
 
     @discardableResult
     func connect() async -> Bool {
@@ -59,18 +99,20 @@ final class StravaModel: ObservableObject {
 
     func disconnect() async { await change { try await self.request { try await self.service.disconnect(session: $0) } } }
 
-    func share(_ workout: ProgressaWorkout, title: String, usesPounds: Bool, calories: Double?) async {
+    /// `asNew`: make an activity when Strava has none. Strava may put that one in Apple Health.
+    func share(_ workout: ProgressaWorkout, title: String, usesPounds: Bool, calories: Double?, asNew: Bool = false) async {
         guard let user = userId, shares[workout.id] != .sharing, let start = workout.startedAt, let end = workout.endedAt else { return }
         shares[workout.id] = .sharing
         let body = StravaShareRequest(
             workoutId: workout.id, title: title.trimmingCharacters(in: .whitespacesAndNewlines), usesPounds: usesPounds,
-            utcOffset: TimeZone.current.secondsFromGMT(for: start), calories: calories, heartRate: Self.thinned(await heartRate(start, end), since: start)
+            utcOffset: TimeZone.current.secondsFromGMT(for: start), calories: calories, heartRate: asNew ? Self.thinned(await heartRate(start, end), since: start) : [], onlyExisting: !asNew
         )
         do {
             let result = try await request { try await self.service.share(body, session: $0) }
             guard user == userId else { return }
+            guard result.result == .waiting else { return finish(workout.id, result) }
             shares[workout.id] = .done(result)
-            if let activity = result.activityId { status?.shared[workout.id.lowercased()] = activity }
+            waiting[workout.id] = Waiting(request: body, until: now().addingTimeInterval(Self.patience))
         } catch {
             guard user == userId else { return }
             if error as? StravaError == .notConnected { status?.connected = false }

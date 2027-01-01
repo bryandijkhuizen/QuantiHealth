@@ -25,7 +25,7 @@ enum LiveWorkoutPreview {
         return model
     }
 
-    /// Strava made up: `--strava-off` starts without a connection, `--strava-known` as if it already had the workout.
+    /// Strava made up: `--strava-off` starts without a connection, `--strava-waiting` as if it does not have the recording yet.
     private static func makeStrava() -> StravaModel {
         let strava = StravaModel(service: PreviewStrava())
         strava.authorize = { page in URL(string: "progressa://quantivita.app/strava-auth?code=preview&scope=read&state=\(page.lastPathComponent)") }
@@ -55,8 +55,9 @@ private final class PreviewStrava: StravaServing {
     func disconnect(session: ProgressaSession) async throws -> StravaStatus { status.connected = false; return status }
     func share(_ request: StravaShareRequest, session: ProgressaSession) async throws -> StravaShareResult {
         try await Task.sleep(for: .seconds(1))
+        if request.onlyExisting, Self.arguments.contains("--strava-waiting") { return StravaShareResult(activityId: nil, result: .waiting) }
         status.shared[request.workoutId] = "1"
-        return StravaShareResult(activityId: "1", result: Self.arguments.contains("--strava-known") ? .added : .created)
+        return StravaShareResult(activityId: "1", result: request.onlyExisting ? .added : .created)
     }
 }
 

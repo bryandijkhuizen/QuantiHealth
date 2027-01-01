@@ -8,17 +8,18 @@ The app asks the Quantivita server; that server has the keys, reads the sets its
 
 ## What happens
 
-1. Is there already a strength activity on Strava for that time (usually from Apple Health)? Then only its description changes.
-   The text of the user stays. Strava has no way to add sets to an existing activity.
-2. Otherwise a new weight training activity is uploaded with real sets, calories and heart rate (`data_type=json`).
-3. Sharing again updates the description. It never makes a second activity.
+The user records with Apple's Workout app, keeps the exercises in Progressa and links the two. Strava takes that recording by itself.
 
-Strava only takes workouts of Apple's own Workout app from Apple Health. It can also put what was shared there in Apple Health
-("Send to Health" in Strava). Nothing on our side can stop that: the app tells the user where to turn it off.
-Progressa never links that copy and leaves it out of the list of recordings (`StrengthHealthPlan.isFromStrava`).
+1. Sharing looks for a strength activity on Strava at that time and adds the exercises to its description. The text of the user stays.
+   Strava has no way to add real sets to an activity that exists.
+2. Not there yet: the server answers `waiting` (the app sends `onlyExisting`). The app tries again each time it opens, for two days.
+3. Only when the user asks for it, for a workout without a recording, a new activity is uploaded with real sets (`data_type=json`).
+   With "Send to Health" on, Strava puts that one in Apple Health too. Nothing on our side can stop that, so it is never the default.
 
-Progressa itself saves no workout in Apple Health unless the user turns that on. While that is off, its watch app does not start a recording either,
-because that would stop the one of the Workout app.
+Progressa leaves Strava's copies out of the list of recordings (`StrengthHealthPlan.isFromStrava`).
+
+Since 2.15.0 Progressa measures nothing and saves nothing in Apple Health, also not from its watch app. The code for that is still there but off
+(`StrengthHealthSync.isEnabled`).
 
 ## Connection
 
@@ -35,4 +36,4 @@ Before that: a line in the privacy policy.
 
 ## Looking at it without Strava
 
-`--live-preview` has a made-up Strava. `--strava-off` starts without a connection, `--strava-known` as if Strava already had the workout.
+`--live-preview` has a made-up Strava. `--strava-off` starts without a connection, `--strava-waiting` as if Strava does not have the recording yet.

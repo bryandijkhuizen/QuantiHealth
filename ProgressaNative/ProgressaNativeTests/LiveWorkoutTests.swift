@@ -31,7 +31,7 @@ final class LiveWorkoutTests: XCTestCase {
         let store = FakeHealthStore()
         var now = start.addingTimeInterval(3_600)
         let sync = StrengthHealthSync(store: store, defaults: defaults, now: { now })
-        XCTAssertFalse(sync.isEnabled, "nothing is saved in Apple Health unless the user asks for it")
+        XCTAssertFalse(sync.isEnabled, "the app saves nothing in Apple Health")
         sync.isEnabled = true
         var links: [String] = []
         sync.link = { _, id, _ in links.append(id); return true }
@@ -68,8 +68,8 @@ final class LiveWorkoutTests: XCTestCase {
 
     func testFinishingKeepsOneRealDurationAndStopsTheRest() async throws {
         let store = FakeHealthStore(), alerts = FakeAlerts()
-        defaults.set(true, forKey: StrengthHealthSync.enabledKey)
         let live = LiveWorkoutModel(defaults: defaults, alerts: alerts, heartRateSource: FakeHeartRate(), healthStore: store)
+        live.health.isEnabled = true
         let service = FakeWorkoutService()
         let model = ProgressaModel(workoutService: service, workoutCache: WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)), live: live)
         model.session = ProgressaSession(accessToken: "a", refreshToken: "r", userId: "u", expiresAt: .distantFuture)

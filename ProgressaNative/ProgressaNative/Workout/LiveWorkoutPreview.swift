@@ -167,7 +167,7 @@ private final class PreviewHeartRate: HeartRateSource {
 @MainActor
 private final class PreviewHealthStore: StrengthHealthStoring {
     let canWrite = true
-    func requestAccess() async {}
+    func requestAccess(toSave: Bool) async {}
     func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession? { nil }
     func sync(_ workout: ProgressaWorkout) async throws -> ProgressaHealthSession? { nil }
     func removeOwn(workoutId: String) async {}

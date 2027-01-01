@@ -5,7 +5,8 @@ import HealthKit
 protocol StrengthHealthStoring: AnyObject {
     /// Apple Health is there and Progressa may write workouts. Never asks the user.
     var canWrite: Bool { get }
-    func requestAccess() async
+    /// Heart rate to read and, when Progressa saves workouts, permission to write them.
+    func requestAccess(toSave: Bool) async
     /// Another recording that covers this time, without changing anything.
     func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession?
     /// Makes sure the workout is there once. Returns the other recording when that is the one that stays.
@@ -25,13 +26,13 @@ final class StrengthHealthStore: StrengthHealthStoring {
         HKHealthStore.isHealthDataAvailable() && store.authorizationStatus(for: .workoutType()) == .sharingAuthorized
     }
 
-    func requestAccess() async {
+    func requestAccess(toSave: Bool) async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
         var read: Set<HKObjectType> = [.workoutType()]
         for id in [HKQuantityTypeIdentifier.heartRate, .activeEnergyBurned] {
             if let type = HKQuantityType.quantityType(forIdentifier: id) { read.insert(type) }
         }
-        try? await store.requestAuthorization(toShare: [.workoutType()], read: read)
+        try? await store.requestAuthorization(toShare: toSave ? [.workoutType()] : [], read: read)
     }
 
     func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession? {
@@ -115,6 +116,7 @@ final class StrengthHealthSync: ObservableObject {
     /// What finishing will do, shown on the finish screen.
     enum Outlook: Equatable { case off, notAllowed, write, watch, other(String) }
 
+    /// Off unless the user turns it on: most people record with Apple Watch and link that recording.
     @Published var isEnabled: Bool { didSet { defaults.set(isEnabled, forKey: Self.enabledKey) } }
     var link: (_ found: ProgressaHealthSession, _ workoutId: String, _ replacing: Bool) async -> Bool = { _, _, _ in false }
 
@@ -139,11 +141,11 @@ final class StrengthHealthSync: ObservableObject {
         self.store = store
         self.defaults = defaults
         self.now = now
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? false
         records = defaults.data(forKey: Self.recordsKey).flatMap { try? JSONDecoder().decode([String: Record].self, from: $0) } ?? [:]
     }
 
-    func requestAccess() async { if isEnabled { await store.requestAccess() } }
+    func requestAccess() async { await store.requestAccess(toSave: isEnabled) }
 
     func outlook(start: Date, end: Date, workoutId: String) async -> Outlook {
         guard isEnabled else { return .off }

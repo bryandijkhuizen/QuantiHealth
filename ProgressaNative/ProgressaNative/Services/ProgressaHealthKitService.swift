@@ -27,8 +27,11 @@ final class ProgressaHealthKitService {
             }
             store.execute(query)
         }
-        // A strength workout Progressa wrote itself is already in Progressa.
-        return workouts.filter { StrengthHealthPlan.strengthTypes.contains($0.workoutActivityType) && !StrengthHealthStore.isWrittenByProgressa($0) }.map(Self.session)
+        // A strength workout Progressa wrote itself is already in Progressa, and Strava's is a copy.
+        return workouts.filter {
+            StrengthHealthPlan.strengthTypes.contains($0.workoutActivityType) && !StrengthHealthStore.isWrittenByProgressa($0)
+                && !StrengthHealthPlan.isFromStrava($0.sourceRevision.source.bundleIdentifier)
+        }.map(Self.session)
     }
 
     static func session(_ workout: HKWorkout) -> ProgressaHealthSession {

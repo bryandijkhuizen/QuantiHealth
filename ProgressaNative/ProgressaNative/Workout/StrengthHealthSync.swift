@@ -116,14 +116,13 @@ final class StrengthHealthSync: ObservableObject {
     /// What finishing will do, shown on the finish screen.
     enum Outlook: Equatable { case off, notAllowed, write, watch, other(String) }
 
-    /// Off unless the user turns it on: most people record with Apple Watch and link that recording.
-    @Published var isEnabled: Bool { didSet { defaults.set(isEnabled, forKey: Self.enabledKey) } }
+    /// Always off in the app since version 2.15.0: Progressa keeps the workout, Apple's Workout app records it, the user links the two.
+    @Published var isEnabled = false
     var link: (_ found: ProgressaHealthSession, _ workoutId: String, _ replacing: Bool) async -> Bool = { _, _, _ in false }
 
     /// Whether the Apple Watch is recording this workout.
     var isOnWatch: (_ workoutId: String) -> Bool = { _ in false }
 
-    static let enabledKey = "progressa.strength.saveToHealth"
     static let recordsKey = "progressa.strength.healthRecords"
     static let recheckPeriod: TimeInterval = 48 * 3_600
     /// A watch out of reach for longer than this gets the phone's entry replaced when it reports.
@@ -141,7 +140,6 @@ final class StrengthHealthSync: ObservableObject {
         self.store = store
         self.defaults = defaults
         self.now = now
-        isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? false
         records = defaults.data(forKey: Self.recordsKey).flatMap { try? JSONDecoder().decode([String: Record].self, from: $0) } ?? [:]
     }
 

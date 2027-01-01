@@ -15,9 +15,6 @@ struct WatchStrengthView: View {
                 WatchRestRow(rest: rest)
                 ForEach(workout.exercises) { exercise in NavigationLink(value: exercise.id) { row(exercise) } }
                 NavigationLink { WatchExercisePicker(model: model) } label: { Label("Add exercise", systemImage: "plus") }
-                if !model.isRecordingWorkout {
-                    Button { Task { await model.recordHere() } } label: { Label("Measure heart rate", systemImage: "heart.fill") }.disabled(model.isStarting)
-                }
                 Button { confirmsFinish = true } label: { Label("Finish workout", systemImage: "checkmark").foregroundStyle(WatchColor.accent) }
                 if model.pendingCount > 0 { WatchPendingLabel(count: model.pendingCount) }
             }
@@ -35,10 +32,6 @@ struct WatchStrengthView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(workout.startedAt, style: .timer).font(.display(34, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.6)
-            HStack(spacing: 14) {
-                WatchMetric(value: WatchText.heartRate(model.live), unit: "bpm", systemImage: "heart.fill", color: WatchColor.heart)
-                WatchMetric(value: WatchText.energy(model.live?.energyKcal), unit: "kcal")
-            }
         }.padding(.horizontal, 4)
     }
 

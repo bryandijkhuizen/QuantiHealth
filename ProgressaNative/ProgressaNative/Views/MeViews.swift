@@ -52,6 +52,7 @@ struct ProgressaMoreView: View {
                     PGNavRow(title: "My exercises", subtitle: "Exercises you created", systemImage: "figure.strengthtraining.traditional")
                 }
                 WorkoutSettingsLink(live: app.live)
+                StravaSettingsLink(strava: app.strava)
                 NavigationLink { SupplementsView(model: model) } label: {
                     PGNavRow(title: "Supplements", subtitle: "Intake, reminders and streaks", systemImage: "pills")
                 }

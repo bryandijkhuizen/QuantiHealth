@@ -41,18 +41,22 @@ final class ProgressaHealthKitService {
     }
 
     func heartRate(start: Date, end: Date) async throws -> (average: Double?, maximum: Double?) {
-        guard let type = HKObjectType.quantityType(forIdentifier: .heartRate) else { return (nil, nil) }
+        let values = try await heartRateSamples(start: start, end: end).map(\.bpm)
+        guard !values.isEmpty else { return (nil, nil) }
+        return (values.reduce(0, +) / Double(values.count), values.max())
+    }
+
+    func heartRateSamples(start: Date, end: Date) async throws -> [(date: Date, bpm: Double)] {
+        guard HKHealthStore.isHealthDataAvailable(), let type = HKObjectType.quantityType(forIdentifier: .heartRate) else { return [] }
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
-        let values: [Double] = try await withCheckedThrowingContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
                 if let error { continuation.resume(throwing: error); return }
                 let unit = HKUnit.count().unitDivided(by: .minute())
-                continuation.resume(returning: (samples as? [HKQuantitySample] ?? []).map { $0.quantity.doubleValue(for: unit) })
+                continuation.resume(returning: (samples as? [HKQuantitySample] ?? []).map { ($0.startDate, $0.quantity.doubleValue(for: unit)) })
             }
             store.execute(query)
         }
-        guard !values.isEmpty else { return (nil, nil) }
-        return (values.reduce(0, +) / Double(values.count), values.max())
     }
 
     static func activityName(_ value: HKWorkoutActivityType) -> String {

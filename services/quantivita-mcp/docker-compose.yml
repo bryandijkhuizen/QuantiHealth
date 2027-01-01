@@ -35,6 +35,8 @@ services:
       STRAVA_CLIENT_SECRET: ${STRAVA_CLIENT_SECRET:-}
       STRAVA_REDIRECT_URI: ${STRAVA_REDIRECT_URI:-quantivita://quantivita.app/strava-auth}
       STRAVA_API_BASE_URL: ${STRAVA_API_BASE_URL:-https://www.strava.com}
+      # "true" once Strava has approved the app for more than ten people.
+      PROGRESSA_STRAVA_OPEN: ${PROGRESSA_STRAVA_OPEN:-false}
     ports:
       - "8088:8080"
     volumes:

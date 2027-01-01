@@ -223,7 +223,8 @@ final class PhoneWatchLink: ObservableObject {
     }
 
     private func wakeIfNeeded(_ workout: WatchActiveWorkout?) {
-        guard let workout, saved.settings.recordsWithWatch, !saved.knownToWatch.contains(workout.id) else { return }
+        // The watch can do one recording at a time: without saving, that place is for the app the user records with.
+        guard let workout, workouts?.health.isEnabled == true, saved.settings.recordsWithWatch, !saved.knownToWatch.contains(workout.id) else { return }
         remember(workout.id, in: \.knownToWatch)
         persist()
         if now().timeIntervalSince(workout.startedAt) < Self.startWindow { wakeWatch(workout.activity) }

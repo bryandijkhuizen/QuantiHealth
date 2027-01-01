@@ -125,9 +125,9 @@ struct WorkoutSettingsView: View {
             Section {
                 Toggle("Save strength workouts", isOn: $health.isEnabled)
             } header: { Text("Apple Health").pgHeader() } footer: {
-                Text("If your watch or another app recorded the same workout, Progressa links that one and does not add a second.")
+                Text("Off: record with the Workout app on your Apple Watch and link it in the finished workout. On: Progressa saves the workout itself, unless your watch or another app recorded it.")
             }
-            if let watch { WatchSettingsSection(watch: watch) }
+            if let watch { WatchSettingsSection(watch: watch, canMeasure: health.isEnabled) }
         }
         .navigationTitle("Workout settings")
         .onChange(of: health.isEnabled) { if $0 { Task { await health.requestAccess() } } }
@@ -146,11 +146,12 @@ struct WorkoutSettingsLink: View {
 /// Only there when Progressa is on a paired Apple Watch.
 private struct WatchSettingsSection: View {
     @ObservedObject var watch: PhoneWatchLink
+    let canMeasure: Bool
 
     var body: some View {
         if watch.isInstalled {
             Section {
-                Toggle("Measure with Apple Watch", isOn: binding(\.recordsWithWatch))
+                Toggle("Measure with Apple Watch", isOn: canMeasure ? binding(\.recordsWithWatch) : .constant(false)).disabled(!canMeasure)
                 Toggle("Controls on Apple Watch", isOn: binding(\.watchHasControls))
                 Toggle("Haptics", isOn: binding(\.hapticsEnabled))
                 Picker("Weight unit", selection: binding(\.weightUnit)) {
@@ -163,7 +164,7 @@ private struct WatchSettingsSection: View {
                 }
                 Picker("Crown step, reps", selection: binding(\.repsStep)) { ForEach(Array(WatchSettings.repsSteps), id: \.self) { Text("\($0)").tag($0) } }
             } header: { Text("Apple Watch").pgHeader() } footer: {
-                Text("A workout you start here also starts on your watch, for live heart rate and one entry in Apple Health. With the controls off, the watch only measures. Rest settings are the same on both.")
+                Text("\(canMeasure ? "A workout you start here also starts on your watch, for live heart rate and one entry in Apple Health." : "Measuring needs “Save strength workouts” above.") With the controls off, the watch only measures. Rest settings are the same on both.")
             }
         }
     }

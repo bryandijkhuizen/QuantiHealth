@@ -13,7 +13,12 @@ The app asks the Quantivita server; that server has the keys, reads the sets its
 2. Otherwise a new weight training activity is uploaded with real sets, calories and heart rate (`data_type=json`).
 3. Sharing again updates the description. It never makes a second activity.
 
-Strava can still add its own copy from Apple Health after an upload. The app says so.
+Strava only takes workouts of Apple's own Workout app from Apple Health. It can also put what was shared there in Apple Health
+("Send to Health" in Strava). Nothing on our side can stop that: the app tells the user where to turn it off.
+Progressa never links that copy and leaves it out of the list of recordings (`StrengthHealthPlan.isFromStrava`).
+
+Progressa itself saves no workout in Apple Health unless the user turns that on. While that is off, its watch app does not start a recording either,
+because that would stop the one of the Workout app.
 
 ## Connection
 

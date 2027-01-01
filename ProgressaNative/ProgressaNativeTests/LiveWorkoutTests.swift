@@ -31,6 +31,8 @@ final class LiveWorkoutTests: XCTestCase {
         let store = FakeHealthStore()
         var now = start.addingTimeInterval(3_600)
         let sync = StrengthHealthSync(store: store, defaults: defaults, now: { now })
+        XCTAssertFalse(sync.isEnabled, "nothing is saved in Apple Health unless the user asks for it")
+        sync.isEnabled = true
         var links: [String] = []
         sync.link = { _, id, _ in links.append(id); return true }
         let done = workout(from: start, to: start.addingTimeInterval(3_600))
@@ -44,6 +46,12 @@ final class LiveWorkoutTests: XCTestCase {
         now += 50 * 3_600
         await sync.recheck([done])
         XCTAssertEqual(store.synced.count, 3, "after two days it is left alone")
+    }
+
+    func testACopyFromStravaIsNotARecording() {
+        XCTAssertTrue(StrengthHealthPlan.isFromStrava("com.strava.stravaride"))
+        XCTAssertFalse(StrengthHealthPlan.isFromStrava("com.apple.health.1234"))
+        XCTAssertFalse(StrengthHealthPlan.isFromStrava("com.quantivita.app"))
     }
 
     func testOlderWorkoutsAndADisabledSettingNeverTouchAppleHealth() async {
@@ -60,6 +68,7 @@ final class LiveWorkoutTests: XCTestCase {
 
     func testFinishingKeepsOneRealDurationAndStopsTheRest() async throws {
         let store = FakeHealthStore(), alerts = FakeAlerts()
+        defaults.set(true, forKey: StrengthHealthSync.enabledKey)
         let live = LiveWorkoutModel(defaults: defaults, alerts: alerts, heartRateSource: FakeHeartRate(), healthStore: store)
         let service = FakeWorkoutService()
         let model = ProgressaModel(workoutService: service, workoutCache: WorkoutCache(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)), live: live)
@@ -129,7 +138,7 @@ private final class FakeHealthStore: StrengthHealthStoring {
     var synced: [String] = []
     var removed: [String] = []
     var lastDuration: TimeInterval?
-    func requestAccess() async {}
+    func requestAccess(toSave: Bool) async {}
     func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession? { other }
     func sync(_ workout: ProgressaWorkout) async throws -> ProgressaHealthSession? {
         synced.append(workout.id)

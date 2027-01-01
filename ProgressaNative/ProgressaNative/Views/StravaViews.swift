@@ -36,7 +36,7 @@ struct StravaShareSheet: View {
                                 Button("View on Strava") { openURL(url) }.buttonStyle(.pgPrimary)
                             }
                         } footer: {
-                            if result.result == .created || result.result == .processing { Text(StravaSettingsView.doubles) }
+                            if result.result == .created || result.result == .processing { Text(StravaSettingsView.healthCopy) }
                         }
                     } else {
                         Section { TextField("Title", text: $title) } header: { Text("Title").pgHeader() }
@@ -59,7 +59,7 @@ struct StravaShareSheet: View {
                             } else {
                                 StravaConnectButton(strava: strava)
                             }
-                        }.pgPlainRow()
+                        } footer: { Text(StravaSettingsView.waitForRecording) }.pgPlainRow()
                     }
                 }
             }
@@ -148,7 +148,8 @@ struct StravaSettingsView: View {
     @ObservedObject var strava: StravaModel
     @State private var confirming = false
 
-    static let doubles = "If Strava takes the same workout from Apple Health later, it appears twice. You can turn that off in the settings of Strava."
+    static let waitForRecording = "Recorded with Apple Watch, and does Strava take that by itself? Wait until it is on Strava. Progressa then adds your exercises to it."
+    static let healthCopy = "Strava can save what you share in Apple Health too. To stop that, turn off “Send to Health” in Strava, under Settings › Manage Apps and Devices › Health."
 
     var body: some View {
         PGForm {
@@ -162,7 +163,7 @@ struct StravaSettingsView: View {
                 }
                 if let problem = strava.problem { Text(problem).font(PGFont.caption()).foregroundStyle(PGColor.danger) }
             } footer: {
-                Text("You choose which workouts go to Strava: after finishing one, or later from the workout itself. If Strava already has it from Apple Health, Progressa adds your exercises there. \(Self.doubles)")
+                Text("You choose which workouts go to Strava: after finishing one, or later from the workout itself. If Strava already has it from Apple Health, Progressa adds your exercises there.\n\n\(Self.waitForRecording)\n\n\(Self.healthCopy)")
             }
         }
         .navigationTitle("Strava")

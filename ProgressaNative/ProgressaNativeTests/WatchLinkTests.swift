@@ -273,6 +273,20 @@ final class WatchLinkTests: XCTestCase {
         XCTAssertNil(watch.recording)
     }
 
+    /// Starting a recording on the watch would stop the one of the Workout app.
+    func testWithoutSavingAStartDoesNotRecordOnTheWatch() async throws {
+        phone.live.health.isEnabled = false
+        let first = await devices.startOnPhone()
+        XCTAssertTrue(devices.woken.isEmpty)
+        _ = await phone.live.finish(first, at: .now)
+        await devices.settle()
+        await watch.startStrength(title: "From the watch")
+        await devices.settle()
+        XCTAssertEqual(watch.workout?.title, "From the watch")
+        XCTAssertNil(watch.recording)
+        XCTAssertTrue(devices.health.entries.isEmpty)
+    }
+
     func testDeletingTheWorkoutStopsTheWatchWithoutSaving() async throws {
         let id = await devices.startOnPhone()
         await watch.launchedByPhone()
@@ -634,6 +648,7 @@ private final class Devices {
         phoneEnd.isPhone = true
         let link = PhoneWatchLink(transport: phoneEnd, defaults: phoneDefaults, now: { [weak self] in Date().addingTimeInterval(self?.phoneDelay ?? 0) },
                                   wakeWatch: { [weak self] in self?.woken.append($0) })
+        if phoneDefaults.object(forKey: StrengthHealthSync.enabledKey) == nil { phoneDefaults.set(true, forKey: StrengthHealthSync.enabledKey) }
         let live = LiveWorkoutModel(defaults: phoneDefaults, alerts: FakeAlerts(), heartRateSource: WatchHeartRateSource(), healthStore: health,
                                     watch: link, now: { [weak self] in Date().addingTimeInterval(self?.phoneDelay ?? 0) })
         phone = ProgressaModel(
@@ -732,7 +747,7 @@ private final class LinkEnd: WatchTransport {
 private final class SharedHealth: StrengthHealthStoring {
     var entries: [StrengthHealthPlan.Candidate] = []
     let canWrite = true
-    func requestAccess() async {}
+    func requestAccess(toSave: Bool) async {}
     func otherWorkout(start: Date, end: Date, workoutId: String) async -> ProgressaHealthSession? { nil }
     func sync(_ workout: ProgressaWorkout) async throws -> ProgressaHealthSession? {
         guard let start = workout.startedAt, let end = workout.endedAt else { return nil }

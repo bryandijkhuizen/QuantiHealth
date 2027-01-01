@@ -24,6 +24,9 @@ enum StrengthHealthPlan: Equatable {
         .traditionalStrengthTraining, .functionalStrengthTraining, .coreTraining, .crossTraining, .highIntensityIntervalTraining,
     ]
 
+    /// Strava puts what was shared there in Apple Health too. That copy is not a recording.
+    static func isFromStrava(_ bundleIdentifier: String) -> Bool { bundleIdentifier.hasPrefix("com.strava.") }
+
     static func decide(start: Date, end: Date, candidates: [Candidate]) -> StrengthHealthPlan {
         // Progressa's own watch app was asked to record exactly this workout.
         if let watch = candidates.first(where: \.isWatchRecording) { return .link(watch.uuid) }
@@ -43,7 +46,7 @@ extension StrengthHealthPlan.Candidate {
         let isForThis = workout.metadata?[HKMetadataKeyExternalUUID] as? String == workoutId
         let isFromWatch = WatchHealthKeys.isWatchRecording(workout.metadata)
         self.init(uuid: workout.uuid, start: workout.startDate, end: workout.endDate,
-                  isStrength: StrengthHealthPlan.strengthTypes.contains(workout.workoutActivityType),
+                  isStrength: StrengthHealthPlan.strengthTypes.contains(workout.workoutActivityType) && !StrengthHealthPlan.isFromStrava(workout.sourceRevision.source.bundleIdentifier),
                   isOwn: isForThis && !isFromWatch && workout.sourceRevision.source == .default(),
                   isWatchRecording: isForThis && isFromWatch)
     }

@@ -199,7 +199,8 @@ final class WatchSessionModel: ObservableObject {
         let id = WatchLinkID.new(), start = now()
         add(.start(title: title, startedAt: start, exercises: exercises.map { $0.copy() }), to: id)
         haptic?()
-        await recordHere()
+        // Starting a recording would stop the one of another app, such as Workout.
+        if phone.savesStrengthToHealth { await recordHere() }
     }
 
     func start(_ session: WatchPlannedSession) async {

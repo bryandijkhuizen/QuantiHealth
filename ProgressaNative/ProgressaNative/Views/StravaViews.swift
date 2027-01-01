@@ -20,7 +20,6 @@ struct StravaShareSheet: View {
     @Environment(\.pgAccent) private var accent
     @ObservedObject var strava: StravaModel
     let workoutId: String
-    @State private var title = ""
     @State private var confirmingNew = false
 
     private var workout: ProgressaWorkout? { model.workout(id: workoutId) }
@@ -43,7 +42,6 @@ struct StravaShareSheet: View {
                             if result.result == .waiting { Text("Opening Strava helps it find your recording. Progressa looks again each time you open it, for two days.") }
                         }
                     } else {
-                        Section { TextField("Title", text: $title) } header: { Text("Title").pgHeader() }
                         Section {
                             ForEach(workout.exercises.filter { $0.sets.contains { ($0.reps ?? 0) > 0 } }) { exercise in
                                 VStack(alignment: .leading, spacing: 2) {
@@ -73,7 +71,7 @@ struct StravaShareSheet: View {
             .confirmationDialog("Make a new activity?", isPresented: $confirmingNew, titleVisibility: .visible) {
                 Button("Make a new activity") { if let workout { share(workout, asNew: true) } }
             } message: { Text("For a workout you did not record with Apple Watch. Strava can also put it in Apple Health.") }
-            .onAppear { strava.clearShare(workoutId); strava.problem = nil; title = workout?.title ?? "" }
+            .onAppear { strava.clearShare(workoutId); strava.problem = nil }
         }
         .environment(\.pgTabBarInset, 0)
     }
@@ -87,7 +85,7 @@ struct StravaShareSheet: View {
 
     private func share(_ workout: ProgressaWorkout, asNew: Bool = false) {
         let calories = model.healthMetadata[workoutId]?.calories
-        Task { await strava.share(workout, title: title, usesPounds: model.measurementUnitSystem == .imperial, calories: calories, asNew: asNew) }
+        Task { await strava.share(workout, title: workout.title, usesPounds: model.measurementUnitSystem == .imperial, calories: calories, asNew: asNew) }
     }
 
     private func setsText(_ exercise: ProgressaExercise) -> String {

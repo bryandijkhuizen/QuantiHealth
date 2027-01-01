@@ -50,6 +50,7 @@ import {
 import { registerProgressaPlanRoutes } from './progressa-plans.js';
 import { createProgressaSession } from './progressa-session.js';
 import { registerProgressaAnalysisRoutes } from './progressa-analysis.js';
+import { registerProgressaStravaRoutes } from './progressa-strava.js';
 import { registerProgressaAccountRoutes } from './progressa-account.js';
 import { apnsConfig, createApnsSender } from './apns.js';
 import { startProgressaCleanup } from './progressa-cleanup.js';
@@ -888,6 +889,19 @@ registerProgressaAnalysisRoutes(app, {
   validStravaAccessToken, fetchStravaDetailsOnce, goalsFromQuery, normalizeLibrary, emptyLibrary,
   onFailure: (error) => observability.log('warn', 'progressa_analysis_failed', 'Training statistics for Progressa could not be read', {
     error_code: 'PROG-ANALYSIS-001', metadata: { cause: error?.message },
+  }),
+});
+registerProgressaStravaRoutes(app, {
+  progressaSession, client: identityClient, readAccounts, writeAccounts, validStravaAccessToken, encryptSecret, decryptSecret, fetchWithTimeout,
+  normalizeScopes: normalizeStravaScopes,
+  config: {
+    clientId: stravaClientId, clientSecret: stravaClientSecret, apiBaseUrl: stravaApiBaseUrl,
+    // The same callback domain as Quantivita, so Strava needs no other setting.
+    redirectUri: stravaRedirectUri.replace(/^[a-z][a-z0-9+.-]*:/i, 'progressa:'),
+    openToAll: process.env.PROGRESSA_STRAVA_OPEN === 'true',
+  },
+  onFailure: (error) => observability.log('error', 'progressa_strava_failed', 'A Progressa workout could not be shared to Strava', {
+    error_code: 'PROG-STRAVA-001', metadata: { cause: error?.message },
   }),
 });
 

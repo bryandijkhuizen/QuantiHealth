@@ -39,6 +39,7 @@ struct ProgressaNativeApp: App {
                 .environmentObject(model.analysis)
                 .environmentObject(model.social)
                 .environmentObject(model.notifications)
+                .task(id: model.session?.userId) { await model.strava.refresh() }
                 .task(id: model.session?.userId) { await PushNotifications.shared.refresh(); await model.notifications.start() }
                 .environmentObject(model.subscription)
                 .environmentObject(ads)
@@ -70,7 +71,7 @@ struct ProgressaNativeApp: App {
                     model.workoutRoute = model.activeWorkout?.id
                 }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() }; Task { await model.notifications.refreshStatus(); await PushNotifications.shared.refresh() }; Task { await model.subscription.refresh() } }
+                    if phase == .active { Task { await model.refreshWorkouts(); await model.live.cameToFront(); await model.plans.sync() }; Task { await model.notifications.refreshStatus(); await PushNotifications.shared.refresh() }; Task { await model.subscription.refresh() }; Task { await model.strava.refresh() } }
                 }
         }
     }

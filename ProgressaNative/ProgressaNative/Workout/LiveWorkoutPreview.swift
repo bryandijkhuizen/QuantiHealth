@@ -20,9 +20,16 @@ enum LiveWorkoutPreview {
             defaults: defaults, heartRateSource: usesWatch ? nil : PreviewHeartRate(), healthStore: usesWatch ? StrengthHealthStore() : PreviewHealthStore(),
             watch: usesWatch ? PhoneWatchLink(transport: WatchConnectivityTransport.shared, defaults: defaults) : nil
         )
-        let model = ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live)
+        let model = ProgressaModel(workoutService: PreviewWorkoutService(), workoutCache: cache, live: live, strava: makeStrava())
         model.session = session // at once: the watch can ask before the first screen is there
         return model
+    }
+
+    /// Strava made up: `--strava-off` starts without a connection, `--strava-known` as if it already had the workout.
+    private static func makeStrava() -> StravaModel {
+        let strava = StravaModel(service: PreviewStrava())
+        strava.authorize = { page in URL(string: "progressa://quantivita.app/strava-auth?code=preview&scope=read&state=\(page.lastPathComponent)") }
+        return strava
     }
 
     static func start(_ model: ProgressaModel) async {
@@ -35,6 +42,21 @@ enum LiveWorkoutPreview {
             createdAt: .now.addingTimeInterval(-600_000), workoutCreatedAt: nil
         )]
         model.workoutRoute = "now"
+    }
+}
+
+private final class PreviewStrava: StravaServing {
+    private static let arguments = ProcessInfo.processInfo.arguments
+    private var status = StravaStatus(available: true, connected: !arguments.contains("--strava-off"), viaQuantivita: false, shared: [:])
+
+    func status(session: ProgressaSession) async throws -> StravaStatus { status }
+    func authorizeURL(state: String, session: ProgressaSession) async throws -> URL { URL(string: "https://preview.invalid/\(state)")! }
+    func exchange(code: String, scope: String, session: ProgressaSession) async throws -> StravaStatus { status.connected = true; return status }
+    func disconnect(session: ProgressaSession) async throws -> StravaStatus { status.connected = false; return status }
+    func share(_ request: StravaShareRequest, session: ProgressaSession) async throws -> StravaShareResult {
+        try await Task.sleep(for: .seconds(1))
+        status.shared[request.workoutId] = "1"
+        return StravaShareResult(activityId: "1", result: Self.arguments.contains("--strava-known") ? .added : .created)
     }
 }
 

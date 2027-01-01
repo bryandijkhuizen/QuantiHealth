@@ -496,6 +496,7 @@ struct ProgressaWorkoutDetail: View {
     @State private var showingSequence = false
     @State private var showingTimes = false
     @State private var showingShare = false
+    @State private var showingStrava = false
     @State private var editMode: EditMode = .inactive
     @State private var finishing: FinishTarget?
     @State private var showingSettings = false
@@ -579,6 +580,9 @@ struct ProgressaWorkoutDetail: View {
                     }
                 }
                 .onMove { source, destination in Task { await model.moveExercises(workoutId: workoutId, from: source, to: destination) } }
+                if !workout.isInProgress, workout.endedAt != nil, workout.totalSets > 0 {
+                    StravaWorkoutSection(strava: model.strava, workoutId: workoutId) { showingStrava = true }
+                }
                 if let metadata = model.healthMetadata[workoutId] {
                     ProgressaHealthMetadataSection(value: metadata)
                     Section {
@@ -639,6 +643,7 @@ struct ProgressaWorkoutDetail: View {
                     Button("Workout Settings", systemImage: "gearshape") { showingSettings = true }
                     if let workout, !workout.isInProgress, workout.totalSets > 0 {
                         Button("Share to Feed", systemImage: "square.and.arrow.up") { showingShare = true }
+                        StravaMenuButton(strava: model.strava) { showingStrava = true }
                     }
                     Button("Delete Workout", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 } label: { Image(systemName: "ellipsis").accessibilityLabel("Workout options") }.disabled(workout == nil)
@@ -646,6 +651,7 @@ struct ProgressaWorkoutDetail: View {
         }
         .environment(\.editMode, $editMode)
         .sheet(isPresented: $showingShare) { SocialPostEditor(workoutId: workoutId) }
+        .sheet(isPresented: $showingStrava) { StravaShareSheet(strava: model.strava, workoutId: workoutId) }
         .sheet(isPresented: $showingTimes) { if let workout { WorkoutTimesEditor(workout: workout) } }
         .sheet(item: $editingBase) { LoggedBaseEditor(workout: workoutId, exercise: $0) }
         .sheet(isPresented: $showingSequence) { WorkoutSequenceEditor(workoutID: workoutId) }

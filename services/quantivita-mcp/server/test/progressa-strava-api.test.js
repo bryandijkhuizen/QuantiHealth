@@ -191,6 +191,16 @@ test('a copy from Apple Health gets the exercises, and no second activity is mad
   assert.ok(strava.requests.every((request) => request.auth === 'Bearer quantivita-token'));
 });
 
+test('with only existing activities allowed, nothing new is made until Strava has the recording', async (t) => {
+  const { strava, send, share } = await setUp(t);
+  assert.deepEqual((await share('linked-jwt', LINKED_WORKOUT, { onlyExisting: true })).body, { activityId: null, result: 'waiting' });
+  assert.equal(strava.uploads.length, 0);
+  assert.deepEqual((await send('', 'linked-jwt')).body.shared, {});
+  strava.activities.push({ id: 9, sport_type: 'WeightTraining', start_date: START, elapsed_time: 3000 });
+  assert.deepEqual((await share('linked-jwt', LINKED_WORKOUT, { onlyExisting: true })).body, { activityId: '9', result: 'added' });
+  assert.equal(strava.uploads.length, 0);
+});
+
 test('Strava reporting a duplicate leads to the activity that is there', async (t) => {
   const { strava, share } = await setUp(t);
   strava.activities.push({ id: 77, sport_type: 'Yoga', start_date: START, elapsed_time: 3000 });

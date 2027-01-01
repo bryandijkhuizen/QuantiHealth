@@ -21,6 +21,7 @@ struct StravaShareSheet: View {
     @ObservedObject var strava: StravaModel
     let workoutId: String
     @State private var title = ""
+    @State private var confirmingNew = false
 
     private var workout: ProgressaWorkout? { model.workout(id: workoutId) }
     private var state: StravaModel.ShareState? { strava.shares[workoutId] }
@@ -31,12 +32,15 @@ struct StravaShareSheet: View {
                 if let workout {
                     if case .done(let result) = state {
                         Section {
-                            Label(Self.text(result), systemImage: result.result == .processing ? "clock" : "checkmark.circle.fill").foregroundStyle(PGColor.ink)
+                            Label(Self.text(result), systemImage: [.processing, .waiting].contains(result.result) ? "clock" : "checkmark.circle.fill").foregroundStyle(PGColor.ink)
                             if let url = strava.activityURL(workoutId: workoutId) {
                                 Button("View on Strava") { openURL(url) }.buttonStyle(.pgPrimary)
                             }
+                            if result.result == .waiting {
+                                Button("Make a new activity instead") { confirmingNew = true }.buttonStyle(PGSecondaryButtonStyle(fullWidth: true))
+                            }
                         } footer: {
-                            if result.result == .created || result.result == .processing { Text(StravaSettingsView.healthCopy) }
+                            if result.result == .waiting { Text("Opening Strava helps it find your recording. Progressa looks again each time you open it, for two days.") }
                         }
                     } else {
                         Section { TextField("Title", text: $title) } header: { Text("Title").pgHeader() }
@@ -48,7 +52,7 @@ struct StravaShareSheet: View {
                                 }.accessibilityElement(children: .combine)
                             }
                         } header: { Text("Exercises").pgHeader() } footer: {
-                            Text("Progressa also sends the times, and your calories and heart rate if Apple Health has them. Who can see it is up to your settings in Strava.")
+                            Text("Progressa adds these to the description of the activity that Strava takes from your Apple Watch.")
                         }
                         Section {
                             if let problem { Text(problem).font(PGFont.caption()).foregroundStyle(PGColor.danger) }
@@ -59,13 +63,16 @@ struct StravaShareSheet: View {
                             } else {
                                 StravaConnectButton(strava: strava)
                             }
-                        } footer: { Text(StravaSettingsView.waitForRecording) }.pgPlainRow()
+                        }.pgPlainRow()
                     }
                 }
             }
             .navigationTitle("Strava").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(isDone ? "Done" : "Cancel") { dismiss() } } }
             .interactiveDismissDisabled(state == .sharing)
+            .confirmationDialog("Make a new activity?", isPresented: $confirmingNew, titleVisibility: .visible) {
+                Button("Make a new activity") { if let workout { share(workout, asNew: true) } }
+            } message: { Text("For a workout you did not record with Apple Watch. Strava can also put it in Apple Health.") }
             .onAppear { strava.clearShare(workoutId); strava.problem = nil; title = workout?.title ?? "" }
         }
         .environment(\.pgTabBarInset, 0)
@@ -78,9 +85,9 @@ struct StravaShareSheet: View {
         return strava.problem
     }
 
-    private func share(_ workout: ProgressaWorkout) {
+    private func share(_ workout: ProgressaWorkout, asNew: Bool = false) {
         let calories = model.healthMetadata[workoutId]?.calories
-        Task { await strava.share(workout, title: title, usesPounds: model.measurementUnitSystem == .imperial, calories: calories) }
+        Task { await strava.share(workout, title: title, usesPounds: model.measurementUnitSystem == .imperial, calories: calories, asNew: asNew) }
     }
 
     private func setsText(_ exercise: ProgressaExercise) -> String {
@@ -97,6 +104,7 @@ struct StravaShareSheet: View {
         case .created: return "Your workout is on Strava, with every exercise and set."
         case .added: return "Strava already had this workout. Your exercises are now in its description."
         case .updated: return "The exercises in the description on Strava are up to date."
+        case .waiting: return "Strava does not have your recording yet. Your exercises are added once it is there."
         case .processing: return "Strava has your workout and is still processing it. It appears there shortly."
         }
     }
@@ -114,6 +122,10 @@ struct StravaWorkoutSection: View {
                 if let url = strava.activityURL(workoutId: workoutId) {
                     Link("View on Strava", destination: url)
                     Button("Send exercises again", action: onShare)
+                } else if strava.isWaiting(workoutId: workoutId) {
+                    Label("Waiting for your recording on Strava", systemImage: "clock").foregroundStyle(PGColor.muted)
+                    Button("Try now", action: onShare)
+                    Button("Stop waiting", role: .destructive) { strava.stopWaiting(workoutId: workoutId) }
                 } else {
                     Button(action: onShare) { Label("Share to Strava", systemImage: "square.and.arrow.up") }
                 }
@@ -148,9 +160,6 @@ struct StravaSettingsView: View {
     @ObservedObject var strava: StravaModel
     @State private var confirming = false
 
-    static let waitForRecording = "Recorded with Apple Watch, and does Strava take that by itself? Wait until it is on Strava. Progressa then adds your exercises to it."
-    static let healthCopy = "Strava can save what you share in Apple Health too. To stop that, turn off “Send to Health” in Strava, under Settings › Manage Apps and Devices › Health."
-
     var body: some View {
         PGForm {
             Section {
@@ -163,7 +172,7 @@ struct StravaSettingsView: View {
                 }
                 if let problem = strava.problem { Text(problem).font(PGFont.caption()).foregroundStyle(PGColor.danger) }
             } footer: {
-                Text("You choose which workouts go to Strava: after finishing one, or later from the workout itself. If Strava already has it from Apple Health, Progressa adds your exercises there.\n\n\(Self.waitForRecording)\n\n\(Self.healthCopy)")
+                Text("You choose which workouts go to Strava: after finishing one, or later from the workout itself. Strava takes the recording from your Apple Watch, and Progressa adds your exercises to it.")
             }
         }
         .navigationTitle("Strava")

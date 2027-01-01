@@ -4,6 +4,8 @@ import XCTest
 @MainActor
 final class StravaTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_798_800_000)
+    private let defaults = UserDefaults(suiteName: "strava-\(UUID())")!
+    private var now = Date()
     private lazy var workout = ProgressaWorkout(
         id: "AAAA-1", title: "Push Day", createdAt: start,
         exercises: [ProgressaExercise(id: "b", name: "Bench Press", sets: [ProgressaWorkoutSet(id: "s", weightKg: 80, reps: 8, isWarmup: false)])],
@@ -11,7 +13,7 @@ final class StravaTests: XCTestCase {
     )
 
     private func model(_ service: FakeStrava, user: String = "user") async -> StravaModel {
-        let model = StravaModel(service: service)
+        let model = StravaModel(service: service, defaults: defaults, now: { [unowned self] in now })
         model.session = { renewed in ProgressaSession(accessToken: renewed ? "new" : "old", refreshToken: "", userId: user, expiresAt: .distantFuture) }
         model.open(userId: user)
         await model.refresh()
@@ -47,9 +49,9 @@ final class StravaTests: XCTestCase {
         let model = await model(service)
         model.heartRate = { [start] _, _ in [(start.addingTimeInterval(12), 120.4), (start, 90), (start.addingTimeInterval(2), 95), (start.addingTimeInterval(-9), 80)] }
         XCTAssertNil(model.activityURL(workoutId: workout.id))
-        await model.share(workout, title: " Chest ", usesPounds: true, calories: 210)
+        await model.share(workout, title: " Chest ", usesPounds: true, calories: 210, asNew: true)
         XCTAssertEqual(service.requests, [StravaShareRequest(
-            workoutId: "AAAA-1", title: "Chest", usesPounds: true, utcOffset: TimeZone.current.secondsFromGMT(for: start), calories: 210, heartRate: [[0, 90], [12, 120]]
+            workoutId: "AAAA-1", title: "Chest", usesPounds: true, utcOffset: TimeZone.current.secondsFromGMT(for: start), calories: 210, heartRate: [[0, 90], [12, 120]], onlyExisting: false
         )])
         XCTAssertEqual(model.shares[workout.id], .done(StravaShareResult(activityId: "55", result: .created)))
         XCTAssertEqual(model.activityURL(workoutId: workout.id)?.absoluteString, "https://www.strava.com/activities/55")
@@ -58,6 +60,43 @@ final class StravaTests: XCTestCase {
         open.endedAt = nil
         await model.share(open, title: "", usesPounds: false, calories: nil)
         XCTAssertEqual(service.requests.count, 1, "a workout in progress is not sent")
+    }
+
+    func testExercisesAreAddedOnceStravaHasTheRecording() async {
+        let service = FakeStrava()
+        let model = await model(service)
+        service.result = StravaShareResult(activityId: nil, result: .waiting)
+        await model.share(workout, title: "", usesPounds: false, calories: nil)
+        XCTAssertEqual(service.requests.last?.onlyExisting, true, "never a new activity by itself")
+        XCTAssertTrue(model.isWaiting(workoutId: workout.id))
+        XCTAssertNil(model.activityURL(workoutId: workout.id))
+
+        // The app was closed in between.
+        let later = await self.model(service)
+        XCTAssertTrue(later.isWaiting(workoutId: workout.id))
+        service.result = StravaShareResult(activityId: "55", result: .added)
+        await later.refresh()
+        XCTAssertFalse(later.isWaiting(workoutId: workout.id))
+        XCTAssertNotNil(later.activityURL(workoutId: workout.id))
+        let count = service.requests.count
+        await later.refresh()
+        XCTAssertEqual(service.requests.count, count)
+    }
+
+    func testWaitingEndsAfterTwoDaysAndStaysWithItsUser() async {
+        let service = FakeStrava()
+        let model = await model(service)
+        service.result = StravaShareResult(activityId: nil, result: .waiting)
+        await model.share(workout, title: "", usesPounds: false, calories: nil)
+        model.open(userId: "other")
+        XCTAssertFalse(model.isWaiting(workoutId: workout.id))
+        model.open(userId: "user")
+        XCTAssertTrue(model.isWaiting(workoutId: workout.id))
+        now += StravaModel.patience + 1
+        let count = service.requests.count
+        await model.refresh()
+        XCTAssertFalse(model.isWaiting(workoutId: workout.id))
+        XCTAssertEqual(service.requests.count, count)
     }
 
     func testAWithdrawnConnectionAsksToConnectAgain() async {
@@ -111,6 +150,7 @@ private final class FakeStrava: StravaServing {
     var failure: Error?
     var exchanged: [String] = []
     var requests: [StravaShareRequest] = []
+    var result = StravaShareResult(activityId: "55", result: .created)
     init(connected: Bool = true) { self.connected = connected }
 
     private var current: StravaStatus { StravaStatus(available: true, connected: connected, viaQuantivita: false, shared: [:]) }
@@ -121,7 +161,7 @@ private final class FakeStrava: StravaServing {
     func share(_ request: StravaShareRequest, session: ProgressaSession) async throws -> StravaShareResult {
         if let failure { throw failure }
         requests.append(request)
-        return StravaShareResult(activityId: "55", result: .created)
+        return result
     }
 }
 

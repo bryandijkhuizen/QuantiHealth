@@ -267,6 +267,9 @@ export function registerProgressaStravaRoutes(app, deps) {
         await addToActivity(token, found.activity.id, description);
         return await finish(found.activity.id, found.own ? 'updated' : 'added');
       }
+      // Strava takes a recording of Apple's Workout app by itself. A new activity next to it would be double,
+      // and Strava would put that one in Apple Health too. So the app waits, unless the user wants a new one.
+      if (input.onlyExisting === true) return { activityId: null, result: 'waiting' };
       const title = String(input.title || workout.title || '').trim().slice(0, 200) || 'Strength training';
       const offset = Number(input.utcOffset);
       const uploaded = await upload(token, {

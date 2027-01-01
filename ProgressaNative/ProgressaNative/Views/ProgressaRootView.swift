@@ -527,6 +527,12 @@ struct ProgressaWorkoutDetail: View {
                     Button("Edit workout times") { showingTimes = true }.font(PGFont.captionBold())
                     if let location = workout.location { LabeledContent("Location", value: location) }
                 }
+                if !workout.isInProgress, model.healthMetadata[workoutId] == nil {
+                    Section {
+                        Button { showingHealthPicker = true } label: { Label("Link Apple Health workout", systemImage: "heart") }
+                            .foregroundStyle(PGColor.heart)
+                    }
+                }
                 if workout.exercises.isEmpty {
                     Section {
                         VStack(spacing: PGSpacing.md) {
@@ -588,11 +594,6 @@ struct ProgressaWorkoutDetail: View {
                     Section {
                         Button("Unlink Apple Health", role: .destructive) { Task { await model.unlinkHealthSession(workoutId: workoutId) } }
                     }
-                } else {
-                    Section {
-                        Button { showingHealthPicker = true } label: { Label("Link Apple Health workout", systemImage: "heart") }
-                            .foregroundStyle(PGColor.heart)
-                    } header: { Text("Apple Health").pgHeader() }
                 }
             }
         }
@@ -623,7 +624,7 @@ struct ProgressaWorkoutDetail: View {
         .sheet(item: $finishing) { WorkoutFinishSheet(target: $0, sets: model.live.sets, health: model.live.health) }
         .sheet(isPresented: $showingSettings) {
             NavigationStack {
-                WorkoutSettingsView(rest: model.live.rest, health: model.live.health)
+                WorkoutSettingsView(rest: model.live.rest)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSettings = false } } }
             }
             .environment(\.pgTabBarInset, 0)

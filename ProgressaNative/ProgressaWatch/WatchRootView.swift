@@ -118,7 +118,7 @@ struct WatchSummaryView: View {
     }
 }
 
-/// With the controls off, the watch measures and everything else happens on the phone.
+/// With the controls off, the watch shows the time and everything else happens on the phone.
 struct WatchPassiveView: View {
     @ObservedObject var model: WatchSessionModel
     @ObservedObject var rest: RestTimer
@@ -128,13 +128,11 @@ struct WatchPassiveView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(workout.title).font(.headline).foregroundStyle(WatchColor.accent).lineLimit(1)
             Text(workout.startedAt, style: .timer).font(.display(36, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.6)
-            WatchMetric(value: WatchText.heartRate(model.live), unit: "bpm", systemImage: "heart.fill", color: WatchColor.heart, size: 26)
             if let countdown = rest.countdown {
                 HStack { Image(systemName: "timer"); WatchRestClock(countdown: countdown) }.foregroundStyle(WatchColor.accent)
             }
             Spacer(minLength: 0)
-            if model.isRecordingWorkout { Text("Log and finish on your iPhone.").font(.caption2).foregroundStyle(WatchColor.muted).fixedSize(horizontal: false, vertical: true) }
-            else { Button("Measure on watch") { Task { await model.recordHere() } }.buttonStyle(WatchPrimaryButton()) }
+            Text("Log and finish on your iPhone.").font(.caption2).foregroundStyle(WatchColor.muted).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
     }
@@ -170,7 +168,6 @@ struct WatchSettingsView: View {
                 Toggle("Haptics", isOn: binding(\.hapticsEnabled))
             }
             Section {
-                Toggle("Join workouts from iPhone", isOn: binding(\.recordsWithWatch))
                 Toggle("Controls on watch", isOn: binding(\.watchHasControls))
             } footer: { Text("These settings stay the same on your iPhone.") }
         }

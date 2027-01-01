@@ -648,9 +648,9 @@ private final class Devices {
         phoneEnd.isPhone = true
         let link = PhoneWatchLink(transport: phoneEnd, defaults: phoneDefaults, now: { [weak self] in Date().addingTimeInterval(self?.phoneDelay ?? 0) },
                                   wakeWatch: { [weak self] in self?.woken.append($0) })
-        if phoneDefaults.object(forKey: StrengthHealthSync.enabledKey) == nil { phoneDefaults.set(true, forKey: StrengthHealthSync.enabledKey) }
         let live = LiveWorkoutModel(defaults: phoneDefaults, alerts: FakeAlerts(), heartRateSource: WatchHeartRateSource(), healthStore: health,
                                     watch: link, now: { [weak self] in Date().addingTimeInterval(self?.phoneDelay ?? 0) })
+        live.health.isEnabled = true // off in the app
         phone = ProgressaModel(
             workoutService: server, workoutCache: WorkoutCache(directory: cache),
             plans: PlansModel(store: TrainingPlanStore(directory: cache)), live: live

@@ -10,7 +10,7 @@ struct StravaStatus: Decodable, Equatable {
     var shared: [String: String]
 }
 
-struct StravaShareRequest: Encodable, Equatable {
+struct StravaShareRequest: Codable, Equatable {
     var workoutId: String
     var title: String
     var usesPounds: Bool
@@ -18,10 +18,12 @@ struct StravaShareRequest: Encodable, Equatable {
     var calories: Double?
     /// Seconds since the start, and beats per minute.
     var heartRate: [[Int]]
+    /// Only add to an activity Strava has. Strava takes recordings of Apple's Workout app by itself.
+    var onlyExisting = true
 }
 
 struct StravaShareResult: Decodable, Equatable {
-    enum Kind: String, Decodable { case created, added, updated, processing }
+    enum Kind: String, Decodable { case created, added, updated, processing, waiting }
     var activityId: String?
     var result: Kind
 }
